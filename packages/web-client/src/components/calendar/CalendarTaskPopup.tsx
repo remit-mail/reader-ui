@@ -49,7 +49,8 @@ export function CalendarTaskPopup({
 	}, [gone]);
 
 	if (read.kind === "loading") return null;
-	if (read.kind === "found") return <OpenTask task={read.task} />;
+	if (read.kind === "found")
+		return <OpenTask key={calendarTaskId} task={read.task} />;
 	if (read.kind === "failed")
 		return (
 			<CalendarPopover anchor={null} anchorKey="failed" labelledBy={headingId}>
@@ -88,13 +89,22 @@ function OpenTask({ task }: { task: RemitImapCalendarTaskResponse }) {
 	const { updateTask, deleteTask, isWriting } = useCalendarTaskWrites();
 	const headingId = useId();
 	const headingRef = useRef<HTMLHeadingElement>(null);
-	const [failure, setFailure] = useState<CalendarFailure | undefined>();
+	const failureRef = useRef<HTMLDivElement>(null);
+	const [editing, setEditing] = useState<CalendarTaskFields | null>(null);
+	// Without a retry of its own it is the form's, which sends what that holds.
+	const [failure, setFailure] = useState<
+		(Omit<CalendarFailure, "onRetry"> & { retry?: () => void }) | undefined
+	>();
 	const { calendarTaskId } = task;
 	const anchor = useCalendarChip(calendarTaskId);
 
 	useEffect(() => {
 		headingRef.current?.focus();
 	}, []);
+
+	useEffect(() => {
+		if (failure) failureRef.current?.focus();
+	}, [failure]);
 
 	const clock = deviceTimeZone();
 	const shownDue = task.allDay ? task.due : isoOnClock(task.due, clock);
@@ -105,43 +115,51 @@ function OpenTask({ task }: { task: RemitImapCalendarTaskResponse }) {
 		description: task.description,
 	};
 
-	const settle = (retry: () => void) => (outcome: TaskWriteOutcome) => {
-		if (outcome.kind === "written") {
-			setFailure(undefined);
-			return;
-		}
-		const text = `Couldn't save the task: ${outcome.message}`;
-		setFailure({
-			text,
-			reportHref: calendarEventReportHref(text),
-			onRetry: retry,
-		});
+	const showEditing = (next: CalendarTaskFields | null) => {
+		setFailure(undefined);
+		setEditing(next);
 	};
+
+	const settle =
+		(onWritten: () => void, retry?: () => void) =>
+		(outcome: TaskWriteOutcome) => {
+			if (outcome.kind === "written") {
+				onWritten();
+				return;
+			}
+			const text = `Couldn't save the task: ${outcome.message}`;
+			setFailure({ text, reportHref: calendarEventReportHref(text), retry });
+		};
 
 	const toggle = () => {
-		void updateTask(task, { completed: !task.completed }).then(settle(toggle));
+		setFailure(undefined);
+		void updateTask(task, { completed: !task.completed }).then(
+			settle(() => {}, toggle),
+		);
 	};
 
-	const save = (next: CalendarTaskFields) => {
+	const save = () => {
+		if (editing === null) return;
+		setFailure(undefined);
 		void updateTask(task, {
-			summary: next.title,
-			description: next.description,
-			allDay: next.dueTime === "",
+			summary: editing.title,
+			description: editing.description,
+			allDay: editing.dueTime === "",
 			due:
-				next.dueTime === ""
-					? next.dueDate
-					: isoAtInZone(next.dueDate, next.dueTime, clock),
-		}).then(settle(() => save(next)));
+				editing.dueTime === ""
+					? editing.dueDate
+					: isoAtInZone(editing.dueDate, editing.dueTime, clock),
+		}).then(
+			// What was typed while the save ran is not saved yet, so that stays.
+			settle(() =>
+				setEditing((current) => (current === editing ? null : current)),
+			),
+		);
 	};
 
 	const remove = () => {
-		void deleteTask(task).then((outcome) => {
-			if (outcome.kind === "written") {
-				closeToView();
-				return;
-			}
-			settle(remove)(outcome);
-		});
+		setFailure(undefined);
+		void deleteTask(task).then(settle(closeToView, remove));
 	};
 
 	return (
@@ -159,12 +177,17 @@ function OpenTask({ task }: { task: RemitImapCalendarTaskResponse }) {
 					taskLists.find((list) => list.id === task.calendarId)?.name ?? "Tasks"
 				}
 				completed={task.completed}
+				editing={editing}
+				onEdit={() => showEditing(fields)}
+				onChange={setEditing}
+				onCancel={() => showEditing(null)}
 				onToggle={toggle}
 				onSave={save}
 				onDelete={remove}
 				onClose={closeToView}
 				busy={isWriting}
-				failure={failure}
+				failure={failure && { ...failure, onRetry: failure.retry ?? save }}
+				failureRef={failureRef}
 			/>
 		</CalendarPopover>
 	);
