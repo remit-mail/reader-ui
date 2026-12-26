@@ -74,7 +74,7 @@ const settings = {
 			page().getByText("These settings load when you're online."),
 		).toBeVisible();
 	},
-} satisfies Story;
+};
 
 export const Filters: Story = {
 	...settings,
