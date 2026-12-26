@@ -1,7 +1,4 @@
-import {
-	messageBulkOperationsUpdateFlagsMutation,
-	threadDetailOperationsListThreadMessagesQueryKey,
-} from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import { messageBulkOperationsUpdateFlagsMutation } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import {
 	DropdownMenuItem,
 	DropdownMenuSeparator,
@@ -33,10 +30,10 @@ import {
 	patchThreadListQueries,
 	restoreThreadListQueries,
 	snapshotThreadListQueries,
-	type ThreadMessagesData,
 	type ThreadMutationContext,
 	threadListCacheKeys,
 } from "../../lib/thread-list-cache";
+import { useOpenThreadPath } from "../../routing";
 import { useErrorBanners } from "../ui/error-banner-context";
 import { formatErrorDetail } from "../ui/error-banners";
 import { MoveToTrigger } from "./MoveToTrigger";
@@ -99,39 +96,13 @@ export const MessageActionMenu = ({
 			const isReadNext = variables.body.isRead ?? true;
 			const targetIds = new Set(variables.body.messageIds ?? []);
 
-			const threadMessagesPrefix =
-				threadDetailOperationsListThreadMessagesQueryKey({
-					path: { threadId },
-				});
-			const listPrefixes = threadListCacheKeys([mailboxId]);
+			const listPrefixes = threadListCacheKeys([mailboxId], threadId);
 
-			await Promise.all([
-				queryClient.cancelQueries({ queryKey: threadMessagesPrefix }),
-				cancelThreadListQueries(queryClient, listPrefixes),
-			]);
-
-			const previousThreadMessages = queryClient
-				.getQueriesData<ThreadMessagesData>({ queryKey: threadMessagesPrefix })
-				.filter(
-					(entry): entry is [readonly unknown[], ThreadMessagesData] =>
-						entry[1] !== undefined,
-				)
-				.map(([queryKey, data]) => ({ queryKey, data }));
+			await cancelThreadListQueries(queryClient, listPrefixes);
 
 			const previousThreadsList = snapshotThreadListQueries(
 				queryClient,
 				listPrefixes,
-			);
-
-			queryClient.setQueriesData<ThreadMessagesData>(
-				{ queryKey: threadMessagesPrefix },
-				(old) => {
-					if (!old) return old;
-					return {
-						...old,
-						items: setReadOnItems(old.items, targetIds, isReadNext),
-					};
-				},
 			);
 
 			patchThreadListQueries(queryClient, listPrefixes, (items) =>
@@ -139,17 +110,12 @@ export const MessageActionMenu = ({
 			);
 
 			return {
-				threadMessagesPrefix,
 				listPrefixes,
-				previousThreadMessages,
 				previousThreadsList,
 			};
 		},
 		onError: (err, variables, context) => {
 			if (context) {
-				for (const entry of context.previousThreadMessages) {
-					queryClient.setQueryData(entry.queryKey, entry.data);
-				}
 				restoreThreadListQueries(queryClient, context.previousThreadsList);
 			}
 			const isReadNext = variables.body.isRead ?? true;
@@ -161,15 +127,12 @@ export const MessageActionMenu = ({
 		},
 		onSettled: (_data, _err, _vars, context) => {
 			if (!context) return;
-			queryClient.invalidateQueries({
-				queryKey: context.threadMessagesPrefix,
-			});
 			invalidateThreadListQueries(queryClient, context.listPrefixes);
 			void invalidateSidebar(queryClient);
 		},
 	});
 
-	const closeIfRemoved = useCloseRemovedThread();
+	const closeIfRemoved = useCloseRemovedThread(useOpenThreadPath()?.messageId);
 
 	const { accountId: mailboxAccountId } = useMailboxAccount(
 		accountId ? undefined : mailboxId,

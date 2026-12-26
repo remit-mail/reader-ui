@@ -484,7 +484,13 @@ export const DraftGoneAndLeft: Story = {
 				-1,
 			) as Element,
 		);
-		await userEvent.click(await page().findByText("Re: Offsite"));
+		// While the row says "Saving…" a press doesn't open it.
+		await waitFor(() =>
+			expect(
+				page().getByText("Re: Offsite").closest("button"),
+			).toHaveTextContent("To: ada@acme.example"),
+		);
+		await userEvent.click(page().getByText("Re: Offsite"));
 		await waitFor(() =>
 			expect(
 				page().getByTestId<HTMLTextAreaElement>("compose-body-plain").value,

@@ -20,12 +20,6 @@ export interface SnapshotEntry<T> {
 
 export type ThreadListSnapshotEntry = SnapshotEntry<ThreadListCache>;
 
-/** A cached page of one thread's messages, as the thread-detail endpoint serves it. */
-export interface ThreadMessagesData {
-	items: RemitImapThreadMessageResponse[];
-	[key: string]: unknown;
-}
-
 /**
  * The rollback state an optimistic thread mutation captures in `onMutate`.
  *
@@ -34,16 +28,15 @@ export interface ThreadMessagesData {
  * (#868).
  */
 export interface ThreadMutationContext {
-	threadMessagesPrefix: readonly unknown[];
 	listPrefixes: ReadonlyArray<readonly unknown[]>;
-	previousThreadMessages: SnapshotEntry<ThreadMessagesData>[];
 	previousThreadsList: ThreadListSnapshotEntry[];
 }
 
 /**
  * Every cached thread listing the given mailboxes feed, as query-key prefixes:
  * each mailbox's list and search caches, plus the unified cross-account listing
- * that backs the unified inbox and the Flagged view.
+ * that backs the unified inbox and the Flagged view. With a `threadId` that
+ * conversation too, which is cached in the same pages.
  *
  * A thread-list mutation (mark read, star, delete, move) has to reach all of
  * them. When a hook hand-copies a subset, a view reading from a listing it
@@ -56,6 +49,7 @@ export interface ThreadMutationContext {
  */
 export const threadListCacheKeys = (
 	mailboxIds: Iterable<string>,
+	threadId?: string,
 ): ReadonlyArray<readonly unknown[]> => {
 	const keys: Array<readonly unknown[]> = [];
 	for (const mailboxId of new Set(mailboxIds)) {
@@ -63,6 +57,10 @@ export const threadListCacheKeys = (
 		keys.push(threadOperationsSearchThreadsQueryKey({ path: { mailboxId } }));
 	}
 	keys.push(unifiedThreadOperationsListAllThreadsQueryKey());
+	if (threadId)
+		keys.push(
+			threadDetailOperationsListThreadMessagesQueryKey({ path: { threadId } }),
+		);
 	return keys;
 };
 
@@ -151,12 +149,14 @@ export const restoreThreadListQueries = (
 	}
 };
 
+/** Asks once for each listing, also for one that several prefixes cover. */
 export const invalidateThreadListQueries = (
 	queryClient: QueryClient,
 	prefixes: ReadonlyArray<readonly unknown[]>,
-): Promise<unknown> =>
-	Promise.all(
-		prefixes.map((queryKey) =>
-			queryClient.invalidateQueries(listingsUnder(queryKey)),
-		),
-	);
+): Promise<unknown> => {
+	const listings = prefixes.map(listingsUnder);
+	return queryClient.invalidateQueries({
+		predicate: (query) =>
+			listings.some((listing) => matchQuery(listing, query)),
+	});
+};

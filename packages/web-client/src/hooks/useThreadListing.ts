@@ -28,6 +28,8 @@ export interface ThreadListing {
 	threads: RemitImapThreadMessageResponse[];
 	pageCount: number;
 	isLoading: boolean;
+	/** A request for any of its pages is open. */
+	isFetching: boolean;
 	/** The rows are another listing's, until this one answers. */
 	isPlaceholderData: boolean;
 	/** No connection, so nothing is known about the list. */
@@ -48,6 +50,7 @@ export function useThreadListing<Page extends ThreadPage, Key extends QueryKey>(
 	const {
 		data,
 		isLoading,
+		isFetching,
 		isPlaceholderData,
 		isPaused,
 		isError,
@@ -76,6 +79,7 @@ export function useThreadListing<Page extends ThreadPage, Key extends QueryKey>(
 		threads,
 		pageCount: pages?.length ?? 0,
 		isLoading,
+		isFetching,
 		isPlaceholderData,
 		isOffline,
 		isError: isError && !isFetchNextPageError && !isOffline,

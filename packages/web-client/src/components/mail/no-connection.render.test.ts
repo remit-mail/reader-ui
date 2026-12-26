@@ -204,8 +204,8 @@ describe("without a connection", () => {
 
 describe("an earlier email in a conversation", () => {
 	const TEXTS: Record<string, string> = {
-		earlier: "The first plan is attached.",
 		newest: "The second plan is better.",
+		earlier: "The first plan is attached.",
 	};
 	const conversation = (call: HttpCall): unknown => {
 		const id = call.path.match(/\/messages\/([^/]+)/)?.[1];
@@ -235,7 +235,7 @@ describe("an earlier email in a conversation", () => {
 						threadId: "thread-1",
 						mailboxId: FOLDER,
 						snippet: `Snippet of ${messageId}`,
-						sentDate: 1_767_225_600_000 + index,
+						sentDate: 1_767_225_600_000 - index,
 					}),
 				),
 			};
