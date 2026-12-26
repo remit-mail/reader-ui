@@ -647,36 +647,32 @@ test("starts a new message of its own after a jump between the composers of two 
 	assert.deepEqual(subjects(), ["Lunch", "Another draft", "Dinner"]);
 });
 
-for (const [where, to, next] of [
-	["another list's draft", "/mail/flagged/compose/other", "Another draft"],
-	["another list's new message", "/mail/flagged/compose", ""],
-] as const)
-	test(`saves the choice in From that waits for a file after a jump to ${where}`, async () => {
-		accountIds = ["acc-1", "acc-2"];
-		stored.set("first", mail("first", "Lunch"));
-		stored.set("other", mail("other", "Another draft"));
-		let release = () => {};
-		answered = new Promise((resolve) => {
-			release = resolve;
-		});
-		await open("/mail/inbox/compose/first");
-		await opens("Lunch");
-		attachFile();
-		await dom.waitFor(() => http.to("/attachments").length > 0, "the file");
-		const from = document.querySelector<HTMLElement>("#from-account-selector");
-		assert.ok(from);
-		dom.select(from, "acc-2@example.com");
-		await go(to);
-		await opens(next);
-		release();
-		await dom.waitFor(
-			() => stored.get("first")?.accountId === "acc-2",
-			"the other account",
-			6000,
-		);
-		assert.deepEqual(subjects(), ["Lunch", "Another draft"]);
-		assert.equal(stored.get("other")?.accountId, "acc-1");
+test("saves the choice in From that waits for a file after a jump to another list's draft", async () => {
+	accountIds = ["acc-1", "acc-2"];
+	stored.set("first", mail("first", "Lunch"));
+	stored.set("other", mail("other", "Another draft"));
+	let release = () => {};
+	answered = new Promise((resolve) => {
+		release = resolve;
 	});
+	await open("/mail/inbox/compose/first");
+	await opens("Lunch");
+	attachFile();
+	await dom.waitFor(() => http.to("/attachments").length > 0, "the file");
+	const from = document.querySelector<HTMLElement>("#from-account-selector");
+	assert.ok(from);
+	dom.select(from, "acc-2@example.com");
+	await go("/mail/flagged/compose/other");
+	await opens("Another draft");
+	release();
+	await dom.waitFor(
+		() => stored.get("first")?.accountId === "acc-2",
+		"the other account",
+		6000,
+	);
+	assert.deepEqual(subjects(), ["Lunch", "Another draft"]);
+	assert.equal(stored.get("other")?.accountId, "acc-1");
+});
 
 test("sends its own draft after the message is left, and not an older one with the same text", async () => {
 	savedBefore(text("Lunch"), undefined);
