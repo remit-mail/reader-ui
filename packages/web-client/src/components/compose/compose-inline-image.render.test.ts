@@ -319,6 +319,9 @@ const attachedRows = (dom: DomHarness): [string, string | null][] =>
 const rowIn = (dom: DomHarness, state: string): boolean =>
 	attachedRows(dom).some(([, seen]) => seen === state);
 
+const reportLink = (dom: DomHarness): HTMLAnchorElement | null =>
+	dom.query<HTMLAnchorElement>('[role="alert"] a[href*="/issues/new?"]');
+
 const png = (name: string): File =>
 	new File(["\u0089PNG"], name, { type: "image/png" });
 
@@ -479,6 +482,31 @@ describe("a file pasted or dropped into the composer (#1307)", () => {
 
 		assert.match(reopened.text(), /Sign in again/);
 	});
+
+	for (const [refusal, refuse] of [
+		["the session ended", () => (server.contentStatus = 401)],
+		["the link stays expired", () => (server.expireBefore = Infinity)],
+	] as const) {
+		it(`says which picture failed when ${refusal}, and keeps it out of the public report`, async () => {
+			await pasteAndStore(await mount());
+			harness?.close();
+			refuse();
+
+			const reopened = await mount();
+			await reopened.waitFor(
+				() => reportLink(reopened) !== null,
+				"the notice about the picture",
+			);
+
+			assert.match(
+				reportLink(reopened)?.closest('[role="alert"]')?.textContent ?? "",
+				/chart\.png/,
+			);
+			const report = new URL(reportLink(reopened)?.href ?? "").searchParams;
+			assert.match(report.get("body") ?? "", /Failed to download attachment/);
+			assert.doesNotMatch([...report.values()].join("\n"), /chart/);
+		});
+	}
 
 	it("keeps a retried pasted image inline once its upload goes through", async () => {
 		const dom = await mount();
