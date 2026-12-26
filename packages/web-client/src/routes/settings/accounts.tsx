@@ -26,10 +26,12 @@ import { AccountFormPanel } from "../../components/settings/AccountFormPanel";
 import { AccountItem } from "../../components/settings/AccountItem";
 import { DangerZone } from "../../components/settings/DangerZone";
 import { RemoveAccountPrompt } from "../../components/settings/RemoveAccountPrompt";
+import { SettingsOffline } from "../../components/settings/SettingsOffline";
 import { SettingsPage } from "../../components/settings/SettingsPage";
 import { AccountSignIn } from "../../components/sign-in/AccountSignIn";
 import { failedSignInTask } from "../../components/sign-in/failed-sign-in";
 import { useCalendars } from "../../hooks/calendar/useCalendars";
+import { useNoConnection } from "../../hooks/useNoConnection";
 import {
 	redirectStallMessage,
 	useRedirectEnded,
@@ -206,13 +208,9 @@ function AccountsSettings() {
 	const openSignedIn = useOpenSignedIn();
 	const { collections } = useCalendars();
 
-	const {
-		data: config,
-		isPending,
-		isError,
-		error,
-		refetch,
-	} = useQuery(configOperationsGetConfigOptions());
+	const configQuery = useQuery(configOperationsGetConfigOptions());
+	const { data: config, isPending, isError, error, refetch } = configQuery;
+	const isOffline = useNoConnection(configQuery);
 
 	const providers = signInProvidersOf(config);
 	const returnedFrom = providers.find(({ key }) => key === search.provider);
@@ -420,7 +418,9 @@ function AccountsSettings() {
 				</Button>
 			</div>
 
-			{isPending ? (
+			{isOffline ? (
+				<SettingsOffline />
+			) : isPending ? (
 				<LoadingSkeleton />
 			) : isError ? (
 				<FailureAlert

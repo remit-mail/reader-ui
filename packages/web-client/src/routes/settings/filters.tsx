@@ -1,10 +1,5 @@
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
-import {
-	FailureAlert,
-	type LabelOption,
-	MessageListOffline,
-	Skeleton,
-} from "@remit/ui";
+import { FailureAlert, type LabelOption, Skeleton } from "@remit/ui";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useMemo, useState } from "react";
 import { z } from "zod";
@@ -14,6 +9,7 @@ import { FiltersList } from "../../components/settings/FiltersList";
 import { MailAccountSections } from "../../components/settings/MailAccountSections";
 import { SettingsPage } from "../../components/settings/SettingsPage";
 import {
+	filterListOptions,
 	useDeleteFilter,
 	useFilterList,
 	useToggleFilter,
@@ -144,6 +140,8 @@ export function AccountFilters({
 		(filter) => filter.filterId === runFilterId,
 	)?.name;
 
+	if (isOffline) return null;
+
 	return (
 		<section className="space-y-2">
 			<h2 className="text-dense font-semibold text-foreground">
@@ -159,9 +157,7 @@ export function AccountFilters({
 					onClose={() => setEditingFilterId(undefined)}
 				/>
 			)}
-			{isOffline ? (
-				<MessageListOffline />
-			) : isPending ? (
+			{isPending ? (
 				<Skeleton
 					className="h-16"
 					aria-busy="true"
@@ -230,7 +226,11 @@ function FiltersSettings() {
 			description="Standing and temporary rules created by Organize, per account."
 			help={filtersHelp}
 		>
-			<MailAccountSections>
+			<MailAccountSections
+				lists={(accounts) =>
+					accounts.map(({ accountId }) => filterListOptions(accountId))
+				}
+			>
 				{(account) => (
 					<AccountFilters
 						key={account.accountId}

@@ -10,7 +10,6 @@ import {
 	Field,
 	FieldLabel,
 	Input,
-	MessageListOffline,
 	Skeleton,
 } from "@remit/ui";
 import { createFileRoute } from "@tanstack/react-router";
@@ -23,6 +22,7 @@ import { MailAccountSections } from "../../components/settings/MailAccountSectio
 import { SettingsPage } from "../../components/settings/SettingsPage";
 import { formatErrorDetail } from "../../components/ui/error-banners";
 import {
+	labelListOptions,
 	useCreateLabel,
 	useDeleteLabel,
 	useLabelList,
@@ -134,9 +134,7 @@ function AccountLabels({ account }: { account: RemitImapAccountResponse }) {
 			<h2 className="text-dense font-semibold text-foreground">
 				{account.email}
 			</h2>
-			{isOffline ? (
-				<MessageListOffline />
-			) : isPending ? (
+			{isOffline ? null : isPending ? (
 				<Skeleton
 					className="h-16"
 					aria-busy="true"
@@ -198,7 +196,11 @@ function LabelsSettings() {
 			description="Mark mail without moving it, per account."
 			help={labelsHelp}
 		>
-			<MailAccountSections>
+			<MailAccountSections
+				lists={(accounts) =>
+					accounts.map(({ accountId }) => labelListOptions(accountId))
+				}
+			>
 				{(account) => (
 					<AccountLabels key={account.accountId} account={account} />
 				)}

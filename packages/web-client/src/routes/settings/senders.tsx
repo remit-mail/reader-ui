@@ -32,8 +32,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
+import { SettingsOffline } from "../../components/settings/SettingsOffline";
 import { SettingsPage } from "../../components/settings/SettingsPage";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
+import { useNoConnection } from "../../hooks/useNoConnection";
 import { formatDate } from "../../lib/format";
 import { sendersHelp } from "./-shared/help-copy";
 
@@ -152,9 +154,9 @@ function VipSuggestionRow({
 }
 
 export function VipGroupPane({ query }: { query: string }) {
-	const { data, isPending, isLoadingError, error } = useQuery(
-		meOperationsListVipSuggestionsOptions(),
-	);
+	const suggestionsQuery = useQuery(meOperationsListVipSuggestionsOptions());
+	const { data, isPending, isLoadingError, error } = suggestionsQuery;
+	const isOffline = useNoConnection(suggestionsQuery);
 	const suggestions = data?.suggestions ?? [];
 	const q = query.trim().toLowerCase();
 	const filtered = q
@@ -164,6 +166,8 @@ export function VipGroupPane({ query }: { query: string }) {
 					s.normalizedEmail.toLowerCase().includes(q),
 			)
 		: suggestions;
+
+	if (isOffline) return <SettingsOffline />;
 
 	if (isPending) {
 		return (
@@ -223,10 +227,14 @@ export function SearchGroupPane({
 	group,
 	query,
 	onCount,
+	saysOffline = true,
 }: {
 	group: SenderGroup;
 	query: string;
-	onCount?: (matched: number, total: number | null) => void;
+	/** `null` while nobody knows how many there are. */
+	onCount?: (count: number | null) => void;
+	/** Off when the suggestions below already say that there is no connection. */
+	saysOffline?: boolean;
 }) {
 	const debouncedQ = useDebouncedValue(query.trim(), 300);
 	const queryClient = useQueryClient();
@@ -243,10 +251,9 @@ export function SearchGroupPane({
 		},
 	});
 
-	const { data, isPending, isLoadingError, error } = useQuery({
-		...searchOptions,
-		enabled,
-	});
+	const searchQuery = useQuery({ ...searchOptions, enabled });
+	const { data, isPending, isLoadingError, error } = searchQuery;
+	const isOffline = useNoConnection(searchQuery);
 
 	const removeMutation = useMutation({
 		...addressDetailOperationsUpdateAddressMutation(),
@@ -261,9 +268,10 @@ export function SearchGroupPane({
 				(a: RemitImapAddressResponse) => flagOf(a, group)?.value ?? false,
 			);
 
+	const count = data ? items.length : null;
 	useEffect(() => {
-		onCount?.(enabled ? items.length : 0, trustFlag ? items.length : null);
-	}, [onCount, enabled, items.length, trustFlag]);
+		onCount?.(count);
+	}, [onCount, count]);
 
 	if (!enabled) {
 		return (
@@ -279,6 +287,8 @@ export function SearchGroupPane({
 			</div>
 		);
 	}
+
+	if (isOffline) return saysOffline ? <SettingsOffline /> : null;
 
 	if (isPending) {
 		return (
@@ -406,15 +416,22 @@ function SendersSettings() {
 		});
 	const [query, setQuery] = useState("");
 
-	const [matched, setMatched] = useState(0);
+	const isSuggestionsOffline = useNoConnection(
+		useQuery({
+			...meOperationsListVipSuggestionsOptions(),
+			enabled: group === "vip",
+		}),
+	);
+
+	const [matched, setMatched] = useState<number | null>(null);
 	const [groupCounts, setGroupCounts] = useState<
 		Record<SenderGroup, number | null>
 	>({ vip: null, muted: null, blocked: null, neverSpam: null });
 
 	const handleSearchCount = useCallback(
-		(m: number, _total: number | null) => {
-			setMatched(m);
-			setGroupCounts((prev) => ({ ...prev, [group]: m }));
+		(count: number | null) => {
+			setMatched(count);
+			setGroupCounts((prev) => ({ ...prev, [group]: count }));
 		},
 		[group],
 	);
@@ -457,15 +474,14 @@ function SendersSettings() {
 					group={group}
 					query={query}
 					onCount={handleSearchCount}
+					saysOffline={!isSuggestionsOffline}
 				/>
 				{group === "vip" && <VipGroupPane query={query} />}
 			</div>
 
 			<footer className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground">
 				<span>
-					{total != null
-						? `${matched} of ${total} flagged senders`
-						: `${matched} flagged senders`}
+					{total !== null && `${matched} of ${total} flagged senders`}
 				</span>
 				<span>
 					<Kbd>j</Kbd> <Kbd>k</Kbd> navigate · <Kbd>⌫</Kbd> remove flag

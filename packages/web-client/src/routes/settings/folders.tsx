@@ -15,7 +15,6 @@ import {
 	type FolderRole,
 	FolderRolesHelp,
 	type ManagedFolder,
-	MessageListOffline,
 	RoleAppointmentList,
 	Skeleton,
 } from "@remit/ui";
@@ -39,7 +38,7 @@ import {
 	NAV_ROLE_TO_CANONICAL,
 	toRoleAppointments,
 } from "../../lib/folder-roles";
-import { invalidateSidebar } from "../../lib/sidebar";
+import { invalidateSidebar, sidebarOptions } from "../../lib/sidebar";
 
 export const Route = createFileRoute("/settings/folders")({
 	component: FoldersSettings,
@@ -122,7 +121,7 @@ function AccountFolders({ account }: { account: RemitImapAccountResponse }) {
 		});
 	};
 
-	if (isOffline) return <MessageListOffline />;
+	if (isOffline) return null;
 
 	if (isPending) {
 		return (
@@ -273,7 +272,7 @@ function FoldersSettings() {
 			description="Appoint which real folder fills each canonical role, per account."
 			help={<FolderRolesHelp />}
 		>
-			<MailAccountSections>
+			<MailAccountSections lists={() => [sidebarOptions()]}>
 				{(account) => (
 					<AccountFolders key={account.accountId} account={account} />
 				)}

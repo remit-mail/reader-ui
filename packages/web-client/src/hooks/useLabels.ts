@@ -10,7 +10,12 @@ import type {
 	RemitImapLabelResponse,
 	RemitImapUpdateLabelInput,
 } from "@remit/api-http-client/types.gen.ts";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+	queryOptions,
+	useMutation,
+	useQuery,
+	useQueryClient,
+} from "@tanstack/react-query";
 import { useCallback } from "react";
 import { listPages } from "../lib/list-pages";
 import { invalidateSidebar } from "../lib/sidebar";
@@ -41,6 +46,12 @@ const listAllLabels = async (
 	return labels;
 };
 
+export const labelListOptions = (accountId: string) =>
+	queryOptions({
+		queryKey: buildLabelListKey(accountId),
+		queryFn: () => listAllLabels(accountId),
+	});
+
 const NO_LABELS: RemitImapLabelResponse[] = [];
 
 /**
@@ -51,8 +62,7 @@ const NO_LABELS: RemitImapLabelResponse[] = [];
  */
 export const useLabelList = (accountId: string | undefined) => {
 	const query = useQuery({
-		queryKey: buildLabelListKey(accountId ?? ""),
-		queryFn: () => listAllLabels(accountId ?? ""),
+		...labelListOptions(accountId ?? ""),
 		enabled: !!accountId,
 	});
 	const isOffline = useNoConnection(query);

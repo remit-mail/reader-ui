@@ -32,6 +32,9 @@ import { useNoConnection } from "./useNoConnection";
 export const buildFilterListKey = (accountId: string) =>
 	filterOperationsListFiltersQueryKey({ path: { accountId } });
 
+export const filterListOptions = (accountId: string) =>
+	filterOperationsListFiltersOptions({ path: { accountId } });
+
 /**
  * List the account's standing filters (Standing + Temporary). Expired
  * Temporary filters stay in the list — they are shown distinctly, never hidden
@@ -39,9 +42,7 @@ export const buildFilterListKey = (accountId: string) =>
  */
 export const useFilterList = (accountId: string | undefined) => {
 	const query = useQuery({
-		...filterOperationsListFiltersOptions({
-			path: { accountId: accountId ?? "" },
-		}),
+		...filterListOptions(accountId ?? ""),
 		enabled: !!accountId,
 	});
 	const isOffline = useNoConnection(query);
