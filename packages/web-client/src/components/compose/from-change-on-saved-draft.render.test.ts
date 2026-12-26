@@ -347,12 +347,7 @@ describe("a saved draft whose From is changed", () => {
 		);
 	});
 
-	const holdUpload = () => {
-		let finish = () => {};
-		onUpload = () =>
-			new Promise((resolve) => {
-				finish = resolve;
-			});
+	const addFile = () => {
 		const input = harness.query<HTMLInputElement>('input[type="file"]');
 		assert.ok(input);
 		Object.defineProperty(input, "files", {
@@ -360,8 +355,83 @@ describe("a saved draft whose From is changed", () => {
 			value: [new File(["1,2"], "late.csv")],
 		});
 		harness.dispatch(input, new window.Event("change", { bubbles: true }));
+	};
+	const holdUpload = () => {
+		let finish = () => {};
+		onUpload = () =>
+			new Promise((resolve) => {
+				finish = resolve;
+			});
+		addFile();
 		return () => finish();
 	};
+
+	const ways = { "another draft is opened": "draft-other", "it is closed": "" };
+	const changes = {
+		"a file is removed": () =>
+			harness.click(harness.byLabel("Remove numbers.csv")),
+		"a file is added": addFile,
+	};
+	for (const [way, next] of Object.entries(ways)) {
+		for (const [change, changeFiles] of Object.entries(changes)) {
+			const left = change === "a file is removed" ? [] : [csv];
+
+			it(`keeps the choice when ${change} during its save and ${way}`, async () => {
+				await open();
+				let release = () => {};
+				const held = new Promise<void>((resolve) => {
+					release = resolve;
+				});
+				onUpdate = () => held;
+				chooseFrom(second);
+				await harness.waitFor(() => updates().length === 1, "the save", 4000);
+				changeFiles();
+				await harness.wait(50);
+				openDraft(next || undefined);
+				release();
+				await harness.wait(AUTOSAVE_MS);
+
+				assert.equal(stored.accountId, second.accountId);
+				assert.deepEqual(stored.attachments, left);
+			});
+		}
+
+		it(`keeps the choice when a file is removed before its save and ${way}`, async () => {
+			await open();
+			let release = () => {};
+			const held = new Promise<void>((resolve) => {
+				release = resolve;
+			});
+			onUpdate = ({ body }) => (body?.attachmentIds ? held : undefined);
+			chooseFrom(second);
+			changes["a file is removed"]();
+			await harness.wait(50);
+			openDraft(next || undefined);
+			await harness.wait(AUTOSAVE_MS);
+			assert.equal(stored.accountId, first.accountId);
+			release();
+			await harness.wait(300);
+
+			assert.equal(stored.accountId, second.accountId);
+			assert.deepEqual(stored.attachments, []);
+		});
+	}
+
+	it("moves after a file that is still uploading when it is closed", async () => {
+		await open();
+		const finish = holdUpload();
+		chooseFrom(second);
+		await harness.wait(50);
+		openDraft(undefined);
+		await harness.wait(AUTOSAVE_MS);
+		assert.equal(stored.accountId, first.accountId);
+
+		finish();
+		await harness.wait(300);
+		assert.equal(stored.accountId, second.accountId);
+		const completed = http.calls.find(({ path }) => path.endsWith("/complete"));
+		assert.match(completed?.path ?? "", /\/draft-1\//);
+	});
 
 	it("isn't saved over newer text when remit refuses the account", async () => {
 		await open();
