@@ -297,8 +297,12 @@ describe("a press on Trash as soon as the button is there", () => {
 			["nothing", /^never$/],
 			["the conversation", CONVERSATION],
 			["the list", LIST],
+			["the conversation and the list", /\/threads(\/\w+\/messages)?$/],
 			["the folders", SIDEBAR],
-		] as const)
+		] as const) {
+			// A phone shows its bar once it knows which mail that is about.
+			if (options === PHONE && late === "the conversation and the list")
+				continue;
 			it(`counts once on ${width} when ${late} comes late`, async () => {
 				const { instead, release } = holding(path);
 				const mounted = await start(options, addressOf("short"), instead);
@@ -319,6 +323,7 @@ describe("a press on Trash as soon as the button is there", () => {
 				assert.equal(router.state.location.pathname, "/mail/projects");
 				assert.equal(notice(mounted), "");
 			});
+		}
 
 	it("counts in the unified inbox, and for an address without a mail", async () => {
 		const mounted = await start(DESKTOP, "/mail/inbox/short");
