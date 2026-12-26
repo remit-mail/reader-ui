@@ -60,9 +60,10 @@ export const useComposeAttachments = ({
 		_answer: unknown,
 		{ path }: { path: { outboxMessageId: string } },
 	) => forgetDraftCopy(queryClient, path.outboxMessageId);
+	// Offline each of these fails at once and says so, as a save does. A save can
+	// wait for them, so one that is paused would hold it up.
 	const copyMutation = useMutation({
 		...outboxDetailOperationsCopyOutboxAttachmentMutation(),
-		// Offline it fails at once and says so, as a save does.
 		networkMode: "always",
 		// The server is getting the mail right now.
 		retry: (failures, error) =>
@@ -72,17 +73,21 @@ export const useComposeAttachments = ({
 	});
 	const mintMutation = useMutation({
 		...outboxDetailOperationsMintOutboxAttachmentMutation(),
+		networkMode: "always",
 		onSuccess,
 	});
 	const renewMutation = useMutation({
 		...outboxAttachmentOperationsRenewOutboxAttachmentMutation(),
+		networkMode: "always",
 	});
 	const completeMutation = useMutation({
 		...outboxAttachmentOperationsCompleteOutboxAttachmentMutation(),
+		networkMode: "always",
 		onSuccess,
 	});
 	const updateMutation = useMutation({
 		...outboxDetailOperationsUpdateOutboxMessageMutation(),
+		networkMode: "always",
 		onSuccess,
 	});
 

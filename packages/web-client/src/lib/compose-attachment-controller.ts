@@ -7,7 +7,12 @@ import { formatErrorDetail } from "../components/ui/error-banners";
 import { ApiError, codedApiErrorBody } from "./api";
 import { copiedAttachmentId } from "./copied-attachment-id";
 import { getErrorStatus, isNotFound, plainReason } from "./error-classifier";
-import { type OpenDraft, settledDraftId, updateOpenDraft } from "./open-draft";
+import {
+	holdWrites,
+	type OpenDraft,
+	settledDraftId,
+	updateOpenDraft,
+} from "./open-draft";
 import { writeTakenOut } from "./taken-out";
 
 export type DraftForAttachment =
@@ -475,6 +480,7 @@ export class ComposeAttachmentController {
 				key: next.key,
 				answered: copy.then(() => undefined),
 			};
+			draft.files = Promise.allSettled([draft.files, copy]);
 			copiesAnswered.set(
 				outboxMessageId,
 				Promise.all([copiesAnswered.get(outboxMessageId), copy]),
@@ -755,10 +761,20 @@ export class ComposeAttachmentController {
 		owner: DraftFiles,
 		key: string,
 		file: File,
-		outboxMessageId: string,
+		savedId: string,
 		signal: AbortSignal,
 	): Promise<void> => {
-		await this.upload(owner, key, file, outboxMessageId, signal);
+		const { draft } = owner;
+		// One of these can give it another id, or say which files it keeps.
+		let done: Promise<void> | undefined;
+		while (done !== draft.writes) {
+			done = draft.writes;
+			await done;
+		}
+		const outboxMessageId = draft.id ?? savedId;
+		const upload = this.upload(owner, key, file, outboxMessageId, signal);
+		draft.files = Promise.allSettled([draft.files, upload]);
+		await upload;
 		if (this.inFlight.get(key)?.signal === signal) this.inFlight.delete(key);
 		this.settleFailure(owner, key, file);
 	};
@@ -771,9 +787,18 @@ export class ComposeAttachmentController {
 		while (this.reservationsInFlight.size > 0) {
 			await Promise.all([...this.reservationsInFlight]);
 		}
-		const outboxMessageId = await settledDraftId(draft.draft);
-		if (outboxMessageId === undefined) return null;
-		return this.deps
+		const kept = settledDraftId(draft.draft).then((outboxMessageId) =>
+			outboxMessageId === undefined ? null : this.keep(draft, outboxMessageId),
+		);
+		holdWrites(draft.draft, kept);
+		return kept;
+	};
+
+	private keep = (
+		draft: DraftFiles,
+		outboxMessageId: string,
+	): Promise<unknown> =>
+		this.deps
 			.transport()
 			.keep(
 				outboxMessageId,
@@ -798,7 +823,6 @@ export class ComposeAttachmentController {
 					return error ?? new Error("the request failed");
 				},
 			);
-	};
 
 	attach = async (
 		files: File[],
