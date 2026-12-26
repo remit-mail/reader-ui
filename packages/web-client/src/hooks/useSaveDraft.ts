@@ -406,7 +406,10 @@ export interface WaitingText {
 	keptAt: number;
 	accountId: string;
 	toAddresses: string[];
+	ccAddresses: string[];
+	bccAddresses: string[];
 	subject: string;
+	textBody?: string;
 	mayBeSent: boolean;
 	failure?: SaveFailure;
 	/** A composer shows it. */
@@ -436,7 +439,10 @@ export const waitingTexts = (): WaitingText[] =>
 					keptAt: Number.parseInt(key.slice(key.lastIndexOf("#") + 1), 10),
 					accountId: edits.accountId,
 					toAddresses: edits.toAddresses,
+					ccAddresses: edits.ccAddresses,
+					bccAddresses: edits.bccAddresses,
 					subject: edits.subject,
+					textBody: edits.textBody,
 					mayBeSent,
 					failure,
 					isOpen: holders.some(({ shownIn }) => shownIn > 0),

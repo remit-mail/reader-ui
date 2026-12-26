@@ -150,20 +150,42 @@ export const WordReplacedOnADesktop: Story = {
 	play: wordReplaced,
 };
 
-/** The search doesn't touch the drafts written in remit, so they stay. */
+/** The drafts written in remit are here already, so they don't wait for the answer. */
 export const WordReplacedInDrafts: Story = {
 	tags: ["!dev"],
 	args: { url: `/mail/${mailboxIdFor(PERSONAL, "Drafts")}` },
 	globals: desktop,
 	play: async () => {
 		await page().findByText("Re: Conference talk outline", {}, routeLoad);
-		const written = await page().findByText("Re: Q3 planning");
 		await userEvent.type(field(), "talk");
 		await answersTo("Re: Conference talk outline");
+		await expect(shown()).not.toContain("Re: Q3 planning");
 		hold();
-		await userEvent.type(field(), "{Control>}a{/Control}invoice");
+		await userEvent.type(field(), "{Control>}a{/Control}planning");
 		await expect(shown()).not.toContain("Re: Conference talk outline");
 		await expect(page().getByLabelText("Loading messages")).toBeVisible();
-		await expect(written).toBeVisible();
+		await expect(page().getByText("Re: Q3 planning")).toBeVisible();
+	},
+};
+
+/** A letter goes from a search that found nothing, and nothing is claimed until the answer. */
+export const LetterRemovedInDrafts: Story = {
+	tags: ["!dev"],
+	args: { url: `/mail/${mailboxIdFor(PERSONAL, "Drafts")}` },
+	play: async () => {
+		await page().findByText("Re: Conference talk outline", {}, routeLoad);
+		await userEvent.click(page().getByRole("button", { name: "Search" }));
+		// In one go, so the search for "talk" has no answer yet.
+		await userEvent.paste("talkx");
+		await page().findByText("No drafts match your search", {}, routeLoad);
+		hold();
+		await userEvent.type(field(), "{Backspace}");
+		await expect(field()).toHaveValue("talk");
+		await expect(page().getByLabelText("Loading messages")).toBeVisible();
+		await expect(shown()).not.toContain("No drafts match your search");
+		answer();
+		await expect(
+			await page().findByText("Re: Conference talk outline", {}, routeLoad),
+		).toBeVisible();
 	},
 };
