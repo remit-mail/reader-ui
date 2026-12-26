@@ -453,7 +453,10 @@ export const Task: Story = {
 	},
 };
 
-/** The heading of an open card has the focus, and closing gives it to the block. */
+/**
+ * The heading of an open card has the focus, and closing gives it to the block,
+ * unless somebody has moved on to a new event.
+ */
 export const FocusInCard: Story = {
 	name: "Focus in the card",
 	tags: ["!dev"],
@@ -480,6 +483,17 @@ export const FocusInCard: Story = {
 		await userEvent.keyboard("{Escape}");
 		const task = await block(/^Task: Send staffing numbers/);
 		await waitFor(() => expect(task).toHaveFocus());
+
+		await userEvent.click(task);
+		await expectHeadingFocused("Send staffing numbers");
+		const card = screen.getByRole("dialog");
+		await userEvent.click(canvas.getByRole("button", { name: "New event" }));
+		await waitFor(() => expect(card).not.toBeInTheDocument());
+		const draft = await screen.findByRole("dialog", { name: "New event" });
+		await userEvent.keyboard("Lunch");
+		await expect(
+			within(draft).getByRole("textbox", { name: "Title" }),
+		).toHaveValue("Lunch");
 	},
 };
 
