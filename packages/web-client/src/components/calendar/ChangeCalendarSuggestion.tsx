@@ -125,7 +125,10 @@ function SuggestionEditor({ suggestion, onClose }: SuggestionEditorProps) {
 		});
 	}, [seed, dispatch]);
 	const [problem, setProblem] = useState("");
-	const [failure, setFailure] = useState<CalendarFailure | undefined>();
+	// The retry is added on each render, so it sends what the form holds by then.
+	const [failure, setFailure] = useState<
+		Omit<CalendarFailure, "onRetry"> | undefined
+	>();
 	const clashes = useDraftClashes(draft);
 
 	const initialCalendarId = calendars.some(
@@ -162,11 +165,7 @@ function SuggestionEditor({ suggestion, onClose }: SuggestionEditorProps) {
 					return;
 				}
 				const text = `Couldn't add this to your calendar: ${answer.message}`;
-				setFailure({
-					text,
-					reportHref: calendarReportHref(text),
-					onRetry: save,
-				});
+				setFailure({ text, reportHref: calendarReportHref(text) });
 			});
 	};
 
@@ -199,7 +198,7 @@ function SuggestionEditor({ suggestion, onClose }: SuggestionEditorProps) {
 			onCancel={onClose}
 			saving={answers.isAnswering}
 			saveLabel="Add"
-			failure={failure}
+			failure={failure && { ...failure, onRetry: save }}
 			problem={
 				problem !== ""
 					? problem
