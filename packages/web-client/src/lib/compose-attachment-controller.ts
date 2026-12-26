@@ -1,12 +1,14 @@
 import type {
 	RemitImapOutboxAttachmentRejectionReason,
 	RemitImapOutboxAttachmentResponse,
+	RemitImapOutboxMessageResponse,
 } from "@remit/api-http-client/types.gen.ts";
 import type { ComposeAttachmentItem, ComposeAttachmentState } from "@remit/ui";
 import { formatErrorDetail } from "../components/ui/error-banners";
 import { ApiError, codedApiErrorBody } from "./api";
 import { copiedAttachmentId } from "./copied-attachment-id";
 import { getErrorStatus, isNotFound, plainReason } from "./error-classifier";
+import { abortableDelay } from "./mailbox-sync-wait";
 import {
 	holdWrites,
 	type OpenDraft,
@@ -70,7 +72,20 @@ export interface AttachmentTransport {
 		outboxMessageId: string,
 		outboxAttachmentId: string,
 	) => Promise<CompletedAttachment>;
-	keep: (outboxMessageId: string, attachmentIds: string[]) => Promise<void>;
+	/** The draft as the server has it now, past the copy in the browser. */
+	read: (
+		outboxMessageId: string,
+		signal: AbortSignal,
+	) => Promise<
+		Pick<RemitImapOutboxMessageResponse, "attachments" | "updatedAt">
+	>;
+	/** Refused with a 412 when the draft changed after `updatedAt`. */
+	keep: (
+		outboxMessageId: string,
+		attachmentIds: string[],
+		updatedAt: number,
+		signal: AbortSignal,
+	) => Promise<void>;
 }
 
 export interface ComposeAttachmentControllerDeps {
@@ -102,21 +117,44 @@ interface Entry extends ComposeAttachmentItem {
 }
 
 /**
- * The files of one draft, as its composer has them. A request about them goes to
- * that draft. The composer on the other side of 1024 pixels goes on with them. Once
- * the draft was left, whoever opens it reads its files from the server.
+ * The files of one draft, as this page has them. A request about them goes to that
+ * draft, also once its composer is closed or has another one open. Whoever opens
+ * the draft while one is uploaded or removed goes on with them.
  */
 interface DraftFiles {
 	draft: OpenDraft;
 	entries: Entry[];
+	/** The composers that show them. */
+	shownBy: Set<ComposeAttachmentController>;
+	/** What gives up an upload, by the key of its file. */
+	inFlight: Map<string, AbortController>;
+	reservationsInFlight: Set<Promise<void>>;
 	/** Off the screen, and on the draft until the server has dropped them. */
 	removing: Map<string, Entry>;
+	/** The ids that were taken off here. One that has a row again stays. */
+	takenOff: Set<string>;
+	/** The mail that is forwarded, once it is known. */
+	originalId: string | undefined;
 	/** The copy that has no answer yet, and the run it belongs to. */
 	copying: { key: string; answered: Promise<void> } | undefined;
 	copies: Promise<void> | undefined;
 	/** Done once the server has answered to the last removal. */
 	dropped: Promise<unknown>;
+	/** The keep list that waits for its turn. It isn't made up yet, so it has every removal until then. */
+	nextKeep: Promise<unknown> | undefined;
 }
+
+/** The waits between the tries of a keep list, while the draft keeps changing. */
+const KEEP_WAITS_MS = [250, 500, 1000, 2000];
+
+/**
+ * All tries and waits of a keep list together. The row says "Removing…" and the text
+ * waits to be saved for that long, also when a request gets no answer.
+ */
+const KEEP_DEADLINE_MS = 10_000;
+
+const filesOf = new WeakMap<OpenDraft, DraftFiles>();
+let nextKey = 0;
 
 /** Per draft, the copies that were asked for, also by a composer that was closed since. */
 const copiesAnswered = new Map<string, Promise<unknown>>();
@@ -246,40 +284,44 @@ const fromServer = (attachment: RemitImapOutboxAttachmentResponse): Entry => ({
  * The files on the draft being written, and the requests that put each one
  * there: reserve room, upload the bytes, confirm them.
  *
- * What the draft keeps is stated to the server as a whole list, so a removal
- * waits for every reservation still in flight: a list sent before one comes
- * back would not name it, and the server would drop a file the writer kept.
- * A file removed mid-upload is left out of that list once its reservation
- * lands, which is what takes it off the draft — pulling the row alone would
- * leave the upload to finish and the file to go out unseen.
+ * What the draft keeps is stated to the server as a whole list, and the server
+ * drops every file that isn't in it. So the list is what the server has at that
+ * moment without what was taken off here, never only what is on the screen:
+ * another device can have added a file since. It also waits for every reservation
+ * still in flight. A file removed mid-upload is left out once its reservation
+ * lands, which is what takes it off the draft — pulling the row alone would leave
+ * the upload to finish and the file to go out unseen.
  */
 export class ComposeAttachmentController {
-	private readonly filesOf = new WeakMap<OpenDraft, DraftFiles>();
 	private open: DraftFiles;
 	private snapshot: ComposeAttachmentItem[] = [];
 	private readonly listeners = new Set<() => void>();
-	private nextKey = 0;
-	private readonly reservationsInFlight = new Set<Promise<void>>();
-	private readonly inFlight = new Map<string, AbortController>();
-	private readonly mintedAfterRemoval = new Map<string, string>();
 	private readonly removedListeners = new Set<(contentId: string) => void>();
 	private loaded = false;
 
 	constructor(public deps: ComposeAttachmentControllerDeps) {
 		this.open = this.filesOfOpenDraft();
+		this.show();
 	}
 
 	private filesOfOpenDraft(): DraftFiles {
 		const draft = this.deps.openDraft();
-		const files = this.filesOf.get(draft) ?? {
+		const files: DraftFiles = filesOf.get(draft) ?? {
 			draft,
 			entries: [],
+			shownBy: new Set(),
+			inFlight: new Map(),
+			reservationsInFlight: new Set(),
 			removing: new Map(),
+			takenOff: new Set(),
+			originalId: undefined,
 			copying: undefined,
 			copies: undefined,
 			dropped: Promise.resolve(),
+			nextKeep: undefined,
 		};
-		this.filesOf.set(draft, files);
+		filesOf.set(draft, files);
+		files.shownBy.add(this);
 		return files;
 	}
 
@@ -322,6 +364,7 @@ export class ComposeAttachmentController {
 			]),
 		);
 		this.set(
+			this.open,
 			this.entries.map((entry) => {
 				const contentUrl =
 					entry.serverId === null ? undefined : links.get(entry.serverId);
@@ -364,9 +407,13 @@ export class ComposeAttachmentController {
 		return undefined;
 	};
 
-	private set(next: Entry[]): void {
-		this.open.entries = next;
-		this.snapshot = next.map(({ key, filename, sizeBytes, state }) => ({
+	private set(owner: DraftFiles, next: Entry[]): void {
+		owner.entries = next;
+		for (const composer of owner.shownBy) composer.show();
+	}
+
+	private show(): void {
+		this.snapshot = this.entries.map(({ key, filename, sizeBytes, state }) => ({
 			key,
 			filename,
 			sizeBytes,
@@ -377,16 +424,18 @@ export class ComposeAttachmentController {
 
 	private patch(owner: DraftFiles, key: string, change: Partial<Entry>): void {
 		if (!owner.entries.some((entry) => entry.key === key)) return;
-		owner.entries = owner.entries.map((entry) =>
-			entry.key === key
-				? {
-						...entry,
-						...change,
-						...(entry.hasLostPlace && { state: entry.state }),
-					}
-				: entry,
+		this.set(
+			owner,
+			owner.entries.map((entry) =>
+				entry.key === key
+					? {
+							...entry,
+							...change,
+							...(entry.hasLostPlace && { state: entry.state }),
+						}
+					: entry,
+			),
 		);
-		if (owner === this.open) this.set(owner.entries);
 	}
 
 	/**
@@ -399,7 +448,7 @@ export class ComposeAttachmentController {
 				state.status === "attached" ||
 				(state.status === "failed" && !state.retryable);
 			if (!placement || isSettled) continue;
-			this.inFlight.get(key)?.abort();
+			this.open.inFlight.get(key)?.abort();
 			this.patch(this.open, key, {
 				state: unfinished(filename),
 				placement: null,
@@ -440,6 +489,7 @@ export class ComposeAttachmentController {
 		files: readonly OriginalFile[],
 	): void => {
 		const { draft } = this.open;
+		this.open.originalId = messageId ?? this.open.originalId;
 		const wanted = files.filter(
 			({ partPath }) => !draft.takenOut.has(partPath),
 		);
@@ -449,7 +499,7 @@ export class ComposeAttachmentController {
 				wanted.some(({ partPath }) => partPath === origin?.partPath),
 		);
 		if (!messageId || wanted.length === 0) {
-			if (listed.length < this.entries.length) this.set(listed);
+			if (listed.length < this.entries.length) this.set(this.open, listed);
 			return;
 		}
 		for (const file of wanted) {
@@ -477,7 +527,7 @@ export class ComposeAttachmentController {
 				state: WAITING,
 			});
 		}
-		this.set(listed);
+		this.set(this.open, listed);
 		void this.addWaiting(this.open);
 	};
 
@@ -587,7 +637,7 @@ export class ComposeAttachmentController {
 	addAll = async (
 		draft: OpenDraft,
 	): Promise<{ reason: string; asksAgain: boolean } | undefined> => {
-		const owner = this.filesOf.get(draft);
+		const owner = filesOf.get(draft);
 		if (!owner) return undefined;
 		await owner.copies;
 		await this.askAgain(owner, ({ origin }) => origin?.asksAgain === true);
@@ -618,17 +668,18 @@ export class ComposeAttachmentController {
 	};
 
 	private reserve(
+		{ reservationsInFlight }: DraftFiles,
 		outboxMessageId: string,
 		file: File,
 	): { minted: Promise<MintedAttachment>; settle: () => void } {
 		let settle = () => {};
 		const slot = new Promise<void>((resolve) => {
 			settle = () => {
-				this.reservationsInFlight.delete(slot);
+				reservationsInFlight.delete(slot);
 				resolve();
 			};
 		});
-		this.reservationsInFlight.add(slot);
+		reservationsInFlight.add(slot);
 		return {
 			minted: this.deps.transport().mint(outboxMessageId, file),
 			settle,
@@ -721,13 +772,20 @@ export class ComposeAttachmentController {
 	): Promise<void> => {
 		if (signal.aborted) return;
 		const transport = this.deps.transport();
-		const { minted: minting, settle } = this.reserve(outboxMessageId, file);
+		const { minted: minting, settle } = this.reserve(
+			owner,
+			outboxMessageId,
+			file,
+		);
 		const minted = await minting.catch((error: unknown) => {
 			this.patch(owner, key, { state: refusalOf(file.name, error) });
 			return null;
 		});
 		if (minted !== null && signal.aborted) {
-			this.mintedAfterRemoval.set(key, minted.outboxAttachmentId);
+			const serverId = minted.outboxAttachmentId;
+			owner.takenOff.add(serverId);
+			const removed = owner.removing.get(key);
+			if (removed) owner.removing.set(key, { ...removed, serverId });
 		}
 		if (minted !== null) {
 			this.patch(owner, key, {
@@ -774,15 +832,13 @@ export class ComposeAttachmentController {
 			state: ATTACHED,
 			contentUrl: completed.contentUrl,
 		});
-		if (owner !== this.open) return;
-		this.entries
+		owner.entries
 			.find((entry) => entry.key === key)
 			?.placement?.stored(file, minted.contentId);
 	};
 
 	private settleFailure(owner: DraftFiles, key: string, file: File): void {
-		if (owner !== this.open) return;
-		const entry = this.entries.find((candidate) => candidate.key === key);
+		const entry = owner.entries.find((candidate) => candidate.key === key);
 		if (entry?.state.status === "failed") entry.placement?.failed(file);
 	}
 
@@ -804,7 +860,7 @@ export class ComposeAttachmentController {
 		const upload = this.upload(owner, key, file, outboxMessageId, signal);
 		draft.files = Promise.allSettled([draft.files, upload]);
 		await upload;
-		if (this.inFlight.get(key)?.signal === signal) this.inFlight.delete(key);
+		if (owner.inFlight.get(key)?.signal === signal) owner.inFlight.delete(key);
 		this.settleFailure(owner, key, file);
 	};
 
@@ -812,56 +868,104 @@ export class ComposeAttachmentController {
 	 * Tell the server what the draft keeps, once no reservation is still out.
 	 * Answers whether the server took it.
 	 */
-	private syncKept = async (draft: DraftFiles): Promise<unknown> => {
-		while (this.reservationsInFlight.size > 0) {
-			await Promise.all([...this.reservationsInFlight]);
+	private syncKept = async (owner: DraftFiles): Promise<unknown> => {
+		while (owner.reservationsInFlight.size > 0) {
+			await Promise.all([...owner.reservationsInFlight]);
 		}
-		const kept = settledDraftId(draft.draft).then((outboxMessageId) =>
-			outboxMessageId === undefined ? null : this.keep(draft, outboxMessageId),
-		);
-		holdWrites(draft.draft, kept);
-		return kept;
-	};
-
-	private keep = (
-		draft: DraftFiles,
-		outboxMessageId: string,
-	): Promise<unknown> =>
-		this.deps
-			.transport()
-			.keep(
-				outboxMessageId,
-				draft.entries.flatMap((entry) => {
-					const { serverId, origin } = entry;
-					// Another composer of this draft took it out.
-					if (isTakenOut(draft, entry)) return [];
-					// Its copy can be under way, or come before this is answered.
-					if (serverId === null && origin)
-						return copiedAttachmentId(
-							outboxMessageId,
-							origin.messageId,
-							origin.partPath,
-						);
-					return serverId ?? [];
-				}),
-			)
-			.then(
+		if (owner.nextKeep) return owner.nextKeep;
+		const kept = settledDraftId(owner.draft).then((outboxMessageId) => {
+			owner.nextKeep = undefined;
+			if (outboxMessageId === undefined) return null;
+			const signal = AbortSignal.timeout(KEEP_DEADLINE_MS);
+			return this.keep(owner, outboxMessageId, signal, KEEP_WAITS_MS).then(
 				() => null,
 				(error: unknown) => {
-					if (isNotFound(error)) updateOpenDraft(draft.draft, { isGone: true });
+					if (isNotFound(error)) updateOpenDraft(owner.draft, { isGone: true });
+					if (signal.aborted) return new Error("it took too long");
 					return error ?? new Error("the request failed");
 				},
 			);
+		});
+		owner.nextKeep = kept;
+		holdWrites(owner.draft, kept);
+		return kept;
+	};
 
-	attach = async (
-		files: File[],
-		placement?: AttachmentPlacement,
+	/**
+	 * A draft that changed between the read and the write is read again: the list
+	 * would drop what came in between.
+	 */
+	private keep = async (
+		owner: DraftFiles,
+		outboxMessageId: string,
+		signal: AbortSignal,
+		[wait, ...waits]: readonly number[],
 	): Promise<void> => {
-		const owner = this.open;
+		const transport = this.deps.transport();
+		const { attachments, updatedAt } = await transport.read(
+			outboxMessageId,
+			signal,
+		);
+		const ids = this.keptIds(owner, outboxMessageId, attachments);
+		await transport
+			.keep(outboxMessageId, ids, updatedAt, signal)
+			.catch(async (error: unknown) => {
+				if (getErrorStatus(error) !== 412 || wait === undefined) throw error;
+				await abortableDelay(wait, signal);
+				return this.keep(owner, outboxMessageId, signal, waits);
+			});
+	};
+
+	private keptIds = (
+		owner: DraftFiles,
+		outboxMessageId: string,
+		onServer: readonly RemitImapOutboxAttachmentResponse[],
+	): string[] => {
+		const { draft, entries, originalId, takenOff } = owner;
+		const copyOf = (messageId: string, partPath: string) =>
+			copiedAttachmentId(outboxMessageId, messageId, partPath);
+		const isOut = new Set(takenOff);
+		// Another composer of this draft can have taken these out.
+		if (originalId)
+			for (const partPath of draft.takenOut)
+				isOut.add(copyOf(originalId, partPath));
+		const here = entries.flatMap((entry) => {
+			const { serverId, origin } = entry;
+			if (isTakenOut(owner, entry)) return [];
+			// Its copy can be under way, or come before this is answered.
+			if (serverId === null && origin)
+				return copyOf(origin.messageId, origin.partPath);
+			return serverId ?? [];
+		});
+		const others = onServer
+			.map(({ outboxAttachmentId }) => outboxAttachmentId)
+			.filter((id) => !isOut.has(id));
+		return [...new Set([...others, ...here])];
+	};
+
+	/** Whoever opens the draft meanwhile goes on with these files. */
+	private underWay = (
+		{ draft }: DraftFiles,
+		change: Promise<void>,
+	): Promise<void> => {
+		draft.fileChanges += 1;
+		return change.finally(() => {
+			draft.fileChanges -= 1;
+		});
+	};
+
+	attach = (files: File[], placement?: AttachmentPlacement): Promise<void> =>
+		this.underWay(this.open, this.attachTo(this.open, files, placement));
+
+	private attachTo = async (
+		owner: DraftFiles,
+		files: File[],
+		placement: AttachmentPlacement | undefined,
+	): Promise<void> => {
 		const added = files.map((file) => {
-			this.nextKey += 1;
+			nextKey += 1;
 			const entry: Entry = {
-				key: `local-${this.nextKey}`,
+				key: `local-${nextKey}`,
 				serverId: null,
 				origin: null,
 				file,
@@ -874,15 +978,15 @@ export class ComposeAttachmentController {
 				state: UPLOADING,
 			};
 			const controller = new AbortController();
-			this.inFlight.set(entry.key, controller);
+			owner.inFlight.set(entry.key, controller);
 			return { entry, file, signal: controller.signal };
 		});
-		this.set([...this.entries, ...added.map(({ entry }) => entry)]);
+		this.set(owner, [...owner.entries, ...added.map(({ entry }) => entry)]);
 
 		const draft = await this.deps.ensureDraft();
 		if (draft.outcome === "refused") {
 			for (const { entry, file } of added) {
-				this.inFlight.delete(entry.key);
+				owner.inFlight.delete(entry.key);
 				this.patch(owner, entry.key, {
 					state: failed(draft.reason, true),
 				});
@@ -890,7 +994,6 @@ export class ComposeAttachmentController {
 			}
 			return;
 		}
-		if (owner !== this.open) return;
 
 		await Promise.all(
 			added.map(({ entry, file, signal }) =>
@@ -900,35 +1003,43 @@ export class ComposeAttachmentController {
 	};
 
 	retry = async (key: string): Promise<void> => {
-		const entry = this.entries.find((candidate) => candidate.key === key);
+		const owner = this.open;
+		const entry = owner.entries.find((candidate) => candidate.key === key);
 		if (entry?.origin) {
 			const isAsked = entry.origin.asksAgain;
 			await this.askAgain(
-				this.open,
+				owner,
 				(other) => other === entry || (isAsked && !!other.origin?.asksAgain),
 			);
 			return;
 		}
-		if (!entry || entry.file === null || this.inFlight.has(key)) return;
-		const file = entry.file;
-		const owner = this.open;
+		if (!entry || entry.file === null || owner.inFlight.has(key)) return;
+		await this.underWay(owner, this.uploadAgain(owner, entry, entry.file));
+	};
+
+	private uploadAgain = async (
+		owner: DraftFiles,
+		{ key, serverId }: Entry,
+		file: File,
+	): Promise<void> => {
 		const controller = new AbortController();
-		this.inFlight.set(key, controller);
+		owner.inFlight.set(key, controller);
 		this.patch(owner, key, { state: UPLOADING, serverId: null });
 
 		const draft = await this.deps.ensureDraft();
 		if (draft.outcome === "refused") {
-			this.inFlight.delete(key);
+			owner.inFlight.delete(key);
 			this.patch(owner, key, { state: failed(draft.reason, true) });
 			return;
 		}
 
-		if (entry.serverId !== null) {
+		if (serverId !== null) {
+			owner.takenOff.add(serverId);
 			const failure = await this.syncKept(owner);
 			if (failure !== null) {
-				this.inFlight.delete(key);
+				owner.inFlight.delete(key);
 				this.patch(owner, key, {
-					serverId: entry.serverId,
+					serverId,
 					state: refusalOf(file.name, failure),
 				});
 				return;
@@ -940,24 +1051,28 @@ export class ComposeAttachmentController {
 
 	remove = (key: string): Promise<void> => {
 		const owner = this.open;
-		const removal = this.takeOff(owner, key);
+		const removal = this.underWay(owner, this.takeOff(owner, key));
 		owner.dropped = Promise.all([owner.dropped, removal]);
 		// The others waited behind it.
 		return removal.then(() => this.addWaiting(owner));
 	};
 
 	private takeOff = async (owner: DraftFiles, key: string): Promise<void> => {
-		const entry = this.entries.find((candidate) => candidate.key === key);
+		const entry = owner.entries.find((candidate) => candidate.key === key);
 		if (!entry) return;
 		if (entry.origin) {
 			const { id, takenOut } = owner.draft;
 			takenOut.add(entry.origin.partPath);
 			if (id) writeTakenOut(id, takenOut);
 		}
-		const uploading = this.inFlight.get(key);
-		this.set(this.entries.filter((candidate) => candidate.key !== key));
+		const uploading = owner.inFlight.get(key);
+		if (entry.serverId !== null) owner.takenOff.add(entry.serverId);
+		this.set(
+			owner,
+			owner.entries.filter((candidate) => candidate.key !== key),
+		);
 		if (uploading) {
-			this.inFlight.delete(key);
+			owner.inFlight.delete(key);
 			uploading.abort();
 		}
 		if (entry.serverId === null && !uploading) return;
@@ -965,42 +1080,43 @@ export class ComposeAttachmentController {
 		// Until the server has dropped it the file is still on the draft, and a
 		// Send pressed in that window would carry it.
 		owner.removing.set(key, entry);
-		this.set(this.entries);
+		this.set(owner, owner.entries);
 		// A copy that lands after the list went out would be back on the draft.
 		if (owner.copying?.key === key) await owner.copying.answered;
 		const failure = await this.syncKept(owner);
+		const serverId = owner.removing.get(key)?.serverId ?? null;
 		owner.removing.delete(key);
-		this.set(this.entries);
-		const serverId = entry.serverId ?? this.mintedAfterRemoval.get(key) ?? null;
-		this.mintedAfterRemoval.delete(key);
-		if (owner !== this.open) return;
+		this.set(owner, owner.entries);
 		if (failure === null) {
+			if (owner !== this.open) return;
 			if (entry.contentId === null) return;
 			for (const listener of this.removedListeners) listener(entry.contentId);
 			return;
 		}
 		if (serverId === null || owner.draft.isGone) return;
-		this.set([
-			...this.entries,
+		this.set(owner, [
+			...owner.entries,
 			{
 				...entry,
 				serverId,
 				origin: null,
 				file: null,
 				state: failed(
-					`"${entry.filename}" could not be removed: ${formatErrorDetail(failure) ?? "the request failed"}. It is still on the draft — remove it again.`,
+					`"${entry.filename}" could not be removed: ${formatErrorDetail(failure) ?? "the request failed"}. It may still be on the draft — remove it again.`,
 					false,
 				),
 			},
 		]);
 	};
 
+	/**
+	 * What the server has, with what is still on its way there from here. A file that
+	 * was attached here and isn't on the server any more was removed somewhere else.
+	 */
 	load = (attachments: readonly RemitImapOutboxAttachmentResponse[]): void => {
 		this.loaded = true;
 		const removing = new Set(
-			[...this.open.removing].map(
-				([key, entry]) => entry.serverId ?? this.mintedAfterRemoval.get(key),
-			),
+			[...this.open.removing.values()].map(({ serverId }) => serverId),
 		);
 		const kept = attachments.filter(
 			(attachment) => !removing.has(attachment.outboxAttachmentId),
@@ -1008,38 +1124,33 @@ export class ComposeAttachmentController {
 		const listed = new Set(
 			kept.map((attachment) => attachment.outboxAttachmentId),
 		);
-		const attachedHere = this.entries.filter(
+		const onTheirWay = this.entries.filter(
 			(entry) =>
 				(entry.file !== null || entry.origin !== null) &&
+				entry.state.status !== "attached" &&
 				(entry.serverId === null || !listed.has(entry.serverId)),
 		);
-		this.set([
+		this.set(this.open, [
 			...kept.map((attachment) => {
 				const here = this.entries.find(
 					({ serverId }) => serverId === attachment.outboxAttachmentId,
 				);
-				if (here?.file) return here;
+				if (here?.file && here.state.status !== "attached") return here;
 				const stored = fromServer(attachment);
-				return here?.origin && stored.state === ATTACHED
+				return here && stored.state === ATTACHED
 					? { ...stored, key: here.key, origin: here.origin }
 					: (here?.origin && here) || stored;
 			}),
-			...attachedHere,
+			...onTheirWay,
 		]);
 	};
 
-	/**
-	 * Another draft is open now. An upload to the one before is given up, and
-	 * what the server has of that one is read again when it is opened.
-	 */
+	/** Another draft is open now. An upload to the one before goes on. */
 	reset = (): void => {
-		for (const controller of this.inFlight.values()) controller.abort();
-		this.inFlight.clear();
-		this.open.entries = this.entries
-			.filter((entry) => entry.state.status !== "uploading")
-			.map((entry) => ({ ...entry, file: null }));
+		this.losePlaces();
+		this.open.shownBy.delete(this);
 		this.loaded = false;
 		this.open = this.filesOfOpenDraft();
-		this.set(this.entries);
+		this.show();
 	};
 }

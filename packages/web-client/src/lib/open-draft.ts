@@ -47,6 +47,11 @@ export interface OpenDraft {
 	 * `writes` is done, so the two never wait for each other.
 	 */
 	files: Promise<unknown>;
+	/**
+	 * The uploads and removals that were asked for here and are not done. They go on
+	 * when its composer is closed, and whoever opens it meanwhile goes on with them.
+	 */
+	fileChanges: number;
 	/** Where this tab keeps its text until the server has it. */
 	keptUnder: string | undefined;
 	/** From then on, any other text that waits is another message's. */
@@ -108,6 +113,7 @@ export const newOpenDraft = (id: string | undefined): OpenDraft => {
 		writes: Promise.resolve(),
 		unanswered: 0,
 		files: Promise.resolve(),
+		fileChanges: 0,
 		keptUnder: undefined,
 		hasLookedForText: false,
 		sent: undefined,
@@ -173,7 +179,10 @@ export const draftUnderWay = (
 	for (const draft of opened) {
 		const isUnderWay =
 			!draft.isClosed &&
-			(isBeingSaved(draft) || draft.isBeingSent || draft.mayBeSent);
+			(isBeingSaved(draft) ||
+				draft.isBeingSent ||
+				draft.mayBeSent ||
+				draft.fileChanges > 0);
 		if (isUnderWay && isWanted(draft)) return draft;
 		if (!isUnderWay && (draft.isLeft || draft.isClosed)) opened.delete(draft);
 	}

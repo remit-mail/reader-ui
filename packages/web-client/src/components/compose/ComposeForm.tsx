@@ -1573,10 +1573,20 @@ export const ComposeForm = ({
 
 	useEffect(() => {
 		if (!draftData || draftData.outboxMessageId !== outboxMessageId) return;
+		// Until the server answers, this is the browser's old copy. A switch from
+		// another draft starts that read one commit later.
+		if (fieldsDraft !== openDraft || draftIsBeingRead) return;
 		if (attachmentsLoadedForRef.current === draftData.outboxMessageId) return;
 		attachmentsLoadedForRef.current = draftData.outboxMessageId;
 		loadAttachments(draftData.attachments);
-	}, [draftData, outboxMessageId, loadAttachments]);
+	}, [
+		draftData,
+		draftIsBeingRead,
+		fieldsDraft,
+		openDraft,
+		outboxMessageId,
+		loadAttachments,
+	]);
 
 	// What a saved draft has already comes first, and its first save gives a new
 	// one the place to put them.

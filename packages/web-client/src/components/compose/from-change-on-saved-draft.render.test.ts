@@ -397,9 +397,7 @@ describe("a saved draft whose From is changed", () => {
 	};
 	for (const [way, leave] of Object.entries(ways)) {
 		for (const [change, changeFiles] of Object.entries(changes)) {
-			// Opening another draft gives an upload up.
-			const added = way === "it is closed" ? [csv, late] : [csv];
-			const left = change === "a file is removed" ? [] : added;
+			const left = change === "a file is removed" ? [] : [csv, late];
 
 			it(`keeps the choice when ${change} during its save and ${way}`, async () => {
 				await open();
