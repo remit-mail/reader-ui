@@ -1,3 +1,4 @@
+import { formatErrorMessage } from "@remit/ui";
 import { ApiError, messageIn } from "./api";
 import { NetworkError } from "./network-error";
 
@@ -103,6 +104,12 @@ export const plainReason = (error: unknown): string =>
 	(error instanceof NetworkError
 		? "Remit didn't answer."
 		: "Something went wrong in Remit.");
+
+/** The browser's own words for a lost connection don't say what to do. */
+export const whyItFailed = (error: unknown): string =>
+	error instanceof NetworkError
+		? "Remit didn't answer. Check your internet connection and try again."
+		: formatErrorMessage(error);
 
 /** The record is not there. */
 export const isNotFound = (error: unknown): boolean =>

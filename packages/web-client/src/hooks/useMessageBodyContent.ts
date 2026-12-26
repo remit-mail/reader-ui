@@ -14,6 +14,7 @@ import { fetchOfflineContent, getOfflineRuntime } from "../lib/offline-runtime";
 import { sessionFetch } from "../lib/session";
 import { useTelemetry } from "../lib/telemetry-context";
 import { messageKeys } from "./queries/keys";
+import { useNoConnection } from "./useNoConnection";
 
 export interface MessageBodyContent {
 	kind: BodyContentKind;
@@ -229,6 +230,8 @@ export const useMessageBodyContent = ({
 		initialData: () => describedText(described(), picked) ?? loadedText(),
 		enabled: enabled && !!messageId && !!picked,
 		networkMode: getOfflineRuntime() ? "always" : "online",
+		// "always" turns it off, and a text that isn't kept would never come.
+		refetchOnReconnect: true,
 		staleTime: 5 * 60 * 1000,
 		gcTime: 30 * 60 * 1000,
 		// A `not-ready` (202) body is still syncing — keep retrying with the
@@ -257,6 +260,7 @@ export const useMessageBodyContent = ({
 	});
 
 	const isLoading = query.isLoading && !!picked;
+	const isOffline = useNoConnection(query);
 
 	// `picked` is null for two different reasons, and a caller that treats them
 	// alike is wrong about one of them: the message has not arrived yet, or it
@@ -296,6 +300,7 @@ export const useMessageBodyContent = ({
 		/** The text is here, and there is nothing in it. */
 		isEmpty: text === "",
 		isLoading,
+		isOffline,
 		hasNoRenderablePart,
 		isError: query.isError,
 		error: query.error,

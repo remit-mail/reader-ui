@@ -4,6 +4,7 @@ import {
 	EmptyHeader,
 	EmptyTitle,
 	FailureAlert,
+	MessageListOffline,
 	MobileReadingPane,
 	type NeighbourMail,
 	Skeleton,
@@ -12,7 +13,6 @@ import {
 	type ReactNode,
 	useCallback,
 	useEffect,
-	useMemo,
 	useRef,
 	useState,
 } from "react";
@@ -22,6 +22,7 @@ import { useMarkAsRead } from "../../hooks/useMarkAsRead";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
 import { useThreadConversation } from "../../hooks/useThreadRow";
 import { useToggleStar } from "../../hooks/useToggleStar";
+import { whyItFailed } from "../../lib/error-classifier";
 import {
 	keepOpenedFolders,
 	startOpenedFolders,
@@ -109,6 +110,7 @@ export const ConversationView = ({
 	const {
 		threads: messages,
 		isLoading,
+		isOffline,
 		isFetching,
 		isError,
 		error,
@@ -452,6 +454,11 @@ export const ConversationView = ({
 		return isDesktop ? loading : onPhone(loading);
 	}
 
+	if (isOffline) {
+		const offline = <MessageListOffline />;
+		return isDesktop ? offline : onPhone(offline);
+	}
+
 	// A reply addressed over a conversation that never arrived says why the
 	// composer is not there, rather than repeating the read failure unchanged —
 	// otherwise pressing Reply on a failed thread changes the address and nothing
@@ -466,7 +473,7 @@ export const ConversationView = ({
 							? "Couldn't load this conversation, so there is nothing to answer"
 							: "Couldn't load this conversation"
 					}
-					error={error}
+					error={whyItFailed(error)}
 					onRetry={() => refetch()}
 				/>
 			</div>

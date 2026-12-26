@@ -50,6 +50,7 @@ import {
 	WRITE_FAILURE_CODE,
 	writeFailure,
 } from "../../lib/config-import";
+import { whyItFailed } from "../../lib/error-classifier";
 import { invalidateSidebar } from "../../lib/sidebar";
 import {
 	MICROSOFT,
@@ -67,7 +68,6 @@ import type { Flow } from "../onboarding/FlowStep";
 import {
 	deriveUseDifferentSmtpCreds,
 	isPasswordRequiredRefusal,
-	whyItFailed,
 } from "../settings/account-form-helpers";
 import { ProviderSignInStep } from "../sign-in/ProviderSignInStep";
 import {

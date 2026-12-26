@@ -35,7 +35,7 @@ import { type DefaultValues, useForm } from "react-hook-form";
 import { z } from "zod";
 import { useComposeLanguages } from "../../hooks/useComposeLanguages";
 import { useSignature } from "../../hooks/useSignature";
-import { mayHaveHappened } from "../../lib/error-classifier";
+import { mayHaveHappened, whyItFailed } from "../../lib/error-classifier";
 import {
 	getPresetById,
 	type ProviderPreset,
@@ -51,7 +51,6 @@ import {
 	deriveUseDifferentSmtpCreds,
 	isPasswordRequiredRefusal,
 	passwordToAskFor,
-	whyItFailed,
 } from "./account-form-helpers.js";
 
 const securityOf = (tls?: boolean, startTls?: boolean): ServerSecurity => {

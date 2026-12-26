@@ -1,15 +1,10 @@
 import { messageOperationsDescribeMessageOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import type { NeighbourMail } from "@remit/ui";
-import { onlineManager, useQueryClient } from "@tanstack/react-query";
-import {
-	type RefObject,
-	useEffect,
-	useRef,
-	useState,
-	useSyncExternalStore,
-} from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { conversationOptions } from "../lib/conversation";
+import { useIsOnline } from "./useNoConnection";
 
 /** With fewer conversations than this after the open one, a page is asked for. */
 const LOAD_AHEAD = 5;
@@ -105,9 +100,7 @@ export const useSwipeNeighbours = (
 	useEffect(() => {
 		if (needsPage) onLoadMore();
 	}, [needsPage, onLoadMore]);
-	const isOnline = useSyncExternalStore(onlineManager.subscribe, () =>
-		onlineManager.isOnline(),
-	);
+	const isOnline = useIsOnline();
 	// Offline, the page may still come from the saved mail, so it is asked for. One
 	// that fails is asked for again once the network is back.
 	const pastLast = !hasMore
