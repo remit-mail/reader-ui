@@ -193,7 +193,15 @@ export const chunkTargets = (
 export interface BatchResult {
 	successCount: number;
 	failureCount: number;
+	/** What a move or a delete took. Not every call says so. */
+	messages?: readonly { messageId: string }[];
 }
+
+/** The ids a batch was applied to, as far as the answer says which. */
+const takenOf = (ids: string[], answer: BatchResult | undefined): string[] =>
+	answer?.failureCount
+		? (answer.messages ?? []).map(({ messageId }) => messageId)
+		: ids;
 
 /** Applies the action to one batch of ids (≤100) with a single bulk call. */
 export type ApplyBatch = (
@@ -222,6 +230,8 @@ export interface BulkActionOutcome {
 	 * folded in here (see the module header).
 	 */
 	failedIds: string[];
+	/** Ids the server is known to have applied it to. */
+	takenIds: string[];
 	/**
 	 * Rows the server reached and refused: their placement changed under the
 	 * run, so the action never claimed them (imap-mutations R3). Summed across
@@ -263,21 +273,24 @@ export const runChunkedAction = async (
 	let done = 0;
 	let refused = 0;
 	const failedIds: string[] = [];
+	const takenIds: string[] = [];
 
 	for (let i = 0; i < chunks.length; i++) {
 		if (signal.aborted) {
 			failedIds.push(...chunks.slice(i).flat());
-			return { done, failedIds, refused, cancelled: true };
+			return { done, failedIds, takenIds, refused, cancelled: true };
 		}
 		const chunk = chunks[i];
 		const attempted = await attempt(applyBatch(chunk, signal));
 		if (!attempted.ok) {
 			failedIds.push(...chunks.slice(i).flat());
-			if (signal.aborted) return { done, failedIds, refused, cancelled: true };
+			if (signal.aborted)
+				return { done, failedIds, takenIds, refused, cancelled: true };
 			onProgress({ done, total });
 			return {
 				done,
 				failedIds,
+				takenIds,
 				refused,
 				cancelled: false,
 				error: attempted.error,
@@ -285,11 +298,12 @@ export const runChunkedAction = async (
 			};
 		}
 		refused += attempted.value?.failureCount ?? 0;
+		takenIds.push(...takenOf(chunk, attempted.value));
 		done += chunk.length;
 		onProgress({ done, total });
 	}
 
-	return { done, failedIds, refused, cancelled: false };
+	return { done, failedIds, takenIds, refused, cancelled: false };
 };
 
 /**

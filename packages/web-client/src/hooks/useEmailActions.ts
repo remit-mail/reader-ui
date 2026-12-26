@@ -47,10 +47,7 @@ export const useEmailActions = (
 	return {
 		accountId,
 		inTrash: role === "trash",
-		trash: () => {
-			if (!accountId) throw new Error("Missing original message account");
-			deleteMessages([{ id: messageId, mailboxId, accountId }]);
-		},
+		trash: () => void deleteMessages([{ id: messageId, mailboxId, accountId }]),
 		archiveOff:
 			role === "archive"
 				? ("Archived" as const)

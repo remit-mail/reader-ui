@@ -218,6 +218,7 @@ const mountStale = async (t: TestContext) => {
 					errors: [],
 					pushError,
 					dismissError: () => {},
+					solved: () => {},
 					clearAll: () => {},
 				},
 			},

@@ -67,6 +67,7 @@ export function SpamBannerSlot({
 					title: "Couldn't move this message to Spam",
 					detail:
 						"This account has no Spam folder yet. Choose one in Settings, Folder roles.",
+					unsolved: { wanted: "filed", ids: [row.messageId] },
 				});
 			}}
 			onWhy={() => onOpenIntelligence?.()}
