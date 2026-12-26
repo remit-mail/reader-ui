@@ -80,7 +80,9 @@ beforeEach(() => {
 	onUpload = async () => undefined;
 	sessionStorage.clear();
 });
-afterEach(() => {
+afterEach(async () => {
+	// Left, so the next test doesn't go on with this message.
+	await act(() => history.push("/mail/inbox"));
 	dom.close();
 	history.destroy();
 	http.restore();
@@ -325,6 +327,20 @@ for (const [from, to] of [
 		await dom.wait(100);
 		assert.deepEqual(files(), [["menu.txt", "attached"]]);
 		assert.deepEqual(drafts(), [LUNCH]);
+	});
+
+	test(`keeps the mail on the screen ${turn}, and not a text that waits`, async () => {
+		await open(from);
+		await write();
+		sessionStorage.setItem(
+			`remit:unsaved-draft:compose#${Date.now() + 1000}-0`,
+			JSON.stringify({
+				partitionKey: "tenant",
+				edits: { ...LUNCH, accountId: "acc-1", subject: "Another mail" },
+			}),
+		);
+		await cross(to);
+		await holdsTheMail();
 	});
 
 	test(`keeps a file that waits for a To address ${turn}`, async () => {

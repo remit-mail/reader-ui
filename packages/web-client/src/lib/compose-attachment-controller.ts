@@ -256,7 +256,8 @@ export class ComposeAttachmentController {
 	private readonly removedListeners = new Set<(contentId: string) => void>();
 	private loaded = false;
 
-	constructor(private readonly deps: ComposeAttachmentControllerDeps) {
+	/** Those of the composer that is on screen: another layout has another one. */
+	constructor(public deps: ComposeAttachmentControllerDeps) {
 		this.open = this.filesOfOpenDraft();
 	}
 

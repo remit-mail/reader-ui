@@ -6,7 +6,7 @@ import {
 	outboxDetailOperationsUpdateOutboxMessageMutation,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { codedApiErrorBody, wrapHttpFailure } from "../lib/api";
 import {
 	type AttachmentTransport,
@@ -46,6 +46,8 @@ const putFile = (
 interface UseComposeAttachmentsOptions {
 	ensureDraft: () => Promise<DraftForAttachment>;
 	openDraft: OpenDraft;
+	/** What the message is written for, as `NewMessagePlace` has it. */
+	place: string;
 	isDraftGone: (outboxMessageId: string) => Promise<boolean>;
 }
 
@@ -53,6 +55,7 @@ interface UseComposeAttachmentsOptions {
 export const useComposeAttachments = ({
 	ensureDraft,
 	openDraft,
+	place,
 	isDraftGone,
 }: UseComposeAttachmentsOptions) => {
 	const queryClient = useQueryClient();
@@ -86,8 +89,7 @@ export const useComposeAttachments = ({
 		onSuccess,
 	});
 
-	const transportRef = useRef<AttachmentTransport | null>(null);
-	transportRef.current = {
+	const transport: AttachmentTransport = {
 		copy: (outboxMessageId, messageId, partPath) =>
 			holdUpdates(() =>
 				copyMutation.mutateAsync({
@@ -122,26 +124,19 @@ export const useComposeAttachments = ({
 				})
 				.then(() => undefined),
 	};
-	const ensureDraftRef = useRef(ensureDraft);
-	ensureDraftRef.current = ensureDraft;
-	const openDraftRef = useRef(openDraft);
-	openDraftRef.current = openDraft;
-	const isDraftGoneRef = useRef(isDraftGone);
-	isDraftGoneRef.current = isDraftGone;
-
+	const deps = {
+		transport: () => transport,
+		ensureDraft,
+		openDraft: () => openDraft,
+		isDraftGone,
+	};
 	const [controller] = useState(
-		() =>
-			new ComposeAttachmentController({
-				transport: () => {
-					const transport = transportRef.current;
-					if (!transport) throw new Error("attachment transport not ready");
-					return transport;
-				},
-				ensureDraft: () => ensureDraftRef.current(),
-				openDraft: () => openDraftRef.current,
-				isDraftGone: (id) => isDraftGoneRef.current(id),
-			}),
+		() => openDraft.openAt?.files ?? new ComposeAttachmentController(deps),
 	);
+	controller.deps = deps;
+	useEffect(() => {
+		openDraft.openAt = { place, files: controller };
+	}, [openDraft, place, controller]);
 
 	const items = useSyncExternalStore(
 		controller.subscribe,

@@ -654,14 +654,25 @@ const openDraftFor = (
 	outboxMessageId: string | undefined,
 	place: NewMessagePlace,
 ): OpenDraft => {
-	const known = draftUnderWay((draft) =>
-		outboxMessageId === undefined
-			? !draft.isLeft &&
-				draft.id === undefined &&
-				!!draft.keptUnder?.startsWith(`${UNSAVED}${place.name}#`)
-			: draft.id === outboxMessageId,
+	const [openHere] = openedDrafts(
+		(draft) =>
+			!draft.isLeft &&
+			!draft.isClosed &&
+			draft.id === outboxMessageId &&
+			draft.openAt?.place === place.name,
 	);
+	const known =
+		openHere ??
+		draftUnderWay((draft) =>
+			outboxMessageId === undefined
+				? !draft.isLeft &&
+					draft.id === undefined &&
+					!!draft.keptUnder?.startsWith(`${UNSAVED}${place.name}#`)
+				: draft.id === outboxMessageId,
+		);
 	if (!known) return newOpenDraft(outboxMessageId);
+	// Whoever opens it again after it was left reads its files from the server.
+	if (known.isLeft) known.openAt = undefined;
 	// What is read from the server now can differ from what was written here.
 	known.written = undefined;
 	known.isLeft = false;
