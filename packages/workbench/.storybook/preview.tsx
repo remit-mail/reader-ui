@@ -112,6 +112,9 @@ const preview: Preview = {
 	initialGlobals: { theme: "light" },
 	decorators: [withTheme],
 	loaders: [mswLoader],
+	// Stories share a browser, and the folder drawer opens on the account whose
+	// folder a story before this one opened last.
+	beforeEach: () => localStorage.removeItem("remit:last-account"),
 };
 
 export default preview;
