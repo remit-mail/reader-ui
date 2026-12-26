@@ -332,10 +332,10 @@ const ExpandedCard = ({
 						<Empty className="mt-3">
 							<EmptyHeader>
 								<EmptyTitle>
-									This message is no longer on the mail server.
+									This message is no longer in its folder on the mail server.
 								</EmptyTitle>
 								<EmptyDescription>
-									It was moved or deleted in another mail app.
+									Another mail app may have moved or deleted it.
 								</EmptyDescription>
 							</EmptyHeader>
 						</Empty>
