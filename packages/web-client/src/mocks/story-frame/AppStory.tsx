@@ -18,6 +18,7 @@ import { InstallProvider } from "../../components/install/InstallProvider";
 import {
 	draftsWithKeptText,
 	dropWaitingText,
+	forgetEmptyToRefusal,
 	freeKeptTexts,
 	waitingTexts,
 } from "../../hooks/useSaveDraft";
@@ -48,6 +49,7 @@ const forgetTexts = (): void => {
 	}
 	for (const id of draftsWithKeptText()) freeKeptTexts(id);
 	for (const { key } of waitingTexts()) dropWaitingText(key);
+	forgetEmptyToRefusal();
 };
 
 export function AppStory({

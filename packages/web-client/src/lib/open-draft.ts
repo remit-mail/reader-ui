@@ -1,4 +1,5 @@
 import type { RemitImapOutboxMessageResponse } from "@remit/api-http-client/types.gen.ts";
+import { v4 as uuidv4 } from "uuid";
 import type { DraftData } from "../hooks/useSaveDraft";
 import type { OtherText } from "./draft-text";
 import { readTakenOut } from "./taken-out";
@@ -13,6 +14,11 @@ import { readTakenOut } from "./taken-out";
  */
 export interface OpenDraft {
 	id: string | undefined;
+	/**
+	 * Goes along with each try of its first save, so remit makes one draft of them.
+	 * It is kept with the text until there is an answer.
+	 */
+	draftKey: string;
 	/** The account the server has it on, as far as the composer knows. */
 	accountId: string | undefined;
 	/** What remit last said about it here. */
@@ -80,6 +86,7 @@ const opened = new Set<OpenDraft>();
 export const newOpenDraft = (id: string | undefined): OpenDraft => {
 	const draft: OpenDraft = {
 		id,
+		draftKey: uuidv4(),
 		accountId: undefined,
 		status: undefined,
 		written: undefined,
