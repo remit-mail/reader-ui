@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it, type TestContext } from "node:test";
 import { wrapHttpFailure } from "./api";
 import {
 	type AttachmentTransport,
@@ -24,6 +24,16 @@ const deferred = <T>(): Deferred<T> => {
 		reject = rej;
 	});
 	return { promise, resolve, reject };
+};
+
+/** Has each wait pass at once, and answers with how long they were. */
+const passWaits = (t: TestContext): number[] => {
+	const waits: number[] = [];
+	t.mock.method(globalThis, "setTimeout", (done: () => void, ms: number) => {
+		waits.push(ms);
+		setImmediate(done);
+	});
+	return waits;
 };
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
@@ -670,7 +680,8 @@ describe("ComposeAttachmentController", () => {
 		assert.deepEqual([...server.onDraft], ["here", "elsewhere"]);
 	});
 
-	it("leaves a file alone that another device adds while one is removed", async () => {
+	it("leaves a file alone that another device adds while one is removed", async (t) => {
+		passWaits(t);
 		const { server, controller } = setup();
 		server.onDraft.add("dropped");
 		controller.load([stored("dropped")]);
@@ -686,16 +697,84 @@ describe("ComposeAttachmentController", () => {
 		assert.deepEqual(controller.getSnapshot(), []);
 	});
 
-	it("puts a file back when the server says that an unchanged draft changed", async () => {
-		const { server, controller } = setup();
+	it("gives up a removal after five tries while the draft keeps changing", async (t) => {
+		const waits = passWaits(t);
+		const { server, controller, draft } = setup();
 		server.onDraft.add("contract");
 		controller.load([stored("contract")]);
-		server.failKeeps(wrapHttpFailure({}, 412));
+		let reads = 0;
+		server.afterRead(() => {
+			reads += 1;
+			server.addElsewhere(`elsewhere-${reads}`);
+		});
 
 		await controller.remove("contract");
 
-		assert.equal(server.keeps.length, 2);
+		assert.equal(reads, 5);
+		assert.deepEqual(waits, [250, 500, 1000, 2000]);
+		assert.deepEqual(server.keeps, []);
 		assert.equal(rowFor(controller, "contract.pdf")?.state.status, "failed");
+		await draft.writes;
+
+		server.afterRead(() => {});
+		await controller.remove("contract");
+		assert.equal(server.onDraft.has("contract"), false);
+		assert.equal(controller.blockingReason(), undefined);
+	});
+
+	for (const request of ["read", "keep"] as const) {
+		it(`gives up a removal when its ${request} gets no answer`, async (t) => {
+			const deadline = new AbortController();
+			const limits: number[] = [];
+			t.mock.method(AbortSignal, "timeout", (ms: number) => {
+				limits.push(ms);
+				return deadline.signal;
+			});
+			const { server, controller, draft } = setup();
+			server.onDraft.add("contract");
+			controller.load([stored("contract")]);
+			const unanswered = (signal: AbortSignal) =>
+				new Promise<never>((_resolve, reject) => {
+					signal.addEventListener("abort", () => reject(signal.reason));
+				});
+			if (request === "read")
+				server.transport.read = (_draft, signal) => unanswered(signal);
+			else
+				server.transport.keep = (_draft, _ids, _readAt, signal) =>
+					unanswered(signal);
+
+			const removing = controller.remove("contract");
+			await settle();
+			assert.equal(controller.blockingReason(), 'Removing "contract.pdf"…');
+			deadline.abort();
+			await removing;
+
+			assert.deepEqual(limits, [10_000]);
+			assert.deepEqual(rowFor(controller, "contract.pdf")?.state, {
+				status: "failed",
+				reason:
+					'"contract.pdf" could not be removed: it took too long. It is still on the draft — remove it again.',
+				retryable: false,
+			});
+			await draft.writes;
+		});
+	}
+
+	it("takes files that are removed while another removal is under way off together", async () => {
+		const { server, controller } = setup();
+		const ids = ["first", "second", "third"];
+		for (const id of ids) server.onDraft.add(id);
+		controller.load(ids.map(stored));
+		const release = server.holdKeeps();
+
+		const first = controller.remove("first");
+		await settle();
+		const others = [controller.remove("second"), controller.remove("third")];
+		release();
+		await Promise.all([first, ...others]);
+
+		assert.deepEqual(server.keeps, [["second", "third"], []]);
+		assert.deepEqual([...server.onDraft], []);
 	});
 
 	it("leaves a file alone that another device added when an upload is tried again", async () => {

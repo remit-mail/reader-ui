@@ -127,12 +127,13 @@ export const useComposeAttachments = ({
 				.mutateAsync({ path: { outboxMessageId, outboxAttachmentId } })
 				.then((attachment) => ({ contentUrl: attachment.contentUrl })),
 		read: readMail,
-		keep: (outboxMessageId, attachmentIds, updatedAt) =>
+		keep: (outboxMessageId, attachmentIds, updatedAt, signal) =>
 			updateMutation
 				.mutateAsync({
 					path: { outboxMessageId },
 					headers: { "If-Match": String(updatedAt) },
 					body: { attachmentIds },
+					signal,
 				})
 				.then(() => undefined),
 	};

@@ -8,6 +8,7 @@ import { formatErrorDetail } from "../components/ui/error-banners";
 import { ApiError, codedApiErrorBody } from "./api";
 import { copiedAttachmentId } from "./copied-attachment-id";
 import { getErrorStatus, isNotFound, plainReason } from "./error-classifier";
+import { abortableDelay } from "./mailbox-sync-wait";
 import {
 	holdWrites,
 	type OpenDraft,
@@ -74,6 +75,7 @@ export interface AttachmentTransport {
 	/** The draft as the server has it now, past the copy in the browser. */
 	read: (
 		outboxMessageId: string,
+		signal: AbortSignal,
 	) => Promise<
 		Pick<RemitImapOutboxMessageResponse, "attachments" | "updatedAt">
 	>;
@@ -82,6 +84,7 @@ export interface AttachmentTransport {
 		outboxMessageId: string,
 		attachmentIds: string[],
 		updatedAt: number,
+		signal: AbortSignal,
 	) => Promise<void>;
 }
 
@@ -137,7 +140,18 @@ interface DraftFiles {
 	copies: Promise<void> | undefined;
 	/** Done once the server has answered to the last removal. */
 	dropped: Promise<unknown>;
+	/** The keep list that waits for its turn. It isn't made up yet, so it has every removal until then. */
+	nextKeep: Promise<unknown> | undefined;
 }
+
+/** The waits between the tries of a keep list, while the draft keeps changing. */
+const KEEP_WAITS_MS = [250, 500, 1000, 2000];
+
+/**
+ * All tries and waits of a keep list together. The row says "Removing…" and the text
+ * waits to be saved for that long, also when a request gets no answer.
+ */
+const KEEP_DEADLINE_MS = 10_000;
 
 const filesOf = new WeakMap<OpenDraft, DraftFiles>();
 let nextKey = 0;
@@ -304,6 +318,7 @@ export class ComposeAttachmentController {
 			copying: undefined,
 			copies: undefined,
 			dropped: Promise.resolve(),
+			nextKeep: undefined,
 		};
 		filesOf.set(draft, files);
 		files.shownBy.add(this);
@@ -857,41 +872,47 @@ export class ComposeAttachmentController {
 		while (owner.reservationsInFlight.size > 0) {
 			await Promise.all([...owner.reservationsInFlight]);
 		}
-		const kept = settledDraftId(owner.draft).then((outboxMessageId) =>
-			outboxMessageId === undefined
-				? null
-				: this.keep(owner, outboxMessageId).then(
-						() => null,
-						(error: unknown) => {
-							if (isNotFound(error))
-								updateOpenDraft(owner.draft, { isGone: true });
-							return error ?? new Error("the request failed");
-						},
-					),
-		);
+		if (owner.nextKeep) return owner.nextKeep;
+		const kept = settledDraftId(owner.draft).then((outboxMessageId) => {
+			owner.nextKeep = undefined;
+			if (outboxMessageId === undefined) return null;
+			const signal = AbortSignal.timeout(KEEP_DEADLINE_MS);
+			return this.keep(owner, outboxMessageId, signal, KEEP_WAITS_MS).then(
+				() => null,
+				(error: unknown) => {
+					if (isNotFound(error)) updateOpenDraft(owner.draft, { isGone: true });
+					if (signal.aborted) return new Error("it took too long");
+					return error ?? new Error("the request failed");
+				},
+			);
+		});
+		owner.nextKeep = kept;
 		holdWrites(owner.draft, kept);
 		return kept;
 	};
 
 	/**
 	 * A draft that changed between the read and the write is read again: the list
-	 * would drop what came in between. One that is refused and did not change since
-	 * the read before would be refused each time.
+	 * would drop what came in between.
 	 */
 	private keep = async (
 		owner: DraftFiles,
 		outboxMessageId: string,
-		readBefore?: number,
+		signal: AbortSignal,
+		[wait, ...waits]: readonly number[],
 	): Promise<void> => {
 		const transport = this.deps.transport();
-		const { attachments, updatedAt } = await transport.read(outboxMessageId);
+		const { attachments, updatedAt } = await transport.read(
+			outboxMessageId,
+			signal,
+		);
 		const ids = this.keptIds(owner, outboxMessageId, attachments);
 		await transport
-			.keep(outboxMessageId, ids, updatedAt)
-			.catch((error: unknown) => {
-				if (getErrorStatus(error) !== 412 || updatedAt === readBefore)
-					throw error;
-				return this.keep(owner, outboxMessageId, updatedAt);
+			.keep(outboxMessageId, ids, updatedAt, signal)
+			.catch(async (error: unknown) => {
+				if (getErrorStatus(error) !== 412 || wait === undefined) throw error;
+				await abortableDelay(wait, signal);
+				return this.keep(owner, outboxMessageId, signal, waits);
 			});
 	};
 
