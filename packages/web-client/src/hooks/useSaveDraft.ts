@@ -443,7 +443,7 @@ export const waitingTexts = (): WaitingText[] =>
 					keptAt: Number.parseInt(key.slice(key.lastIndexOf("#") + 1), 10),
 					accountId: edits.accountId,
 					toAddresses: edits.toAddresses,
-					needsToAddress: nothingToCreateYet(undefined, edits),
+					needsToAddress: nothingToCreateYet(edits),
 					subject: edits.subject,
 					mayBeSent,
 					failure,
@@ -646,13 +646,10 @@ export const forgetEmptyToRefusal = (): void => {
  * stand in for To. An update takes an empty To, so only a draft that does not
  * exist yet is held back.
  */
-const nothingToCreateYet = (
-	targetId: string | undefined,
-	data: Pick<DraftData, "toAddresses">,
-): boolean =>
-	emptyToRefusal !== undefined &&
-	targetId === undefined &&
-	data.toAddresses.length === 0;
+const nothingToCreateYet = ({
+	toAddresses,
+}: Pick<DraftData, "toAddresses">): boolean =>
+	emptyToRefusal !== undefined && toAddresses.length === 0;
 
 /**
  * Held back, and naming what is actually missing. "A recipient" was a lie to
@@ -960,10 +957,10 @@ export const useSaveDraft = ({
 
 	const create = useCallback(
 		async (
-			{ id, draftKey }: OpenDraft,
+			{ draftKey }: OpenDraft,
 			data: DraftData,
 		): Promise<RemitImapOutboxMessageResponse> => {
-			if (nothingToCreateYet(id, data)) throw emptyToRefusal;
+			if (nothingToCreateYet(data)) throw emptyToRefusal;
 			return createMutation
 				.mutateAsync({
 					body: {
@@ -993,12 +990,11 @@ export const useSaveDraft = ({
 			// What was typed here becomes a new draft, as for a draft that is gone.
 			if (!isNewest || textIdOf(mail) !== textIdOf(data))
 				throw new AlreadySentError(mail.status);
-			adoptId(draft, mail.outboxMessageId, data);
 			draft.status = mail.status;
 			draft.sent = JSON.stringify(data);
-			dropUnsavedEdits(draft);
-			dropTakenOut(draft.id);
 			updateOpenDraft(draft, { isClosed: true });
+			adoptId(draft, mail.outboxMessageId, data);
+			dropUnsavedEdits(draft);
 			readListAgain();
 			throw new IsThatMailError(mail.status);
 		},
@@ -1146,7 +1142,7 @@ export const useSaveDraft = ({
 					if (isThatMail(error)) throw error;
 					// A refused first save can be a 404 too, and that has no draft yet.
 					const isGone =
-						isDraftGone(error) && !(isNotFound(error) && !draft.id);
+						isDraftGone(error) && (!!draft.id || !isNotFound(error));
 					if (isGone) markDraftGone(draft);
 					// Remit refused it, so remit doesn't have this text.
 					const last = draft.known.lastIndexOf(text);
@@ -1179,7 +1175,7 @@ export const useSaveDraft = ({
 			// Said now rather than two seconds from now: the composer is holding
 			// text nothing is going to persist, and the moment it starts holding it
 			// is the moment the user has to be able to see that.
-			if (nothingToCreateYet(draft.id, data)) {
+			if (!draft.id && nothingToCreateYet(data)) {
 				showSaveState(draft, NOT_SAVED_WITHOUT_A_TO_ADDRESS);
 				return;
 			}
@@ -1228,7 +1224,7 @@ export const useSaveDraft = ({
 	 */
 	const saveAsDraft = useCallback(
 		async (draft: OpenDraft, data: DraftData): Promise<boolean> => {
-			if (!data.accountId || nothingToCreateYet(undefined, data)) return false;
+			if (!data.accountId || nothingToCreateYet(data)) return false;
 			// Remit can have it already, from a save without an answer or another tab.
 			draft.known.push(textIdOf(data));
 			draft.writes = lastRescue;
