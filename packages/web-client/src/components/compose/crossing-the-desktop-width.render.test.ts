@@ -293,7 +293,6 @@ for (const [from, to] of [
 		await holdsTheMail();
 		await cross(from);
 		await holdsTheMail();
-		assert.deepEqual(drafts(), []);
 
 		await address();
 		await dom.wait(AUTOSAVE_MS);
@@ -380,6 +379,11 @@ for (const [from, to] of [
 	});
 
 	test(`leaves a mail with only a file empty ${turn}, and not with a text that waits`, async () => {
+		let answer = () => {};
+		const answered = new Promise<void>((resolve) => {
+			answer = resolve;
+		});
+		onCreate = () => answered;
 		await open(from);
 		await attach();
 		sessionStorage.setItem(
@@ -393,7 +397,8 @@ for (const [from, to] of [
 		await dom.wait(100);
 		assert.equal(field(SUBJECT).value, "");
 		assert.equal(field("[contenteditable]").textContent, "");
-		assert.deepEqual(files(), [["menu.txt", "failed"]]);
+		answer();
+		await dom.waitFor(() => files()[0]?.[1] === "attached", "the file", 5000);
 	});
 
 	test(`asks again for a pasted picture that is still uploading ${turn}`, async () => {
@@ -419,29 +424,5 @@ for (const [from, to] of [
 		await dom.wait(AUTOSAVE_MS);
 		assert.deepEqual(files(), []);
 		assert.deepEqual([...stored.values()][0]?.attachments, []);
-	});
-
-	test(`asks again for a pasted picture that waits for a To address ${turn}`, async () => {
-		await open(from);
-		dom.type(field(SUBJECT), "Lunch");
-		await paste();
-		assert.deepEqual(files(), [["lake.png", "failed"]]);
-		await cross(to);
-		await dom.wait(100);
-		asksForThePictureAgain();
-	});
-
-	test(`keeps a file that waits for a To address ${turn}`, async () => {
-		await open(from);
-		await write();
-		await attach();
-		assert.deepEqual(files(), [["menu.txt", "failed"]]);
-		await cross(to);
-		await holdsTheMail();
-		assert.deepEqual(files(), [["menu.txt", "failed"]]);
-		await address();
-		dom.click(dom.byText("button", "Try again"));
-		await dom.waitFor(() => files()[0]?.[1] === "attached", "the file", 5000);
-		assert.deepEqual(drafts(), [LUNCH]);
 	});
 }

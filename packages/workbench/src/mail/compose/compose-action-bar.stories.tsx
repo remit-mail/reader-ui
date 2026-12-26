@@ -25,26 +25,22 @@ export default meta;
 type Story = StoryObj<typeof ComposeActionBar>;
 
 /**
- * Nothing has been written to the server yet and nothing will be until the
- * draft has a To address to be created against. Silence here was the worst of
- * both: the text was not being kept, and the composer looked exactly like one
- * that had nothing to keep. The sentence names To rather than "a recipient",
- * which a message addressed only in Cc already has.
+ * The draft was changed somewhere else, so nothing typed here is saved over it
+ * until the person picks a text. An alert above the bar shows the other one.
  */
-export const NotSavedYet: Story = {
-	name: "Unsaved — the draft has no To address yet",
+export const NotSaved: Story = {
+	name: "Unsaved — the draft was changed somewhere else",
 	args: {
-		send: { status: "blocked", reason: "Add a To address before sending." },
-		save: {
-			status: "unsaved",
-			reason: "Not saved — add a To address to keep this draft.",
+		send: {
+			status: "blocked",
+			reason:
+				"This draft was changed somewhere else. Look at the other text, then use it or keep yours.",
 		},
+		save: { status: "unsaved", reason: "Not saved" },
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await expect(canvas.getByRole("status")).toHaveTextContent(
-			"Not saved — add a To address to keep this draft.",
-		);
+		await expect(canvas.getByRole("status")).toHaveTextContent("Not saved");
 	},
 };
 

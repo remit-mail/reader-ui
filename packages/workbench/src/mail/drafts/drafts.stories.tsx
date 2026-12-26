@@ -127,18 +127,11 @@ const leaveGoneDraft = async (canvasElement: HTMLElement, says: RegExp) => {
 	await expect(row).toHaveTextContent("Garden day");
 };
 
-/** Remit takes no draft without a To address, so the text of a draft that is gone waits. */
-export const NotSavedYet: Story = {
-	...goneDraft("garden"),
+/** A draft needs no To address, so the text is a new draft at once. */
+export const SavedWithoutTo: Story = {
+	...goneDraft("garden-saved"),
 	play: ({ canvasElement }) =>
-		leaveGoneDraft(canvasElement, /Not saved yet\. Add a To address\./),
-};
-
-export const PhoneNotSavedYet: Story = {
-	...NotSavedYet,
-	...goneDraft("garden-phone"),
-	name: "Phone, not saved yet",
-	globals: phone,
+		leaveGoneDraft(canvasElement, /\(No recipients\)/),
 };
 
 /** The same text would get the same answer, so the row says why and what to do. */

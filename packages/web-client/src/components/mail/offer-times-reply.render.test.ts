@@ -516,6 +516,7 @@ describe("offering other times from an invitation", () => {
 			"the picked time to go into the open forward",
 		);
 		assert.equal(router.state.location.pathname, href);
+		await savedHolding(mounted, picked);
 	});
 
 	it("opens a reply holding the times when the open reply answers another message", async () => {

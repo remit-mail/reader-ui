@@ -100,20 +100,20 @@ export const goneDetail = (subject: string, isSaved: boolean): string =>
 export const openFromDrafts = (subject: string): string =>
 	`Open ${quotedSubject(subject)} from Drafts in this tab.`;
 
-const LOOK_IN_SENT = "Look in Sent before you send it.";
+/** A mail that is on its way or failed is in the Outbox. */
+const LOOK_FIRST = "Look in the Outbox and Sent before you send it.";
 
 /** Nobody knew that when it was left, and the mail can have gone out. */
 export const leftDraftGoneDetail = (
 	subject: string,
 	isSaved: boolean,
-): string => `${goneDetail(subject, isSaved)} ${LOOK_IN_SENT}`;
+): string => `${goneDetail(subject, isSaved)} ${LOOK_FIRST}`;
 
 /** The same after a Send. The title is about that, so this says where the text is. */
 export const leftSendGoneDetail = (subject: string, isSaved: boolean): string =>
-	`${wasGone(subject)} ${whereIs("Your text", isSaved)} ${LOOK_IN_SENT}`;
+	`${wasGone(subject)} ${whereIs("Your text", isSaved)} ${LOOK_FIRST}`;
 
-const DRAFT_GONE =
-	"This draft was moved, sent or deleted somewhere else. What you typed goes to Drafts when you leave. Look in Sent before you send it.";
+const DRAFT_GONE = `This draft was moved, sent or deleted somewhere else. What you typed goes to Drafts when you leave. ${LOOK_FIRST}`;
 
 /** In the alert that says either of the two below. */
 export const KEEP_AS_NEW_DRAFT = "Keep as a new draft";

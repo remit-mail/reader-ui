@@ -171,7 +171,7 @@ for (const width of [1440, 390])
 				await dom.wait(200);
 				assert.doesNotMatch(shown(), /Discard draft/);
 				// Whoever saw the alert knows, so nothing is said twice.
-				const said = `Your text is a new draft"${typed}" was moved, sent or deleted somewhere else. Look in Sent before you send it.`;
+				const said = `Your text is a new draft"${typed}" was moved, sent or deleted somewhere else. Look in the Outbox and Sent before you send it.`;
 				assert.equal(shown().includes(said), !known);
 				assert.doesNotMatch(shown(), /Couldn't save draft/);
 
@@ -217,7 +217,7 @@ for (const isSaved of [true, false])
 		await dom.waitFor(
 			() =>
 				shown().includes(
-					`Couldn't send message"${typed}" was moved, sent or deleted somewhere else. ${whereIsIt} Look in Sent before you send it.Report an issue`,
+					`Couldn't send message"${typed}" was moved, sent or deleted somewhere else. ${whereIsIt} Look in the Outbox and Sent before you send it.Report an issue`,
 				),
 			"the whole notice",
 			4000,
