@@ -127,8 +127,9 @@ function DeleteAccountDialogView({
 							{exportMutation.isSuccess && (
 								// biome-ignore lint/a11y/useSemanticElements: <p> with role="status" preserves block layout; <output> is inline
 								<p className="mt-1.5 text-muted-foreground" role="status">
-									Export requested. We'll prepare a ZIP of your mail — find it
-									under your data exports when it's ready.
+									Export requested. This app can't show the finished copy yet,
+									so you can't download it here. Deleting your Remit account
+									erases the copy too.
 								</p>
 							)}
 							{exportMutation.isError && (
