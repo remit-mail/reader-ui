@@ -123,6 +123,7 @@ import {
 	leftDraftGoneDetail,
 	leftSaveFailedDetail,
 	leftSendFailedDetail,
+	leftSendGoneDetail,
 	OTHER_IS_IN_DRAFTS,
 	openFromDrafts,
 	quotedSubject,
@@ -1417,7 +1418,9 @@ export const ComposeForm = ({
 			rescue(draft, [...left.others, left.typed], (isSaved) => ({
 				severity: title ? "error" : "warning",
 				title: title ?? goneTitle("Your text", isSaved),
-				detail: leftDraftGoneDetail(subject, isSaved),
+				detail: title
+					? leftSendGoneDetail(subject, isSaved)
+					: leftDraftGoneDetail(subject, isSaved),
 				reportDetail: "The draft was gone by then.",
 			}));
 		},
