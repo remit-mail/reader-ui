@@ -61,8 +61,6 @@ it("forgets which files were taken out, once the draft is deleted", async () => 
 					isLoading: false,
 					failure: undefined,
 					shownSearch: { query: "", answer: "answered" },
-					listFilter: undefined,
-					listSearchText: undefined,
 					title: "Drafts",
 				}),
 			),

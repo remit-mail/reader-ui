@@ -36,9 +36,7 @@ import {
 	EmptyMedia,
 	EmptyTitle,
 	KeptResults,
-	MessageListEmpty,
 	MessageListError,
-	type MessageListFilter,
 	MessageListLoading,
 	MessageListOffline,
 	type SearchFailure,
@@ -232,9 +230,6 @@ interface DraftsViewProps {
 	failure: SearchFailure | undefined;
 	/** The search that those rows answer. */
 	shownSearch: ShownSearch;
-	/** The filter terms and the words of that search, for when nothing is found. */
-	listFilter: MessageListFilter | undefined;
-	listSearchText: string | undefined;
 	/** Mailbox display name (e.g. "Drafts"). */
 	title: string;
 	/** Total unread count for the header. */
@@ -248,8 +243,6 @@ export function DraftsView({
 	isLoading,
 	failure,
 	shownSearch,
-	listFilter,
-	listSearchText,
 	title,
 	unreadCount,
 }: DraftsViewProps) {
@@ -333,8 +326,11 @@ export function DraftsView({
 	const stale = shownSearch.answer === "kept";
 	const { searchField } = useListHeaderChrome();
 
-	// Nothing is "not found" before both sources have answered.
-	const isWaiting = isLoading || (hasQuery && outbox.isLoading);
+	// Nothing is "not found" before both sources have answered the text in the field.
+	const isWaiting =
+		isLoading ||
+		(hasQuery && outbox.isLoading) ||
+		(stale && !failure && imapThreads.length === 0);
 	const outboxFailure: SearchFailure | undefined = isOutboxOffline
 		? "offline"
 		: outbox.isLoadingError
@@ -369,29 +365,26 @@ export function DraftsView({
 				)}
 			>
 				{isEmpty && !isWaiting && !searchFailure && (
-					<KeptResults stale={stale} className="h-full">
-						{hasQuery ? (
-							<MessageListEmpty
-								filter={listFilter}
-								scopeLabel={title}
-								searchQuery={listSearchText}
-							/>
-						) : (
-							<Empty className="h-full">
-								<EmptyHeader>
-									<EmptyMedia variant="icon">
-										<Inbox />
-									</EmptyMedia>
-									<EmptyTitle>No drafts</EmptyTitle>
-									{isDesktop && (
-										<EmptyDescription>
-											Messages you start composing will appear here.
-										</EmptyDescription>
-									)}
-								</EmptyHeader>
-							</Empty>
-						)}
-					</KeptResults>
+					<Empty className="h-full">
+						<EmptyHeader>
+							<EmptyMedia variant="icon">
+								<Inbox />
+							</EmptyMedia>
+							<EmptyTitle>
+								{hasQuery ? "No drafts match your search" : "No drafts"}
+							</EmptyTitle>
+							{search?.tokens.some(({ type }) => type === "hasAttachment") && (
+								<EmptyDescription>
+									Drafts written in remit aren't searched for attachments.
+								</EmptyDescription>
+							)}
+							{!hasQuery && isDesktop && (
+								<EmptyDescription>
+									Messages you start composing will appear here.
+								</EmptyDescription>
+							)}
+						</EmptyHeader>
+					</Empty>
 				)}
 				{sections.map((section) => (
 					<KeptResults

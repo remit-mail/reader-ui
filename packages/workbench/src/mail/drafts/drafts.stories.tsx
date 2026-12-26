@@ -228,7 +228,7 @@ export const SearchNothingFound: Story = {
 	play: async () => {
 		const page = await searchDrafts("zq");
 		await expect(
-			await page.findByText("No messages match your search"),
+			await page.findByText("No drafts match your search"),
 		).toBeVisible();
 		await expect(page.queryByText("Re: Q3 planning")).toBeNull();
 		await expect(page.queryByText("Not yet sent (Remit)")).toBeNull();
@@ -280,7 +280,7 @@ export const SearchFailed: Story = {
 	play: async () => {
 		const page = await searchDrafts("zq");
 		await expect(await page.findByText("Couldn't load messages")).toBeVisible();
-		await expect(page.queryByText("No messages match your search")).toBeNull();
+		await expect(page.queryByText("No drafts match your search")).toBeNull();
 	},
 };
 

@@ -970,8 +970,6 @@ function MailboxList({
 				isLoading={isLoading}
 				failure={searchFailure}
 				shownSearch={shownSearch}
-				listFilter={listFilter}
-				listSearchText={listSearchText}
 				title={mailboxName ?? "Drafts"}
 				unreadCount={unreadCount ?? undefined}
 			/>
