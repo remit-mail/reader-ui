@@ -99,8 +99,9 @@ const oldCategoryRow = makeThreadMessage({
 });
 let namesBuild = false;
 // A request that reaches the old worker as it stops restarts it. Chrome then
-// waits five minutes before it lets the new worker take over.
-const takeover = { timeout: 330_000 };
+// waits five minutes before it lets the new worker take over. A page can also
+// ask for the new worker 45 seconds late, and both can happen in one run.
+const takeover = { timeout: 420_000 };
 /** A release that changes scripts, and one that changes none. */
 const next = join(dirname(dist), "dist-next");
 const unchanged = join(dirname(dist), "dist-unchanged");
