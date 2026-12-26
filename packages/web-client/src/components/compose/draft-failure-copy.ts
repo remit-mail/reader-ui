@@ -83,36 +83,39 @@ export const sentWithoutDetail = (
 ): string =>
 	`${quotedSubject(subject)} went out without ${what}. ${whereIs("Your text", isSaved)}`;
 
-export const DRAFT_GONE_TITLE = "This draft is no longer here";
-
-/** `text` can come from the other device, so it isn't always "Your text". */
-export const goneDetail = (
-	subject: string,
+/** Where the text is comes first: the draft it was in is no news in Drafts. */
+export const goneTitle = (
 	text: "Your text" | "The other text",
 	isSaved: boolean,
-): string =>
-	`${quotedSubject(subject)} was moved, sent or deleted somewhere else. ${whereIs(text, isSaved)}`;
+): string => (isSaved ? `${text} is a new draft` : `${text} isn't saved yet`);
+
+/** For somebody who didn't see the alert that says so. */
+export const goneDetail = (subject: string, isSaved: boolean): string =>
+	`${quotedSubject(subject)} was moved, sent or deleted somewhere else.${isSaved ? "" : ` ${FROM_DRAFTS}`}`;
+
+/** The alert said the rest. */
+export const openFromDrafts = (subject: string): string =>
+	`Open ${quotedSubject(subject)} from Drafts in this tab.`;
 
 /** Nobody knew that when it was left, and the mail can have gone out. */
 export const leftDraftGoneDetail = (
 	subject: string,
 	isSaved: boolean,
-): string =>
-	`${goneDetail(subject, "Your text", isSaved)} Look in Sent before you send it.`;
+): string => `${goneDetail(subject, isSaved)} Look in Sent before you send it.`;
 
 const DRAFT_GONE =
-	"This draft is no longer here. It was moved to another account, sent or deleted somewhere else. Look in Drafts and Sent first. What you typed is not saved.";
+	"This draft was moved, sent or deleted somewhere else. What you typed goes to Drafts when you leave. Look in Sent before you send it.";
 
 /** In the alert that says either of the two below. */
 export const KEEP_AS_NEW_DRAFT = "Keep as a new draft";
 
 /** Said while the text is on the screen. */
 export const draftGoneMessage = (isForwarding: boolean): string =>
-	`${DRAFT_GONE} To go on with it, keep it as a new draft.${isForwarding ? " Its files come along." : ""}`;
+	`${DRAFT_GONE}${isForwarding ? " Its files come along." : ""}`;
 
 /** The mail went out while somebody typed on, so only this screen has the rest. */
 export const SENT_WITHOUT_LAST_CHANGES =
-	"This message was sent without your last changes. They are not saved. To send them too, keep them as a new draft.";
+	"This message was sent without your last changes. They go to Drafts when you leave.";
 
 /** After either of these, when that draft had another text as well. */
 export const OTHER_IS_IN_DRAFTS = "The other text is in Drafts.";

@@ -203,7 +203,7 @@ test("saves the texts of a draft that went while nobody had it open", async () =
 
 	assert.deepEqual(subjects().sort(), ["Lunch, unsaved", "Put aside"]);
 	assert.deepEqual(isKept(), []);
-	assert.doesNotMatch(shown(), /no longer here|Couldn't/);
+	assert.doesNotMatch(shown(), /somewhere else|Couldn't/);
 });
 
 test("leaves the texts of a draft that is still there with that draft", async () => {
@@ -355,6 +355,52 @@ test("saves no other text in the place of one that was deleted during a save", a
 	assert.match(shown(), /May have been sent/);
 });
 
+test("keeps the row of a text while it is saved, and lets nobody open or delete it", async () => {
+	keep("unsaved-draft:compose#1767225600000-0", { edits: text("Waits") });
+	let answer = () => {};
+	onCreate = () =>
+		new Promise((resolve) => {
+			answer = resolve;
+		});
+	await open(DRAFTS);
+	await shows(/Waits.*Saving…/);
+	dom.click(row("Waits"));
+	deleteRow("Waits");
+	await dom.wait(200);
+	assert.equal(subject(), null);
+	assert.match(shown(), /Waits.*Saving…/);
+
+	answer();
+	await shows(/Waits.*To: friend@example\.com/);
+	assert.deepEqual(subjects(), ["Lunch", "Waits"]);
+	assert.equal(posts().length, 1);
+});
+
+test("tries a text again once the new message that was open is closed", async () => {
+	keep("unsaved-draft:compose#1767225600000-0", { edits: text("Waits") });
+	keep("unsaved-draft:compose#1767225600001-0", { edits: text("Open", []) });
+	refusal = httpError(503);
+	await open("/mail/inbox");
+	await dom.waitFor(() => posts().length === 1, "the first try", 5000);
+	refusal = undefined;
+	await go("/mail/inbox/compose");
+	await dom.waitFor(() => subject()?.value === "Open", "the other", 5000);
+	await dom.wait(2500);
+	assert.equal(posts().length, 1);
+
+	await go("/mail/inbox");
+	await dom.waitFor(() => subjects().includes("Waits"), "the draft", 4000);
+});
+
+test("deletes a draft that can't be read when this tab has no text of it", async () => {
+	canBeRead = false;
+	await open(DRAFTS);
+	await shows(/To: friend@example\.com/);
+	deleteRow("Lunch");
+	await shows(/No drafts/);
+	assert.deepEqual(subjects(), []);
+});
+
 test("deletes nothing without a connection, because it can't tell what the draft holds", async () => {
 	keepUnsaved([textIdOf(text("Before a change from somewhere else"))]);
 	await open(DRAFTS);
@@ -429,7 +475,7 @@ test("closes the draft that is open when its row is deleted, and saves nothing",
 	await dom.wait(AUTOSAVE_MS);
 
 	assert.deepEqual(subjects(), []);
-	assert.doesNotMatch(shown(), /no longer here|Couldn't/);
+	assert.doesNotMatch(shown(), /somewhere else|Couldn't/);
 });
 
 test("says where a text is that can't be saved when its draft is gone", async () => {
@@ -438,18 +484,18 @@ test("says where a text is that can't be saved when its draft is gone", async ()
 	await dom.wait(50);
 	stored.clear();
 	dom.type(subject() as HTMLInputElement, "Lunch on Friday");
-	await shows(/This draft is no longer here/);
+	await shows(/What you typed goes to Drafts when you leave/);
 	isAway = true;
 	await go(DRAFTS);
 	await shows(
-		/"Lunch on Friday" was moved, sent or deleted somewhere else\. Your text isn't saved yet\. Open it from Drafts in this tab\./,
+		/Your text isn't saved yetOpen "Lunch on Friday" from Drafts in this tab\./,
 	);
 	assert.match(shown(), /Not saved yet\. To: friend@example\.com/);
 
 	isAway = false;
 	dom.click(row("Lunch on Friday"));
 	await dom.waitFor(() => subject()?.value === "Lunch on Friday", "it", 4000);
-	assert.doesNotMatch(shown(), /no longer here/);
+	assert.doesNotMatch(shown(), /isn't saved yet/);
 	await dom.wait(AUTOSAVE_MS);
 	assert.deepEqual(subjects(), ["Lunch on Friday"]);
 });

@@ -116,14 +116,15 @@ import { composeSpellcheck } from "./compose-spellcheck.js";
 import {
 	closeUnsavedDetail,
 	DISCARD_UNSAVED_QUESTION,
-	DRAFT_GONE_TITLE,
 	draftGoneMessage,
 	goneDetail,
+	goneTitle,
 	KEEP_AS_NEW_DRAFT,
 	leftDraftGoneDetail,
 	leftSaveFailedDetail,
 	leftSendFailedDetail,
 	OTHER_IS_IN_DRAFTS,
+	openFromDrafts,
 	quotedSubject,
 	reportedDetail,
 	SENT_WITHOUT_LAST_CHANGES,
@@ -1219,8 +1220,8 @@ export const ComposeForm = ({
 					? undefined
 					: {
 							severity: "warning",
-							title: DRAFT_GONE_TITLE,
-							detail: goneDetail(last.draftSubject, "The other text", isSaved),
+							title: goneTitle("The other text", isSaved),
+							detail: goneDetail(last.draftSubject, isSaved),
 						},
 		);
 	}, [openDraft, setOtherTexts, rescue]);
@@ -1404,15 +1405,12 @@ export const ComposeForm = ({
 	);
 	/** Nobody knew that it was gone when it was left. */
 	const reportLeftGone = useCallback(
-		(
-			draft: OpenDraft,
-			subject: string,
-			about: Pick<PushErrorInput, "severity" | "title">,
-		) => {
+		(draft: OpenDraft, subject: string, title?: string) => {
 			const left = takeLeftText(draft);
 			if (!left) return;
 			rescue(draft, [...left.others, left.typed], (isSaved) => ({
-				...about,
+				severity: title ? "error" : "warning",
+				title: title ?? goneTitle("Your text", isSaved),
 				detail: leftDraftGoneDetail(subject, isSaved),
 				reportDetail: "The draft was gone by then.",
 			}));
@@ -1425,10 +1423,7 @@ export const ComposeForm = ({
 			// Thrown away on purpose, so there is no text to go back to.
 			if (draft.isClosed) return;
 			if (isDraftGone(error)) {
-				reportLeftGone(draft, subject, {
-					severity: "warning",
-					title: DRAFT_GONE_TITLE,
-				});
+				reportLeftGone(draft, subject);
 				return;
 			}
 			notify(draft, "save", {
@@ -1656,10 +1651,7 @@ export const ComposeForm = ({
 		const { isGone, isClosed } = openDraft;
 		if (!isGone || openDraft.isBeingSent) return;
 		if (goneOnCloseRef.current === openDraft) {
-			reportLeftGone(openDraft, subject, {
-				severity: "warning",
-				title: DRAFT_GONE_TITLE,
-			});
+			reportLeftGone(openDraft, subject);
 			return;
 		}
 		const left = takeLeftText(openDraft);
@@ -1678,10 +1670,10 @@ export const ComposeForm = ({
 							severity: "warning",
 							title: isClosed
 								? "Your last changes weren't sent"
-								: DRAFT_GONE_TITLE,
+								: goneTitle("Your text", isSaved),
 							detail: isClosed
 								? sentWithoutDetail(subject, "them", isSaved)
-								: goneDetail(subject, "Your text", isSaved),
+								: openFromDrafts(subject),
 						},
 		);
 	};
@@ -2008,9 +2000,7 @@ export const ComposeForm = ({
 					});
 				const reportGone = () => {
 					if (!openDraft.shownIn)
-						reportLeftGone(openDraft, payload.subject, {
-							title: "Couldn't send message",
-						});
+						reportLeftGone(openDraft, payload.subject, "Couldn't send message");
 				};
 				const finish = (messageId: string) => {
 					const { typedSince, shownIn, others } = openDraft;

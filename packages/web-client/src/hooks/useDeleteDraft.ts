@@ -10,7 +10,7 @@ import {
 } from "../lib/error-classifier";
 import { openedDrafts, updateOpenDraft } from "../lib/open-draft";
 import { useDropNotices } from "./useDropNotices";
-import { freeKeptTexts, readMail } from "./useSaveDraft";
+import { freeKeptTexts, hasTextOf, readMail } from "./useSaveDraft";
 
 /** Gone already is what was asked for. Any other failure says nothing about it. */
 const whenGone = (error: unknown): undefined => {
@@ -20,7 +20,7 @@ const whenGone = (error: unknown): undefined => {
 /**
  * Deletes a mail from its row. What opening it would have shown goes with it, also
  * what couldn't be saved. A text that isn't in it gets a row of its own, so a mail
- * that can't be read first isn't deleted.
+ * that this tab has text of isn't deleted when it can't be read first.
  */
 export const useDeleteDraft = () => {
 	const queryClient = useQueryClient();
@@ -30,12 +30,13 @@ export const useDeleteDraft = () => {
 		// Offline it fails at once and says so, where a paused delete says nothing.
 		networkMode: "always",
 		mutationFn: async (outboxMessageId: string) => {
-			const mail = await readMail(outboxMessageId).catch(whenGone);
-			if (mail)
-				await outboxDetailOperationsDeleteOutboxMessage({
-					path: { outboxMessageId },
-					throwOnError: true,
-				}).catch(whenGone);
+			const mail = hasTextOf(outboxMessageId)
+				? await readMail(outboxMessageId).catch(whenGone)
+				: undefined;
+			await outboxDetailOperationsDeleteOutboxMessage({
+				path: { outboxMessageId },
+				throwOnError: true,
+			}).catch(whenGone);
 			return mail;
 		},
 		onSuccess: (mail, outboxMessageId) => {

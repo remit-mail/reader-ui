@@ -54,8 +54,14 @@ export function toDraftRowData(
 export const waitingProblem = ({
 	failure,
 	mayBeSent,
+	isSaving,
 }: WaitingText): string | undefined => {
-	if (!failure || mayBeSent || nextTryAt(failure) !== Number.POSITIVE_INFINITY)
+	if (
+		!failure ||
+		mayBeSent ||
+		isSaving ||
+		nextTryAt(failure) !== Number.POSITIVE_INFINITY
+	)
 		return undefined;
 	return `Not saved yet. ${failure.reason} ${failure.isRefused ? "Open it to change or discard it." : "Open it to try again."}`;
 };
@@ -65,7 +71,9 @@ const waitingSnippet = ({
 	accountId,
 	toAddresses,
 	mayBeSent,
+	isSaving,
 }: WaitingText): string => {
+	if (isSaving) return "Saving…";
 	if (mayBeSent) return "May have been sent. Look in Sent first.";
 	if (toAddresses.length === 0) return "Not saved yet. Add a To address.";
 	if (!accountId) return "Not saved yet. Choose an account in From.";

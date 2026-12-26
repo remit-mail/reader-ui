@@ -892,7 +892,7 @@ describe("another account in From", () => {
 		assert.deepEqual(refused(), []);
 		assert.match(
 			harness.text(),
-			/keep it as a new draft\. Its files come along/,
+			/Look in Sent before you send it\. Its files come along/,
 		);
 		assert.match(harness.text(), /Save failed/);
 		assert.equal(sent.length, 0);

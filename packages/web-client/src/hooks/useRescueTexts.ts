@@ -24,9 +24,17 @@ import {
 const isGone = (outboxMessageId: string): Promise<boolean> =>
 	readMail(outboxMessageId).then(() => false, isNotFound);
 
-/** The others wait for a person. */
-const isLeftToSave = ({ isOpen, mayBeSent }: WaitingText): boolean =>
-	!isOpen && !mayBeSent;
+/** The others wait for a person, or the composer at their address takes them. */
+const isLeftToSave = ({
+	isOpen,
+	isSaving,
+	mayBeSent,
+	place,
+}: WaitingText): boolean =>
+	!isOpen &&
+	!isSaving &&
+	!mayBeSent &&
+	!location.pathname.endsWith(`/${place}`);
 
 const firstRetryAt = (): number =>
 	Math.min(
@@ -79,8 +87,6 @@ export const useRescueTexts = (): void => {
 			const text = waitingTexts().find((text) => text.key === key);
 			if (!text || !isLeftToSave(text)) continue;
 			if (nextTryAt(text.failure) > Date.now()) continue;
-			// The composer at this address takes it itself.
-			if (location.pathname.endsWith(`/${text.place}`)) continue;
 			const draft = newOpenDraft(undefined);
 			draft.isLeft = true;
 			draft.keptUnder = key;

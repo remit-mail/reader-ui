@@ -411,6 +411,8 @@ export interface WaitingText {
 	failure?: SaveFailure;
 	/** A composer shows it. */
 	isOpen: boolean;
+	/** It is on its way to Drafts, and nobody can change it until there is an answer. */
+	isSaving: boolean;
 }
 
 const isBusy = (draft: OpenDraft): boolean =>
@@ -422,8 +424,6 @@ export const waitingTexts = (): WaitingText[] =>
 		.filter((key) => key.includes("#") && isKnownHere(key))
 		.flatMap((key): WaitingText[] => {
 			const holders = openedDrafts(({ keptUnder }) => keptUnder === key);
-			// It is on its way to Drafts, or shows here when that fails.
-			if (holders.some(isBusy)) return [];
 			const {
 				edits,
 				mayBeSent = false,
@@ -440,6 +440,7 @@ export const waitingTexts = (): WaitingText[] =>
 					mayBeSent,
 					failure,
 					isOpen: holders.some(({ shownIn }) => shownIn > 0),
+					isSaving: holders.some(isBusy),
 				},
 			];
 		})
@@ -450,6 +451,11 @@ export const openWaitingTextNext = (key: string): void =>
 	moveKept({ keptUnder: key }, nextKey(NEW_MESSAGE));
 
 export const dropWaitingText = (key: string): void => removeKept(key);
+
+export const hasTextOf = (outboxMessageId: string): boolean =>
+	[UNSAVED, OTHER_TEXTS].some(
+		(start) => readKept(`${start}${outboxMessageId}`) !== undefined,
+	);
 
 export const hasKeptTexts = (): boolean =>
 	keptKeys(UNSAVED).length + keptKeys(OTHER_TEXTS).length > 0;
@@ -489,7 +495,7 @@ export const draftsWithKeptText = (): string[] => [
 /**
  * Nothing leads to a draft that is gone, so what this tab has of it is a new
  * message from here on. When somebody deleted it here, `deleted` is what it held,
- * without a mail if it was gone by then: the text that opening it would have shown
+ * without a mail if there was nothing to compare it with: the text that opening it would have shown
  * goes with it.
  */
 export const freeKeptTexts = (

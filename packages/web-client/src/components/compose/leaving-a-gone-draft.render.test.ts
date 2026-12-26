@@ -127,7 +127,7 @@ const typeInGoneDraft = async (
 	const shown = () => document.body.textContent ?? "";
 	const isKnown = () =>
 		dom.waitFor(
-			() => /This draft is no longer here/.test(shown()),
+			() => /What you typed goes to Drafts when you leave/.test(shown()),
 			"the alert",
 			4000,
 		);
@@ -159,7 +159,7 @@ for (const width of [1440, 390])
 				await dom.wait(200);
 				assert.doesNotMatch(shown(), /Discard draft/);
 				// Whoever saw the alert knows, so nothing is said twice.
-				const said = `"${typed}" was moved, sent or deleted somewhere else. Your text is in Drafts. Look in Sent before you send it.`;
+				const said = `Your text is a new draft"${typed}" was moved, sent or deleted somewhere else. Look in Sent before you send it.`;
 				assert.equal(shown().includes(said), !known);
 				assert.doesNotMatch(shown(), /Couldn't save draft/);
 
@@ -199,7 +199,7 @@ test("a reply whose draft is gone goes on as a new draft of that reply", async (
 	dom.click(dom.byText("button", "Keep as a new draft"));
 	await dom.waitFor(() => location.pathname === reply, "the reply", 4000);
 	await dom.waitFor(() => subject()?.value === typed, "the text", 4000);
-	assert.doesNotMatch(shown(), /no longer here/);
+	assert.doesNotMatch(shown(), /when you leave/);
 	await dom.waitFor(
 		() => location.pathname === `${reply}/new-${run}`,
 		"the new draft",

@@ -410,7 +410,7 @@ describe("a draft that is left for another one while it is saved", () => {
 		[500, /Couldn't save draft/, /"Typed and left" may not have been saved\./],
 		[
 			404,
-			/This draft is no longer here/,
+			/Your text is a new draft/,
 			/"Typed and left" was moved, sent or deleted somewhere else/,
 		],
 	] as const) {

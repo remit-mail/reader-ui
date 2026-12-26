@@ -175,7 +175,7 @@ const typeOnGoneDraft = async () => {
 const assertKept = () => {
 	assert.equal(closed, 0);
 	assert.equal(subject(), typed);
-	assert.match(notice(), /This draft is no longer here/);
+	assert.match(notice(), /^This draft was moved, sent or deleted somewhere else\./);
 	assert.doesNotMatch(harness.text(), /OutboxMessage not found/);
 };
 

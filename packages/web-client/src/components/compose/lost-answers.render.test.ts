@@ -248,7 +248,6 @@ const hold = (
 	onCall = (call) => (matches(call) ? held.then(instead) : undefined);
 	return () => answer();
 };
-/** What Drafts shows of texts that aren't saved. */
 const signedIn = () => Promise.resolve({ partitionKey: "tenant" });
 const newId = () => [...stored.keys()].find((id) => id !== saved);
 const drafts = () =>
@@ -1326,18 +1325,18 @@ describe("a draft that was changed somewhere else", () => {
 				harness
 					.text()
 					.split(
-						`This draft is no longer here"${draft}" was moved, sent or deleted somewhere else. The other text is in Drafts.`,
+						`The other text is a new draft"${draft}" was moved, sent or deleted somewhere else.`,
 					).length - 1,
 				1,
 			);
 		const isSaidInTheAlert = () => {
 			assert.equal(
-				harness.text().split("This draft is no longer").length - 1,
+				harness.text().split("This draft was moved").length - 1,
 				1,
 			);
 			assert.match(
 				harness.text(),
-				/keep it as a new draft\. The other text is in Drafts\./,
+				/Look in Sent before you send it\. The other text is in Drafts\./,
 			);
 		};
 		const areDrafts = async (...texts: string[]) => {
@@ -1374,7 +1373,7 @@ describe("a draft that was changed somewhere else", () => {
 			await areDrafts("Invoice 2");
 			leave();
 			await areDrafts("Invoice 2", "Invoice 3");
-			assert.doesNotMatch(harness.text(), /no longer here/);
+			assert.doesNotMatch(harness.text(), /somewhere else/);
 		});
 
 		it("makes one of the text from somewhere else that was replaced here", async () => {
@@ -1421,7 +1420,7 @@ describe("a draft that was changed somewhere else", () => {
 			await areDrafts("Invoice 2", "Invoice 3");
 			assert.match(
 				harness.text(),
-				/This draft is no longer here"Invoice 3" was moved, sent or deleted somewhere else\. Your text is in Drafts\. Look in Sent before you send it\./,
+				/Your text is a new draft"Invoice 3" was moved, sent or deleted somewhere else\. Look in Sent before you send it\./,
 			);
 			assert.doesNotMatch(harness.text(), /Couldn't save|Report an issue/);
 		});

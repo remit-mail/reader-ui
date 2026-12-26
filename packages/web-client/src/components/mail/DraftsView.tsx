@@ -259,7 +259,7 @@ export function DraftsView({
 	const handleRemitDraftOpen = async (id: string) => {
 		const text = waiting.find(({ key }) => key === id);
 		if (!text) editDraft(id);
-		if (!text || text.isOpen) return;
+		if (!text || text.isOpen || text.isSaving) return;
 		// A new message that is open has the same address, so it goes first.
 		if (isComposing) await closeCompose();
 		openWaitingTextNext(id);
@@ -268,6 +268,7 @@ export function DraftsView({
 
 	const handleRemitDraftDelete = async (id: string) => {
 		const text = waiting.find(({ key }) => key === id);
+		if (text?.isSaving) return;
 		if (text ? text.isOpen : id === openDraftId) await closeCompose();
 		if (!text) {
 			deleteDraft.mutate(id);
