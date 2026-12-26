@@ -563,4 +563,18 @@ describe("the accounts without a connection", () => {
 			await reads(mounted, "0 of 0 flagged senders");
 			assert.doesNotMatch(mounted.text(), /No connection/);
 		});
+
+	it("Settings, senders says so on Blocked after VIPs", async () => {
+		onlineManager.setOnline(false);
+		const mounted = open("/settings/senders", whileOnline);
+		await reads(mounted, "No connection");
+
+		const blocked = mounted.byText("button", "Blocked");
+		mounted.click(blocked);
+		await mounted.waitFor(
+			() => blocked.matches("[aria-selected=true]"),
+			"Blocked",
+		);
+		saysItOnce(mounted);
+	});
 });

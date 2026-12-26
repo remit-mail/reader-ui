@@ -474,7 +474,7 @@ function SendersSettings() {
 					group={group}
 					query={query}
 					onCount={handleSearchCount}
-					saysOffline={!isSuggestionsOffline}
+					saysOffline={group !== "vip" || !isSuggestionsOffline}
 				/>
 				{group === "vip" && <VipGroupPane query={query} />}
 			</div>
