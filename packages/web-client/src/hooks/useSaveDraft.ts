@@ -816,9 +816,8 @@ export const useSaveDraft = ({
 			updateOpenDraft(draft, { isGone: true, newer: undefined });
 			// Its row leads nowhere now.
 			if (draft.id) dropDraftFromOutboxList(queryClient, draft.id);
-			readListAgain();
 		},
-		[queryClient, readListAgain],
+		[queryClient],
 	);
 	const newer = useSyncExternalStore(watchOpenDrafts, () => openDraft.newer);
 	const others = useSyncExternalStore(watchOpenDrafts, () => openDraft.others);

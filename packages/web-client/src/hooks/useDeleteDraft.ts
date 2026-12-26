@@ -65,8 +65,6 @@ export const useDeleteDraft = () => {
 				reportDetail: reportedDetail(error),
 				error,
 			});
-		},
-		onSettled: () => {
 			void queryClient.invalidateQueries({
 				queryKey: outboxOperationsListOutboxMessagesQueryKey(),
 			});

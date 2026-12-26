@@ -245,6 +245,28 @@ const leaveNewMessage = async (
 	await dom.waitFor(() => lists.count() > 0, "the first read");
 	return saves;
 };
+/** Sends or discards the message that is open, and waits until remit has done it. */
+const finishWith = async (button: "Send" | "Discard") => {
+	if (button === "Send") {
+		const to = document.querySelector<HTMLInputElement>(
+			'input[placeholder="Recipients"]',
+		);
+		assert.ok(to);
+		dom.type(to, "friend@example.com");
+	}
+	dom.click(
+		[...document.querySelectorAll("button")].find((found) =>
+			[found.textContent?.trim(), found.getAttribute("aria-label")].includes(
+				button,
+			),
+		) as Element,
+	);
+	await dom.waitFor(() => subject() === null, "the message to close", 5000);
+	await dom.waitFor(
+		() => [...stored.values()].every(({ status }) => status !== "draft"),
+		"it to go",
+	);
+};
 const deleteRow = (name: string) => {
 	const button = row(name).querySelector('[title="Delete draft"]');
 	assert.ok(button);
@@ -622,25 +644,7 @@ for (const [what, button] of [
 		dom.type(subject() as HTMLInputElement, "Picnic");
 		await dom.waitFor(() => stored.size === 1, "the draft", 4000);
 		await dom.wait(50);
-		if (button === "Send") {
-			const to = document.querySelector<HTMLInputElement>(
-				'input[placeholder="Recipients"]',
-			);
-			assert.ok(to);
-			dom.type(to, "friend@example.com");
-		}
-		dom.click(
-			[...document.querySelectorAll("button")].find((found) =>
-				[found.textContent?.trim(), found.getAttribute("aria-label")].includes(
-					button,
-				),
-			) as Element,
-		);
-		await dom.waitFor(() => subject() === null, "the message to close", 5000);
-		await dom.waitFor(
-			() => [...stored.values()].every(({ status }) => status !== "draft"),
-			"it to go",
-		);
+		await finishWith(button);
 		await dom.wait(50);
 		await go(DRAFTS);
 		await dom.wait(100);
@@ -649,4 +653,27 @@ for (const [what, button] of [
 		onList = async () => undefined;
 		while (lists.count() > 0) await lists.letGo();
 		await shows(/No drafts/);
+	});
+
+for (const [what, button] of [
+	["sent", "Send"],
+	["discarded", "Discard"],
+] as const)
+	test(`still says that the list couldn't be read after its new draft is ${what}`, async () => {
+		const lists = heldBack();
+		const saves = await leaveNewMessage(lists, 1440);
+		onList = async () => {
+			throw new TypeError("Failed to fetch");
+		};
+		await saves.letGo();
+		await shows(/Picnic.*\(No recipients\).*Couldn't load messages/);
+		dom.click(row("Picnic"));
+		await dom.waitFor(() => subject() !== null, "the draft", 5000);
+		await dom.wait(50);
+
+		await finishWith(button);
+		await dom.wait(100);
+		assert.equal(rowsOf("Picnic"), 0);
+		assert.match(shown(), /Couldn't load messages/);
+		assert.doesNotMatch(shown(), /No drafts/);
 	});

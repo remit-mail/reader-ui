@@ -79,13 +79,14 @@ export const putInOutboxList = (
 	});
 };
 
-/** It was sent or deleted, so it is no draft any more. */
+/**
+ * It was sent or deleted, so it is no draft any more. The list is always read
+ * again, because a change to it takes away that its last read failed.
+ */
 export const dropDraftFromOutboxList = (
 	queryClient: QueryClient,
 	outboxMessageId: string,
 ): void => {
-	const { queryKey } = outboxListOptions();
-	const isBeingRead = queryClient.isFetching({ queryKey }) > 0;
 	changeOutboxList(queryClient, (mails) =>
 		mails.filter(
 			(mail) =>
@@ -93,8 +94,7 @@ export const dropDraftFromOutboxList = (
 		),
 	);
 	void queryClient.invalidateQueries({
-		queryKey,
-		refetchType: isBeingRead ? "active" : "none",
+		queryKey: outboxListOptions().queryKey,
 	});
 };
 
