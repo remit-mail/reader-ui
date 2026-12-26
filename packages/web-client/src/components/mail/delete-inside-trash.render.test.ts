@@ -242,7 +242,9 @@ describe("deleting one message or conversation", () => {
 
 		await press(mounted, "Delete");
 
-		assert.deepEqual(await deletes(mounted, 1), [{ messageIds: ["m1"] }]);
+		assert.deepEqual(await deletes(mounted, 1), [
+			{ messageIds: ["m1"], expectedMailboxId: INBOX },
+		]);
 	});
 
 	it("sends nothing for a message another client already moved to Trash", async () => {
@@ -340,6 +342,24 @@ describe("deleting through the selection wizard", () => {
 			erased("m1", TRASH),
 			moved("m2", INBOX),
 		]);
+	});
+
+	it("moves ticked rows from the folder each was in, and leaves one that has left it", async () => {
+		elsewhere = ["m2"];
+		const selection = [ticked("m1", INBOX), ticked("m2", ARCHIVE)];
+		const mounted = await mountWizard(() => ({ selection }));
+
+		await press(mounted, "Continue");
+		await press(mounted, "Delete");
+
+		assert.deepEqual(await deletes(mounted, 2), [
+			{ messageIds: ["m1"], expectedMailboxId: INBOX },
+			{ messageIds: ["m2"], expectedMailboxId: ARCHIVE },
+		]);
+		await mounted.waitFor(
+			() => mounted.text().includes("1 of 2 deleted."),
+			"the count",
+		);
 	});
 
 	it("sends every confirmed row with the folder it was in, and gives one count", async () => {

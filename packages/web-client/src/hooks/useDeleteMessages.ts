@@ -54,12 +54,24 @@ export type OnDeleteMessages = (
 	eraseConfirmed?: boolean,
 ) => void;
 
-/** Mail to delete. A press can come before the folders, which say whose it is. */
-type DeleteRequest = Omit<BulkActionTarget, "accountId"> &
-	Partial<Pick<BulkActionTarget, "accountId">>;
+interface PlacedTarget extends BulkActionTarget {
+	/**
+	 * The folder the person opened the mail in (`asOpened`). `mailboxId` is where the
+	 * app knows it to be by now, which says whether the mail is in Trash already.
+	 */
+	seenIn?: string;
+}
 
-const hasAccount = (request: DeleteRequest): request is BulkActionTarget =>
+/** Mail to delete. A press can come before the folders, which say whose it is. */
+type DeleteRequest = Omit<PlacedTarget, "accountId"> &
+	Partial<Pick<PlacedTarget, "accountId">>;
+
+const hasAccount = (request: DeleteRequest): request is PlacedTarget =>
 	request.accountId !== undefined;
+
+/** Mail that moves to Trash does so only from the folder it was opened in. */
+const fromSeen = ({ seenIn, ...target }: PlacedTarget): BulkActionTarget =>
+	target.permanent || !seenIn ? target : { ...target, mailboxId: seenIn };
 
 const couldNotDelete = (count: number): string =>
 	count > 1
@@ -207,14 +219,15 @@ export const useDeleteMessages = ({
 
 			let refused = 0;
 			const settled = new Set<string>();
-			// A run stops at its first failed call. Calls go per folder once
-			// `permanent` is set, so each folder has its own run.
+			// A run stops at its first failed call. Once `permanent` is set, each
+			// folder has its own run.
 			const folderOf = ({ permanent, mailboxId }: BulkActionTarget) =>
 				permanent === undefined ? undefined : mailboxId;
 			for (const folder of new Set(targets.map(folderOf))) {
 				const outcome = await runChunkedMutation(
 					targets.filter((target) => folderOf(target) === folder),
 					(ids) => mutateAsync(rowsOf(ids)),
+					true,
 				);
 				refused += outcome.refused;
 				const { takenIds, failedIds } = outcome;
@@ -240,11 +253,7 @@ export const useDeleteMessages = ({
 	);
 
 	const deletePlaced = useCallback(
-		(
-			targets: BulkActionTarget[],
-			eraseConfirmed: boolean,
-			openedIn: string,
-		) => {
+		(targets: PlacedTarget[], eraseConfirmed: boolean, openedIn: string) => {
 			if (targets.length === 0) return;
 			if (eraseConfirmed) {
 				void send(markErased(targets, readTrashByAccount(queryClient)));
@@ -278,13 +287,22 @@ export const useDeleteMessages = ({
 				isError: false,
 			});
 			if (!deleteExpunges(outcome)) {
-				void send(rows);
+				// The folder on screen goes first: its row leaves at once.
+				const isOnScreen = (row: BulkActionTarget) =>
+					row.mailboxId === openedIn;
+				void send(
+					rows
+						.map(fromSeen)
+						.sort((a, b) => Number(isOnScreen(b)) - Number(isOnScreen(a))),
+				);
 				return;
 			}
 			confirmDelete({
 				targets: rows,
 				onConfirm: () =>
-					void send(markErased(rows, readTrashByAccount(queryClient))),
+					void send(
+						markErased(rows, readTrashByAccount(queryClient)).map(fromSeen),
+					),
 			});
 		},
 		[send, queryClient, confirmDelete],

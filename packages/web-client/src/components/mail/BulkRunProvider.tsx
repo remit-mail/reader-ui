@@ -283,8 +283,8 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 					applyBulkAction(queryClient, action, targets),
 					onProgress,
 					controller.signal,
-					// A move call names one folder.
-					action.kind === "move",
+					// A move or delete call names one folder.
+					action.kind === "move" || action.kind === "delete",
 				),
 			);
 

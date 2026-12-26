@@ -7,7 +7,7 @@ import { MessageMutation } from "@remit/domain-enums";
  *
  * The app reads an open conversation again by itself, and another device or a
  * filter may have moved a message by then. Where the screen doesn't say so, a move
- * names the folder the person opened the message in.
+ * or a delete names the folder the person opened the message in.
  */
 const opened = new Map<string, string>();
 
@@ -41,7 +41,7 @@ export const forgetOpenedFolders = (messageIds: readonly string[]): void => {
 };
 
 /**
- * `asOpened` for a move that has to wait for mail to load: it holds on to the
+ * `asOpened` for an action that has to wait for mail to load: it holds on to the
  * folders as they are now, also when the person has left the conversation by then.
  */
 export const asOpenedNow = (): typeof asOpened => {
@@ -52,7 +52,7 @@ export const asOpenedNow = (): typeof asOpened => {
 	};
 };
 
-/** A message to move, in the folder the person opened it in. */
+/** A message to move or delete, in the folder the person opened it in. */
 export const asOpened = ({ messageId, mailboxId }: Placed) => ({
 	id: messageId,
 	mailboxId: opened.get(messageId) ?? mailboxId,

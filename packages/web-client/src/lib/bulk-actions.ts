@@ -131,23 +131,6 @@ export const asRetry = (target: BulkActionTarget): BulkActionTarget => ({
 });
 
 /**
- * The body of one delete call. Every row in a batch shares its folder and
- * `permanent` (`chunkTargets`), so any one of them speaks for the batch.
- */
-export const deleteBody = (
-	messageIds: string[],
-	row?: Pick<BulkActionTarget, "permanent"> &
-		Partial<Pick<BulkActionTarget, "mailboxId">>,
-) =>
-	row?.permanent === undefined
-		? { messageIds }
-		: {
-				messageIds,
-				permanent: row.permanent,
-				expectedMailboxId: row.mailboxId,
-			};
-
-/**
  * Split `targets` into chunks of at most `size` that each carry exactly one
  * account (#872).
  *
@@ -160,7 +143,8 @@ export const deleteBody = (
  *
  * Once a permanent delete is confirmed, `permanent` and the folder are
  * properties of the batch too, so a row to erase and a row to move to Trash
- * never share one. `perFolder` splits by folder without that, for a move.
+ * never share one. `perFolder` splits by folder without that, for a move and a
+ * delete: each of their calls names one folder.
  *
  * Plain ids are already scoped to one account.
  *
@@ -331,8 +315,9 @@ export const runChunkedAction = async (
 export const runChunkedMutation = async (
 	ids: readonly (string | BulkActionTarget)[],
 	send: (chunk: string[]) => Promise<BatchResult>,
+	perFolder = false,
 ): Promise<BulkActionOutcome> =>
-	runChunkedAction(ids, send, () => {}, NEVER_ABORTED);
+	runChunkedAction(ids, send, () => {}, NEVER_ABORTED, perFolder);
 
 export interface BulkRunOutcome {
 	done: number;
