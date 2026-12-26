@@ -40,6 +40,18 @@ export const forgetOpenedFolders = (messageIds: readonly string[]): void => {
 	for (const messageId of messageIds) opened.delete(messageId);
 };
 
+/**
+ * `asOpened` for a move that has to wait for mail to load: it holds on to the
+ * folders as they are now, also when the person has left the conversation by then.
+ */
+export const asOpenedNow = (): typeof asOpened => {
+	const now = new Map(opened);
+	return (message) => {
+		const placed = asOpened(message);
+		return { ...placed, mailboxId: now.get(placed.id) ?? placed.mailboxId };
+	};
+};
+
 /** A message to move, in the folder the person opened it in. */
 export const asOpened = ({ messageId, mailboxId }: Placed) => ({
 	id: messageId,

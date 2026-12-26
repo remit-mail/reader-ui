@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { type TestContext, test } from "node:test";
 import type { RemitImapDescribeMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import { act, createElement } from "react";
+import { dropWaitingText, waitingTexts } from "../../hooks/useSaveDraft";
 import { noopTelemetry } from "../../lib/telemetry";
 import {
 	createAppRouter,
@@ -66,7 +67,13 @@ const typeInGoneDraft = async (
 		width,
 		folder,
 		status,
-	}: { width: number; folder: string; status?: "sending" | "unfiled" },
+		isRemitAway = false,
+	}: {
+		width: number;
+		folder: string;
+		status?: "sending" | "unfiled";
+		isRemitAway?: boolean;
+	},
 ) => {
 	run += 1;
 	const id = `gone-${run}`;
@@ -96,6 +103,7 @@ const typeInGoneDraft = async (
 			return { items: [makeThreadMessage({ messageId: "msg-1" })] };
 		if (path.endsWith("/messages/msg-1")) return answered;
 		if (path.endsWith("/outbox") && method === "POST") {
+			if (isRemitAway) return httpError(503);
 			created.push(body?.subject);
 			return { ...draft, ...body, outboxMessageId: `new-${run}` };
 		}
@@ -119,6 +127,8 @@ const typeInGoneDraft = async (
 		dom.close();
 		history.destroy();
 		http.restore();
+		// The next test would save it.
+		for (const { key } of waitingTexts()) dropWaitingText(key);
 	});
 	const router = createAppRouter(dom.queryClient, noopTelemetry, history);
 	await router.load();
@@ -192,24 +202,29 @@ for (const status of ["sending", "unfiled"] as const)
 		assert.deepEqual(written, []);
 	});
 
-test("text of a gone draft is a new draft when somebody pressed Send and left", async (t) => {
-	const { dom, go, shown, typed, created } = await typeInGoneDraft(t, {
-		width: 1440,
-		folder: "/mail/inbox/compose",
+for (const isSaved of [true, false])
+	test(`the notice after Send and leave says where the text of a gone draft is when it ${isSaved ? "is" : "isn't"} saved`, async (t) => {
+		const { dom, go, shown, typed, created } = await typeInGoneDraft(t, {
+			width: 1440,
+			folder: "/mail/inbox/compose",
+			isRemitAway: !isSaved,
+		});
+		dom.click(dom.byText("button", "Send"));
+		await go("/mail/flagged");
+		const whereIsIt = isSaved
+			? "Your text is in Drafts."
+			: "Your text isn't saved yet. Open it from Drafts in this tab.";
+		await dom.waitFor(
+			() =>
+				shown().includes(
+					`Couldn't send message"${typed}" was moved, sent or deleted somewhere else. ${whereIsIt} Look in Sent before you send it.Report an issue`,
+				),
+			"the whole notice",
+			4000,
+		);
+		assert.deepEqual(created, isSaved ? [typed] : []);
+		assert.ok(dom.byText("a", "Report an issue"));
 	});
-	dom.click(dom.byText("button", "Send"));
-	await go("/mail/flagged");
-	await dom.waitFor(
-		() =>
-			shown().includes(
-				`Couldn't send message"${typed}" was moved, sent or deleted somewhere else.`,
-			),
-		"what happened to it",
-		4000,
-	);
-	assert.deepEqual(created, [typed]);
-	assert.ok(dom.byText("a", "Report an issue"));
-});
 
 test("a reply whose draft is gone goes on as a new draft of that reply", async (t) => {
 	const reply = "/mail/inbox/thread-1/msg-1/reply";

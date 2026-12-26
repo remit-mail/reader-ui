@@ -8,6 +8,7 @@ import {
 	PopoverContent,
 	PopoverTrigger,
 	SidePanel,
+	Spinner,
 	useOverlayScope,
 } from "@remit/ui";
 import { FolderInput } from "@remit/ui/icons";
@@ -24,6 +25,8 @@ interface MoveToTriggerProps {
 	currentMailboxId: string;
 	onMove: (destinationMailboxId: string) => void;
 	disabled?: boolean;
+	/** A folder was picked and the move waits, so its icon turns. */
+	pending?: boolean;
 	/**
 	 * Render style for the trigger. `icon-only` renders a 44px icon button
 	 * (mobile selection top bar / per-message overflow), `compact` renders
@@ -43,7 +46,7 @@ interface MoveToTriggerProps {
 }
 
 const TRIGGER_BASE =
-	"inline-flex items-center justify-center transition-colors";
+	"inline-flex items-center justify-center transition-colors disabled:pointer-events-none disabled:opacity-50";
 
 const ICON_TRIGGER = cn(
 	TRIGGER_BASE,
@@ -60,6 +63,7 @@ export const MoveToTrigger = ({
 	currentMailboxId,
 	onMove,
 	disabled = false,
+	pending = false,
 	variant = "icon-only",
 	label,
 	defaultOpen = false,
@@ -116,6 +120,7 @@ export const MoveToTrigger = ({
 		answers: { back: close },
 	});
 
+	const Icon = pending ? Spinner : FolderInput;
 	const triggerProps: ComponentProps<"button"> = {
 		type: "button",
 		"aria-label": triggerLabel,
@@ -123,9 +128,7 @@ export const MoveToTrigger = ({
 		className: variant === "icon-only" ? ICON_TRIGGER : COMPACT_TRIGGER,
 		children: (
 			<>
-				<FolderInput
-					className={variant === "icon-only" ? "size-5" : "size-4"}
-				/>
+				<Icon className={variant === "icon-only" ? "size-5" : "size-4"} />
 				{variant === "compact" && (
 					<span className="hidden sm:inline">Move</span>
 				)}

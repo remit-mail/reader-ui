@@ -459,6 +459,7 @@ export {
 	SelectValue,
 } from "./components/ui/select.js";
 export { Skeleton } from "./components/ui/skeleton.js";
+export { Spinner } from "./components/ui/spinner.js";
 export { Switch } from "./components/ui/switch.js";
 export {
 	Table,
