@@ -577,9 +577,19 @@ describe("a file that was taken out of a forward that isn't in Drafts yet", () =
 		assertSent("plan.pdf");
 	};
 
+	const isRefused = async () => {
+		onCall = (call) => (isNew(call) ? httpError(400, "Not now.") : undefined);
+		await until(
+			() => /Couldn't save draft/.test(harness.text()),
+			"the refusal",
+		);
+		onCall = () => undefined;
+	};
+
 	it("stays out when nothing was typed", async () => {
 		await mount(PLAN, FILM);
 		takeOut("film.mp4");
+		await isRefused();
 		openAgain();
 		await onlyPlan();
 	});
@@ -588,9 +598,25 @@ describe("a file that was taken out of a forward that isn't in Drafts yet", () =
 		await mount(PLAN, FILM);
 		harness.type(subject(), "The plans");
 		takeOut("film.mp4");
+		await isRefused();
 		openAgain();
 		await until(() => subject().value === "The plans", "the text");
 		await onlyPlan();
+	});
+
+	it("stays out of the draft that is made without a To address", async () => {
+		await mount(PLAN, FILM);
+		takeOut("film.mp4");
+		show({ isOpen: false });
+		await until(() => drafts.size === 1, "the draft");
+		await harness.wait(50);
+		show({ isOpen: true, mode: "new", id: "draft-1" });
+		await until(() => rows()[0]?.[1] === "attached", "the files");
+		addressed();
+		press("Send");
+		await goesOut();
+		assertSent("plan.pdf");
+		assert.equal(drafts.size, 1);
 	});
 
 	it("stays out when the forward is closed before its first save is answered", async () => {
@@ -892,7 +918,7 @@ describe("another account in From", () => {
 		assert.deepEqual(refused(), []);
 		assert.match(
 			harness.text(),
-			/Look in Sent before you send it\. Its files come along/,
+			/Look in the Outbox and Sent before you send it\. Its files come along/,
 		);
 		assert.match(harness.text(), /Save failed/);
 		assert.equal(sent.length, 0);

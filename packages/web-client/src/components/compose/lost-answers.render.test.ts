@@ -115,12 +115,17 @@ const loseFromSendOn = (onSend: (call: HttpCall) => unknown) => {
 	};
 };
 
+/** The draft that each `draftKey` made. */
+const keyed = new Map<unknown, string>();
 const change = (call: HttpCall): unknown => {
 	if (call.path.endsWith("/config")) return { accounts: [account] };
 	if (call.path === "/api/session") return session ?? lost();
 	if (call.method === "POST" && call.path.endsWith("/outbox")) {
+		const before = keyed.get(call.body?.draftKey);
+		if (before) return stored.get(before);
 		created += 1;
 		const draft = { ...message(`new-${created}`, ""), ...call.body };
+		keyed.set(call.body?.draftKey, draft.outboxMessageId);
 		stored.set(draft.outboxMessageId, draft);
 		return draft;
 	}
@@ -249,6 +254,9 @@ const hold = (
 	});
 	onCall = (call) => (matches(call) ? held.then(instead) : undefined);
 	return () => answer();
+};
+const saysNothing = () => {
+	onCall = (call) => (isWrite(call) ? lost() : undefined);
 };
 const signedIn = () => Promise.resolve({ partitionKey: "tenant" });
 const newId = () => [...stored.keys()].find((id) => id !== saved);
@@ -423,7 +431,9 @@ describe("closing a message", () => {
 
 	it("gives a new message without an address back, from any list", async () => {
 		await mount();
+		saysNothing();
 		harness.type(subject(), "Not addressed yet");
+		await harness.wait(AUTOSAVE_MS);
 		leave();
 		await compose("/mail/flagged/compose");
 		await harness.waitFor(
@@ -488,7 +498,9 @@ describe("Discard", () => {
 
 	it("asks about text that came back unsaved, before anything else is typed", async () => {
 		await mount();
+		saysNothing();
 		harness.type(subject(), "Not addressed yet");
+		await harness.wait(AUTOSAVE_MS);
 		leave();
 		await compose();
 		assert.equal(subject().value, "Not addressed yet");
@@ -1335,7 +1347,7 @@ describe("a draft that was changed somewhere else", () => {
 			assert.equal(harness.text().split("This draft was moved").length - 1, 1);
 			assert.match(
 				harness.text(),
-				/Look in Sent before you send it\. The other text is in Drafts\./,
+				/Look in the Outbox and Sent before you send it\. The other text is in Drafts\./,
 			);
 		};
 		const areDrafts = async (...texts: string[]) => {
@@ -1419,7 +1431,7 @@ describe("a draft that was changed somewhere else", () => {
 			await areDrafts("Invoice 2", "Invoice 3");
 			assert.match(
 				harness.text(),
-				/Your text is a new draft"Invoice 3" was moved, sent or deleted somewhere else\. Look in Sent before you send it\./,
+				/Your text is a new draft"Invoice 3" was moved, sent or deleted somewhere else\. Look in the Outbox and Sent before you send it\./,
 			);
 			assert.doesNotMatch(harness.text(), /Couldn't save|Report an issue/);
 		});

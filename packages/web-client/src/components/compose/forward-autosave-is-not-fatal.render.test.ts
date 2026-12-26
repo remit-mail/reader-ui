@@ -1,16 +1,9 @@
 /**
- * Forward opens with a subject and a quote and deliberately no recipient. The
- * autosave gate only skips a form that is blank everywhere, so the seeded
- * subject used to fire a create — and a create carries `@minItems(1)` on
- * `toAddresses`, so the server refused it 400. That refusal then went to the
- * full-screen fatal page, which unmounts the composer and takes the message
- * with it: the one failure mode a composer must never have.
- *
- * Both halves are held here. The invalid request is not made at all while the
- * draft has no recipient to create it with — and the composer says so, because
- * a message being held unsaved in silence is the same loss with the noise taken
- * out. A write that does fail lands in a banner beside the message rather than
- * over it. A 5xx and a 401 keep their own rules.
+ * Forward opens with a subject and a quote and deliberately no recipient. One that
+ * nobody wrote in asks for no draft, and one that somebody wrote in is saved without
+ * a recipient. A write that fails lands in a banner beside the message rather than
+ * over it: the full-screen fatal page unmounts the composer and takes the message
+ * with it. A 5xx and a 401 keep their own rules.
  */
 
 import assert from "node:assert/strict";
@@ -29,6 +22,7 @@ import {
 	RouterContextProvider,
 } from "@tanstack/react-router";
 import { createElement, Fragment, useState } from "react";
+import { dropWaitingText, waitingTexts } from "../../hooks/useSaveDraft";
 import { __resetFatalError } from "../../lib/fatal-error";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { type HttpMock, httpError, mockFetch } from "../../test-support/http";
@@ -82,6 +76,7 @@ afterEach(() => {
 	harness = undefined;
 	http?.restore();
 	http = undefined;
+	for (const { key } of waitingTexts()) dropWaitingText(key);
 	__resetFatalError();
 });
 
@@ -147,13 +142,6 @@ const mount = async (options: MountOptions = {}): Promise<void> => {
 		if (call.path.endsWith("/config")) return { accounts: [account] };
 
 		if (call.method === "POST" && call.path.endsWith("/outbox")) {
-			const to = call.body?.toAddresses;
-			if (!Array.isArray(to) || to.length === 0) {
-				return httpError(
-					400,
-					"body/requestBody/toAddresses must NOT have fewer than 1 items",
-				);
-			}
 			return outboxEntry();
 		}
 
@@ -218,7 +206,7 @@ const addRecipient = async (email: string): Promise<void> => {
 	await harness?.flush();
 };
 
-describe("a forwarded message and the draft it cannot create yet", () => {
+describe("a forwarded message without a recipient", () => {
 	it("attempts no create while the forward has no recipient", async () => {
 		await mount();
 
@@ -235,28 +223,14 @@ describe("a forwarded message and the draft it cannot create yet", () => {
 		assert.equal(bannerAlerts().length, 0, "nothing was raised as a failure");
 	});
 
-	it("says the draft is not being saved, and what would make it save", async () => {
+	it("saves what somebody wrote in it before it has a recipient", async () => {
 		await mount();
 
 		harness?.type(subjectField(), "Fwd: Lunch and the three paragraphs after");
-		await harness?.flush();
-
-		const indicator = harness?.byText("output", "Not saved");
-		assert.match(
-			indicator?.textContent ?? "",
-			/add a To address/i,
-			"the composer names the field the create schema actually requires",
-		);
-
-		await addRecipient("them@example.com");
 		await harness?.wait(AUTOSAVE_DEBOUNCE_MS + 300);
 
-		assert.equal(creates().length, 1, "the held content was written");
-		assert.equal(
-			creates()[0]?.body?.subject,
-			"Fwd: Lunch and the three paragraphs after",
-			"including everything typed while it was held",
-		);
+		assert.equal(creates().length, 1);
+		assert.deepEqual(creates()[0]?.body?.toAddresses, []);
 		assert.match(harness?.text() ?? "", /Draft saved/);
 	});
 
@@ -286,25 +260,6 @@ describe("a forwarded message and the draft it cannot create yet", () => {
 		assert.match(harness?.text() ?? "", /Add a To address before sending/);
 		assert.equal(creates().length, 0, "nothing was created");
 		assert.equal(sends().length, 0, "nothing was sent");
-	});
-
-	it("drops the held sentence the moment the To address arrives", async () => {
-		await mount();
-
-		harness?.type(subjectField(), "Fwd: Lunch and the three paragraphs after");
-		await harness?.flush();
-		assert.match(harness?.text() ?? "", /Not saved/);
-
-		await addRecipient("them@example.com");
-
-		// Before the debounce, not after it: the sentence stopped being true the
-		// moment the address landed, and standing for another two seconds tells
-		// the user their draft is being dropped when it is on its way.
-		assert.doesNotMatch(
-			harness?.text() ?? "",
-			/Not saved/,
-			"a reason that no longer holds is off screen at once",
-		);
 	});
 });
 

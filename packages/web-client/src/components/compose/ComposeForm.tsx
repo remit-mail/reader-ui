@@ -75,6 +75,7 @@ import {
 	hasUnsavedEdits,
 	isChangedElsewhere,
 	isDraftGone,
+	isThatMail,
 	isWhatWasSent,
 	markMayBeSent,
 	type NewMessagePlace,
@@ -100,9 +101,9 @@ import {
 	settledDraftId,
 	updateOpenDraft,
 } from "../../lib/open-draft";
-import { remitHasMail } from "../../lib/outbox-status";
+import { isOutboxListRow, remitHasMail } from "../../lib/outbox-status";
 import { checkSession } from "../../lib/session";
-import { useConfigureAccountSmtp } from "../../routing";
+import { useConfigureAccountSmtp, useOpenOutboxDraft } from "../../routing";
 import { accountIsMissingSmtp } from "../settings/account-form-helpers.js";
 import { useErrorBanners } from "../ui/error-banner-context";
 import { formatErrorDetail, type PushErrorInput } from "../ui/error-banners.js";
@@ -312,13 +313,6 @@ const FORWARD_FAILED_MESSAGE =
  */
 const quoteNeedsReloadMessage = (mode: ComposeQuoteMode): string =>
 	`${QUOTE_FAILED_MESSAGE} To include it, copy your text, reload the page and start a new ${mode}.`;
-
-/**
- * A file needs a draft to hang from, and a draft is created against its To
- * address, so a message with none cannot take a file yet.
- */
-const ATTACH_NEEDS_TO_ADDRESS =
-	"Add a To address before attaching a file — the draft the file is kept with is saved against it.";
 
 /** A field holding text that is not an address, and which field it is. */
 interface UnparsedField {
@@ -779,6 +773,7 @@ export const ComposeForm = ({
 		wasSentElsewhere,
 		draftIsGone,
 		markDraftGone,
+		startNewDraft,
 		keepEdits,
 		cancelScheduledSave,
 		newer,
@@ -1461,9 +1456,6 @@ export const ComposeForm = ({
 					reason: "Choose an account to send from before attaching a file.",
 				};
 			}
-			if (toAddresses.length === 0) {
-				return { outcome: "refused", reason: ATTACH_NEEDS_TO_ADDRESS };
-			}
 			const payload = draftPayload();
 			if (!payload)
 				return { outcome: "refused", reason: "The draft is still loading." };
@@ -1485,7 +1477,6 @@ export const ComposeForm = ({
 			openDraft,
 			isOpen,
 			selectedAccountId,
-			toAddresses.length,
 			draftPayload,
 			saveImmediately,
 			reportLeftSaveFailure,
@@ -1782,19 +1773,17 @@ export const ComposeForm = ({
 			return;
 		}
 		if (fieldsDraft === openDraft) filledDraftRef.current = openDraft;
-		// Nothing saves a new message without a To address or an account, so its
-		// text is kept here for the next time it is opened.
+		// A new message without an account is never saved, and no save says which
+		// files were taken out, so both are kept here for the next time it is opened.
 		const isTyped =
 			openDraft.keptUnder !== undefined ||
 			subjectEditedRef.current ||
 			body.text !== initialText ||
 			takenOutCount > 0 ||
 			toAddresses.length + ccAddresses.length + bccAddresses.length > 0;
-		if (
-			!openDraft.id &&
-			(toAddresses.length === 0 || !selectedAccountId) &&
-			isTyped
-		) {
+		if (!openDraft.id && (toAddresses.length === 0 || !selectedAccountId)) {
+			// A forward or a signature that nobody wrote in is no draft.
+			if (!isTyped) return;
 			const typed = typedContent(undefined, undefined, filesAreIn);
 			if (typed) keepEdits(openDraft, typed);
 		}
@@ -1873,15 +1862,15 @@ export const ComposeForm = ({
 					to.length + cc.length + bcc.length === 0)
 			)
 				return true;
-			if (!selectedAccountId || (!outboxMessageId && to.length === 0))
-				return false;
+			if (!selectedAccountId) return false;
 			const payload = draftPayload(savesUnder, { to, cc, bcc }, filesAreIn);
 			if (!payload) return false;
 			// Its text becomes a new message.
 			if (draftIsGone) return true;
 			if (draftIsUnchanged(payload) || isSaved(openDraft, payload)) return true;
 			const result = await saveImmediately(openDraft, payload);
-			if (!isOpen(openDraft)) {
+			// The composer goes to that mail by itself when a repeated save found it.
+			if (!isOpen(openDraft) || openDraft.isClosed) {
 				if (result.outcome === "failed")
 					reportLeftSaveFailure(result.error, openDraft, payload.subject);
 				return undefined;
@@ -1940,20 +1929,25 @@ export const ComposeForm = ({
 		};
 	}, [dropEditsRef, dropNotices, openDraft, closeDraft]);
 
+	const openInOutbox = useOpenOutboxDraft();
 	// What was typed here since stays on screen, because nothing else has it.
 	useEffect(() => {
 		if (!wasSentElsewhere || draftIsGone) return;
 		const typed = draftPayload(undefined, undefined, true);
 		const isUntouched =
 			captureLoadedContentRef.current || loadedContentRef.current !== undefined;
-		if (!typed || isUntouched || isWhatWasSent(openDraft, typed)) onClose();
-		else markDraftGone(openDraft);
+		const { id, status } = openDraft;
+		if (typed && !isUntouched && !isWhatWasSent(openDraft, typed))
+			markDraftGone(openDraft);
+		else if (id && status && isOutboxListRow(status)) openInOutbox(id);
+		else onClose();
 	}, [
 		wasSentElsewhere,
 		draftIsGone,
 		draftPayload,
 		openDraft,
 		markDraftGone,
+		openInOutbox,
 		onClose,
 	]);
 
@@ -2070,15 +2064,20 @@ export const ComposeForm = ({
 
 				if (flushed.outcome === "failed") {
 					const { error } = flushed;
+					if (isThatMail(error)) return;
 					openDraft.sent = sentBefore;
 					// The composer says it itself, right above Send.
 					const isSaid =
 						openDraft.shownIn > 0 &&
 						(openDraft.newer !== undefined || openDraft.others.length > 0);
 					if (isSaid && isChangedElsewhere(error)) return;
-					if (!openDraft.id || !isDraftGone(error))
+					if (!openDraft.isGone || !isDraftGone(error))
 						reportSendFailure(error, openDraft.mayBeSent);
-					else if (!isNotFound(error) && isWhatWasSent(openDraft, payload))
+					else if (
+						openDraft.id &&
+						!isNotFound(error) &&
+						isWhatWasSent(openDraft, payload)
+					)
 						finish(openDraft.id);
 					else reportGone();
 					return;
@@ -2221,11 +2220,7 @@ export const ComposeForm = ({
 			(subjectEditedRef.current && subject.trim() !== "") ||
 			(body.text.trim() !== "" && body.text !== openedText);
 		if (!isTyped) return false;
-		const canBeSaved =
-			!!autosavesUnder &&
-			(openDraft.id !== undefined ||
-				toAddresses.length + pendingTo.entries.length > 0);
-		return !canBeSaved || saveState.status === "error";
+		return !autosavesUnder || saveState.status === "error";
 	};
 	const requestDiscard = () => {
 		if (!other && !holdsUnsavedText()) {
@@ -2358,6 +2353,12 @@ export const ComposeForm = ({
 		updateOpenDraft(openDraft, { newer: undefined });
 		saveDraft(openDraft, mine);
 	};
+	/** It has no id yet, so it goes on here. */
+	const keepAsNew = () => {
+		startNewDraft(openDraft);
+		const typed = draftPayload(autosavesUnder, undefined, filesAreIn);
+		if (typed) saveDraft(openDraft, typed);
+	};
 	const otherFields = other
 		? (
 				[
@@ -2402,7 +2403,8 @@ export const ComposeForm = ({
 									className="mt-2 h-11 desktop:h-8"
 									onClick={() => {
 										dismissRefusal();
-										onDraftCreated(undefined);
+										if (openDraft.id) onDraftCreated(undefined);
+										else keepAsNew();
 									}}
 								>
 									{KEEP_AS_NEW_DRAFT}

@@ -75,8 +75,8 @@ const waitingSnippet = ({
 }: WaitingText): string => {
 	if (isSaving) return "Saving…";
 	if (mayBeSent) return "May have been sent. Look in Sent first.";
-	if (toAddresses.length === 0) return "Not saved yet. Add a To address.";
 	if (!accountId) return "Not saved yet. Choose an account in From.";
+	if (toAddresses.length === 0) return "Not saved yet.";
 	return `Not saved yet. To: ${toAddresses.join(", ")}`;
 };
 

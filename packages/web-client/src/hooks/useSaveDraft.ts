@@ -23,6 +23,8 @@ import {
 	useState,
 	useSyncExternalStore,
 } from "react";
+import { v4 as uuidv4 } from "uuid";
+import { codedApiErrorBody } from "../lib/api";
 import { type OtherText, textIdOf } from "../lib/draft-text";
 import {
 	getErrorStatus,
@@ -98,7 +100,8 @@ interface Kept {
 	 * Without a draft it is the text that a Send without an answer carried.
 	 */
 	mayBeSent?: boolean;
-	/** As the draft has it. A copy from an older app has none. */
+	/** As the draft has it, like `known`. A copy from an older app has neither. */
+	draftKey?: string;
 	known?: string[];
 	/** The files of the original that stay out of a forward without an id. */
 	takenOut?: string[];
@@ -210,6 +213,7 @@ const keepUnsavedEdits = (
 		partitionKey: partitionKey ?? checkedHere.get(keptUnder) ?? null,
 		seed: place.seed,
 		mayBeSent: draft.mayBeSent,
+		draftKey: draft.draftKey,
 		known: draft.known,
 		takenOut: [...draft.takenOut],
 		failure: isSame ? before?.failure : undefined,
@@ -331,6 +335,7 @@ export const takeUnsavedEdits = (
 	if (kept.mayBeSent && draft.id) draft.mayBeSent = true;
 	for (const partPath of kept.takenOut ?? []) draft.takenOut.add(partPath);
 	draft.keptUnder = key;
+	draft.draftKey = kept.draftKey ?? draft.draftKey;
 	draft.known = [...(kept.known ?? []), ...draft.known, textIdOf(kept.edits)];
 	tellWatchers();
 	return kept.edits;
@@ -543,6 +548,12 @@ export const freeKeptTexts = (
 /** Remit has the mail already, so nothing is written to it. */
 class AlreadySentError extends Error {}
 
+/** The same, and that mail has the whole text, so nothing is left to keep. */
+class IsThatMailError extends AlreadySentError {}
+
+export const isThatMail = (error: unknown): boolean =>
+	error instanceof IsThatMailError;
+
 /** Remit has a text that was typed somewhere else, and nothing was saved over it. */
 export class ChangedElsewhereError extends Error {}
 
@@ -553,9 +564,15 @@ export const isChangedElsewhere = (error: unknown): boolean =>
 export const isWhatWasSent = (draft: OpenDraft, data: DraftData): boolean =>
 	draft.sent === JSON.stringify(data);
 
+/** An earlier try of this first save made a draft, and that one is gone. */
+const isFirstSaveGone = (error: unknown): boolean =>
+	codedApiErrorBody(error)?.code === "draft_gone";
+
 /** The draft is not there to write to any more. */
 export const isDraftGone = (error: unknown): boolean =>
-	isNotFound(error) || error instanceof AlreadySentError;
+	isNotFound(error) ||
+	error instanceof AlreadySentError ||
+	isFirstSaveGone(error);
 
 interface UseSaveDraftOptions {
 	partitionKey?: string | null;
@@ -608,39 +625,6 @@ export const forgetDraftCopy = (
 	if (isWaitedFor) copy.fetch().catch(() => undefined);
 };
 
-/**
- * A draft with no To address yet has nothing the create endpoint will accept —
- * `CreateOutboxMessageInput.toAddresses` carries `@minItems(1)`, so the request
- * comes back 400. Cc and Bcc do not stand in for it; the constraint names
- * `toAddresses` and nothing else. Forward opens in exactly that state, with a
- * subject and a quote and no address, and it is a normal place to be while
- * writing rather than a failure to report. The update endpoint has no such
- * constraint, so only a draft that does not exist yet is held back.
- *
- * The send guard in `outbox-queue.ts` counts Cc and Bcc, and is right to: a
- * Bcc-only envelope is real mail. It answers a different question — whether
- * this message has anywhere to go — from this one, which is only whether the
- * create schema will take it.
- */
-const nothingToCreateYet = (
-	targetId: string | undefined,
-	data: DraftData,
-): boolean => targetId === undefined && data.toAddresses.length === 0;
-
-/**
- * Held back, and naming what is actually missing. "A recipient" was a lie to
- * anyone who had filled in Cc: they had one, and were being told to add what
- * they could see on screen.
- *
- * Module scope, not a literal built in the render: this is set from inside the
- * autosave effect, and a fresh object each time would be a new state on every
- * render with the effect re-running on each of them.
- */
-const NOT_SAVED_WITHOUT_A_TO_ADDRESS: ComposeSaveState = {
-	status: "unsaved",
-	reason: "Not saved — add a To address to keep this draft.",
-};
-
 const IDLE: ComposeSaveState = { status: "idle" };
 const SAVING: ComposeSaveState = { status: "saving" };
 const SAVED: ComposeSaveState = { status: "saved" };
@@ -686,21 +670,26 @@ export const readMail = (
 	}).then(({ data }) => data);
 
 /**
- * An earlier first save can have arrived without its answer, and the same text
- * saved again would be a second draft.
+ * The same draft without this key: the draft it was in can have moved, and an older
+ * remit ignores the key. Only when nobody has the text open, because whoever types
+ * on would write over a draft that can be another one.
  */
-const findSavedBefore = async ({
-	known,
-}: OpenDraft): Promise<RemitImapOutboxMessageResponse | undefined> => {
+const findSameDraft = async (
+	{ known, isLeft }: OpenDraft,
+	data: DraftData,
+): Promise<RemitImapOutboxMessageResponse | undefined> => {
 	// The last one is what is being saved now.
-	if (known.length < 2) return undefined;
-	const { data } = await outboxOperationsListOutboxMessages({
+	if (!isLeft || known.length < 2) return undefined;
+	const { data: list } = await outboxOperationsListOutboxMessages({
 		throwOnError: true,
 	});
-	const ours = data.items.filter(
-		(mail) => mail.status === "draft" && known.includes(textIdOf(mail)),
+	return list.items.find(
+		(mail) =>
+			mail.status === "draft" &&
+			mail.accountId === data.accountId &&
+			(mail.missingOriginalId ?? null) === (data.missingOriginalId ?? null) &&
+			textIdOf(mail) === textIdOf(data),
 	);
-	return ours.find((mail) => textIdOf(mail) === known.at(-1)) ?? ours[0];
 };
 
 /** One at a time, so that a text which is there twice finds the first one. */
@@ -927,6 +916,100 @@ export const useSaveDraft = ({
 		[],
 	);
 
+	/** An earlier try of the first save made a draft, and that is a mail by now. */
+	const showAsThatMail = useCallback(
+		(
+			draft: OpenDraft,
+			data: DraftData,
+			mail: RemitImapOutboxMessageResponse,
+		): never => {
+			const isNewest =
+				draft.written === undefined || draft.written === contentOf(draft, data);
+			// What was typed here becomes a new draft, as for a draft that is gone.
+			if (!isNewest || textIdOf(mail) !== textIdOf(data))
+				throw new AlreadySentError(mail.status);
+			draft.status = mail.status;
+			draft.sent = JSON.stringify(data);
+			updateOpenDraft(draft, { isClosed: true });
+			adoptId(draft, mail.outboxMessageId, data);
+			dropUnsavedEdits(draft);
+			readListAgain();
+			// It takes away the notice that this text wasn't saved.
+			onDraftSavedRef.current(
+				{ draft: mail, chosenAccountId: mail.accountId },
+				draft,
+			);
+			throw new IsThatMailError(mail.status);
+		},
+		[adoptId, contentOf, readListAgain],
+	);
+
+	const updateDraft = useCallback(
+		async (
+			target: OpenDraft,
+			targetId: string,
+			data: DraftData,
+			turn: number,
+			acknowledge: (mail: RemitImapOutboxMessageResponse) => void,
+		): Promise<SavedDraft> => {
+			const update = (accountId?: string) =>
+				updateMutation.mutateAsync({
+					path: { outboxMessageId: targetId },
+					body: {
+						accountId,
+						toAddresses: data.toAddresses,
+						ccAddresses: data.ccAddresses,
+						bccAddresses: data.bccAddresses,
+						subject: data.subject,
+						textBody: data.textBody,
+						htmlBody: data.htmlBody,
+						inReplyTo: data.inReplyTo,
+						references: data.references,
+						missingOriginalId: data.missingOriginalId,
+					},
+				});
+			// A refused From refuses the whole save, and what was typed is worth
+			// keeping under the account the draft has.
+			let refusal: unknown;
+			const changesFrom = data.accountId !== target.accountId;
+			const draft = await readBeforeWrite(target, targetId, turn)
+				.then(() => update(changesFrom ? data.accountId : undefined))
+				.catch(async (error: unknown) => {
+					// That Send can arrive between the read and the write.
+					if (getErrorStatus(error) === 409)
+						await readBeforeWrite(target, targetId, turn);
+					throw error;
+				})
+				.catch(async (error: unknown) => {
+					if (!changesFrom || !mayRefuseAccount(error)) throw error;
+					refusal = error;
+					await readBeforeWrite(target, targetId, turn);
+					return update();
+				});
+			forgetDraftCopy(queryClient, targetId);
+			acknowledge(draft);
+			// That Send can still arrive, and then this is what goes out.
+			if (target.mayBeSent) target.sent = JSON.stringify(data);
+			showSaveState(target, SAVED);
+			// Also when the composer is on another draft by now.
+			if (draft.outboxMessageId !== targetId) readListAgain();
+			const saved = { draft, chosenAccountId: data.accountId, refusal };
+			target.accountId = draft.accountId;
+			target.status = draft.status;
+			adoptId(target, draft.outboxMessageId, data);
+			onDraftSavedRef.current(saved, target);
+			return saved;
+		},
+		[
+			updateMutation.mutateAsync,
+			adoptId,
+			readListAgain,
+			readBeforeWrite,
+			showSaveState,
+			queryClient,
+		],
+	);
+
 	const executeSave = useCallback(
 		async (
 			target: OpenDraft,
@@ -935,96 +1018,51 @@ export const useSaveDraft = ({
 			acknowledge: (mail: RemitImapOutboxMessageResponse) => void,
 		): Promise<SavedDraft> => {
 			showSaveState(target, SAVING);
-			const before = target.id ? undefined : await findSavedBefore(target);
-			if (before) {
-				target.accountId = before.accountId;
-				target.status = before.status;
-				adoptId(target, before.outboxMessageId, data);
-				readListAgain();
-			}
-			if (before && textIdOf(before) === textIdOf(data)) {
-				acknowledge(before);
-				const saved = { draft: before, chosenAccountId: before.accountId };
-				onDraftSavedRef.current(saved, target);
-				showSaveState(target, SAVED);
-				return saved;
-			}
-			const targetId = target.id;
-			if (targetId) {
-				const update = (accountId?: string) =>
-					updateMutation.mutateAsync({
-						path: { outboxMessageId: targetId },
-						body: {
-							accountId,
-							toAddresses: data.toAddresses,
-							ccAddresses: data.ccAddresses,
-							bccAddresses: data.bccAddresses,
-							subject: data.subject,
-							textBody: data.textBody,
-							htmlBody: data.htmlBody,
-							inReplyTo: data.inReplyTo,
-							references: data.references,
-							missingOriginalId: data.missingOriginalId,
-						},
-					});
-				// A refused From refuses the whole save, and what was typed is worth
-				// keeping under the account the draft has.
-				let refusal: unknown;
-				const changesFrom = data.accountId !== target.accountId;
-				const draft = await readBeforeWrite(target, targetId, turn)
-					.then(() => update(changesFrom ? data.accountId : undefined))
-					.catch(async (error: unknown) => {
-						// That Send can arrive between the read and the write.
-						if (getErrorStatus(error) === 409)
-							await readBeforeWrite(target, targetId, turn);
-						throw error;
-					})
-					.catch(async (error: unknown) => {
-						if (!changesFrom || !mayRefuseAccount(error)) throw error;
-						refusal = error;
-						await readBeforeWrite(target, targetId, turn);
-						return update();
-					});
-				forgetDraftCopy(queryClient, targetId);
-				acknowledge(draft);
-				// That Send can still arrive, and then this is what goes out.
-				if (target.mayBeSent) target.sent = JSON.stringify(data);
-				showSaveState(target, SAVED);
-				// Also when the composer is on another draft by now.
-				if (draft.outboxMessageId !== targetId) readListAgain();
-				const saved = { draft, chosenAccountId: data.accountId, refusal };
-				target.accountId = draft.accountId;
-				target.status = draft.status;
-				adoptId(target, draft.outboxMessageId, data);
-				onDraftSavedRef.current(saved, target);
-				return saved;
-			}
-
-			const result = await createMutation.mutateAsync({
-				body: {
-					...data,
-					missingOriginalId: data.missingOriginalId ?? undefined,
-					sendImmediately: false,
-				},
-			});
-			acknowledge(result);
-			target.accountId = result.accountId;
-			target.status = result.status;
-			adoptId(target, result.outboxMessageId, data);
+			if (target.id)
+				return updateDraft(target, target.id, data, turn, acknowledge);
+			const isFirstTry = target.known.length < 2;
+			const draft =
+				(await findSameDraft(target, data)) ??
+				(await createMutation.mutateAsync({
+					body: {
+						...data,
+						missingOriginalId: data.missingOriginalId ?? undefined,
+						draftKey: target.draftKey,
+						sendImmediately: false,
+					},
+				}));
+			if (draft.status !== "draft") showAsThatMail(target, data, draft);
+			// An earlier try can have saved an older text, or on another account.
+			const isSaved =
+				isFirstTry ||
+				(textIdOf(draft) === textIdOf(data) &&
+					draft.accountId === data.accountId);
+			if (isSaved) acknowledge(draft);
+			target.accountId = draft.accountId;
+			target.status = draft.status;
+			adoptId(target, draft.outboxMessageId, data);
 			readListAgain();
-			const saved = { draft: result, chosenAccountId: data.accountId };
-			onDraftSavedRef.current(saved, target);
-			showSaveState(target, SAVED);
-			return saved;
+			if (isSaved) {
+				const saved = { draft, chosenAccountId: data.accountId };
+				onDraftSavedRef.current(saved, target);
+				showSaveState(target, SAVED);
+				return saved;
+			}
+			return updateDraft(
+				target,
+				draft.outboxMessageId,
+				data,
+				turn,
+				acknowledge,
+			);
 		},
 		[
 			createMutation.mutateAsync,
-			updateMutation.mutateAsync,
+			showAsThatMail,
+			updateDraft,
 			adoptId,
 			readListAgain,
-			readBeforeWrite,
 			showSaveState,
-			queryClient,
 		],
 	);
 
@@ -1052,13 +1090,17 @@ export const useSaveDraft = ({
 					throw new ChangedElsewhereError();
 				})
 				.catch((error: unknown) => {
+					if (isThatMail(error)) throw error;
 					// A refused first save can be a 404 too, and that has no draft yet.
-					if (draft.id && isDraftGone(error)) markDraftGone(draft);
+					const isGone =
+						isDraftGone(error) && (!!draft.id || !isNotFound(error));
+					if (isGone) markDraftGone(draft);
 					// Remit refused it, so remit doesn't have this text.
 					const last = draft.known.lastIndexOf(text);
 					if (!mayHaveHappened(error))
 						draft.known = draft.known.filter((_, index) => index !== last);
-					if (!draft.id) keepFailure(draft, data, error);
+					// That is not about the text: it can be saved with a new key.
+					if (!draft.id && !isGone) keepFailure(draft, data, error);
 					if (draft.written === written) draft.written = undefined;
 					throw error;
 				})
@@ -1080,20 +1122,6 @@ export const useSaveDraft = ({
 			cancelScheduledSave(draft);
 			// Sent or discarded: a copy kept in this tab would come back as unsaved.
 			if (draft.isClosed) return;
-			// Said now rather than two seconds from now: the composer is holding
-			// text nothing is going to persist, and the moment it starts holding it
-			// is the moment the user has to be able to see that.
-			if (nothingToCreateYet(draft.id, data)) {
-				showSaveState(draft, NOT_SAVED_WITHOUT_A_TO_ADDRESS);
-				return;
-			}
-			// The sentence goes the moment its reason does, rather than standing
-			// for the two seconds until the write it is no longer true about
-			// lands. Only that sentence is cleared: a "Draft saved" from the
-			// previous write is still the truth about this document.
-			showSaveState(draft, (current) =>
-				current.status === "unsaved" ? IDLE : current,
-			);
 			draft.written = content;
 			const acknowledge = stash(draft, data);
 			const release = registerUpdateBlocker(() => true);
@@ -1116,24 +1144,47 @@ export const useSaveDraft = ({
 		[enqueueSave, cancelScheduledSave, contentOf, stash, showSaveState],
 	);
 
+	/** The draft of its first save is gone, so its text goes on as a new one. */
+	const startNewDraft = useCallback(
+		(draft: OpenDraft) => {
+			cancelScheduledSave(draft);
+			draft.draftKey = uuidv4();
+			updateOpenDraft(draft, { isGone: false });
+		},
+		[cancelScheduledSave],
+	);
+
 	/**
 	 * Makes a draft of a text that only this tab has. It says `false` when the text
 	 * has to wait here: Drafts shows it, and somebody can go on with it there.
 	 */
 	const saveAsDraft = useCallback(
 		async (draft: OpenDraft, data: DraftData): Promise<boolean> => {
-			if (!data.accountId || nothingToCreateYet(undefined, data)) return false;
+			if (!data.accountId) return false;
 			// Remit can have it already, from a save without an answer or another tab.
 			draft.known.push(textIdOf(data));
 			draft.writes = lastRescue;
-			const write = enqueueSave(draft, data, stash(draft, data));
+			const save = () => enqueueSave(draft, data, stash(draft, data));
+			const write = save().catch((error: unknown) => {
+				if (isThatMail(error)) return;
+				if (draft.id || !draft.isGone) throw error;
+				// It can be in Sent, so it is no draft again until somebody asks for that.
+				if (isFirstSaveGone(error)) {
+					markMayBeSent(draft, true);
+					// Only the kept text says so: this message itself was never sent.
+					draft.mayBeSent = false;
+					throw error;
+				}
+				startNewDraft(draft);
+				return save();
+			});
 			lastRescue = settled(write);
 			return write.then(
 				() => true,
 				() => false,
 			);
 		},
-		[enqueueSave, stash],
+		[enqueueSave, stash, startNewDraft],
 	);
 
 	/** The same for a text that its draft can't hold. */
@@ -1216,6 +1267,7 @@ export const useSaveDraft = ({
 		wasSentElsewhere: isClosed && !closedHereRef.current.has(openDraft),
 		draftIsGone,
 		markDraftGone,
+		startNewDraft,
 		keepEdits: stash,
 		cancelScheduledSave,
 		newer,

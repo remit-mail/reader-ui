@@ -28,6 +28,10 @@ import { type HttpMock, httpError, mockFetch } from "../../test-support/http";
 import { assertReportsHoldNoMail } from "../../test-support/public-report";
 
 const { textIdOf } = await import("../../lib/draft-text");
+const { dropWaitingText, waitingTexts } = await import(
+	"../../hooks/useSaveDraft"
+);
+const { openedDrafts } = await import("../../lib/open-draft");
 const { installSession } = await import("../../lib/session");
 
 Object.assign(globalThis, { indexedDB });
@@ -164,7 +168,8 @@ const subject = () =>
 	document.querySelector<HTMLInputElement>("input[data-subject-field]");
 const row = (name: string) => dom.byText("button", name);
 const subjects = () => [...stored.values()].map((draft) => draft.subject);
-const posts = () => http.calls.filter(({ method }) => method === "POST");
+const posts = () =>
+	http.to("/outbox").filter(({ method }) => method === "POST");
 const readListAgain = async () => {
 	await act(() => dom.queryClient.invalidateQueries());
 	await dom.wait(100);
@@ -262,8 +267,9 @@ for (const width of [1440, 390])
 		keep("unsaved-draft:compose#1767225600001-0", {
 			edits: text("The newest", []),
 		});
+		refusal = httpError(400, "Not now.");
 		await open(DRAFTS, width);
-		await shows(/Not addressed.*Not saved yet\. Add a To address\./);
+		await shows(/Not addressed.*Not saved yet\. Not now\./);
 		if (width === 1440) {
 			// A new message that is open already makes room for it.
 			await go(`${DRAFTS}/compose`);
@@ -279,6 +285,11 @@ for (const width of [1440, 390])
 		await go(DRAFTS);
 		await shows(/The newest/);
 		assert.match(shown(), /Not addressed/);
+		for (const draft of openedDrafts(() => true)) {
+			draft.cancelScheduled?.();
+			draft.cancelScheduled = undefined;
+		}
+		for (const { key } of waitingTexts()) dropWaitingText(key);
 	});
 
 test("sends a text that remit refuses once, says why, and saves it once it is changed", async () => {
@@ -380,16 +391,18 @@ test("keeps the row of a text while it is saved, and lets nobody open or delete 
 
 test("tries a text again once the new message that was open is closed", async () => {
 	keep("unsaved-draft:compose#1767225600000-0", { edits: text("Waits") });
-	keep("unsaved-draft:compose#1767225600001-0", { edits: text("Open", []) });
+	keep("unsaved-draft:compose#1767225600001-0", { edits: text("Open") });
+	const tries = () => posts().filter(({ body }) => body?.subject === "Waits");
 	refusal = httpError(503);
 	await open("/mail/inbox");
-	await dom.waitFor(() => posts().length === 1, "the first try", 5000);
-	refusal = undefined;
+	await dom.waitFor(() => tries().length === 1, "the first try", 5000);
+	refusal = httpError(400, "Not now.");
 	await go("/mail/inbox/compose");
 	await dom.waitFor(() => subject()?.value === "Open", "the other", 5000);
 	await dom.wait(2500);
-	assert.equal(posts().length, 1);
+	assert.equal(tries().length, 1);
 
+	refusal = undefined;
 	await go("/mail/inbox");
 	await dom.waitFor(() => subjects().includes("Waits"), "the draft", 4000);
 });
