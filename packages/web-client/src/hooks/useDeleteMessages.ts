@@ -55,7 +55,7 @@ export type OnDeleteMessages = (
 ) => void;
 
 /** Mail to delete. A press can come before the folders, which say whose it is. */
-export type DeleteRequest = Omit<BulkActionTarget, "accountId"> &
+type DeleteRequest = Omit<BulkActionTarget, "accountId"> &
 	Partial<Pick<BulkActionTarget, "accountId">>;
 
 const hasAccount = (request: DeleteRequest): request is BulkActionTarget =>
