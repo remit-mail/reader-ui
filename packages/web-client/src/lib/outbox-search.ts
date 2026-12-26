@@ -27,26 +27,35 @@ export interface OutboxSearchRow {
 	ccAddresses?: readonly string[] | null;
 }
 
-export function matchesOutboxSearch(
+/** The server's search doesn't look at case and accents either. */
+const folded = (text: string): string =>
+	text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+
+/** Whether every word stands somewhere in these texts. Quotes are no part of a word. */
+export const containsWords = (
+	texts: readonly (string | null | undefined)[],
+	freeText: string,
+): boolean => {
+	const haystack = folded(texts.filter(Boolean).join(" "));
+	return folded(freeText)
+		.split(/[\s"]+/)
+		.every((word) => haystack.includes(word));
+};
+
+export const matchesOutboxSearch = (
 	row: OutboxSearchRow,
 	freeText: string,
-): boolean {
-	const needle = freeText.trim().toLowerCase();
-	if (needle.length === 0) return true;
-	const haystack = [
-		row.subject,
-		row.fromAddress,
-		row.fromName,
-		...(row.toAddresses ?? []),
-		...(row.ccAddresses ?? []),
-	]
-		.filter((value): value is string => typeof value === "string")
-		.join(" ")
-		.toLowerCase();
-	return needle
-		.split(/\s+/)
-		.every((word) => word.length === 0 || haystack.includes(word));
-}
+): boolean =>
+	containsWords(
+		[
+			row.subject,
+			row.fromAddress,
+			row.fromName,
+			...(row.toAddresses ?? []),
+			...(row.ccAddresses ?? []),
+		],
+		freeText,
+	);
 
 /**
  * True when the query is nothing but filter tokens. The outbox can serve none
