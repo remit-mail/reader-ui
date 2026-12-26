@@ -37,6 +37,8 @@ export interface OpenDraft {
 	unanswered: number;
 	/** Where this tab keeps its text until the server has it. */
 	keptUnder: string | undefined;
+	/** From then on, any other text that waits is another message's. */
+	hasLookedForText: boolean;
 	/** What the last Send carries. */
 	sent: string | undefined;
 	/** What was typed after it, as a new message has it. */
@@ -93,6 +95,7 @@ export const newOpenDraft = (id: string | undefined): OpenDraft => {
 		writes: Promise.resolve(),
 		unanswered: 0,
 		keptUnder: undefined,
+		hasLookedForText: false,
 		sent: undefined,
 		typedSince: undefined,
 		typedWhole: undefined,

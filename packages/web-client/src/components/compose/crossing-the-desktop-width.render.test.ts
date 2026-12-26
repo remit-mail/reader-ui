@@ -47,6 +47,14 @@ installSession({
 });
 globalThis.BroadcastChannel = originalChannel;
 
+// jsdom has neither.
+globalThis.ClipboardEvent ??= class extends Event {
+	constructor(type: string) {
+		super(type, { bubbles: true, cancelable: true });
+	}
+} as unknown as typeof ClipboardEvent;
+Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+
 const AUTOSAVE_MS = 2300;
 const WIDE = 1024;
 const NARROW = 1023;
@@ -206,6 +214,19 @@ const attach = async () => {
 	dom.dispatch(input, new window.Event("change", { bubbles: true }));
 	await dom.flush();
 };
+/** A picture from the clipboard, in the text. */
+const paste = async () => {
+	const clipboardData = {
+		types: ["Files"],
+		files: [new File(["png"], "lake.png", { type: "image/png" })],
+		getData: () => "",
+	};
+	dom.dispatch(
+		field("[contenteditable]"),
+		Object.assign(new ClipboardEvent("paste"), { clipboardData }),
+	);
+	await dom.flush();
+};
 const files = () =>
 	dom
 		.queryAll("[data-testid=compose-attachment]")
@@ -230,6 +251,21 @@ const holdsTheMail = async () => {
 			dom.query<HTMLTextAreaElement>("textarea")?.value === "On Friday?",
 		"the subject and the text",
 		5000,
+	);
+};
+const LOST_PICTURE =
+	'"lake.png" did not finish uploading. Remove it and attach it again.';
+/** The row of the picture says so, only Remove is offered and Send is refused. */
+const asksForThePictureAgain = () => {
+	assert.deepEqual(files(), [["lake.png", "failed"]]);
+	assert.equal(
+		dom.query("[data-testid=compose-attachment-error]")?.textContent,
+		LOST_PICTURE,
+	);
+	assert.ok(!dom.queryAll("button").some((b) => b.textContent === "Try again"));
+	assert.match(
+		field("[data-testid=compose-send]").title,
+		/"lake\.png" is not attached/,
 	);
 };
 const drafts = () =>
@@ -341,6 +377,58 @@ for (const [from, to] of [
 		);
 		await cross(to);
 		await holdsTheMail();
+	});
+
+	test(`leaves a mail with only a file empty ${turn}, and not with a text that waits`, async () => {
+		await open(from);
+		await attach();
+		sessionStorage.setItem(
+			`remit:unsaved-draft:compose#${Date.now() + 1000}-0`,
+			JSON.stringify({
+				partitionKey: "tenant",
+				edits: { ...LUNCH, accountId: "acc-1" },
+			}),
+		);
+		await cross(to);
+		await dom.wait(100);
+		assert.equal(field(SUBJECT).value, "");
+		assert.equal(field("[contenteditable]").textContent, "");
+		assert.deepEqual(files(), [["menu.txt", "failed"]]);
+	});
+
+	test(`asks again for a pasted picture that is still uploading ${turn}`, async () => {
+		let answer = () => {};
+		onUpload = () =>
+			new Promise((resolve) => {
+				answer = resolve;
+			});
+		await open(from);
+		dom.type(field(SUBJECT), "Lunch");
+		await address();
+		await paste();
+		await dom.wait(100);
+		assert.deepEqual(files(), [["lake.png", "uploading"]]);
+		await cross(to);
+		await dom.wait(100);
+		asksForThePictureAgain();
+		answer();
+		await dom.wait(100);
+		asksForThePictureAgain();
+
+		dom.click(dom.byLabel("Remove lake.png"));
+		await dom.wait(AUTOSAVE_MS);
+		assert.deepEqual(files(), []);
+		assert.deepEqual([...stored.values()][0]?.attachments, []);
+	});
+
+	test(`asks again for a pasted picture that waits for a To address ${turn}`, async () => {
+		await open(from);
+		dom.type(field(SUBJECT), "Lunch");
+		await paste();
+		assert.deepEqual(files(), [["lake.png", "failed"]]);
+		await cross(to);
+		await dom.wait(100);
+		asksForThePictureAgain();
 	});
 
 	test(`keeps a file that waits for a To address ${turn}`, async () => {

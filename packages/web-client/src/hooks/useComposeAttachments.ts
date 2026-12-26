@@ -6,7 +6,12 @@ import {
 	outboxDetailOperationsUpdateOutboxMessageMutation,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import {
+	useEffect,
+	useLayoutEffect,
+	useState,
+	useSyncExternalStore,
+} from "react";
 import { codedApiErrorBody, wrapHttpFailure } from "../lib/api";
 import {
 	type AttachmentTransport,
@@ -134,6 +139,7 @@ export const useComposeAttachments = ({
 		() => openDraft.openAt?.files ?? new ComposeAttachmentController(deps),
 	);
 	controller.deps = deps;
+	useLayoutEffect(() => controller.losePlaces(), [controller]);
 	useEffect(() => {
 		openDraft.openAt = { place, files: controller };
 	}, [openDraft, place, controller]);

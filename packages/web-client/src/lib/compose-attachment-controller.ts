@@ -89,14 +89,17 @@ interface Entry extends ComposeAttachmentItem {
 	serverId: string | null;
 	file: File | null;
 	placement: AttachmentPlacement | null;
+	/** The editor it was pasted in closed first, so it stays failed until it is removed. */
+	hasLostPlace?: true;
 	contentId: string | null;
 	contentType: string;
 	contentUrl: string | null;
 }
 
 /**
- * The files of one draft, as this composer has them. A request about them goes to
- * that draft. Another composer that opens it reads its files from the server.
+ * The files of one draft, as its composer has them. A request about them goes to
+ * that draft. The composer on the other side of 1024 pixels goes on with them. Once
+ * the draft was left, whoever opens it reads its files from the server.
  */
 interface DraftFiles {
 	draft: OpenDraft;
@@ -165,6 +168,12 @@ const failed = (
 	retryable,
 });
 
+const unfinished = (filename: string): ComposeAttachmentState =>
+	failed(
+		`"${filename}" did not finish uploading. Remove it and attach it again.`,
+		false,
+	);
+
 const refusalOf = (
 	filename: string,
 	error: unknown,
@@ -225,12 +234,7 @@ const fromServer = (attachment: RemitImapOutboxAttachmentResponse): Entry => ({
 	filename: attachment.filename,
 	sizeBytes: attachment.sizeBytes,
 	state:
-		attachment.state === "Stored"
-			? ATTACHED
-			: failed(
-					`"${attachment.filename}" did not finish uploading. Remove it and attach it again.`,
-					false,
-				),
+		attachment.state === "Stored" ? ATTACHED : unfinished(attachment.filename),
 });
 
 /**
@@ -256,7 +260,6 @@ export class ComposeAttachmentController {
 	private readonly removedListeners = new Set<(contentId: string) => void>();
 	private loaded = false;
 
-	/** Those of the composer that is on screen: another layout has another one. */
 	constructor(public deps: ComposeAttachmentControllerDeps) {
 		this.open = this.filesOfOpenDraft();
 	}
@@ -370,10 +373,35 @@ export class ComposeAttachmentController {
 	private patch(owner: DraftFiles, key: string, change: Partial<Entry>): void {
 		if (!owner.entries.some((entry) => entry.key === key)) return;
 		owner.entries = owner.entries.map((entry) =>
-			entry.key === key ? { ...entry, ...change } : entry,
+			entry.key === key
+				? {
+						...entry,
+						...change,
+						...(entry.hasLostPlace && { state: entry.state }),
+					}
+				: entry,
 		);
 		if (owner === this.open) this.set(owner.entries);
 	}
+
+	/**
+	 * Another editor has the text now, and it knows no place for a picture without
+	 * an address. Stored after this, the picture would go out as a loose file.
+	 */
+	losePlaces = (): void => {
+		for (const { key, placement, state, filename } of this.entries) {
+			const isSettled =
+				state.status === "attached" ||
+				(state.status === "failed" && !state.retryable);
+			if (!placement || isSettled) continue;
+			this.inFlight.get(key)?.abort();
+			this.patch(this.open, key, {
+				state: unfinished(filename),
+				placement: null,
+				hasLostPlace: true,
+			});
+		}
+	};
 
 	/** Whether every file of the original is on the draft or was taken out. */
 	hasAll = (files: readonly OriginalFile[]): boolean =>
@@ -695,7 +723,7 @@ export class ComposeAttachmentController {
 		if (minted !== null && signal.aborted) {
 			this.mintedAfterRemoval.set(key, minted.outboxAttachmentId);
 		}
-		if (minted !== null && !signal.aborted) {
+		if (minted !== null) {
 			this.patch(owner, key, {
 				serverId: minted.outboxAttachmentId,
 				filename: minted.filename,

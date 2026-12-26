@@ -436,6 +436,43 @@ describe("ComposeAttachmentController", () => {
 		});
 	});
 
+	it("takes a picture that lost its place off the draft when it is removed, also when its reservation came later", async () => {
+		const { server, controller } = setup();
+		const attaching = controller.attach([file("photo.png")], {
+			stored: () => assert.fail("its editor is closed"),
+			failed: () => assert.fail("its editor is closed"),
+		});
+		await settle();
+		controller.losePlaces();
+		server.answerMint("photo.png", "att-photo");
+		await attaching;
+
+		const row = rowFor(controller, "photo.png");
+		assert.equal(row?.state.status, "failed");
+		assert.deepEqual(server.put, []);
+		await controller.remove(row?.key ?? "");
+		assert.deepEqual([...server.onDraft], []);
+	});
+
+	it("does not offer to try a picture again that lost its place, whatever its reservation says", async () => {
+		const { server, controller } = setup();
+		const attaching = controller.attach([file("photo.png")], {
+			stored: () => assert.fail("its editor is closed"),
+			failed: () => assert.fail("its editor is closed"),
+		});
+		await settle();
+		controller.losePlaces();
+		server.refuseMint("photo.png", new Error("the connection dropped"));
+		await attaching;
+
+		assert.deepEqual(rowFor(controller, "photo.png")?.state, {
+			status: "failed",
+			reason:
+				'"photo.png" did not finish uploading. Remove it and attach it again.',
+			retryable: false,
+		});
+	});
+
 	it("names the content-id of a file once the server has dropped it", async () => {
 		const { server, controller } = setup();
 		const removed: string[] = [];
