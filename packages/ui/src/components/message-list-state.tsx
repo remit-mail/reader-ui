@@ -156,7 +156,11 @@ function filteredHeadline(
 }
 
 /** There is no connection, so nobody knows what the list holds. It loads by itself. */
-export function MessageListOffline() {
+export function MessageListOffline({
+	description = "Mail loads when you're online.",
+}: {
+	description?: string;
+}) {
 	return (
 		<Empty role="status" className="h-full">
 			<EmptyHeader>
@@ -164,7 +168,7 @@ export function MessageListOffline() {
 					<CloudOff />
 				</EmptyMedia>
 				<EmptyTitle>No connection</EmptyTitle>
-				<EmptyDescription>Mail loads when you're online.</EmptyDescription>
+				<EmptyDescription>{description}</EmptyDescription>
 			</EmptyHeader>
 		</Empty>
 	);

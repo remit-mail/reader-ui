@@ -1504,6 +1504,7 @@ export const ComposeForm = ({
 	} = useComposeAttachments({
 		ensureDraft: ensureDraftForAttachment,
 		openDraft,
+		place: place.name,
 		isDraftGone: async (id) => (await findUnansweredSend(id)) === "gone",
 	});
 	/** The files that a halfway forward has already can't be told apart after a move. */
@@ -1649,7 +1650,17 @@ export const ComposeForm = ({
 		// Left before it has loaded, so the text of the visit before is the last one.
 		if (typed) openDraft.leftWith = isEmpty ? undefined : typed;
 		const { isGone, isClosed } = openDraft;
-		if (!isGone || openDraft.isBeingSent) return;
+		if (openDraft.isBeingSent) return;
+		// Autosave waited for a file with the choice in From, and nothing asks for
+		// that save any more.
+		const waits =
+			autosavesUnder !== savesUnder && selectedAccountId !== refusedAccountId;
+		const chosen =
+			waits && !isGone
+				? draftPayload(savesUnder, undefined, filesAreIn)
+				: undefined;
+		if (chosen) saveDraft(openDraft, chosen);
+		if (!isGone) return;
 		if (goneOnCloseRef.current === openDraft) {
 			reportLeftGone(openDraft, subject);
 			return;

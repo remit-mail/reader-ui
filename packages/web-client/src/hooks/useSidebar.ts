@@ -6,6 +6,7 @@ import type {
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { sidebarOptions } from "../lib/sidebar";
+import { useNoConnection } from "./useNoConnection";
 
 const NO_LABELS: RemitImapSidebarLabelRow[] = [];
 const NO_FOLDERS: RemitImapSidebarFolderRow[] = [];
@@ -22,10 +23,12 @@ interface SidebarOptions {
  */
 export const useSidebar = ({ enabled = true }: SidebarOptions = {}) => {
 	const query = useQuery({ ...sidebarOptions(), enabled });
+	const isOffline = useNoConnection(query);
 	return {
 		labels: query.data?.labels ?? NO_LABELS,
 		folders: query.data?.folders ?? NO_FOLDERS,
 		isPending: query.isPending,
+		isOffline,
 		isError: query.isLoadingError,
 		error: query.error,
 		refetch: query.refetch,

@@ -1,6 +1,7 @@
 import type { RemitImapOutboxMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import { v4 as uuidv4 } from "uuid";
 import type { DraftData } from "../hooks/useSaveDraft";
+import type { ComposeAttachmentController } from "./compose-attachment-controller";
 import type { OtherText } from "./draft-text";
 import { readTakenOut } from "./taken-out";
 
@@ -40,8 +41,16 @@ export interface OpenDraft {
 	writes: Promise<void>;
 	/** The writes that were asked for and have no answer yet. */
 	unanswered: number;
+	/**
+	 * Done once no file is on its way to the id the draft has. Another account
+	 * gives it another id, so that write waits for this. A file starts only once
+	 * `writes` is done, so the two never wait for each other.
+	 */
+	files: Promise<unknown>;
 	/** Where this tab keeps its text until the server has it. */
 	keptUnder: string | undefined;
+	/** From then on, any other text that waits is another message's. */
+	hasLookedForText: boolean;
 	/** What the last Send carries. */
 	sent: string | undefined;
 	/** What was typed after it, as a new message has it. */
@@ -57,6 +66,11 @@ export interface OpenDraft {
 	takenOut: Set<string>;
 	/** How many composers have it on screen. */
 	shownIn: number;
+	/**
+	 * Where its composer has it open, and the files there. On the other side of
+	 * 1024 pixels another composer opens at the same address and goes on with them.
+	 */
+	openAt: { place: string; files: ComposeAttachmentController } | undefined;
 	/** Its composer was closed, or has another draft open now. */
 	isLeft: boolean;
 	/** Sent or discarded, so nothing is saved to it any more. */
@@ -93,7 +107,9 @@ export const newOpenDraft = (id: string | undefined): OpenDraft => {
 		cancelScheduled: undefined,
 		writes: Promise.resolve(),
 		unanswered: 0,
+		files: Promise.resolve(),
 		keptUnder: undefined,
+		hasLookedForText: false,
 		sent: undefined,
 		typedSince: undefined,
 		typedWhole: undefined,
@@ -102,6 +118,7 @@ export const newOpenDraft = (id: string | undefined): OpenDraft => {
 		isBeingSent: false,
 		takenOut: new Set(readTakenOut(id)),
 		shownIn: 0,
+		openAt: undefined,
 		isLeft: false,
 		isClosed: false,
 		isGone: false,
@@ -166,3 +183,13 @@ export const draftUnderWay = (
 /** The draft's id once the writes under way are done, for whoever acts on it next. */
 export const settledDraftId = (draft: OpenDraft): Promise<string | undefined> =>
 	draft.writes.then(() => draft.id);
+
+/** Has the draft's next write wait for a request that needs the id it has now. */
+export const holdWrites = (
+	draft: OpenDraft,
+	request: Promise<unknown>,
+): void => {
+	draft.writes = Promise.allSettled([draft.writes, request]).then(
+		() => undefined,
+	);
+};

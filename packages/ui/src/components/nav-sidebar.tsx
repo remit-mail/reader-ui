@@ -614,6 +614,8 @@ export interface NavSidebarProps {
 	 * account.
 	 */
 	labels?: NavLabel[];
+	/** There is no connection. Without accounts, it says so in their place. */
+	offline?: boolean;
 }
 
 /**
@@ -627,6 +629,7 @@ export function NavSidebar({
 	onSelectNav,
 	linkComponent,
 	labels = [],
+	offline = false,
 }: NavSidebarProps) {
 	const collapsed = useSidebarCollapsed();
 	const containerRef = useRef<HTMLElement>(null);
@@ -678,7 +681,7 @@ export function NavSidebar({
 
 			{!collapsed && accounts.length === 0 && (
 				<div className="px-3 py-1.5 text-sm text-muted-foreground">
-					No mail accounts configured
+					{offline ? "No connection" : "No mail accounts configured"}
 				</div>
 			)}
 			{!collapsed &&

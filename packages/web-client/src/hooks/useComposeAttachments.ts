@@ -6,7 +6,12 @@ import {
 	outboxDetailOperationsUpdateOutboxMessageMutation,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState, useSyncExternalStore } from "react";
+import {
+	useEffect,
+	useLayoutEffect,
+	useState,
+	useSyncExternalStore,
+} from "react";
 import { codedApiErrorBody, wrapHttpFailure } from "../lib/api";
 import {
 	type AttachmentTransport,
@@ -46,6 +51,8 @@ const putFile = (
 interface UseComposeAttachmentsOptions {
 	ensureDraft: () => Promise<DraftForAttachment>;
 	openDraft: OpenDraft;
+	/** What the message is written for, as `NewMessagePlace` has it. */
+	place: string;
 	isDraftGone: (outboxMessageId: string) => Promise<boolean>;
 }
 
@@ -53,6 +60,7 @@ interface UseComposeAttachmentsOptions {
 export const useComposeAttachments = ({
 	ensureDraft,
 	openDraft,
+	place,
 	isDraftGone,
 }: UseComposeAttachmentsOptions) => {
 	const queryClient = useQueryClient();
@@ -60,9 +68,10 @@ export const useComposeAttachments = ({
 		_answer: unknown,
 		{ path }: { path: { outboxMessageId: string } },
 	) => forgetDraftCopy(queryClient, path.outboxMessageId);
+	// Offline each of these fails at once and says so, as a save does. A save can
+	// wait for them, so one that is paused would hold it up.
 	const copyMutation = useMutation({
 		...outboxDetailOperationsCopyOutboxAttachmentMutation(),
-		// Offline it fails at once and says so, as a save does.
 		networkMode: "always",
 		// The server is getting the mail right now.
 		retry: (failures, error) =>
@@ -72,22 +81,25 @@ export const useComposeAttachments = ({
 	});
 	const mintMutation = useMutation({
 		...outboxDetailOperationsMintOutboxAttachmentMutation(),
+		networkMode: "always",
 		onSuccess,
 	});
 	const renewMutation = useMutation({
 		...outboxAttachmentOperationsRenewOutboxAttachmentMutation(),
+		networkMode: "always",
 	});
 	const completeMutation = useMutation({
 		...outboxAttachmentOperationsCompleteOutboxAttachmentMutation(),
+		networkMode: "always",
 		onSuccess,
 	});
 	const updateMutation = useMutation({
 		...outboxDetailOperationsUpdateOutboxMessageMutation(),
+		networkMode: "always",
 		onSuccess,
 	});
 
-	const transportRef = useRef<AttachmentTransport | null>(null);
-	transportRef.current = {
+	const transport: AttachmentTransport = {
 		copy: (outboxMessageId, messageId, partPath) =>
 			holdUpdates(() =>
 				copyMutation.mutateAsync({
@@ -122,26 +134,20 @@ export const useComposeAttachments = ({
 				})
 				.then(() => undefined),
 	};
-	const ensureDraftRef = useRef(ensureDraft);
-	ensureDraftRef.current = ensureDraft;
-	const openDraftRef = useRef(openDraft);
-	openDraftRef.current = openDraft;
-	const isDraftGoneRef = useRef(isDraftGone);
-	isDraftGoneRef.current = isDraftGone;
-
+	const deps = {
+		transport: () => transport,
+		ensureDraft,
+		openDraft: () => openDraft,
+		isDraftGone,
+	};
 	const [controller] = useState(
-		() =>
-			new ComposeAttachmentController({
-				transport: () => {
-					const transport = transportRef.current;
-					if (!transport) throw new Error("attachment transport not ready");
-					return transport;
-				},
-				ensureDraft: () => ensureDraftRef.current(),
-				openDraft: () => openDraftRef.current,
-				isDraftGone: (id) => isDraftGoneRef.current(id),
-			}),
+		() => openDraft.openAt?.files ?? new ComposeAttachmentController(deps),
 	);
+	controller.deps = deps;
+	useLayoutEffect(() => controller.losePlaces(), [controller]);
+	useEffect(() => {
+		openDraft.openAt = { place, files: controller };
+	}, [openDraft, place, controller]);
 
 	const items = useSyncExternalStore(
 		controller.subscribe,

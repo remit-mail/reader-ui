@@ -1,4 +1,3 @@
-import { outboxOperationsListOutboxMessagesOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import { onlineManager, useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import { isNotFound } from "../lib/error-classifier";
@@ -6,6 +5,7 @@ import { newOpenDraft, watchOpenDrafts } from "../lib/open-draft";
 import { remitHasMail } from "../lib/outbox-status";
 import { checkSession } from "../lib/session";
 import { useDropNotices } from "./useDropNotices";
+import { outboxListOptions } from "./useOutboxList";
 import {
 	checkKeptTexts,
 	draftsWithKeptText,
@@ -61,7 +61,7 @@ export const useRescueTexts = (): void => {
 	});
 	// Whoever shows the list asks for it.
 	const { data, dataUpdatedAt } = useQuery({
-		...outboxOperationsListOutboxMessagesOptions(),
+		...outboxListOptions(),
 		enabled: false,
 	});
 

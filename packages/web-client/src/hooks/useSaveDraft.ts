@@ -272,7 +272,7 @@ const keptKey = (
 ): string | undefined => {
 	const key = draft.id ? `${UNSAVED}${draft.id}` : draft.keptUnder;
 	if (key && readKept(key)) return key;
-	if (draft.id) return undefined;
+	if (draft.id || draft.hasLookedForText) return undefined;
 	return keptKeys(`${UNSAVED}${place.name}#`)
 		.filter((key) => {
 			// One that is being saved goes to Drafts, or comes back when that fails.
@@ -330,6 +330,7 @@ export const takeUnsavedEdits = (
 	place: NewMessagePlace,
 ): DraftData | undefined => {
 	const key = keptKey(draft, place);
+	draft.hasLookedForText = true;
 	const kept = key && readChecked<Kept>(partitionKey, key);
 	if (!kept) return undefined;
 	if (kept.mayBeSent && draft.id) draft.mayBeSent = true;
@@ -411,7 +412,10 @@ export interface WaitingText {
 	keptAt: number;
 	accountId: string;
 	toAddresses: string[];
+	ccAddresses: string[];
+	bccAddresses: string[];
 	subject: string;
+	textBody?: string;
 	mayBeSent: boolean;
 	failure?: SaveFailure;
 	/** A composer shows it. */
@@ -441,7 +445,10 @@ export const waitingTexts = (): WaitingText[] =>
 					keptAt: Number.parseInt(key.slice(key.lastIndexOf("#") + 1), 10),
 					accountId: edits.accountId,
 					toAddresses: edits.toAddresses,
+					ccAddresses: edits.ccAddresses,
+					bccAddresses: edits.bccAddresses,
 					subject: edits.subject,
+					textBody: edits.textBody,
 					mayBeSent,
 					failure,
 					isOpen: holders.some(({ shownIn }) => shownIn > 0),
@@ -638,14 +645,21 @@ const openDraftFor = (
 	outboxMessageId: string | undefined,
 	place: NewMessagePlace,
 ): OpenDraft => {
-	const known = draftUnderWay((draft) =>
-		outboxMessageId === undefined
-			? !draft.isLeft &&
-				draft.id === undefined &&
-				!!draft.keptUnder?.startsWith(`${UNSAVED}${place.name}#`)
-			: draft.id === outboxMessageId,
+	const [openHere] = openedDrafts(
+		(draft) =>
+			!draft.isLeft &&
+			!draft.isClosed &&
+			draft.id === outboxMessageId &&
+			draft.openAt?.place === place.name,
 	);
+	const known =
+		openHere ??
+		(outboxMessageId === undefined
+			? undefined
+			: draftUnderWay((draft) => draft.id === outboxMessageId));
 	if (!known) return newOpenDraft(outboxMessageId);
+	// Whoever opens it again after it was left reads its files from the server.
+	if (known.isLeft) known.openAt = undefined;
 	// What is read from the server now can differ from what was written here.
 	known.written = undefined;
 	known.isLeft = false;
@@ -1081,6 +1095,9 @@ export const useSaveDraft = ({
 			};
 			draft.unanswered += 1;
 			const write = draft.writes
+				.then(() =>
+					data.accountId === draft.accountId ? undefined : draft.files,
+				)
 				.then(() => executeSave(draft, data, turn, answered))
 				.then(async (saved) => {
 					if (draft.turn === turn) return saved;
