@@ -230,6 +230,7 @@ export { MessageListPane } from "./components/message-list-pane.js";
 export {
 	type FilterReach,
 	MessageListEmpty,
+	MessageListError,
 	type MessageListFilter,
 	MessageListLoading,
 	MessageListLoadingMore,

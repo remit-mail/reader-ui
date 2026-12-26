@@ -15,6 +15,9 @@
  *
  * The rows are the mail list's comfortable row, under sticky section headers.
  *
+ * A search narrows both. The server answers for its own drafts; the others are
+ * here already, so they follow the text in the field at once.
+ *
  * Dedup note: Remit draft rows and IMAP \Drafts messages have no shared key
  * today (no IMAP APPEND-as-draft path exists). Both sections render without
  * client-side dedup; if appending Remit drafts into IMAP \Drafts ships in the
@@ -33,7 +36,12 @@ import {
 	EmptyMedia,
 	EmptyTitle,
 	KeptResults,
+	MessageListEmpty,
+	MessageListError,
+	type MessageListFilter,
 	MessageListLoading,
+	MessageListOffline,
+	type SearchFailure,
 	SearchingStatus,
 	SenderAvatar,
 	type ThreadRowData,
@@ -47,15 +55,21 @@ import { useMemo, useSyncExternalStore } from "react";
 import { useDeleteDraft } from "../../hooks/useDeleteDraft";
 import { useDropNotices } from "../../hooks/useDropNotices";
 import { useLayoutTier } from "../../hooks/useLayoutTier";
+import { useNoConnection } from "../../hooks/useNoConnection";
 import {
 	dropWaitingText,
 	openWaitingTextNext,
 	type WaitingText,
 	waitingTexts,
 } from "../../hooks/useSaveDraft";
+import { useSearchTokenContext } from "../../hooks/useSearchTokenContext";
+import type { ShownSearch } from "../../hooks/useShownSearch";
 import { groupDraftSections, waitingProblem } from "../../lib/drafts";
+import { whyItFailed } from "../../lib/error-classifier";
+import { useListHeaderChrome } from "../../lib/list-header-chrome";
 import { useMailContext } from "../../lib/mail-context";
 import { watchOpenDrafts } from "../../lib/open-draft";
+import { parseSearchTokens } from "../../lib/search-tokens";
 import {
 	useCloseCompose,
 	useComposeDraftId,
@@ -70,12 +84,23 @@ import { ListHeader } from "./ListHeader";
 // Section header
 // ---------------------------------------------------------------------------
 
-const SectionHeader = ({ label, count }: { label: string; count: number }) => (
+const SectionHeader = ({
+	label,
+	count,
+	isSearching,
+}: {
+	label: string;
+	count: number;
+	isSearching: boolean;
+}) => (
 	<div className="sticky top-0 z-10 flex items-baseline justify-between px-4 py-1">
 		<span className="text-xs font-semibold uppercase tracking-wider text-faint">
 			{label}
 		</span>
-		<span className="text-xs text-faint tabular-nums">{count}</span>
+		<span className="flex items-baseline">
+			<SearchingStatus searching={isSearching} />
+			<span className="text-xs text-faint tabular-nums">{count}</span>
+		</span>
 	</div>
 );
 
@@ -203,8 +228,13 @@ interface DraftsViewProps {
 	imapThreads: RemitImapThreadMessageResponse[];
 	/** Those rows are on their way. */
 	isLoading: boolean;
-	/** They answer the search before the one in the field. */
-	stale: boolean;
+	/** They didn't come. */
+	failure: SearchFailure | undefined;
+	/** The search that those rows answer. */
+	shownSearch: ShownSearch;
+	/** The filter terms and the words of that search, for when nothing is found. */
+	listFilter: MessageListFilter | undefined;
+	listSearchText: string | undefined;
 	/** Mailbox display name (e.g. "Drafts"). */
 	title: string;
 	/** Total unread count for the header. */
@@ -216,7 +246,10 @@ export function DraftsView({
 	selectedMessageId,
 	imapThreads,
 	isLoading,
-	stale,
+	failure,
+	shownSearch,
+	listFilter,
+	listSearchText,
 	title,
 	unreadCount,
 }: DraftsViewProps) {
@@ -232,9 +265,9 @@ export function DraftsView({
 
 	// Fetch the full outbox list — both sources are already fetched by the
 	// client; this is a pure client-side composition (issue #505).
-	const { data: outboxResponse } = useQuery(
-		outboxOperationsListOutboxMessagesOptions(),
-	);
+	const outbox = useQuery(outboxOperationsListOutboxMessagesOptions());
+	const { data: outboxResponse } = outbox;
+	const isOutboxOffline = useNoConnection(outbox);
 
 	const waitingHere = useSyncExternalStore(watchOpenDrafts, () =>
 		JSON.stringify(waitingTexts()),
@@ -244,14 +277,24 @@ export function DraftsView({
 		[waitingHere],
 	);
 
+	const { searchInput } = useMailContext();
+	const { accountsByName } = useSearchTokenContext();
+	const hasQuery = searchInput.trim() !== "";
+	const search = useMemo(
+		() =>
+			hasQuery ? parseSearchTokens(searchInput, { accountsByName }) : undefined,
+		[hasQuery, searchInput, accountsByName],
+	);
+
 	const sections = useMemo<ThreadSection[]>(() => {
 		return groupDraftSections({
 			outboxMessages: outboxResponse?.items ?? [],
 			waitingTexts: waiting,
 			accountId,
 			imapThreads,
+			search,
 		});
-	}, [outboxResponse?.items, waiting, accountId, imapThreads]);
+	}, [outboxResponse?.items, waiting, accountId, imapThreads, search]);
 
 	const deleteDraft = useDeleteDraft();
 	const dropNotices = useDropNotices();
@@ -287,13 +330,25 @@ export function DraftsView({
 	};
 
 	const isEmpty = sections.length === 0;
-	const { searchInput } = useMailContext();
-	const isSearching = searchInput.trim() !== "" && (stale || isLoading);
+	const stale = shownSearch.answer === "kept";
+	const { searchField } = useListHeaderChrome();
+
+	// Nothing is "not found" before both sources have answered.
+	const isWaiting = isLoading || (hasQuery && outbox.isLoading);
+	const outboxFailure: SearchFailure | undefined = isOutboxOffline
+		? "offline"
+		: outbox.isLoadingError
+			? {
+					message: whyItFailed(outbox.error),
+					onRetry: () => void outbox.refetch(),
+				}
+			: undefined;
+	const searchFailure = hasQuery ? (failure ?? outboxFailure) : undefined;
 
 	return (
 		<section className="flex h-full w-full flex-col">
-			<ListHeader title={title}>
-				<SearchingStatus searching={isSearching} />
+			<ListHeader title={title} searchField={searchField}>
+				<SearchingStatus searching={hasQuery && (stale || isLoading)} />
 				{!isPhone && (unreadCount ?? 0) > 0 && (
 					<span className="shrink-0 text-xs text-faint tabular-nums">
 						{unreadCount} unread
@@ -303,6 +358,8 @@ export function DraftsView({
 
 			{/* Scrollable body */}
 			<div
+				// The answer to another search starts at its top.
+				key={shownSearch.query}
 				className={cn(
 					"flex-1 overflow-y-auto",
 					// Nothing to scroll past the bar, so the message sits as high as in the
@@ -311,33 +368,45 @@ export function DraftsView({
 						"pb-[var(--app-tab-bar,0px)] scroll-pb-[var(--app-tab-bar,0px)]",
 				)}
 			>
-				{isEmpty && !isLoading && (
+				{isEmpty && !isWaiting && !searchFailure && (
 					<KeptResults stale={stale} className="h-full">
-						<Empty className="h-full">
-							<EmptyHeader>
-								<EmptyMedia variant="icon">
-									<Inbox />
-								</EmptyMedia>
-								<EmptyTitle>No drafts</EmptyTitle>
-								{isDesktop && (
-									<EmptyDescription>
-										Messages you start composing will appear here.
-									</EmptyDescription>
-								)}
-							</EmptyHeader>
-						</Empty>
+						{hasQuery ? (
+							<MessageListEmpty
+								filter={listFilter}
+								scopeLabel={title}
+								searchQuery={listSearchText}
+							/>
+						) : (
+							<Empty className="h-full">
+								<EmptyHeader>
+									<EmptyMedia variant="icon">
+										<Inbox />
+									</EmptyMedia>
+									<EmptyTitle>No drafts</EmptyTitle>
+									{isDesktop && (
+										<EmptyDescription>
+											Messages you start composing will appear here.
+										</EmptyDescription>
+									)}
+								</EmptyHeader>
+							</Empty>
+						)}
 					</KeptResults>
 				)}
 				{sections.map((section) => (
 					<KeptResults
 						key={section.id}
-						// The search leaves the drafts written here as they are.
+						// The drafts written here answer the text in the field already.
 						stale={stale && section.id === "imap-drafts"}
 					>
 						{section.label && (
 							<SectionHeader
 								label={section.label}
 								count={section.threads.length}
+								// The field has the place where the header says so.
+								isSearching={
+									!!searchField && stale && section.id === "imap-drafts"
+								}
 							/>
 						)}
 						<div className="divide-y divide-border">
@@ -370,7 +439,11 @@ export function DraftsView({
 						</div>
 					</KeptResults>
 				))}
-				{isLoading && <MessageListLoading />}
+				{isWaiting && <MessageListLoading />}
+				{searchFailure === "offline" && <MessageListOffline />}
+				{searchFailure && searchFailure !== "offline" && (
+					<MessageListError {...searchFailure} />
+				)}
 			</div>
 		</section>
 	);

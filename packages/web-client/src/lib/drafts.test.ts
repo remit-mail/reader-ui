@@ -19,6 +19,8 @@ function outboxMessage(
 	return {
 		fromAddress: "me@example.com",
 		toAddresses: ["alice@example.com"],
+		ccAddresses: [],
+		bccAddresses: [],
 		status: "draft",
 		createdAt: 1_000_000,
 		updatedAt: 1_000_000,
@@ -280,7 +282,7 @@ describe("a search in Drafts", () => {
 			waitingTexts: [unsaved],
 			accountId: "acc-1",
 			imapThreads: [],
-			search: parseSearchTokens(query),
+			search: query ? parseSearchTokens(query) : undefined,
 		}).flatMap(({ threads }) => threads.map(({ id }) => id));
 
 	const cases: [query: string, ids: string[]][] = [

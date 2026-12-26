@@ -122,6 +122,7 @@ import { ConversationView } from "./ConversationView";
 import { DraftsView } from "./DraftsView";
 import { EmptyTrash } from "./EmptyTrashBar";
 import { IntelligenceDrawer } from "./IntelligenceDrawer";
+import { MailListHeader } from "./MailListHeader";
 import { MailViewChrome } from "./MailViewChrome";
 import { MessageList, type MessageListCommands } from "./MessageList";
 import { MessageToolbar } from "./MessageToolbar";
@@ -893,9 +894,11 @@ function MailboxList({
 
 	const listTitle = mailboxName ?? "Inbox";
 	const preset = useMemo(() => inboxFilterConfig(), []);
-	const searchFailure = isError
-		? { message: whyItFailed(error), onRetry }
-		: undefined;
+	const searchFailure = isOffline
+		? "offline"
+		: isError
+			? { message: whyItFailed(error), onRetry }
+			: undefined;
 
 	// The account owning this folder — undefined for the instant before
 	// `useMailboxAccount` resolves it, which simply means there is nothing to
@@ -956,8 +959,8 @@ function MailboxList({
 		[mailboxId, openThread, searchInput, threads],
 	);
 
-	// Drafts keep their own dedicated view (and header); they don't carry the
-	// inbox category/attribute filter.
+	// Drafts keep their own dedicated view; they don't carry the inbox
+	// category/attribute filter, and a search narrows the rows in their list.
 	if (isDraftsMailbox && mailboxAccountId) {
 		const drafts = (
 			<DraftsView
@@ -965,15 +968,27 @@ function MailboxList({
 				selectedMessageId={selectedMessageId}
 				imapThreads={threads}
 				isLoading={isLoading}
-				stale={stale}
+				failure={searchFailure}
+				shownSearch={shownSearch}
+				listFilter={listFilter}
+				listSearchText={listSearchText}
 				title={mailboxName ?? "Drafts"}
 				unreadCount={unreadCount ?? undefined}
 			/>
 		);
-		return tier === "phone" ? (
-			<PullToRefresh accountId={mailboxAccountId}>{drafts}</PullToRefresh>
-		) : (
-			drafts
+		return (
+			<MailListHeader
+				title={mailboxName ?? "Drafts"}
+				unreadCount={unreadCount}
+				shownSearch={shownSearch}
+				searchLoading={isLoading}
+			>
+				{tier === "phone" ? (
+					<PullToRefresh accountId={mailboxAccountId}>{drafts}</PullToRefresh>
+				) : (
+					drafts
+				)}
+			</MailListHeader>
 		);
 	}
 
@@ -1030,7 +1045,7 @@ function MailboxList({
 			shownSearch={shownSearch}
 			searchResults={searchResults}
 			searchLoading={isLoading}
-			searchFailure={isOffline ? "offline" : searchFailure}
+			searchFailure={searchFailure}
 			onSelectSearchResult={handleSelectSearchResult}
 			// A committed mailbox search renders in the body's own `MessageList`
 			// (its threads filter to the results), so the multi-select toolbar and
