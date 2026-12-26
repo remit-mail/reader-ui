@@ -69,6 +69,7 @@ import {
 import { useDropNotices } from "../../hooks/useDropNotices";
 import { useInlineImages } from "../../hooks/useInlineImages";
 import { useMessageBodyContent } from "../../hooks/useMessageBodyContent";
+import { dropDraftFromOutboxList } from "../../hooks/useOutboxList";
 import {
 	type DraftData,
 	dropUnsavedEdits,
@@ -2035,6 +2036,7 @@ export const ComposeForm = ({
 						),
 					}));
 					closeDraft(openDraft);
+					dropDraftFromOutboxList(queryClient, messageId);
 					startSendPolling(messageId);
 					if (!isOpen(openDraft)) return;
 					if (typedTextRef.current() === sentText) onClose();
@@ -2169,6 +2171,7 @@ export const ComposeForm = ({
 			openDraft,
 			isOpen,
 			closeDraft,
+			queryClient,
 			startSendPolling,
 			dismissRefusal,
 			reportRefusal,
@@ -2187,7 +2190,10 @@ export const ComposeForm = ({
 					.mutateAsync({ path: { outboxMessageId: savedId } })
 					.catch((error: unknown) => {
 						// Gone already, which is what was asked for.
-						if (isNotFound(error)) return;
+						if (!isNotFound(error)) throw error;
+					})
+					.then(() => dropDraftFromOutboxList(queryClient, savedId))
+					.catch((error: unknown) => {
 						pushError({
 							title: "Couldn't discard draft",
 							detail: mayHaveHappened(error)
@@ -2208,6 +2214,7 @@ export const ComposeForm = ({
 		subject,
 		draftIsGone,
 		deleteMutation,
+		queryClient,
 		pushError,
 		onClose,
 	]);
