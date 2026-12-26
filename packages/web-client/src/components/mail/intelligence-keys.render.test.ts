@@ -1,6 +1,7 @@
 /**
  * `i` and `b` open the intelligence panel for the open message, on desktop and
- * on a phone, and `i` puts it away again although the panel holds the keyboard.
+ * on a phone, in a folder and in the unified inbox, and `i` puts it away again
+ * although the panel holds the keyboard.
  */
 
 import assert from "node:assert/strict";
@@ -32,7 +33,6 @@ import {
 } from "../../test-support/intelligence-surface";
 
 const MAILBOX_ID = "mailbox-1";
-const MESSAGE_PATH = `/mail/${MAILBOX_ID}/${THREAD_ID}/${MESSAGE_ID}`;
 
 const account = makeAccount({ accountId: "acc-1", lastSyncAt: Date.now() });
 const row = makeThreadMessage({
@@ -55,7 +55,7 @@ afterEach(() => {
 	http = undefined;
 });
 
-const mountMessage = async (options: DomOptions) => {
+const mountMessage = async (list: string, options: DomOptions) => {
 	http = mockFetch(({ path }) => {
 		if (path === "/config") return makeConfig([account]);
 		if (path === "/settings") return makeUserSettings();
@@ -79,7 +79,9 @@ const mountMessage = async (options: DomOptions) => {
 	const router = createAppRouter(
 		mounted.queryClient,
 		noopTelemetry,
-		createMemoryHistory({ initialEntries: [MESSAGE_PATH] }),
+		createMemoryHistory({
+			initialEntries: [`/mail/${list}/${THREAD_ID}/${MESSAGE_ID}`],
+		}),
 	);
 	await router.load();
 	mounted.renderApp(createElement(RouterProvider, { router }));
@@ -101,15 +103,20 @@ const press = async (mounted: DomHarness, key: string): Promise<void> => {
 };
 
 describe("the intelligence keys", () => {
-	for (const [tier, options] of [
-		["on desktop", { viewportWidth: 1400 }],
-		[
-			"on a phone",
-			{ viewportWidth: 420, pointer: "coarse", orientation: "portrait" },
-		],
-	] as const satisfies [string, DomOptions][]) {
-		it(`${tier}, i opens the panel in the address and a second i closes it`, async () => {
-			const { mounted, router } = await mountMessage(options);
+	const desktop: DomOptions = { viewportWidth: 1400 };
+	const phone: DomOptions = {
+		viewportWidth: 420,
+		pointer: "coarse",
+		orientation: "portrait",
+	};
+	for (const [where, list, options] of [
+		["in a folder on desktop", MAILBOX_ID, desktop],
+		["in a folder on a phone", MAILBOX_ID, phone],
+		["in the unified inbox on desktop", "inbox", desktop],
+		["in the unified inbox on a phone", "inbox", phone],
+	] as const) {
+		it(`${where}, i opens the panel in the address and a second i closes it`, async () => {
+			const { mounted, router } = await mountMessage(list, options);
 
 			await press(mounted, "i");
 			const panel = intelligenceDrawer(mounted);
@@ -125,8 +132,8 @@ describe("the intelligence keys", () => {
 			assert.equal(router.state.location.hash, "");
 		});
 
-		it(`${tier}, b reaches block sender in the same panel`, async () => {
-			const { mounted } = await mountMessage(options);
+		it(`${where}, b reaches block sender in the same panel`, async () => {
+			const { mounted } = await mountMessage(list, options);
 
 			await press(mounted, "b");
 			assert.ok(intelligenceDrawer(mounted), "pressing b opened nothing");
