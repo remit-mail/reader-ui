@@ -1513,6 +1513,7 @@ export const ComposeForm = ({
 	} = useComposeAttachments({
 		ensureDraft: ensureDraftForAttachment,
 		openDraft,
+		place: place.name,
 		isDraftGone: async (id) => (await findUnansweredSend(id)) === "gone",
 	});
 	/** The files that a halfway forward has already can't be told apart after a move. */
