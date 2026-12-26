@@ -199,6 +199,7 @@ function CollectionPaneProvider({
 
 	const actions = useThreadActions({
 		thread: selectedThread,
+		address: thread,
 		isOpen: true,
 		onAfterOptimisticRemove: handleDeselectIfRemoved,
 	});

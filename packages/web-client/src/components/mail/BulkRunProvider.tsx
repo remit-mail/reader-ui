@@ -42,13 +42,18 @@ import {
 	threadListCacheKeys,
 } from "../../lib/thread-list-cache";
 import { useErrorBanners } from "../ui/error-banner-context";
-import { isMessageNotFoundError } from "../ui/error-banners";
+import { isMessageNotFoundError, type Wanted } from "../ui/error-banners";
 import { isFolderRoleRefusal } from "../ui/folder-role-refusal";
 import {
 	isPlacementRefusal,
 	placementRefusalBanner,
 } from "../ui/placement-refusal";
 import { useRoleAppointmentPrompt } from "./RoleAppointmentPromptProvider";
+
+const wantedOf = (action: EscalatedAction): Wanted => {
+	if (action.kind === "label") return `label ${action.labelId}`;
+	return action.kind === "markRead" ? "read" : "filed";
+};
 
 const applyBulkAction = (
 	queryClient: QueryClient,
@@ -201,7 +206,7 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 	// claims over runs in general, which any commit could hold against any run.
 	const claimsRef = useRef(new Set<symbol>());
 	const queryClient = useQueryClient();
-	const { pushError } = useErrorBanners();
+	const { pushError, solved } = useErrorBanners();
 	const { requestAppointment } = useRoleAppointmentPrompt();
 	// The run replays itself once a folder is appointed, so it needs a handle on
 	// itself that does not make `start` its own dependency.
@@ -283,6 +288,9 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 				),
 			);
 
+			const wanted = wantedOf(action);
+			solved(wanted, outcome.takenIds);
+
 			const reportedInPlace = claimsRef.current.delete(token);
 			if (liveRunRef.current === token) {
 				liveRunRef.current = undefined;
@@ -336,8 +344,8 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 				// say it twice, and on a phone it lies over the way out.
 				const placement = isPlacementRefusal(outcome.error);
 				const failure = callFailureBanner(outcome.error);
-				pushError(
-					placement
+				pushError({
+					...(placement
 						? placementRefusalBanner(
 								placement,
 								matched - outcome.done,
@@ -356,8 +364,9 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 									matched,
 									outcome.unconfirmed,
 								),
-							},
-				);
+							}),
+					unsolved: { wanted, ids: outcome.failedIds },
+				});
 			}
 			// A screen of a run that broke off tells only of the mail it didn't reach.
 			const isRefusalSaid =
@@ -366,9 +375,18 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 				// One banner for the run, not one per chunk: a select-all is walked a
 				// hundred ids at a time, and a refusal in each would stack banners
 				// until the surface caps them. The count is the run's own total.
-				pushError(
-					refusedBanner(action.kind, outcome.refused, matched, targets),
-				);
+				const settled = new Set([...outcome.takenIds, ...outcome.failedIds]);
+				pushError({
+					...refusedBanner(action.kind, outcome.refused, matched, targets),
+					unsolved: {
+						wanted,
+						ids: targets
+							.map((target) =>
+								typeof target === "string" ? target : target.id,
+							)
+							.filter((id) => !settled.has(id)),
+					},
+				});
 			}
 			// Nobody is left showing this run, so the ending is said where the user
 			// now is. A screen still reporting on it says it in place instead.
@@ -378,7 +396,7 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 			invalidateAfterRun(request, outcome.refused);
 			return { kind: "ran", outcome };
 		},
-		[invalidateAfterRun, pushError, queryClient, requestAppointment],
+		[invalidateAfterRun, pushError, solved, queryClient, requestAppointment],
 	);
 	startRef.current = start;
 

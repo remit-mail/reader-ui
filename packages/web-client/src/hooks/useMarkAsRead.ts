@@ -118,7 +118,7 @@ export const useMarkAsRead = ({
 	mailboxId,
 }: UseMarkAsReadOptions) => {
 	const queryClient = useQueryClient();
-	const { pushError } = useErrorBanners();
+	const { pushError, solved } = useErrorBanners();
 	const markedAsReadRef = useRef<Set<string>>(new Set());
 	const pendingRef = useRef<Set<string>>(new Set());
 	/** Mail the person marked unread, until they close it. */
@@ -188,6 +188,7 @@ export const useMarkAsRead = ({
 				markedAsReadRef.current.add(id);
 				pendingRef.current.delete(id);
 			}
+			solved("read", messageIds);
 		},
 		onError: (error, variables, context) => {
 			const messageIds = variables.body.messageIds ?? [];
@@ -202,6 +203,7 @@ export const useMarkAsRead = ({
 				title: isRead ? "Couldn't mark as read" : "Couldn't mark as unread",
 				detail: formatErrorDetail(error),
 				error,
+				unsolved: { wanted: "read", ids: variables.body.messageIds },
 			});
 		},
 		onSettled: (_data, _err, _vars, context) => {
@@ -283,16 +285,19 @@ export const useToggleReadFor = (options: {
 }) => {
 	const { mailboxId, threadId, messages } = options;
 	const queryClient = useQueryClient();
-	const { pushError } = useErrorBanners();
+	const { pushError, solved } = useErrorBanners();
 
 	const { mutateAsync, isPending } = useMutation({
 		...messageBulkOperationsUpdateFlagsMutation(),
+		onSuccess: (_data, variables) =>
+			solved("read", [...variables.body.messageIds, threadId]),
 		onError: (error, variables) => {
 			const isRead = variables.body.isRead ?? true;
 			pushError({
 				title: isRead ? "Couldn't mark as read" : "Couldn't mark as unread",
 				detail: formatErrorDetail(error),
 				error,
+				unsolved: { wanted: "read", ids: variables.body.messageIds },
 			});
 		},
 		onSettled: (_data, _error, variables) => {

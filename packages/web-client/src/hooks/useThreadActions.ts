@@ -12,6 +12,7 @@
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import { useCallback } from "react";
 import { asOpenedNow } from "../lib/opened-folders";
+import type { OpenThreadPath } from "../routing";
 import { useDeleteMessages } from "./useDeleteMessages";
 import { useMailboxAccount } from "./useMailboxAccount";
 import { useMoveMessages } from "./useMoveMessages";
@@ -21,6 +22,8 @@ import { useToggleStar } from "./useToggleStar";
 
 interface UseThreadActionsOptions {
 	thread: RemitImapThreadMessageResponse | undefined;
+	/** The conversation the address has open, which it says before its row is here. */
+	address?: OpenThreadPath;
 	/**
 	 * Whether the pane has this thread open, so its conversation is on screen
 	 * and already fetched. The star then answers from that conversation: a list
@@ -50,6 +53,7 @@ export interface ThreadActions {
 
 export const useThreadActions = ({
 	thread,
+	address,
 	isOpen = false,
 	mailboxId,
 	accountId,
@@ -66,16 +70,18 @@ export const useThreadActions = ({
 	);
 	const resolvedAccountId = knownAccountId ?? mailboxAccountId;
 	const onConversation = useOnConversation();
+	const threadId = thread?.threadId ?? address?.threadId;
+	const messageId = thread?.messageId ?? address?.messageId;
 
 	const { deleteMessages } = useDeleteMessages({
 		mailboxId: resolvedMailboxId ?? "",
-		threadId: thread?.threadId,
+		threadId,
 		onAfterOptimisticRemove,
 	});
 
 	const { moveMessages } = useMoveMessages({
 		mailboxId: resolvedMailboxId ?? "",
-		threadId: thread?.threadId,
+		threadId,
 		onAfterOptimisticRemove,
 	});
 
@@ -98,11 +104,9 @@ export const useThreadActions = ({
 	});
 
 	const deleteThread = useCallback(() => {
-		if (!thread) return;
-		if (!resolvedAccountId || !resolvedMailboxId)
-			throw new Error("Missing original message placement");
+		if (!threadId) return;
 		void onConversation(
-			thread,
+			thread ?? { threadId },
 			"delete",
 			"Couldn't delete this conversation",
 			(messages) =>
@@ -112,10 +116,18 @@ export const useThreadActions = ({
 						accountId: message.accountId ?? resolvedAccountId,
 						mailboxId: message.mailboxId,
 					})),
+					false,
+					resolvedMailboxId ??
+						(
+							messages.find((message) => message.messageId === messageId) ??
+							messages.at(0)
+						)?.mailboxId,
 				),
 		);
 	}, [
 		thread,
+		threadId,
+		messageId,
 		onConversation,
 		deleteMessages,
 		resolvedAccountId,
@@ -124,17 +136,17 @@ export const useThreadActions = ({
 
 	const moveThread = useCallback(
 		(destinationMailboxId: string) => {
-			if (!thread) return;
+			if (!threadId) return;
 			const asOpened = asOpenedNow();
 			void onConversation(
-				thread,
+				thread ?? { threadId },
 				"move",
 				"Couldn't move this conversation",
 				(messages) =>
 					moveMessages(messages.map(asOpened), destinationMailboxId),
 			);
 		},
-		[thread, onConversation, moveMessages],
+		[thread, threadId, onConversation, moveMessages],
 	);
 
 	const toggleStar = useCallback(() => {

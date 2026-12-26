@@ -60,7 +60,7 @@ export const useToggleStar = ({
 	messages,
 }: UseToggleStarOptions) => {
 	const queryClient = useQueryClient();
-	const { pushError } = useErrorBanners();
+	const { pushError, solved } = useErrorBanners();
 
 	const { mutate, isPending, variables } = useMutation({
 		...messageOperationsUpdateMessageFlagsMutation(),
@@ -93,6 +93,7 @@ export const useToggleStar = ({
 				previousThreadsList,
 			};
 		},
+		onSuccess: (_data, vars) => solved("starred", [vars.path.messageId]),
 		onError: (err, vars, context) => {
 			if (context) {
 				restoreThreadListQueries(queryClient, context.previousThreadsList);
@@ -104,6 +105,7 @@ export const useToggleStar = ({
 					: "Couldn't unstar message",
 				detail: formatErrorDetail(err),
 				error: err,
+				unsolved: { wanted: "starred", ids: [vars.path.messageId] },
 			});
 		},
 		onSettled: (_data, _err, _vars, context) => {

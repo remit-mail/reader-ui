@@ -529,6 +529,7 @@ function MailboxPaneProvider({
 
 	const toolbarActions = useThreadActions({
 		thread: selectedThread,
+		address: thread,
 		isOpen: true,
 		mailboxId,
 		accountId: mailboxAccountId,
@@ -623,8 +624,6 @@ function MailboxPaneProvider({
 	const triageDeleteAction = useCallback(() => {
 		if (listCommandsRef.current?.requestVerb("delete")) return;
 		if (!focusedThread) return;
-		const owner = focusedThread.accountId ?? mailboxAccountId;
-		if (!owner) throw new Error("Missing original message account");
 		void onConversation(
 			focusedThread,
 			"delete",
@@ -634,7 +633,8 @@ function MailboxPaneProvider({
 					messages.map((message) => ({
 						id: message.messageId,
 						mailboxId: message.mailboxId,
-						accountId: message.accountId ?? owner,
+						accountId:
+							message.accountId ?? focusedThread.accountId ?? mailboxAccountId,
 					})),
 				),
 		);
