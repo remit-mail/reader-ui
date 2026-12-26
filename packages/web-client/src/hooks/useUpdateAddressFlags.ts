@@ -15,6 +15,18 @@ import { formatErrorDetail } from "../components/ui/error-banners";
 import { reportFatalError } from "../lib/fatal-error";
 import { senderAddressSearchQuery } from "../lib/sender-address";
 
+/** Each flag of a sender that a change sets or clears. */
+export const senderFlagsOf = ({
+	path,
+	body,
+}: {
+	path: { addressId: string };
+	body: { flags?: object; clearFlags?: readonly string[] };
+}): string[] =>
+	[...Object.keys(body.flags ?? {}), ...(body.clearFlags ?? [])].map(
+		(flag) => `${path.addressId} ${flag}`,
+	);
+
 interface UseUpdateAddressFlagsOptions {
 	addressId: string | undefined;
 	/** The normalizedEmail of the sender — used to key the address search cache. */
@@ -65,7 +77,7 @@ export function useUpdateAddressFlags({
 	senderEmail,
 }: UseUpdateAddressFlagsOptions) {
 	const queryClient = useQueryClient();
-	const { pushError } = useErrorBanners();
+	const { pushError, solved } = useErrorBanners();
 
 	const addressCacheKey = addressOperationsSearchAddressesQueryKey({
 		query: senderAddressSearchQuery(senderEmail),
@@ -100,7 +112,8 @@ export function useUpdateAddressFlags({
 
 			return { previous };
 		},
-		onError: (err, _vars, context) => {
+		onSuccess: (_data, vars) => solved("sender", senderFlagsOf(vars)),
+		onError: (err, vars, context) => {
 			if (context?.previous !== undefined) {
 				queryClient.setQueryData(addressCacheKey, context.previous);
 			}
@@ -108,6 +121,7 @@ export function useUpdateAddressFlags({
 				title: "Couldn't update sender preference",
 				detail: formatErrorDetail(err),
 				error: err,
+				unsolved: { wanted: "sender", ids: senderFlagsOf(vars) },
 			});
 		},
 		onSettled: () => {

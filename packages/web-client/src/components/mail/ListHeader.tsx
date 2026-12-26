@@ -3,15 +3,24 @@ import type { ReactNode } from "react";
 /** The header of a list with nothing to tick: its name and what it holds. */
 export function ListHeader({
 	title,
+	searchField,
 	children,
 }: {
 	title: string;
+	/** Takes the title's place while search is open. */
+	searchField?: ReactNode;
 	children: ReactNode;
 }) {
 	return (
 		<header className="flex h-10 shrink-0 items-center gap-2 px-4">
-			<h1 className="min-w-0 flex-1 truncate text-sm font-label">{title}</h1>
-			{children}
+			{searchField || (
+				<>
+					<h1 className="min-w-0 flex-1 truncate text-sm font-label">
+						{title}
+					</h1>
+					{children}
+				</>
+			)}
 		</header>
 	);
 }

@@ -3,10 +3,13 @@ import { describe, test } from "node:test";
 import type { PageBannerEntry } from "@remit/ui";
 import {
 	appendBanner,
+	buildEntry,
 	buildMutationErrorBanner,
 	dismissBanner,
 	formatErrorDetail,
 	isMessageNotFoundError,
+	type PushErrorInput,
+	solveBanners,
 } from "./error-banners.js";
 
 const make = (
@@ -166,5 +169,43 @@ describe("buildMutationErrorBanner — previously-silent mutations now surface",
 			{ message: "SMTP relay refused" },
 		);
 		assert.equal(banner.detail, "SMTP relay refused");
+	});
+});
+
+describe("solveBanners", () => {
+	const build = (input: PushErrorInput, id: string) =>
+		buildEntry(input, id, undefined);
+	const failed = (ids: readonly string[]): PushErrorInput => ({
+		title: `${ids.length} failed`,
+		unsolved: { wanted: "filed", ids, forRest: failed },
+	});
+	const titles = (
+		input: PushErrorInput,
+		wanted: "filed" | "read",
+		id: string,
+	) =>
+		solveBanners([build(input, "1")], wanted, [id], build).map(
+			(entry) => `${entry.id}: ${entry.title}`,
+		);
+
+	test("drops what is done, and tells of the rest", () => {
+		assert.deepEqual(titles(failed(["a"]), "filed", "a"), []);
+		assert.deepEqual(titles(failed(["a", "b"]), "filed", "a"), ["1: 1 failed"]);
+	});
+
+	test("leaves what is about other mail or another wish", () => {
+		assert.deepEqual(titles(failed(["a"]), "filed", "b"), ["1: 1 failed"]);
+		assert.deepEqual(titles(failed(["a"]), "read", "a"), ["1: 1 failed"]);
+		assert.deepEqual(titles({ title: "Other" }, "filed", "a"), ["1: Other"]);
+	});
+
+	test("without words for the rest it stays until all is done", () => {
+		const input: PushErrorInput = {
+			title: "Stopped",
+			unsolved: { wanted: "filed", ids: ["a", "b"] },
+		};
+		const half = solveBanners([build(input, "1")], "filed", ["a"], build);
+		assert.equal(half.length, 1);
+		assert.deepEqual(solveBanners(half, "filed", ["b"], build), []);
 	});
 });

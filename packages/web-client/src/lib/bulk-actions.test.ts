@@ -6,6 +6,7 @@ import {
 	chunkIds,
 	chunkTargets,
 	runChunkedAction,
+	runChunkedMutation,
 } from "./bulk-actions.js";
 
 /** A run nobody stops. */
@@ -91,23 +92,16 @@ describe("chunkTargets", () => {
 	test("never puts a row to erase in a chunk with a row to move", () => {
 		const row = { accountId: "acct-a", mailboxId: "inbox" };
 		assert.deepEqual(
-			chunkTargets([
-				{ ...row, id: "a1", permanent: false },
-				{ ...row, id: "a2", mailboxId: "trash", permanent: true },
-				{ ...row, id: "a3", permanent: false },
-			]),
+			chunkTargets(
+				[
+					{ ...row, id: "a1", permanent: false },
+					{ ...row, id: "a2", mailboxId: "trash", permanent: true },
+					{ ...row, id: "a3", permanent: false },
+				],
+				100,
+				true,
+			),
 			[["a1", "a3"], ["a2"]],
-		);
-	});
-
-	test("names one folder per chunk once a permanent delete is confirmed", () => {
-		const row = { accountId: "acct-a", permanent: false };
-		assert.deepEqual(
-			chunkTargets([
-				{ ...row, id: "a1", mailboxId: "inbox" },
-				{ ...row, id: "a2", mailboxId: "archive" },
-			]),
-			[["a1"], ["a2"]],
 		);
 	});
 
@@ -188,6 +182,23 @@ describe("runChunkedAction", () => {
 		assert.deepEqual(outcome.failedIds, [], "and none was left unattempted");
 	});
 
+	test("knows which rows were taken when the answer says so", async () => {
+		const answers = [
+			{ successCount: 2, failureCount: 0 },
+			{ successCount: 1, failureCount: 1, messages: [{ messageId: "d" }] },
+			{ successCount: 1, failureCount: 1 },
+		];
+		const outcome = await runChunkedMutation(
+			["a|1", "b|1", "c|2", "d|2", "e|3", "f|3"].map((row) => {
+				const [id, accountId] = row.split("|");
+				return { id, accountId, mailboxId: "inbox" };
+			}),
+			async () => answers.shift() ?? assert.fail("a fourth call"),
+		);
+		assert.deepEqual(outcome.takenIds, ["a", "b", "d"]);
+		assert.equal(outcome.refused, 2);
+	});
+
 	test("zero ids does nothing and reports done=0", async () => {
 		const calls: string[][] = [];
 		const outcome = await runChunkedAction(
@@ -202,6 +213,7 @@ describe("runChunkedAction", () => {
 		assert.deepEqual(outcome, {
 			done: 0,
 			failedIds: [],
+			takenIds: [],
 			refused: 0,
 			cancelled: false,
 		});

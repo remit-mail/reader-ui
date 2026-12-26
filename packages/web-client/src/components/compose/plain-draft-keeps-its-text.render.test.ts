@@ -91,10 +91,14 @@ const open = async (draft: object = plainDraft): Promise<void> => {
 		if (call.path.endsWith("/config")) return { accounts: [account] };
 		if (isGone && call.path.endsWith(DRAFT_ID)) return httpError(404);
 		if (call.path.endsWith("/send")) return { ...draft, status: "sending" };
+		if (call.method === "GET" && call.path.endsWith("/outbox"))
+			return { items: [] };
 		return call.method === "POST"
 			? { ...draft, ...call.body, outboxMessageId: "draft-2" }
 			: { ...draft, ...call.body };
 	});
+	// The composer reads from the address whether a new message goes on here.
+	window.history.replaceState(null, "", "/mail/inbox/compose");
 	harness = createDomHarness();
 	const rootRoute = createRootRoute();
 	const router = createRouter({

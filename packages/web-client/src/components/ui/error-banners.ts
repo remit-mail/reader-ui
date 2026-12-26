@@ -4,6 +4,30 @@ import type {
 	PageBannerSeverity,
 } from "@remit/ui";
 import { codedApiErrorBody } from "../../lib/api";
+
+/**
+ * What a person wanted done. Trash, Move and Spam all file mail, so any of them
+ * settles a failure of another.
+ */
+export type Wanted =
+	| "filed"
+	| "read"
+	| "starred"
+	| "sender"
+	| `label ${string}`;
+
+/** What a failure is about, so that it goes once that is done after all. */
+export interface Unsolved {
+	wanted: Wanted;
+	/** The mail, the conversation or the sender's flags it is still wanted for. */
+	ids: readonly string[];
+	/**
+	 * The failure for what is left once a part is done, or nothing when it then says
+	 * nothing true any more. Without this it stays as it is until all is done.
+	 */
+	forRest?: (left: readonly string[]) => PushErrorInput | undefined;
+}
+
 export interface PushErrorInput {
 	severity?: PageBannerSeverity;
 	title: string;
@@ -15,6 +39,7 @@ export interface PushErrorInput {
 	retryLabel?: string;
 	/** What the retry acts on. Failures that read the same on two of them stay two. */
 	target?: string;
+	unsolved?: Unsolved;
 	/** The error whose detail and stack belong to this banner. */
 	error?: unknown;
 }
@@ -76,6 +101,7 @@ export const isMessageNotFoundError = (error: unknown): boolean => {
 
 export interface BannerEntry extends PageBannerEntry {
 	target?: string;
+	unsolved?: Unsolved;
 }
 
 const isSame = (one: BannerEntry, other: BannerEntry): boolean =>
@@ -98,6 +124,27 @@ export const dismissBanner = (
 	id: string,
 ): BannerEntry[] => current.filter((entry) => entry.id !== id);
 
+/** The banners that still stand once `wanted` was done for `ids`. */
+export const solveBanners = (
+	current: BannerEntry[],
+	wanted: Wanted,
+	ids: readonly (string | undefined)[],
+	build: (input: PushErrorInput, id: string) => BannerEntry,
+): BannerEntry[] => {
+	const done = new Set(ids);
+	return current.flatMap((entry) => {
+		const { unsolved } = entry;
+		if (unsolved?.wanted !== wanted) return entry;
+		const left = unsolved.ids.filter((id) => !done.has(id));
+		if (left.length === unsolved.ids.length) return entry;
+		if (left.length === 0) return [];
+		if (!unsolved.forRest)
+			return { ...entry, unsolved: { ...unsolved, ids: left } };
+		const rest = unsolved.forRest(left);
+		return rest ? build(rest, entry.id) : [];
+	});
+};
+
 export const buildEntry = (
 	input: PushErrorInput,
 	id: string,
@@ -111,5 +158,6 @@ export const buildEntry = (
 	onRetry: input.onRetry,
 	retryLabel: input.retryLabel,
 	target: input.target,
+	unsolved: input.unsolved,
 	reportHref,
 });

@@ -9,6 +9,7 @@ import {
 } from "@remit/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useFolderAppointments } from "../../hooks/useArchiveMailbox";
+import { useCloseRemovedThread } from "../../hooks/useCloseRemovedThread";
 import { useCreateMailbox } from "../../hooks/useCreateMailbox";
 import { useEmailActions } from "../../hooks/useEmailActions";
 import { useFolderLabelTranslator } from "../../hooks/useFolderLabelTranslator";
@@ -75,9 +76,7 @@ export function OpenEmailBar({
 	const { accounts } = useMailContext();
 	const isBarsOwn = about.messageId === email.messageId;
 
-	const onRemoved = (messageIds: string[]) => {
-		if (messageIds.includes(email.messageId)) onBack();
-	};
+	const onRemoved = useCloseRemovedThread(email.messageId);
 	const bar = useEmailActions(email, onRemoved);
 	const own = useEmailActions(about, onRemoved);
 

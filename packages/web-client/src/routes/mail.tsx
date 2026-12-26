@@ -205,11 +205,8 @@ function MailLayout() {
 			onHandled: () =>
 				setOpenedSearch((opened) => opened && { ...opened, caret: undefined }),
 		};
-		const isDrafts =
-			browsed.mailboxId !== undefined &&
-			resultFolderIndex.get(browsed.mailboxId)?.role === "drafts";
-		// These two lists have no search of their own on a phone.
-		if (!isDrafts && browsed.list !== "outbox") {
+		// The outbox has no search of its own on a phone.
+		if (browsed.list !== "outbox") {
 			// Within the tap, or a phone does not bring up its keyboard.
 			flushSync(() => setOpenedSearch({ view: viewKey, as: "screen", caret }));
 			return;

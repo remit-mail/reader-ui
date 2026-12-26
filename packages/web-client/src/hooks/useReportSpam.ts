@@ -116,7 +116,7 @@ export function useReportSpam({
 	onAfterOptimisticRemove,
 }: UseReportSpamOptions) {
 	const queryClient = useQueryClient();
-	const { pushError } = useErrorBanners();
+	const { pushError, solved } = useErrorBanners();
 
 	const listPrefixes = threadListCacheKeys([mailboxId]);
 	const threadMessagesPrefix = threadId
@@ -135,6 +135,7 @@ export function useReportSpam({
 		variables: { body: { messageIds: string[] } },
 	) => {
 		forgetOpenedFolders(variables.body.messageIds);
+		solved("filed", [...variables.body.messageIds, threadId]);
 		onAfterOptimisticRemove?.(variables.body.messageIds);
 	};
 
@@ -149,6 +150,7 @@ export function useReportSpam({
 				title: failureTitle(count),
 				detail: formatErrorDetail(err),
 				error: err,
+				unsolved: { wanted: "filed", ids: vars.body.messageIds },
 			});
 		};
 

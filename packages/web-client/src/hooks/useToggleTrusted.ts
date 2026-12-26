@@ -12,6 +12,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { buildMutationErrorBanner } from "../components/ui/error-banners";
 import type { SnapshotEntry } from "../lib/thread-list-cache";
+import { senderFlagsOf } from "./useUpdateAddressFlags";
 
 interface UseToggleTrustedOptions {
 	messageId: string;
@@ -78,7 +79,7 @@ export const patchDescribeMessage = (
  */
 export const useToggleTrusted = ({ messageId }: UseToggleTrustedOptions) => {
 	const queryClient = useQueryClient();
-	const { pushError } = useErrorBanners();
+	const { pushError, solved } = useErrorBanners();
 
 	const { mutate, isPending, error, reset } = useMutation({
 		...addressDetailOperationsUpdateAddressMutation(),
@@ -113,19 +114,21 @@ export const useToggleTrusted = ({ messageId }: UseToggleTrustedOptions) => {
 
 			return { describePrefix, previous };
 		},
-		onError: (err, _vars, context) => {
+		onSuccess: (_data, vars) => solved("sender", senderFlagsOf(vars)),
+		onError: (err, vars, context) => {
 			if (context) {
 				for (const entry of context.previous) {
 					queryClient.setQueryData(entry.queryKey, entry.data);
 				}
 			}
-			pushError(
-				buildMutationErrorBanner(
+			pushError({
+				...buildMutationErrorBanner(
 					"Couldn't trust sender",
 					"The change wasn't saved.",
 					err,
 				),
-			);
+				unsolved: { wanted: "sender", ids: senderFlagsOf(vars) },
+			});
 		},
 		onSettled: (_data, _err, _vars, context) => {
 			if (!context) return;

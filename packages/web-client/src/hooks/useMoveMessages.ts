@@ -6,6 +6,7 @@ import type {
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { useErrorBanners } from "../components/ui/error-banner-context";
+import type { PushErrorInput } from "../components/ui/error-banners";
 import {
 	isPlacementRefusal,
 	placementRefusalBanner,
@@ -79,7 +80,7 @@ export const useMoveMessages = ({
 	onAfterOptimisticRemove,
 }: UseMoveMessagesOptions) => {
 	const queryClient = useQueryClient();
-	const { pushError } = useErrorBanners();
+	const { pushError, solved } = useErrorBanners();
 	const translator = useFolderLabelTranslator();
 
 	const { mutateAsync, isPending, isError } = useMutation({
@@ -143,15 +144,28 @@ export const useMoveMessages = ({
 		): Promise<void> => {
 			if (messages.length === 0) return;
 			/** Names all the run didn't reach, not only the call that failed. */
-			const reportFailure = (error: unknown, left: MessagePlacement[]) => {
+			const failureOf = (
+				error: unknown,
+				left: readonly MessagePlacement[],
+			): PushErrorInput => {
 				const count = left.length;
+				const unsolved: PushErrorInput["unsolved"] = {
+					wanted: "filed",
+					ids: left.map(({ id }) => id),
+					forRest: (rest) =>
+						failureOf(
+							error,
+							left.filter(({ id }) => rest.includes(id)),
+						),
+				};
 				// A placement refusal is a wait or a resync, not a failure to report as
 				// one: the move was never made, and the banner says which.
 				const placement = isPlacementRefusal(error);
-				if (placement) {
-					pushError(placementRefusalBanner(placement, count, "move"));
-					return;
-				}
+				if (placement)
+					return {
+						...placementRefusalBanner(placement, count, "move"),
+						unsolved,
+					};
 				const failure = callFailureBanner(error);
 				const folder = labelForMailboxId(
 					destinationMailboxId,
@@ -161,7 +175,7 @@ export const useMoveMessages = ({
 					)?.accounts ?? [],
 					translator,
 				);
-				pushError({
+				return {
 					...failure,
 					title: mayHaveHappened(error)
 						? unconfirmedTitle("move", count)
@@ -180,12 +194,14 @@ export const useMoveMessages = ({
 					// The failed call may have moved the mail after all, and since then it
 					// can have gone elsewhere, so this names the same folder again.
 					onRetry: () => void send(left),
-				});
+					unsolved,
+				};
 			};
 			const send = async (
 				placed: readonly MessagePlacement[],
 			): Promise<void> => {
 				let refused = 0;
+				const settled = new Set<string>();
 				// A call names one folder, and a run stops at its first failed call, so
 				// each folder has its own run. The folder on screen goes first: its row
 				// leaves at once.
@@ -205,26 +221,40 @@ export const useMoveMessages = ({
 							}),
 					);
 					refused += outcome.refused;
+					const { takenIds, failedIds } = outcome;
+					for (const id of [...takenIds, ...failedIds]) settled.add(id);
+					if (takenIds.length > 0) solved("filed", [...takenIds, threadId]);
 					if (outcome.error !== undefined)
-						reportFailure(
-							outcome.error,
-							outcome.failedIds.map((id) => ({
-								id,
-								mailboxId: sourceMailboxId,
-							})),
+						pushError(
+							failureOf(
+								outcome.error,
+								failedIds.map((id) => ({ id, mailboxId: sourceMailboxId })),
+							),
 						);
 				}
 				if (refused > 0)
 					pushError({
 						...refusedMoveBanner(refused, placed.length),
 						target: placed.map(({ id }) => id).join(","),
+						unsolved: {
+							wanted: "filed",
+							ids: placed.map(({ id }) => id).filter((id) => !settled.has(id)),
+						},
 					});
 				void invalidateSidebar(queryClient);
 			};
 
 			await send(messages);
 		},
-		[mutateAsync, pushError, queryClient, translator, mailboxId],
+		[
+			mutateAsync,
+			pushError,
+			solved,
+			threadId,
+			queryClient,
+			translator,
+			mailboxId,
+		],
 	);
 
 	return { moveMessages, isPending, isError };

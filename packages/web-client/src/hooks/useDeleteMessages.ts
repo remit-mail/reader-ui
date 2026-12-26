@@ -4,6 +4,7 @@ import { useCallback } from "react";
 import { useDeleteConfirm } from "../components/mail/DeleteConfirmProvider";
 import { useRoleAppointmentPrompt } from "../components/mail/RoleAppointmentPromptProvider";
 import { useErrorBanners } from "../components/ui/error-banner-context";
+import type { PushErrorInput } from "../components/ui/error-banners";
 import { isFolderRoleRefusal } from "../components/ui/folder-role-refusal";
 import {
 	isPlacementRefusal,
@@ -11,6 +12,7 @@ import {
 } from "../components/ui/placement-refusal";
 import {
 	callFailureBanner,
+	callFailureReason,
 	refusedDeleteBanner,
 	unconfirmedTitle,
 } from "../lib/bulk-action-copy";
@@ -27,7 +29,7 @@ import {
 	formatNumber,
 	markErased,
 } from "../lib/format";
-import { invalidateSidebar } from "../lib/sidebar";
+import { accountOfMailbox, invalidateSidebar } from "../lib/sidebar";
 import {
 	cancelThreadListQueries,
 	EVERY_THREAD_LISTING,
@@ -39,6 +41,7 @@ import {
 	type ThreadMutationContext,
 	threadListCacheKeys,
 } from "../lib/thread-list-cache";
+import { waitOnce } from "../lib/wait-once";
 import { readTrashByAccount } from "./useArchiveMailbox";
 
 /**
@@ -50,6 +53,30 @@ export type OnDeleteMessages = (
 	targets: BulkActionTarget[],
 	eraseConfirmed?: boolean,
 ) => void;
+
+interface PlacedTarget extends BulkActionTarget {
+	/**
+	 * The folder the person opened the mail in (`asOpened`). `mailboxId` is where the
+	 * app knows it to be by now, which says whether the mail is in Trash already.
+	 */
+	seenIn?: string;
+}
+
+/** Mail to delete. A press can come before the folders, which say whose it is. */
+type DeleteRequest = Omit<PlacedTarget, "accountId"> &
+	Partial<Pick<PlacedTarget, "accountId">>;
+
+const hasAccount = (request: DeleteRequest): request is PlacedTarget =>
+	request.accountId !== undefined;
+
+/** Mail that moves to Trash does so only from the folder it was opened in. */
+const fromSeen = ({ seenIn, ...target }: PlacedTarget): BulkActionTarget =>
+	target.permanent || !seenIn ? target : { ...target, mailboxId: seenIn };
+
+const couldNotDelete = (count: number): string =>
+	count > 1
+		? `Couldn't delete ${formatNumber(count)} messages`
+		: "Couldn't delete this message";
 
 interface UseDeleteMessagesOptions {
 	mailboxId: string;
@@ -81,7 +108,7 @@ export const useDeleteMessages = ({
 	onAfterOptimisticRemove,
 }: UseDeleteMessagesOptions) => {
 	const queryClient = useQueryClient();
-	const { pushError } = useErrorBanners();
+	const { pushError, solved } = useErrorBanners();
 	const { requestAppointment } = useRoleAppointmentPrompt();
 	const { confirmDelete } = useDeleteConfirm();
 
@@ -140,13 +167,37 @@ export const useDeleteMessages = ({
 	const send = useCallback(
 		async function send(targets: BulkActionTarget[]): Promise<void> {
 			const byId = new Map(targets.map((target) => [target.id, target]));
-			const rowsOf = (ids: string[]) =>
+			const rowsOf = (ids: readonly string[]) =>
 				ids.map((id) => {
 					const target = byId.get(id);
 					if (!target) throw new Error("Missing original delete target");
 					return target;
 				});
 			/** Names all the run didn't reach, not only the call that failed. */
+			const failureOf = (
+				error: unknown,
+				left: BulkActionTarget[],
+			): PushErrorInput => {
+				const placement = isPlacementRefusal(error);
+				const ids = left.map((target) => target.id);
+				return {
+					...(placement
+						? placementRefusalBanner(placement, left.length, "delete")
+						: {
+								...callFailureBanner(error),
+								title: mayHaveHappened(error)
+									? unconfirmedTitle("delete", left.length)
+									: couldNotDelete(left.length),
+								target: ids.join(","),
+								onRetry: () => void send(left.map(asRetry)),
+							}),
+					unsolved: {
+						wanted: "filed",
+						ids,
+						forRest: (rest) => failureOf(error, rowsOf(rest)),
+					},
+				};
+			};
 			const reportFailure = (error: unknown, left: BulkActionTarget[]) => {
 				// A provenance refusal is answered by the prompt, not by a banner: the
 				// generic banner is suppressed for this one error, and every other
@@ -163,26 +214,13 @@ export const useDeleteMessages = ({
 					});
 					return;
 				}
-				const placement = isPlacementRefusal(error);
-				if (placement) {
-					pushError(placementRefusalBanner(placement, left.length, "delete"));
-					return;
-				}
-				pushError({
-					...callFailureBanner(error),
-					title: mayHaveHappened(error)
-						? unconfirmedTitle("delete", left.length)
-						: left.length > 1
-							? `Couldn't delete ${formatNumber(left.length)} messages`
-							: "Couldn't delete this message",
-					target: left.map((target) => target.id).join(","),
-					onRetry: () => void send(left.map(asRetry)),
-				});
+				pushError(failureOf(error, left));
 			};
 
 			let refused = 0;
-			// A run stops at its first failed call. Calls go per folder once
-			// `permanent` is set, so each folder has its own run.
+			const settled = new Set<string>();
+			// A run stops at its first failed call. Once `permanent` is set, each
+			// folder has its own run.
 			const folderOf = ({ permanent, mailboxId }: BulkActionTarget) =>
 				permanent === undefined ? undefined : mailboxId;
 			for (const folder of new Set(targets.map(folderOf))) {
@@ -191,21 +229,30 @@ export const useDeleteMessages = ({
 					(ids) => mutateAsync(rowsOf(ids)),
 				);
 				refused += outcome.refused;
+				const { takenIds, failedIds } = outcome;
+				for (const id of [...takenIds, ...failedIds]) settled.add(id);
+				if (takenIds.length > 0) solved("filed", [...takenIds, threadId]);
 				if (outcome.error !== undefined)
-					reportFailure(outcome.error, rowsOf(outcome.failedIds));
+					reportFailure(outcome.error, rowsOf(failedIds));
 			}
 			// Rows whose placement changed under the delete were never claimed
 			// (imap-mutations R3). `onSettled` brings them back, and this says why, so
 			// the button doesn't look dead (#1229).
 			if (refused > 0)
-				pushError(refusedDeleteBanner(refused, targets.length, targets));
+				pushError({
+					...refusedDeleteBanner(refused, targets.length, targets),
+					unsolved: {
+						wanted: "filed",
+						ids: [...byId.keys()].filter((id) => !settled.has(id)),
+					},
+				});
 			void invalidateSidebar(queryClient);
 		},
-		[mutateAsync, pushError, queryClient, requestAppointment],
+		[mutateAsync, pushError, solved, threadId, queryClient, requestAppointment],
 	);
 
-	const deleteMessages = useCallback(
-		(targets: BulkActionTarget[], eraseConfirmed = false) => {
+	const deletePlaced = useCallback(
+		(targets: PlacedTarget[], eraseConfirmed: boolean, openedIn: string) => {
 			if (targets.length === 0) return;
 			if (eraseConfirmed) {
 				void send(markErased(targets, readTrashByAccount(queryClient)));
@@ -222,13 +269,13 @@ export const useDeleteMessages = ({
 			// Trash. That is where this delete sends mail, so it stays there.
 			const rows = targets.filter(
 				(target) =>
-					target.mailboxId === mailboxId ||
+					target.mailboxId === openedIn ||
 					target.mailboxId !== trashByAccount.get(target.accountId)?.mailboxId,
 			);
 			if (rows.length === 0) {
 				invalidateThreadListQueries(
 					queryClient,
-					threadListCacheKeys([mailboxId]),
+					threadListCacheKeys([openedIn]),
 				);
 				return;
 			}
@@ -239,16 +286,66 @@ export const useDeleteMessages = ({
 				isError: false,
 			});
 			if (!deleteExpunges(outcome)) {
-				void send(rows);
+				// The folder on screen goes first: its row leaves at once.
+				const isOnScreen = (row: BulkActionTarget) =>
+					row.mailboxId === openedIn;
+				void send(
+					rows
+						.map(fromSeen)
+						.sort((a, b) => Number(isOnScreen(b)) - Number(isOnScreen(a))),
+				);
 				return;
 			}
 			confirmDelete({
 				targets: rows,
 				onConfirm: () =>
-					void send(markErased(rows, readTrashByAccount(queryClient))),
+					void send(
+						markErased(rows, readTrashByAccount(queryClient)).map(fromSeen),
+					),
 			});
 		},
-		[send, queryClient, mailboxId, confirmDelete],
+		[send, queryClient, confirmDelete],
+	);
+
+	/** `openedIn` is the folder the mail was opened in, where only that mail says it. */
+	const deleteMessages = useCallback(
+		async function run(
+			requests: DeleteRequest[],
+			eraseConfirmed = false,
+			openedIn = mailboxId,
+		): Promise<void> {
+			if (requests.every(hasAccount)) {
+				deletePlaced(requests, eraseConfirmed, openedIn);
+				return;
+			}
+			const ids = requests.map(({ id }) => id);
+			const findAccounts = () =>
+				Promise.all(
+					requests.map(async (request) => ({
+						...request,
+						accountId:
+							request.accountId ??
+							(await accountOfMailbox(queryClient, request.mailboxId)),
+					})),
+				);
+			await waitOnce(
+				queryClient,
+				["delete-needs-account", ids],
+				findAccounts,
+			).then(
+				(wait) => wait && deletePlaced(wait.loaded, eraseConfirmed, openedIn),
+				(error) =>
+					pushError({
+						title: couldNotDelete(ids.length),
+						detail: callFailureReason(error),
+						error,
+						target: ids.join(","),
+						onRetry: () => void run(requests, eraseConfirmed, openedIn),
+						unsolved: { wanted: "filed", ids },
+					}),
+			);
+		},
+		[deletePlaced, queryClient, pushError, mailboxId],
 	);
 
 	return { deleteMessages, isPending };
