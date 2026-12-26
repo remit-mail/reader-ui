@@ -12,7 +12,8 @@ import { Button } from "./ui/button.js";
  */
 
 export interface CalendarClashStripProps {
-	clashes: CalendarClashCheck;
+	/** "saving" while an answer is on its way, which can change what is booked. */
+	clashes: CalendarClashCheck | "saving";
 	/** Reads the calendars again after a check that failed. */
 	onCheckAgain?: () => void;
 	/**
@@ -38,10 +39,10 @@ export function CalendarClashStrip({
 					className,
 				)}
 			>
-				{clashes === "reading" && (
+				{(clashes === "reading" || clashes === "saving") && (
 					<>
 						<Clock className="size-3.5 shrink-0 text-faint" aria-hidden />
-						Reading your calendars…
+						{clashes === "saving" ? "Saving…" : "Reading your calendars…"}
 					</>
 				)}
 				{clashes === "failed" && (
@@ -86,7 +87,7 @@ export function CalendarClashStrip({
 				aria-hidden
 			/>
 			<div className="min-w-0 flex-1">
-				<p className="text-xs font-semibold text-destructive">
+				<p className="text-xs font-semibold">
 					{clashes.length === 1
 						? "This clashes with something you have already agreed to."
 						: `This clashes with ${clashes.length} things you have already agreed to.`}

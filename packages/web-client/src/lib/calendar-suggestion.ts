@@ -22,7 +22,14 @@ import {
 	type RsvpState,
 	type ZoneCertainty,
 } from "@remit/ui";
-import { addDays, busySpansByDate } from "../hooks/calendar";
+import {
+	addDays,
+	busySpansByDate,
+	type CalendarWindow,
+	deviceTimeZone,
+	isoOnClock,
+	startOfDay,
+} from "../hooks/calendar";
 import {
 	formatCivilDay,
 	formatClock,
@@ -89,20 +96,38 @@ export function inviteStanding(
 export const isFromInvitation = (suggestion: CalendarSuggestion): boolean =>
 	suggestion.source !== "TextHeuristic";
 
+type SuggestedSpan = Pick<CalendarSuggestion, "dtStart" | "dtEnd" | "allDay">;
+
 /** The day a suggestion lands on, on the clock this device reads. */
-export function suggestionDate(suggestion: CalendarSuggestion): string {
+export function suggestionDate(suggestion: SuggestedSpan): string {
 	if (suggestion.allDay) return suggestion.dtStart.slice(0, 10);
 	return isoDate(new Date(suggestion.dtStart));
 }
 
+/** The last day it runs on. An end at midnight belongs to the day before. */
+function suggestionLastDate(suggestion: SuggestedSpan): string {
+	const first = suggestionDate(suggestion);
+	const last = suggestion.allDay
+		? addDays(suggestion.dtEnd.slice(0, 10), -1)
+		: isoDate(new Date(Date.parse(suggestion.dtEnd) - 1));
+	return last > first ? last : first;
+}
+
+/** Every day a suggestion runs on, whole. */
+export const suggestionWindow = (
+	suggestion: SuggestedSpan,
+): CalendarWindow => ({
+	from: startOfDay(suggestionDate(suggestion)),
+	to: startOfDay(addDays(suggestionLastDate(suggestion), 1)),
+});
+
 export const suggestionTitle = (suggestion: CalendarSuggestion): string =>
 	suggestion.summary === "" ? "Untitled event" : suggestion.summary;
 
-export function suggestionWhen(suggestion: CalendarSuggestion): string {
+export function suggestionWhen(suggestion: SuggestedSpan): string {
 	if (suggestion.allDay) {
-		const first = suggestion.dtStart.slice(0, 10);
-		const end = suggestion.dtEnd.slice(0, 10);
-		const last = end > first ? addDays(end, -1) : first;
+		const first = suggestionDate(suggestion);
+		const last = suggestionLastDate(suggestion);
 		return last === first
 			? `${formatCivilDay(first)}, all day`
 			: `${formatCivilDay(first)} – ${formatCivilDay(last)}, all day`;
@@ -205,20 +230,39 @@ const overlaps = (
 	Date.parse(busy.start) < Date.parse(span.end) &&
 	Date.parse(busy.end) > Date.parse(span.start);
 
+/** The hours of busy time, or "all day" from midnight to midnight. */
+function busyWhen(
+	entry: RemitImapCalendarFreeBusySpan,
+	withDay: boolean,
+): string {
+	const dtStart = isoOnClock(entry.start, deviceTimeZone());
+	const dtEnd = isoOnClock(entry.end, deviceTimeZone());
+	const allDay = [dtStart, dtEnd].every((iso) => iso.includes("T00:00"));
+	if (withDay) return suggestionWhen({ dtStart, dtEnd, allDay });
+	return allDay
+		? "all day"
+		: `${formatInstantClock(dtStart)} – ${formatInstantClock(dtEnd)}`;
+}
+
 /**
- * What is already booked over a span. Busy time is merged across every
+ * What is already booked over a suggestion. Busy time is merged across every
  * calendar on the server and carries no titles, so a clash names the hours it
- * takes rather than the meeting in them.
+ * takes rather than the meeting in them, with their day when it runs over several.
  */
 export function clashesOver(
-	span: { start: string; end: string },
+	suggestion: SuggestedSpan,
 	busy: readonly RemitImapCalendarFreeBusySpan[],
 ): CalendarClash[] {
+	const window = suggestionWindow(suggestion);
+	const span = suggestion.allDay
+		? { start: window.from, end: window.to }
+		: { start: suggestion.dtStart, end: suggestion.dtEnd };
+	const withDay = suggestionDate(suggestion) !== suggestionLastDate(suggestion);
 	return busy
 		.filter((entry) => overlaps(span, entry))
 		.map((entry) => ({
 			id: `${entry.start}/${entry.end}`,
-			label: `Busy ${formatInstantClock(entry.start)} – ${formatInstantClock(entry.end)}`,
+			label: `Busy ${busyWhen(entry, withDay)}`,
 		}));
 }
 

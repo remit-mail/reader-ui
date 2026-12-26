@@ -244,7 +244,7 @@ export function CalendarInviteCard({
 					{asking || (unchecked && rsvp === "declined") ? (
 						// Until an answer is in, the busy time can already hold this event.
 						<CalendarClashStrip
-							clashes={busy ? "reading" : clashes}
+							clashes={busy ? "saving" : clashes}
 							onCheckAgain={onCheckAgain}
 							steady
 						/>
@@ -317,7 +317,10 @@ export function CalendarInviteCard({
 								size={touch ? "default" : "sm"}
 								onClick={mute.onMute}
 								disabled={busy}
-								className={cn("self-start", touch && "min-h-11 w-full")}
+								className={cn(
+									"h-auto min-h-7 max-w-full self-start whitespace-normal wrap-anywhere",
+									touch && "min-h-11 w-full",
+								)}
 							>
 								<BellOff />
 								{`Stop offering invitations from ${mute.sender}`}

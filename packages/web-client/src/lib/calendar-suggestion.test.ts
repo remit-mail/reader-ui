@@ -7,6 +7,7 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { isoAt, startOfDay } from "../hooks/calendar";
 import {
 	type CalendarSuggestion,
 	clashesOver,
@@ -141,25 +142,62 @@ describe("toEventSuggestion", () => {
 
 describe("clashesOver", () => {
 	it("names every busy stretch the span runs into and nothing beside it", () => {
-		const clashes = clashesOver(
-			{ start: "2026-09-01T08:00:00+00:00", end: "2026-09-01T09:00:00+00:00" },
-			[
-				{
-					start: "2026-09-01T07:00:00+00:00",
-					end: "2026-09-01T08:00:00+00:00",
-				},
-				{
-					start: "2026-09-01T08:30:00+00:00",
-					end: "2026-09-01T09:30:00+00:00",
-				},
-				{
-					start: "2026-09-01T09:00:00+00:00",
-					end: "2026-09-01T10:00:00+00:00",
-				},
-			],
-		);
+		const clashes = clashesOver(suggestion(), [
+			{
+				start: "2026-09-01T07:00:00+00:00",
+				end: "2026-09-01T08:00:00+00:00",
+			},
+			{
+				start: "2026-09-01T08:30:00+00:00",
+				end: "2026-09-01T09:30:00+00:00",
+			},
+			{
+				start: "2026-09-01T09:00:00+00:00",
+				end: "2026-09-01T10:00:00+00:00",
+			},
+		]);
 		assert.equal(clashes.length, 1);
 		assert.match(clashes[0].label, /^Busy /);
+	});
+
+	const wholeSecond = {
+		start: startOfDay("2026-09-02"),
+		end: startOfDay("2026-09-03"),
+	};
+
+	it("says all day for a day that is booked from midnight to midnight", () => {
+		const [clash] = clashesOver(
+			suggestion({
+				dtStart: isoAt("2026-09-02", "10:00"),
+				dtEnd: isoAt("2026-09-02", "11:00"),
+			}),
+			[wholeSecond],
+		);
+		assert.equal(clash.label, "Busy all day");
+	});
+
+	it("names the day beside an invitation over several", () => {
+		const labels = clashesOver(
+			suggestion({
+				allDay: true,
+				dtStart: "2026-09-01T00:00:00+00:00",
+				dtEnd: "2026-09-04T00:00:00+00:00",
+			}),
+			[
+				wholeSecond,
+				{
+					start: isoAt("2026-09-03", "23:00"),
+					end: isoAt("2026-09-03", "23:30"),
+				},
+				{
+					start: isoAt("2026-09-04", "00:30"),
+					end: isoAt("2026-09-04", "01:00"),
+				},
+			],
+		).map(({ label }) => label);
+		assert.equal(labels.length, 2);
+		assert.match(labels[0], /\b2\b.*, all day$/);
+		assert.match(labels[1], /\b3\b.*, 23:00 – 23:30$/);
 	});
 });
 

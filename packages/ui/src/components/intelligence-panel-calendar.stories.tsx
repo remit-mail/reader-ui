@@ -188,6 +188,40 @@ function panel(
 export const InviteWithAClash = panel(organiserSender, inviteWithClash);
 
 /**
+ * The same card on a narrow phone. Every answer is a thumb's height and stays
+ * inside the card, also with a long sender under "Stop offering invitations".
+ */
+export const InviteOnAPhone: Story = {
+	globals: { viewport: { value: "mobileNarrow" } },
+	parameters: { layout: "fullscreen" },
+	render: () => (
+		<PanelDemo
+			sender={{
+				...organiserSender,
+				sender: {
+					...organiserSender.sender,
+					name: "events-and-registrations@conference-office.example",
+				},
+			}}
+			calendar={inviteWithClash}
+		/>
+	),
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const add = canvas.getByRole("button", { name: "Add to calendar" });
+		const card = add.closest("section .rounded-lg") as HTMLElement;
+		const edge = card.getBoundingClientRect();
+		for (const button of within(card).getAllByRole("button")) {
+			const place = button.getBoundingClientRect();
+			await expect(place.height).toBeGreaterThanOrEqual(44);
+			await expect(place.left).toBeGreaterThanOrEqual(edge.left);
+			await expect(place.right).toBeLessThanOrEqual(edge.right);
+			await expect(button.scrollWidth).toBeLessThanOrEqual(button.clientWidth);
+		}
+	},
+};
+
+/**
  * An answer the server turned down. The card keeps its buttons and says why in
  * the place the press happened, so a refusal never reads as a dead button.
  */
