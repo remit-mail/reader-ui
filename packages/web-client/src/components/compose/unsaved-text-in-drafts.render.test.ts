@@ -25,6 +25,7 @@ import {
 	makeUserSettings,
 } from "../../test-support/fixtures";
 import { type HttpMock, httpError, mockFetch } from "../../test-support/http";
+import { assertReportsHoldNoMail } from "../../test-support/public-report";
 
 const { textIdOf } = await import("../../lib/draft-text");
 const { installSession } = await import("../../lib/session");
@@ -96,6 +97,7 @@ beforeEach(() => {
 });
 afterEach(() => {
 	onlineManager.setOnline(true);
+	assertReportsHoldNoMail();
 	dom.close();
 	history.destroy();
 	http.restore();

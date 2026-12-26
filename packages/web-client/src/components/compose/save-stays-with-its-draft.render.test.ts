@@ -27,6 +27,7 @@ import {
 	httpError,
 	mockFetch,
 } from "../../test-support/http";
+import { assertReportsHoldNoMail } from "../../test-support/public-report";
 import { ErrorBannerProvider } from "../ui/ErrorBannerProvider";
 import { ComposeForm } from "./ComposeForm";
 import { ComposeProvider } from "./ComposeProvider";
@@ -196,6 +197,7 @@ beforeEach(() => {
 	hold = undefined;
 });
 afterEach(() => {
+	assertReportsHoldNoMail();
 	harness.close();
 	http.restore();
 	window.sessionStorage.clear();

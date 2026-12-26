@@ -23,6 +23,7 @@ import {
 	makeUserSettings,
 } from "../../test-support/fixtures";
 import { httpError, mockFetch } from "../../test-support/http";
+import { assertReportsHoldNoMail } from "../../test-support/public-report";
 
 const AUTOSAVE_MS = 2200;
 let run = 0;
@@ -114,6 +115,7 @@ const typeInGoneDraft = async (
 	const history = createBrowserHistory();
 	const dom = createDomHarness({ viewportWidth: width });
 	t.after(() => {
+		assertReportsHoldNoMail();
 		dom.close();
 		history.destroy();
 		http.restore();
@@ -189,6 +191,25 @@ for (const status of ["sending", "unfiled"] as const)
 		assert.deepEqual(created, [typed]);
 		assert.deepEqual(written, []);
 	});
+
+test("text of a gone draft is a new draft when somebody pressed Send and left", async (t) => {
+	const { dom, go, shown, typed, created } = await typeInGoneDraft(t, {
+		width: 1440,
+		folder: "/mail/inbox/compose",
+	});
+	dom.click(dom.byText("button", "Send"));
+	await go("/mail/flagged");
+	await dom.waitFor(
+		() =>
+			shown().includes(
+				`Couldn't send message"${typed}" was moved, sent or deleted somewhere else.`,
+			),
+		"what happened to it",
+		4000,
+	);
+	assert.deepEqual(created, [typed]);
+	assert.ok(dom.byText("a", "Report an issue"));
+});
 
 test("a reply whose draft is gone goes on as a new draft of that reply", async (t) => {
 	const reply = "/mail/inbox/thread-1/msg-1/reply";

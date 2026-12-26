@@ -28,6 +28,7 @@ import {
 	httpError,
 	mockFetch,
 } from "../../test-support/http";
+import { assertReportsHoldNoMail } from "../../test-support/public-report";
 import { ErrorBannerProvider } from "../ui/ErrorBannerProvider";
 import { type CloseAnswer, ComposeForm } from "./ComposeForm";
 import { ComposeProvider } from "./ComposeProvider";
@@ -201,6 +202,7 @@ beforeEach(() => {
 	window.history.replaceState(null, "", "/mail/inbox/compose");
 });
 afterEach(() => {
+	assertReportsHoldNoMail();
 	harness.close();
 	http.restore();
 });
