@@ -166,3 +166,42 @@ describe("Esc", () => {
 		assert.equal(escapeTarget(IDLE, none), null);
 	});
 });
+
+describe("the id of a new event", () => {
+	const idOf = (session: DraftSession): string => {
+		if (session.mode === "idle") throw new Error("not open");
+		return session.draft.eventId;
+	};
+
+	it("stays through a failed save, edits, moves and the full form", () => {
+		const move = (session: DraftSession, sidebar: boolean): DraftSession =>
+			reduce(session, {
+				type: "gesture",
+				gesture: { type: "range", range: afternoon },
+				layers: { ...none, sidebar },
+			});
+		const edit = (session: DraftSession): DraftSession =>
+			reduce(session, {
+				type: "change",
+				draft: {
+					range: morning,
+					title: "Planning",
+					location: "",
+					calendarId: "",
+					guests: [],
+				},
+			});
+		const start = opened();
+		const failed = reduce(reduce(start, { type: "save" }), {
+			type: "save-failed",
+			problem: "x",
+		});
+		const expanded = reduce(move(edit(failed), false), { type: "expand" });
+		const end = reduce(move(edit(expanded), true), {
+			type: "sidebar-range",
+			range: morning,
+		});
+		assert.equal(end.mode, "sidebar");
+		assert.equal(idOf(end), idOf(start));
+	});
+});

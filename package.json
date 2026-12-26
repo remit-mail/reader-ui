@@ -30,7 +30,7 @@
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.5.4",
-		"@remit/api-http-client": "0.0.186",
+		"@remit/api-http-client": "0.0.188",
 		"@remit/data-ports": "8.5.6",
 		"@remit/domain-enums": "0.0.115",
 		"@remit/spellcheck-engine": "0.0.1",
