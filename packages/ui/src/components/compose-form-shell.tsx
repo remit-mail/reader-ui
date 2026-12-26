@@ -1,4 +1,5 @@
 import { type DragEvent, type ReactNode, useState } from "react";
+import { NoticePlace } from "./notice-place.js";
 
 /**
  * How the surface gets its height. `fill` takes the one its container hands it
@@ -30,11 +31,16 @@ const carriesFiles = (event: DragEvent): boolean =>
 	Array.from(event.dataTransfer?.types ?? []).includes("Files");
 
 /**
- * Presentational compose layout: banner / header / body+quote / action bar.
+ * Presentational compose layout: banner / header / body+quote / action bar. A
+ * notice on a phone sits right above the action bar.
  *
  * In `fill` the body region is a column so the editor can claim the space the
  * quote and the action bar leave — a body slot shorter than the region would
  * otherwise leave dead, unclickable canvas under it.
+ *
+ * There the files take at most a third of the height and scroll, and give up
+ * their room before the text does, so a message with many of them keeps its
+ * address and its text on the screen, also above a keyboard.
  *
  * In `flow` nothing here scrolls. A composer that is a block of the page it was
  * opened on must not bring a second scroller into that pane: two tracks in one
@@ -100,18 +106,36 @@ export function ComposeFormShell({
 			{header}
 			<div
 				className={
-					fills ? "flex min-h-0 flex-1 flex-col overflow-auto" : "flex flex-col"
+					fills
+						? "flex min-h-0 grow basis-32 flex-col overflow-auto"
+						: "flex flex-col"
 				}
 				data-testid="compose-body-area"
 			>
 				{children}
 				{quoted && <div className="shrink-0 px-3 pb-2">{quoted}</div>}
 			</div>
-			{attachments && <div className="shrink-0">{attachments}</div>}
+			{attachments && (
+				<div
+					className={
+						fills
+							? "max-h-1/3 min-h-0 shrink-[999] overflow-y-auto"
+							: "shrink-0"
+					}
+				>
+					{attachments}
+				</div>
+			)}
 			{fills ? (
-				actionBar
+				<>
+					<NoticePlace />
+					{actionBar}
+				</>
 			) : (
-				<div className="sticky bottom-0 z-10 bg-background">{actionBar}</div>
+				<div className="sticky bottom-0 z-10 bg-background">
+					<NoticePlace onlyAtFoot />
+					{actionBar}
+				</div>
 			)}
 		</div>
 	);

@@ -112,17 +112,18 @@ function DeleteAccountDialogView({
 						</div>
 
 						<div className="text-xs">
-							<button
-								type="button"
+							<Button
+								variant="link"
+								size="xs"
 								onClick={() => exportMutation.mutate({})}
 								aria-busy={exportMutation.isPending}
-								className="inline-flex items-center gap-1.5 font-medium text-primary hover:underline"
+								className="h-auto px-0"
 							>
 								<Download className="size-3.5" />
 								{exportMutation.isPending
 									? "Requesting export…"
 									: "Export my data first"}
-							</button>
+							</Button>
 							{exportMutation.isSuccess && (
 								// biome-ignore lint/a11y/useSemanticElements: <p> with role="status" preserves block layout; <output> is inline
 								<p className="mt-1.5 text-muted-foreground" role="status">

@@ -1,23 +1,30 @@
 import { threadOperationsSearchThreads } from "@remit/api-http-client/sdk.gen.ts";
-import type { ThreadOperationsSearchThreadsData } from "@remit/api-http-client/types.gen.ts";
+import type {
+	RemitImapThreadMessageResponse,
+	ThreadOperationsSearchThreadsData,
+} from "@remit/api-http-client/types.gen.ts";
+import type { WizardMessage } from "@remit/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+	type ActiveBulkRun,
 	type BulkRunRequest,
-	type BulkRunSource,
 	useBulkRun,
 } from "../components/mail/BulkRunProvider";
 import { useErrorBanners } from "../components/ui/error-banner-context";
-import { buildMutationErrorBanner } from "../components/ui/error-banners";
-import type {
-	BulkActionProgress,
-	BulkActionTarget,
-	BulkRunStart,
-	EscalatedAction,
-	FetchIdsPage,
+import { formatErrorDetail } from "../components/ui/error-banners";
+import {
+	BULK_ACTION_CHUNK_SIZE,
+	type BulkActionProgress,
+	type BulkActionTarget,
+	type BulkRunStart,
+	type EscalatedAction,
 } from "../lib/bulk-actions";
+import { formatEmailDate } from "../lib/format";
+import { listPages } from "../lib/list-pages";
+import { NetworkError } from "../lib/network-error";
 
-/** The predicate a search-scoped run re-issues on every page — the same
- *  filters the visible list is searching with, minus pagination/count knobs. */
+/** What selecting a whole search asks the server — the same filters the visible
+ *  list is searching with, minus pagination/count knobs. */
 export type EscalationSearchQuery = Pick<
 	NonNullable<ThreadOperationsSearchThreadsData["query"]>,
 	| "order"
@@ -30,15 +37,36 @@ export type EscalationSearchQuery = Pick<
 	| "category"
 >;
 
-/** Page size for the execution loop. Set to the write side's own 100-id cap so
- *  an execution page IS a write chunk — no in-memory accumulation step between
- *  reading ids and sending them. */
-const PAGE_SIZE = 100;
+/** The most one page of a search can hold. */
+const PAGE_SIZE = 500;
 
 export type EscalationPhase =
 	| { kind: "idle" }
-	| { kind: "counting" }
-	| { kind: "escalated"; total: number };
+	| { kind: "counting"; found: number }
+	| { kind: "escalated"; messages: readonly WizardMessage[] };
+
+const toWizardMessage = (
+	row: RemitImapThreadMessageResponse,
+): WizardMessage => ({
+	id: row.messageId,
+	sender: row.fromName || row.fromEmail || "Unknown",
+	subject: row.subject ?? "(No subject)",
+	date: formatEmailDate(row.sentDate),
+});
+
+/**
+ * A label leaves the mail where it is, and with it the selection, as it does ticked
+ * rows. Applying it again after a failure then covers the same mail.
+ */
+const endsSelectionAfter = ({ kind }: EscalatedAction): boolean =>
+	kind !== "label";
+
+/**
+ * A label on a few ticked rows is one call, with no steps to count and nothing left
+ * to stop. Showing it as a run would move the list down and back within a second.
+ */
+const hasProgress = ({ action, progress }: ActiveBulkRun): boolean =>
+	action.kind !== "label" || progress.total > BULK_ACTION_CHUNK_SIZE;
 
 interface UseEscalatedActionsOptions {
 	mailboxId: string;
@@ -61,8 +89,12 @@ interface UseEscalatedActionsOptions {
 
 export interface UseEscalatedActionsResult {
 	phase: EscalationPhase;
-	/** Ask the server how many messages the predicate matches, and switch the
-	 *  selection to that predicate once it answers. */
+	/**
+	 * Read every message the search matches, and switch the selection to those.
+	 * They are what the user is asked about and what a run then covers, so mail
+	 * that comes in later is in neither. The server's own count can't stand in for
+	 * them: it stops at 1,000 for a text search.
+	 */
 	escalate: () => void;
 	/**
 	 * Stop whatever this mailbox has running — its count, and the run when the
@@ -77,21 +109,20 @@ export interface UseEscalatedActionsResult {
 	stop: () => void;
 	/**
 	 * Drop an escalated selection back to bounded without confirming anything.
-	 * A run in flight owns the phase and holds it until it ends, so this is a
-	 * no-op then — the selection the user is leaving and the run they started
-	 * from it are two different things.
+	 * A run in flight goes on, and one that ends the selection owns the phase and
+	 * holds it until then, so this is a no-op under that one — the selection the
+	 * user is leaving and the run they started from it are two different things.
 	 */
 	clear: () => void;
-	/** True while a chunked run (bounded->100 ids, or the escalated predicate)
-	 *  over this mailbox is in flight, whichever screen started it. */
+	/** True while a run over this mailbox is in flight, whichever screen started it. */
 	isRunning: boolean;
-	/** The action currently in flight, for status and progress wording. */
+	/** True while that run is one that ends the selection. A label doesn't. */
+	endsSelection: boolean;
+	/** The action in flight, for status and progress wording. Absent for one call of a label. */
 	runningAction: EscalatedAction | undefined;
 	progress: BulkActionProgress | undefined;
 	/**
-	 * Runs `action` in chunks. Pass `targets` for a materialized (bounded)
-	 * selection; omit them to run against the escalated predicate (`phase` must
-	 * be "escalated"). Each target names the account that owns it, so a
+	 * Runs `action` in chunks. Each target names the account that owns it, so a
 	 * selection spanning accounts is sent as one batch per account rather than
 	 * as one batch the endpoint refuses whole (#872). Resolves once the run ends
 	 * for any reason — cancelled, errored, or complete — with a
@@ -106,8 +137,8 @@ export interface UseEscalatedActionsResult {
 	 */
 	runAction: (
 		action: EscalatedAction,
-		targets?: readonly (string | BulkActionTarget)[],
-		claimEnding?: BulkRunRequest["claimEnding"],
+		targets: readonly (string | BulkActionTarget)[],
+		screen?: Pick<BulkRunRequest, "claimEnding" | "onReplay">,
 	) => Promise<BulkRunStart>;
 }
 
@@ -130,27 +161,36 @@ export const useEscalatedActions = ({
 	// so it reports on that mailbox's list — not on whichever list is on screen.
 	const activeRun = run?.mailboxId === mailboxId ? run : undefined;
 	const isRunning = activeRun !== undefined;
+	const shownRun = activeRun && hasProgress(activeRun) ? activeRun : undefined;
+	const endsSelection =
+		activeRun !== undefined && endsSelectionAfter(activeRun.action);
 	// Read by callbacks that must not close over a stale render's answer.
 	const isRunningRef = useRef(false);
 	isRunningRef.current = isRunning;
+	const endsSelectionRef = useRef(false);
+	endsSelectionRef.current = endsSelection;
 
-	// A different search (or leaving search/desktop) makes any in-flight
+	// A different search (or leaving the search or the list) makes any in-flight
 	// escalation meaningless — it would otherwise keep counting or offering to
-	// act on a predicate the visible list no longer reflects. The selection goes;
-	// a run already going does not. It pages the predicate it was started
-	// against and reports what it reached, wherever the list moved on to.
+	// act on a search the visible list no longer reflects. The selection goes; a
+	// run already going does not. It covers the messages it was started with, and
+	// reports what it reached, wherever the list moved on to.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: enabled/predicateKey are trigger-only — the reset itself reads neither.
 	useEffect(() => {
-		countAbortRef.current?.abort();
 		setPhase({ kind: "idle" });
+		return () => countAbortRef.current?.abort();
 	}, [enabled, predicateKey]);
 
 	const searchQueryRef = useRef(searchQuery);
 	searchQueryRef.current = searchQuery;
 
-	const fetchPagesOf = useCallback(
-		(query: EscalationSearchQuery): FetchIdsPage =>
-			async (continuationToken, signal) => {
+	const escalate = useCallback(() => {
+		const controller = new AbortController();
+		const { signal } = controller;
+		countAbortRef.current = controller;
+		const query = searchQueryRef.current;
+		const readAll = async (): Promise<WizardMessage[]> => {
+			const pages = listPages(async (continuationToken) => {
 				const { data } = await threadOperationsSearchThreads({
 					path: { mailboxId },
 					query: { ...query, continuationToken, limit: PAGE_SIZE },
@@ -158,115 +198,72 @@ export const useEscalatedActions = ({
 					throwOnError: true,
 				});
 				return {
-					ids: (data.items ?? []).map((item) => item.messageId),
+					items: data.items ?? [],
 					continuationToken: data.continuationToken,
 				};
-			},
-		[mailboxId],
-	);
-
-	/**
-	 * How many messages the predicate matches, straight from the server that
-	 * resolves it (#509). One count-only request: `limit` is a page size and has
-	 * no bearing on the answer, so nothing is paged to arrive at it.
-	 */
-	const fetchMatchCount = useCallback(
-		async (signal: AbortSignal): Promise<number> => {
-			const { data } = await threadOperationsSearchThreads({
-				path: { mailboxId },
-				query: { ...searchQueryRef.current, count: true, results: false },
-				signal,
-				throwOnError: true,
 			});
-			if (data.count === undefined) {
-				throw new Error("the search returned no count for the selection");
+			const messages: WizardMessage[] = [];
+			for await (const page of pages) {
+				messages.push(...page.map(toWizardMessage));
+				if (!signal.aborted)
+					setPhase({ kind: "counting", found: messages.length });
 			}
-			return data.count;
-		},
-		[mailboxId],
-	);
-
-	const escalate = useCallback(() => {
-		const controller = new AbortController();
-		countAbortRef.current = controller;
-		setPhase({ kind: "counting" });
-		fetchMatchCount(controller.signal).then(
-			(total) => {
-				if (controller.signal.aborted) {
-					setPhase({ kind: "idle" });
-					return;
-				}
-				setPhase({ kind: "escalated", total });
+			return messages;
+		};
+		setPhase({ kind: "counting", found: 0 });
+		readAll().then(
+			(messages) => {
+				if (!signal.aborted) setPhase({ kind: "escalated", messages });
 			},
 			(error: unknown) => {
 				// A stopped count rejects with its own abort. That is the press the
 				// user made, not a failure to report back to them.
-				if (controller.signal.aborted) {
-					setPhase({ kind: "idle" });
-					return;
-				}
-				pushError(
-					buildMutationErrorBanner(
-						"Couldn't count matching messages",
-						"The count didn't finish.",
-						error,
-					),
-				);
+				if (signal.aborted) return;
 				setPhase({ kind: "idle" });
+				pushError({
+					title: "Couldn't count matching messages",
+					detail:
+						error instanceof NetworkError
+							? "Remit got no answer. Try again."
+							: (formatErrorDetail(error) ?? "The count didn't finish."),
+					error,
+				});
 			},
 		);
-	}, [fetchMatchCount, pushError]);
+	}, [mailboxId, pushError]);
 
 	const stop = useCallback(() => {
 		countAbortRef.current?.abort();
+		setPhase((held) => (held.kind === "counting" ? { kind: "idle" } : held));
 		if (isRunningRef.current) stopRun(mailboxId);
 	}, [stopRun, mailboxId]);
 
 	const clear = useCallback(() => {
-		if (isRunningRef.current) return;
+		if (endsSelectionRef.current) return;
 		countAbortRef.current?.abort();
 		setPhase({ kind: "idle" });
 	}, []);
 
-	const runAction = useCallback(
-		async (
-			action: EscalatedAction,
-			targets?: readonly (string | BulkActionTarget)[],
-			claimEnding?: BulkRunRequest["claimEnding"],
-		): Promise<BulkRunStart> => {
-			// Read before the run clears the phase below, so a refusal can say how
-			// many messages the appointment's replay is about.
-			const matched =
-				targets?.length ?? (phase.kind === "escalated" ? phase.total : 0);
-			// The predicate as it read when the run was confirmed. The run outlives
-			// the screen that started it, so reading the live query on every page
-			// would let a search typed afterwards redirect what is being deleted.
-			const source: BulkRunSource =
-				targets !== undefined
-					? { kind: "targets", targets }
-					: {
-							kind: "predicate",
-							fetchPage: fetchPagesOf(searchQueryRef.current),
-						};
-
+	const runAction = useCallback<UseEscalatedActionsResult["runAction"]>(
+		async (action, targets, screen) => {
 			const started = await start({
 				action,
 				mailboxId,
 				mailboxLabel,
-				matched,
-				source,
+				targets,
 				reportEnding,
-				claimEnding,
+				...screen,
 			});
 
 			// The escalated selection was what the run was confirmed from, and the
 			// run has now happened to it. A refused commit leaves it standing: the
 			// selection is still the question, and stopping the other run is what
 			// makes it answerable.
-			if (started.kind === "ran") setPhase({ kind: "idle" });
+			if (started.kind === "ran" && endsSelectionAfter(action))
+				setPhase({ kind: "idle" });
 			return started;
 		},
-		[fetchPagesOf, phase, mailboxId, mailboxLabel, reportEnding, start],
+		[mailboxId, mailboxLabel, reportEnding, start],
 	);
 
 	return {
@@ -275,8 +272,9 @@ export const useEscalatedActions = ({
 		stop,
 		clear,
 		isRunning,
-		runningAction: activeRun?.action,
-		progress: activeRun?.progress,
+		endsSelection,
+		runningAction: shownRun?.action,
+		progress: shownRun?.progress,
 		runAction,
 	};
 };

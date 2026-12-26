@@ -1,5 +1,4 @@
 import type { ApiError as ApiErrorWireBody } from "@remit/api-http-client/types.gen.ts";
-import { apiFetch } from "./api-fetch";
 
 export class ApiError extends Error {
 	constructor(
@@ -37,7 +36,8 @@ export const codedApiErrorBody = (
 	return { code, details: isRecord(details) ? details : undefined };
 };
 
-const failureMessage = (body: unknown, status: number): string => {
+/** What the server's answer to a refused request says, if it says anything. */
+export const messageIn = (body: unknown): string | undefined => {
 	if (isRecord(body) && Array.isArray(body.errors)) {
 		const details = body.errors
 			.filter(
@@ -53,7 +53,7 @@ const failureMessage = (body: unknown, status: number): string => {
 		const message = String(body.message);
 		if (message) return message;
 	}
-	return `Request failed with status ${status}`;
+	return undefined;
 };
 
 /**
@@ -61,72 +61,8 @@ const failureMessage = (body: unknown, status: number): string => {
  * consumer the exact value the error interceptor produces.
  */
 export const wrapHttpFailure = (body: unknown, status: number): ApiError =>
-	new ApiError(failureMessage(body, status), status, body);
-
-interface RequestOptions extends Omit<RequestInit, "body"> {
-	params?: Record<string, string | number | boolean | undefined>;
-	body?: unknown;
-}
-
-const buildUrl = (
-	path: string,
-	params?: Record<string, string | number | boolean | undefined>,
-): string => {
-	const url = new URL(path, window.location.origin);
-	if (params) {
-		Object.entries(params).forEach(([key, value]) => {
-			if (value !== undefined) {
-				url.searchParams.set(key, String(value));
-			}
-		});
-	}
-	return url.toString();
-};
-
-const request = async <T>(
-	method: string,
-	path: string,
-	options: RequestOptions = {},
-): Promise<T> => {
-	const { params, body, headers, ...rest } = options;
-
-	const url = buildUrl(path, params);
-
-	const response = await apiFetch(url, {
-		method,
-		headers: {
-			"Content-Type": "application/json",
-			...headers,
-		},
-		body: body ? JSON.stringify(body) : undefined,
-		...rest,
-	});
-
-	if (!response.ok) {
-		const errorBody = await response.json().catch(() => undefined);
-		throw wrapHttpFailure(errorBody, response.status);
-	}
-
-	if (response.status === 204) {
-		return undefined as T;
-	}
-
-	return response.json();
-};
-
-export const api = {
-	get: <T>(path: string, options?: RequestOptions) =>
-		request<T>("GET", path, options),
-
-	post: <T>(path: string, body?: unknown, options?: RequestOptions) =>
-		request<T>("POST", path, { ...options, body }),
-
-	put: <T>(path: string, body?: unknown, options?: RequestOptions) =>
-		request<T>("PUT", path, { ...options, body }),
-
-	patch: <T>(path: string, body?: unknown, options?: RequestOptions) =>
-		request<T>("PATCH", path, { ...options, body }),
-
-	delete: <T>(path: string, options?: RequestOptions) =>
-		request<T>("DELETE", path, options),
-};
+	new ApiError(
+		messageIn(body) ?? `Request failed with status ${status}`,
+		status,
+		body,
+	);

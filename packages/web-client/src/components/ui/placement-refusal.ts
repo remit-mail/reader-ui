@@ -7,6 +7,7 @@
  */
 
 import { type CodedApiErrorBody, codedApiErrorBody } from "../../lib/api";
+import { formatNumber } from "../../lib/format";
 import type { PushErrorInput } from "./error-banners";
 
 /**
@@ -54,6 +55,9 @@ export const isPlacementRefusal = (
  */
 export type PlacementRefusalAction = "delete" | "move";
 
+export const PLACEMENT_WAIT =
+	"It is still being moved on the mail server. Try again in a moment.";
+
 /**
  * The banner copy. It says what happened and what to do, is not a dead end, and
  * does not repeat the server's uuid at the user.
@@ -66,7 +70,7 @@ export const placementRefusalBanner = (
 	severity: "warning",
 	title:
 		count > 1
-			? `Couldn't ${action} ${count} messages yet`
+			? `Couldn't ${action} ${formatNumber(count)} messages yet`
 			: `Couldn't ${action} this message yet`,
-	detail: "It is still being moved on the mail server. Try again in a moment.",
+	detail: PLACEMENT_WAIT,
 });

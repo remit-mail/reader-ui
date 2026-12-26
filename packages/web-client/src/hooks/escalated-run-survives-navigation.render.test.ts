@@ -61,7 +61,6 @@ interface MailServer {
 
 const searchPage = (url: URL): unknown => {
 	const query = url.searchParams.get("query") ?? "";
-	if (url.searchParams.get("results") === "false") return { count: TOTAL };
 	const served = Number(url.searchParams.get("continuationToken") ?? "0");
 	const size = Math.min(PAGE_SIZE, Math.max(TOTAL - served, 0));
 	return {
@@ -229,6 +228,11 @@ const screen = (mailboxId = INBOX): MountedScreen => {
 const hook = (mailboxId = INBOX): UseEscalatedActionsResult =>
 	screen(mailboxId).hook;
 
+const selectedIds = (mailboxId: string): string[] => {
+	const { phase } = hook(mailboxId);
+	return phase.kind === "escalated" ? phase.messages.map(({ id }) => id) : [];
+};
+
 /** Leave the mailbox: the screen goes, the app shell stays. */
 const leaveMailbox = (): void => {
 	harness?.renderApp(createElement("div", null, "somewhere else"));
@@ -275,13 +279,12 @@ const startRun = async (
 ): Promise<{ run: Promise<BulkRunStart> }> => {
 	press(() => hook(mailboxId).escalate());
 	await settle();
-	assert.deepEqual(hook(mailboxId).phase, { kind: "escalated", total: TOTAL });
+	assert.equal(selectedIds(mailboxId).length, TOTAL);
+	const { claimEnding } = screen(mailboxId);
 	const run = press(() =>
-		hook(mailboxId).runAction(
-			{ kind: "delete" },
-			undefined,
-			screen(mailboxId).claimEnding,
-		),
+		hook(mailboxId).runAction({ kind: "delete" }, selectedIds(mailboxId), {
+			claimEnding,
+		}),
 	);
 	await parkAtBoundary();
 	return { run };
@@ -431,7 +434,7 @@ describe("another mailbox, while a run is going", () => {
 		press(() => hook(ELSEWHERE).escalate());
 		await settle();
 		const second = await press(() =>
-			hook(ELSEWHERE).runAction({ kind: "delete" }),
+			hook(ELSEWHERE).runAction({ kind: "delete" }, selectedIds(ELSEWHERE)),
 		);
 
 		assert.equal(second.kind, "refused");
@@ -449,10 +452,7 @@ describe("another mailbox, while a run is going", () => {
 		);
 		// The selection it was refused for stands, so stopping the other run is
 		// enough to answer it.
-		assert.deepEqual(hook(ELSEWHERE).phase, {
-			kind: "escalated",
-			total: TOTAL,
-		});
+		assert.equal(selectedIds(ELSEWHERE).length, TOTAL);
 
 		// The first run is untouched by the refusal, and still the one Stop ends.
 		assert.equal(hook(INBOX).isRunning, true);

@@ -6,6 +6,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { HttpResponse, http } from "msw";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { AppStory } from "@/mocks/story-frame/AppStory";
+import { heldAddressSearch } from "@/mocks/story-frame/address-search";
 import {
 	composeWorld,
 	INBOX,
@@ -19,7 +20,15 @@ import {
 	threadUrl,
 	withoutSmtp,
 } from "@/mocks/story-frame/compose-world";
-import { mailHandlers } from "@/mocks/story-frame/mail-handlers";
+import {
+	type MailHandlerOptions,
+	mailHandlers,
+} from "@/mocks/story-frame/mail-handlers";
+import {
+	type MailWorld,
+	outboxMessage,
+	WORK,
+} from "@/mocks/story-frame/mail-world";
 
 const world = composeWorld();
 const phone = { viewport: { value: "mobile", isRotated: false } };
@@ -88,6 +97,45 @@ export const Blank: Story = {
 	},
 };
 
+const contacts = heldAddressSearch(world);
+
+/** The contacts for the last text go as soon as the text changes. */
+export const RecipientsStillLoading: Story = {
+	tags: ["!dev"],
+	parameters: { msw: { handlers: contacts.handlers } },
+	beforeEach: contacts.answer,
+	play: async () => {
+		const input = await page().findByLabelText("To:");
+		await userEvent.type(input, "ada");
+		await page().findByRole("option", { name: /Ada Fennimore/ });
+
+		contacts.hold();
+		await userEvent.type(input, "grace", {
+			initialSelectionStart: 0,
+			initialSelectionEnd: 3,
+		});
+		await userEvent.keyboard("{ArrowDown}{Enter}");
+		await expect(input).toHaveValue("grace");
+		await expect(
+			page().queryByRole("button", { name: /^Remove ada/i }),
+		).toBeNull();
+
+		// Half an address can read as a whole one, so it waits too.
+		await userEvent.clear(input);
+		await userEvent.type(input, "ada@acme.exampl{ArrowDown}{Enter}{Enter}");
+		await userEvent.tab();
+		await expect(input).toHaveValue("ada@acme.exampl");
+
+		contacts.answer();
+		await userEvent.click(
+			await page().findByRole("option", { name: /Ada Fennimore/ }),
+		);
+		await expect(
+			page().getByRole("button", { name: "Remove ada@acme.example" }),
+		).toBeVisible();
+	},
+};
+
 export const Autosaves: Story = {
 	tags: ["!dev"],
 	play: async () => {
@@ -95,9 +143,7 @@ export const Autosaves: Story = {
 		const to = await page().findByLabelText("To:");
 		await userEvent.type(to, "ada@acme.example,");
 		await userEvent.type(page().getByPlaceholderText("Subject"), "Numbers");
-		await expect(
-			await page().findByText("Draft saved", {}, { timeout: 5000 }),
-		).toBeVisible();
+		await expect(await page().findByText("Draft saved")).toBeVisible();
 		await expect(
 			page().getByRole("heading", { name: "Draft" }),
 		).toBeInTheDocument();
@@ -109,13 +155,10 @@ export const Spellcheck: Story = {
 	args: { url: `/mail/${INBOX}/compose/out-misspelt` },
 	play: async () => {
 		const editable = await writingSurface("Ths report");
-		await waitFor(
-			async () => {
-				await expect(spellMarks(editable).length).toBeGreaterThan(0);
-				await expect(editable).toHaveAttribute("spellcheck", "false");
-			},
-			{ timeout: 5000 },
-		);
+		await waitFor(async () => {
+			await expect(spellMarks(editable).length).toBeGreaterThan(0);
+			await expect(editable).toHaveAttribute("spellcheck", "false");
+		});
 		await userEvent.click(page().getByTestId("compose-language-chip"));
 		const dutch = await waitFor(() => {
 			const row = document.querySelector<HTMLElement>(
@@ -125,13 +168,10 @@ export const Spellcheck: Story = {
 			return row;
 		});
 		await userEvent.click(dutch);
-		await waitFor(
-			async () => {
-				await expect(editable).toHaveAttribute("spellcheck", "true");
-				await expect(spellMarks(editable)).toHaveLength(0);
-			},
-			{ timeout: 5000 },
-		);
+		await waitFor(async () => {
+			await expect(editable).toHaveAttribute("spellcheck", "true");
+			await expect(spellMarks(editable)).toHaveLength(0);
+		});
 	},
 };
 
@@ -200,7 +240,7 @@ export const Forward: Story = {
 		await waitFor(() => expect(subject).toHaveValue(`Fwd: ${LUNCH_SUBJECT}`));
 		await expect(page().getByLabelText("To:")).toHaveValue("");
 		const quote = await page().findByRole("button", {
-			name: "Ada Lovelace wrote:",
+			name: "Ada Fennimore wrote:",
 		});
 		await expect(quote).toHaveAttribute("aria-expanded", "false");
 		await userEvent.click(quote);
@@ -266,22 +306,28 @@ export const PhoneSheet: Story = {
 	},
 };
 
+const raiseKeyboard = () => {
+	const viewport = window.visualViewport;
+	if (!viewport) return;
+	Object.defineProperty(viewport, "height", {
+		configurable: true,
+		get: () => window.innerHeight - 320,
+	});
+	viewport.dispatchEvent(new Event("resize"));
+	return lowerKeyboard;
+};
+
+const lowerKeyboard = () => {
+	const viewport = window.visualViewport;
+	if (!viewport) return;
+	Reflect.deleteProperty(viewport, "height");
+	viewport.dispatchEvent(new Event("resize"));
+};
+
 export const PhoneKeyboardUp: Story = {
 	tags: ["!dev"],
 	globals: phone,
-	beforeEach: () => {
-		const viewport = window.visualViewport;
-		if (!viewport) return;
-		Object.defineProperty(viewport, "height", {
-			configurable: true,
-			get: () => window.innerHeight - 320,
-		});
-		viewport.dispatchEvent(new Event("resize"));
-		return () => {
-			Reflect.deleteProperty(viewport, "height");
-			viewport.dispatchEvent(new Event("resize"));
-		};
-	},
+	beforeEach: raiseKeyboard,
 	play: async () => {
 		const expand = await page().findByRole("button", {
 			name: "Show recipients and subject",
@@ -314,11 +360,168 @@ export const SaveFailed: Story = {
 	play: async () => {
 		await sendFromWork();
 		await userEvent.type(page().getByLabelText("To:"), "ada@acme.example,");
-		await expect(
-			await page().findByText("Save failed", {}, { timeout: 5000 }),
-		).toBeVisible();
+		await expect(await page().findByText("Save failed")).toBeVisible();
 		await expect(await page().findByText("Couldn't save draft")).toBeVisible();
 	},
+};
+
+const FROM_THE_PHONE =
+	"Thanks, that works for me. Could we start at ten, though? The room is free until noon.";
+
+/** Each story has its own, because the page keeps the text of the last one. */
+const offsite = (id: string) =>
+	outboxMessage({
+		id,
+		accountId: WORK,
+		to: "ada@acme.example",
+		subject: "Re: Offsite",
+		body: PLAIN_DRAFT,
+		status: "draft",
+		ago: 0,
+	});
+
+const changedElsewhere = (id: string) => ({
+	args: { url: `/mail/${INBOX}/compose/out-${id}` },
+	parameters: {
+		msw: {
+			handlers: mailHandlers(
+				{
+					...world,
+					outbox: [offsite(id)],
+				},
+				{ changedElsewhere: FROM_THE_PHONE },
+			),
+		},
+	},
+});
+
+/** Nobody's text goes: the one that is typed here isn't saved over the other. */
+export const DraftChangedWhileOpen: Story = {
+	...changedElsewhere("changed-while-open"),
+	play: async () => {
+		const editor = await page().findByTestId("compose-body-plain");
+		await waitFor(() => expect(editor).toHaveValue(PLAIN_DRAFT));
+		await userEvent.type(editor, "See you there.");
+		await page().findByText(
+			/your text here isn't saved/,
+			{},
+			{ timeout: 5000 },
+		);
+		await expect(editor).toHaveFocus();
+	},
+};
+
+/** Opened again, it shows the newest text, with the way to the one typed here. */
+export const DraftChangedElsewhere: Story = {
+	...changedElsewhere("changed-elsewhere"),
+	play: async (context) => {
+		await DraftChangedWhileOpen.play?.(context);
+		await userEvent.click(page().getByRole("button", { name: "Close" }));
+		await userEvent.click(page().getAllByRole("link", { name: /^Drafts/ })[1]);
+		await userEvent.click(await page().findByText("Re: Offsite"));
+		await waitFor(() =>
+			expect(page().getByTestId("compose-body-plain")).toHaveValue(
+				FROM_THE_PHONE,
+			),
+		);
+		await page().findByText(/What you typed here isn't in it/);
+		await userEvent.click(
+			page().getByRole("button", { name: "Show other text" }),
+		);
+		await expect(
+			page().getByRole("region", { name: "Other text" }),
+		).toHaveTextContent(/See you there\./);
+	},
+};
+
+/** The keyboard covers the alert above Send, so the folded header says it. */
+export const PhoneDraftChangedWhileTyping: Story = {
+	...changedElsewhere("changed-while-typing"),
+	globals: { viewport: { value: "mobileNarrow", isRotated: false } },
+	beforeEach: () => lowerKeyboard,
+	play: async (context) => {
+		await userEvent.click(await page().findByTestId("compose-body-plain"));
+		raiseKeyboard();
+		await DraftChangedWhileOpen.play?.(context);
+		const row = await page().findByTestId("compose-not-saved-row");
+		await expect(row.getBoundingClientRect().bottom).toBeLessThan(
+			window.visualViewport?.height ?? 0,
+		);
+		await userEvent.click(
+			within(row).getByRole("button", { name: "Show other text" }),
+		);
+		await expect(
+			page().getByRole("region", { name: "Other text" }),
+		).toHaveFocus();
+	},
+};
+
+const offsiteDraft = (id: string, options: MailHandlerOptions) => ({
+	args: { url: `/mail/${INBOX}/compose/out-${id}` },
+	parameters: {
+		msw: {
+			handlers: mailHandlers({ ...world, outbox: [offsite(id)] }, options),
+		},
+	},
+});
+
+/** What was typed is a new message once somebody leaves it, and a notice says so. */
+export const DraftGoneAndLeft: Story = {
+	...offsiteDraft("gone", { deletedElsewhere: true }),
+	play: async () => {
+		const editor = await page().findByTestId("compose-body-plain");
+		await waitFor(() => expect(editor).toHaveValue(PLAIN_DRAFT));
+		await userEvent.type(editor, "See you there.");
+		await page().findByTestId("compose-draft-gone", {}, { timeout: 5000 });
+		await userEvent.click(page().getByRole("button", { name: "Close" }));
+		await page().findByText(/To go on with your text, start a new message/);
+		await waitFor(() =>
+			expect(page().queryByTestId("compose-body-plain")).toBeNull(),
+		);
+		await userEvent.click(
+			page().getByRole("button", { name: /^(Compose|New message)$/ }),
+		);
+		await waitFor(() =>
+			expect(
+				page().getByTestId<HTMLTextAreaElement>("compose-body-plain").value,
+			).toContain("See you there."),
+		);
+	},
+};
+
+export const PhoneDraftGoneAndLeft: Story = {
+	...DraftGoneAndLeft,
+	...offsiteDraft("gone-phone", { deletedElsewhere: true }),
+	globals: phone,
+};
+
+/** Its save was refused, so what was typed is nowhere else and Discard asks. */
+export const DiscardNotSaved: Story = {
+	...offsiteDraft("discard-not-saved", { draftSave: "refused" }),
+	play: async () => {
+		const editor = await page().findByTestId("compose-body-plain");
+		await waitFor(() => expect(editor).toHaveValue(PLAIN_DRAFT));
+		await userEvent.type(editor, "See you there.");
+		await page().findByText("Save failed", {}, { timeout: 5000 });
+		await userEvent.click(page().getByRole("button", { name: "Discard" }));
+		const question = await page().findByRole("dialog", {
+			name: "Discard draft?",
+		});
+		await waitFor(() =>
+			expect(
+				within(question).getByRole("button", { name: "Keep editing" }),
+			).toHaveFocus(),
+		);
+		await expect((editor as HTMLTextAreaElement).value).toContain(
+			"See you there.",
+		);
+	},
+};
+
+export const PhoneDiscardNotSaved: Story = {
+	...DiscardNotSaved,
+	...offsiteDraft("discard-not-saved-phone", { draftSave: "refused" }),
+	globals: phone,
 };
 
 export const DiscardFailed: Story = {
@@ -340,9 +543,10 @@ export const DiscardFailed: Story = {
 	},
 };
 
+/** Its Send never settles, so no story after it opens this draft. */
 export const Sending: Story = {
 	tags: ["!dev"],
-	args: { url: `/mail/${INBOX}/compose/out-misspelt` },
+	args: { url: `/mail/${INBOX}/compose/out-long-reply` },
 	parameters: {
 		msw: { handlers: mailHandlers(world, { send: "holds" }) },
 	},
@@ -353,6 +557,54 @@ export const Sending: Story = {
 		const send = page().getByRole("button", { name: "Send" });
 		await userEvent.click(send);
 		await waitFor(() => expect(send).toHaveAttribute("aria-busy", "true"));
+	},
+};
+
+const sendMisspelt = async () => {
+	await page().findByRole("button", { name: "Remove ada@acme.example" });
+	await userEvent.click(page().getByRole("button", { name: "Send" }));
+};
+
+export const SendUnanswered: Story = {
+	args: { url: `/mail/${INBOX}/compose/out-misspelt` },
+	parameters: {
+		msw: { handlers: mailHandlers(world, { send: "unanswered" }) },
+	},
+	play: async () => {
+		await sendMisspelt();
+		await expect(
+			await page().findByText("Couldn't send message"),
+		).toBeVisible();
+		await expect(
+			page().getByText(
+				"Remit didn't answer. Press Send again. It won't go out twice.",
+			),
+		).toBeVisible();
+		await expect(page().getByRole("button", { name: "Send" })).toBeVisible();
+	},
+};
+
+export const PhoneSendUnanswered: Story = {
+	...SendUnanswered,
+	tags: ["!dev"],
+	globals: phone,
+};
+
+/** The mail is on its way, so there is nothing to ask about. */
+export const PhoneClosesWhileSending: Story = {
+	tags: ["!dev"],
+	globals: phone,
+	args: { url: `/mail/${INBOX}/compose/out-misspelt` },
+	parameters: {
+		msw: { handlers: mailHandlers(world, { send: "holds" }) },
+	},
+	play: async () => {
+		await sendMisspelt();
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() =>
+			expect(page().queryByPlaceholderText("Subject")).toBeNull(),
+		);
+		await expect(page().queryByText("Discard draft?")).toBeNull();
 	},
 };
 
@@ -392,18 +644,273 @@ export const SendWithNoRecipient: Story = {
 	},
 };
 
+/** Its only content is a picture that is on the web. */
 export const NothingToForward: Story = {
 	tags: ["!dev"],
-	args: { url: `${messageUrl("scans")}/forward` },
+	args: { url: `${messageUrl("lunch")}/forward` },
+	parameters: {
+		msw: {
+			handlers: mailHandlers(
+				composeWorld({
+					bodies: {
+						"msg-lunch": '<img src="https://pictures.example/menu.png">',
+					},
+				}),
+			),
+		},
+	},
 	play: async () => {
-		const subject = await page().findByPlaceholderText("Subject");
-		await waitFor(() => expect(subject).toHaveValue(`Fwd: ${SCANS_SUBJECT}`));
 		await expect(
 			await page().findByTestId("compose-quote-missing"),
 		).toBeVisible();
 		await userEvent.type(page().getByLabelText("To:"), "ada@acme.example,");
 		await userEvent.click(page().getByRole("button", { name: "Send" }));
 		await refusal(NO_QUOTABLE_BODY_FORWARD_MESSAGE);
+	},
+};
+
+type BodyPart = MailWorld["files"][string][number];
+
+const MEGABYTE = 1024 * 1024;
+
+const file = (
+	partPath: string,
+	mediaType: BodyPart["mediaType"],
+	mediaSubtype: string,
+	dispositionFilename: string,
+	sizeOctets: number,
+): BodyPart => ({
+	bodyPartId: `part-${partPath}`,
+	partPath,
+	mediaType,
+	mediaSubtype,
+	sizeOctets,
+	isMultipart: false,
+	disposition: "attachment",
+	isAttachment: true,
+	dispositionFilename,
+	contentUrl: `/content/${partPath}`,
+});
+
+const plan = file("2", "APPLICATION", "PDF", "plan.pdf", 48_000);
+const map: BodyPart = {
+	...file("3", "IMAGE", "PNG", "map.png", 24_000),
+	contentId: "<map@acme.example>",
+	disposition: "inline",
+	isAttachment: false,
+};
+const film = file("4", "VIDEO", "MP4", "site-survey.mp4", 31 * MEGABYTE);
+
+const lunchWith = (...files: BodyPart[]) =>
+	composeWorld({
+		bodies: {
+			"msg-lunch": `<p>${LUNCH_BODY}</p><img src="cid:map@acme.example" alt="Map">`,
+		},
+		files: { "msg-lunch": files },
+	});
+
+const forwardLunch = (
+	files: BodyPart[],
+	options?: MailHandlerOptions,
+): Pick<Story, "args" | "parameters"> => ({
+	args: { url: `${messageUrl("lunch")}/forward` },
+	parameters: { msw: { handlers: mailHandlers(lunchWith(...files), options) } },
+});
+
+const attachments = () =>
+	page()
+		.queryAllByTestId("compose-attachment")
+		.map((row) => row.dataset.state);
+
+const addRecipient = async () => {
+	await userEvent.type(
+		await page().findByLabelText("To:"),
+		"ada@acme.example,",
+	);
+};
+
+/** They are listed at once, and are on the draft as soon as there is one. */
+export const ForwardWithFiles: Story = {
+	...forwardLunch([plan, map]),
+	play: async () => {
+		await waitFor(() => expect(attachments()).toEqual(["waiting", "waiting"]));
+		await expect(page().queryByTestId("compose-refused-files")).toBeNull();
+		await addRecipient();
+		await waitFor(
+			() => expect(attachments()).toEqual(["attached", "attached"]),
+			{ timeout: 5000 },
+		);
+	},
+};
+
+export const PhoneForwardWithFiles: Story = {
+	...ForwardWithFiles,
+	globals: phone,
+};
+
+/** Typing goes on while the files are added. */
+export const ForwardAddsFiles: Story = {
+	tags: ["!dev"],
+	...forwardLunch([plan, map], { forwardFile: "holds" }),
+	play: async () => {
+		await addRecipient();
+		await waitFor(() => expect(attachments()).toEqual(["adding", "waiting"]), {
+			timeout: 5000,
+		});
+		await userEvent.type(await writingSurface(""), "See the plan.");
+		await expect(await writingSurface("See the plan.")).toBeVisible();
+	},
+};
+
+/** The person sees which file stays behind and why, and goes on without it. */
+export const ForwardWithARefusedFile: Story = {
+	...forwardLunch([film, plan]),
+	play: async () => {
+		await addRecipient();
+		const notice = await page().findByTestId(
+			"compose-refused-files",
+			undefined,
+			{
+				timeout: 5000,
+			},
+		);
+		await expect(notice).toHaveTextContent(
+			'"site-survey.mp4" can\'t come along',
+		);
+		await expect(await page().findByRole("alert")).toHaveTextContent(
+			/over the 25/,
+		);
+		await waitFor(() => expect(attachments()).toEqual(["failed", "attached"]));
+		await userEvent.click(page().getByRole("button", { name: "Send" }));
+		await refusal('"site-survey.mp4" can\'t come along.');
+		await expect(
+			page().getByRole("button", { name: "Go on without it" }),
+		).toHaveFocus();
+	},
+};
+
+export const PhoneForwardWithARefusedFile: Story = {
+	...ForwardWithARefusedFile,
+	globals: phone,
+};
+
+export const ForwardWithoutTheRefusedFile: Story = {
+	tags: ["!dev"],
+	...forwardLunch([film, plan]),
+	play: async () => {
+		await addRecipient();
+		await userEvent.click(
+			await page().findByRole(
+				"button",
+				{ name: "Go on without it" },
+				{ timeout: 5000 },
+			),
+		);
+		await waitFor(() => expect(attachments()).toEqual(["attached"]));
+		await expect(page().queryByTestId("compose-refused-files")).toBeNull();
+		// Its next save would find no draft in the next story, which then gets this text.
+		await userEvent.click(page().getByRole("button", { name: "Discard" }));
+	},
+};
+
+/** The connection is gone: the file can be tried again, and Send tries it too. */
+export const PhoneForwardStopsHalfway: Story = {
+	tags: ["!dev"],
+	...forwardLunch([plan, map], { forwardFile: "unanswered" }),
+	globals: phone,
+	play: async () => {
+		await addRecipient();
+		await waitFor(() => expect(attachments()).toEqual(["failed", "waiting"]), {
+			timeout: 5000,
+		});
+		await expect(
+			page().getByRole("button", { name: "Try again" }),
+		).toBeVisible();
+	},
+};
+
+/** Another tab changed From or threw the draft away while the files were added. */
+export const PhoneForwardDraftIsGone: Story = {
+	...forwardLunch([plan, map], { forwardFile: "draftIsGone" }),
+	globals: phone,
+	play: async () => {
+		await addRecipient();
+		await expect(
+			await page().findByTestId("compose-draft-gone", undefined, {
+				timeout: 5000,
+			}),
+		).toBeVisible();
+		await expect(page().queryByTestId("compose-refused-files")).toBeNull();
+		await expect(page().queryByTestId("compose-attachment-error")).toBeNull();
+	},
+};
+
+const manyFiles = Array.from({ length: 14 }, (_, index) =>
+	file(
+		`${index + 2}`,
+		"APPLICATION",
+		"PDF",
+		`chapter-${index + 1}.pdf`,
+		90_000,
+	),
+);
+
+/** The address and the text stay in view, whatever the number of files. */
+export const PhoneForwardManyFiles: Story = {
+	...forwardLunch(manyFiles),
+	globals: { viewport: { value: "mobileNarrow", isRotated: false } },
+	play: async () => {
+		await waitFor(() => expect(attachments()).toHaveLength(manyFiles.length));
+		const text = (await writingSurface("")).getBoundingClientRect();
+		const to = page().getByLabelText("To:").getBoundingClientRect();
+		await expect(to.top).toBeGreaterThanOrEqual(0);
+		await expect(text.top).toBeGreaterThan(to.bottom);
+		await expect(window.innerHeight - text.top).toBeGreaterThan(120);
+	},
+};
+
+const halfway = lunchWith(...manyFiles);
+
+/** A forward that stopped halfway is completed when it is opened again. */
+export const PhoneForwardOpenedAgain: Story = {
+	args: { url: `/mail/${INBOX}/compose/out-halfway` },
+	parameters: {
+		msw: {
+			handlers: mailHandlers({
+				...halfway,
+				outbox: [
+					{
+						...outboxMessage({
+							id: "halfway",
+							accountId: WORK,
+							to: "ada@acme.example",
+							subject: `Fwd: ${LUNCH_SUBJECT}`,
+							body: "All chapters.",
+							status: "draft",
+							ago: 0,
+						}),
+						htmlBody: "<p>All chapters.</p>",
+						missingOriginalId: "msg-lunch",
+					},
+				],
+			}),
+		},
+	},
+	globals: { viewport: { value: "mobileNarrow", isRotated: false } },
+	play: async () => {
+		await writingSurface("All chapters.");
+		await waitFor(
+			() => expect(attachments()).toEqual(manyFiles.map(() => "attached")),
+			{ timeout: 8000 },
+		);
+		const send = page().getByRole("button", { name: "Send" });
+		await expect(send.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+			window.innerHeight,
+		);
+		const text = page()
+			.getByTestId("compose-body-area")
+			.getBoundingClientRect();
+		await expect(text.height).toBeGreaterThan(120);
 	},
 };
 

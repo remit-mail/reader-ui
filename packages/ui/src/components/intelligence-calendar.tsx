@@ -6,7 +6,7 @@ import { CalendarInviteCard } from "./calendar-invite-card.js";
 import { CalendarSlotOffers } from "./calendar-slot-offers.js";
 import { CalendarSuggestionList } from "./calendar-suggestion-list.js";
 import type {
-	CalendarClash,
+	CalendarClashCheck,
 	CalendarColorId,
 	CalendarEventData,
 	CalendarInvite,
@@ -19,6 +19,13 @@ import { EventSuggestionCard } from "./event-suggestion-card.js";
 import { FailureAlert } from "./failure-alert.js";
 import { IntelligenceSection } from "./intelligence-section.js";
 import { Button } from "./ui/button.js";
+import {
+	Empty,
+	EmptyDescription,
+	EmptyHeader,
+	EmptyMedia,
+	EmptyTitle,
+} from "./ui/empty.js";
 
 /**
  * The calendar half of the intelligence panel. It is the day the open message
@@ -39,7 +46,7 @@ export interface CalendarInviteIntel {
 	/** The calendar the event would land on. */
 	calendarName: string;
 	color: CalendarColorId;
-	clashes: CalendarClash[];
+	clashes: CalendarClashCheck;
 	rsvp: RsvpState;
 	/** An answer is on its way to the server. */
 	busy?: boolean;
@@ -112,6 +119,7 @@ export interface IntelligenceCalendarActions {
 	onReopenInvite?: () => void;
 	onMuteInvite?: () => void;
 	onOfferOtherTimes: () => void;
+	onCheckCalendarsAgain?: () => void;
 	onRemoveInvite?: () => void;
 	onOpenNewerInvite?: () => void;
 	onToggleSlot: (slot: CalendarSlotPick) => void;
@@ -119,7 +127,6 @@ export interface IntelligenceCalendarActions {
 	onAddSuggestion: (suggestionId: string, timeZone: string) => void;
 	onReviewSuggestion?: (suggestionId: string, timeZone: string) => void;
 	onDismissSuggestion: (suggestionId: string) => void;
-	onOpenThread?: (threadId: string) => void;
 	onSelectEvent: (eventId: string) => void;
 }
 
@@ -128,7 +135,6 @@ export interface IntelligenceCalendarProps {
 	actions: IntelligenceCalendarActions;
 	/** The event the day list is showing as selected; empty when none is. */
 	selectedEventId?: string;
-	touch?: boolean;
 	className?: string;
 }
 
@@ -136,7 +142,6 @@ export function IntelligenceCalendar({
 	data,
 	actions,
 	selectedEventId = "",
-	touch,
 	className,
 }: IntelligenceCalendarProps) {
 	const {
@@ -151,7 +156,7 @@ export function IntelligenceCalendar({
 		reportHref,
 		addBlocked,
 	} = data;
-	const { onReviewSuggestion, onOpenThread } = actions;
+	const { onReviewSuggestion } = actions;
 	const [zoneChoices, setZoneChoices] = useState<Record<string, string>>({});
 	const picked = new Set(prose?.picked ?? []);
 	const nothingToSay =
@@ -163,21 +168,18 @@ export function IntelligenceCalendar({
 
 	if (nothingToSay)
 		return (
-			<div
-				className={cn(
-					"flex flex-1 flex-col items-center justify-center gap-2 px-3 py-10 text-center",
-					className,
-				)}
-			>
-				<CalendarDays className="size-6 text-faint" aria-hidden />
-				<p className="text-dense text-muted-foreground">
-					Nothing in this message is about a time.
-				</p>
-				<p className="text-xs text-faint">
-					An invitation, a booking or a thread proposing hours would show up
-					here, with the day it lands on.
-				</p>
-			</div>
+			<Empty className={className}>
+				<EmptyHeader>
+					<EmptyMedia variant="icon">
+						<CalendarDays aria-hidden />
+					</EmptyMedia>
+					<EmptyTitle>Nothing in this message is about a time.</EmptyTitle>
+					<EmptyDescription>
+						An invitation, a booking or a thread proposing hours would show up
+						here, with the day it lands on.
+					</EmptyDescription>
+				</EmptyHeader>
+			</Empty>
 		);
 
 	return (
@@ -198,6 +200,7 @@ export function IntelligenceCalendar({
 						calendarName={invite.calendarName}
 						color={invite.color}
 						clashes={invite.clashes}
+						onCheckAgain={actions.onCheckCalendarsAgain}
 						rsvp={invite.rsvp}
 						busy={invite.busy}
 						failure={invite.failure}
@@ -215,7 +218,6 @@ export function IntelligenceCalendar({
 						onOfferOtherTimes={actions.onOfferOtherTimes}
 						onRemove={actions.onRemoveInvite}
 						onOpenNewer={actions.onOpenNewerInvite}
-						touch={touch}
 					/>
 				</IntelligenceSection>
 			)}
@@ -261,17 +263,16 @@ export function IntelligenceCalendar({
 						slots={prose.slots}
 						picked={picked}
 						onToggle={actions.onToggleSlot}
-						touch={touch}
 						scroll
 					/>
 					{actions.onReplyWithSlots ? (
 						<div className="mt-2 flex flex-col gap-1.5">
 							<Button
 								variant="secondary"
-								size={touch ? "default" : "sm"}
+								size="sm"
 								onClick={actions.onReplyWithSlots}
 								disabled={picked.size === 0}
-								className={cn("self-start", touch && "min-h-11")}
+								className="self-start"
 							>
 								<Reply />
 								Reply with these times
@@ -313,12 +314,8 @@ export function IntelligenceCalendar({
 										((timeZone) => onReviewSuggestion(suggestion.id, timeZone))
 									}
 									onDismiss={() => actions.onDismissSuggestion(suggestion.id)}
-									onOpenThread={
-										onOpenThread && (() => onOpenThread(suggestion.threadId))
-									}
 									busy={suggestionsBusy}
 									addBlocked={addBlocked !== undefined}
-									touch={touch}
 								/>
 							),
 						}))}
@@ -352,7 +349,6 @@ export function IntelligenceCalendar({
 									title={entry.event.title}
 									timeText={entry.timeText}
 									color={entry.color}
-									layout="row"
 									rsvp={entry.event.myRsvp}
 									status={entry.event.status}
 									hasThread={entry.event.threadId !== ""}

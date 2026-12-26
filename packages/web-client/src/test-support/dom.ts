@@ -71,7 +71,7 @@ export const createDomHarness = (options: DomOptions = {}): DomHarness => {
 		orientation: options.orientation ?? DEFAULT_VIEWPORT.orientation,
 		pointer: options.pointer ?? DEFAULT_VIEWPORT.pointer,
 	});
-	// The test loader transpiles remit-ui's `.tsx` with the classic JSX runtime,
+	// The test loader transpiles @remit/ui's `.tsx` with the classic JSX runtime,
 	// which reads a global `React`. Vite uses the automatic runtime, so this
 	// shim exists only for the test harness.
 	(globalThis as { React?: typeof React }).React = React;

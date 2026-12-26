@@ -1,4 +1,4 @@
-import type { PointerEvent, Ref } from "react";
+import type { PointerEvent, ReactNode, Ref } from "react";
 import { GripHorizontal, X } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import { type GuestEntry, invalidGuest } from "../lib/guest-list.js";
@@ -13,6 +13,7 @@ import {
 import type { CalendarTaskFields } from "./calendar-task-popup.js";
 import type { CalendarDescriptor, CalendarSlotPick } from "./calendar-types.js";
 import { CalendarPicker } from "./event-editor.js";
+import { Button } from "./ui/button.js";
 import { Input } from "./ui/input.js";
 import { Tabs, TabsList, TabsTrigger } from "./ui/tabs.js";
 import { Textarea } from "./ui/textarea.js";
@@ -45,6 +46,7 @@ export interface CalendarQuickCreateCardProps {
 	/** The lists a task can go into. */
 	taskLists: readonly CalendarDescriptor[];
 	guestSuggestions: readonly GuestSuggestion[];
+	guestSuggestionsPending?: boolean;
 	onGuestQuery: (query: string) => void;
 	onChange: (fields: QuickCreateFields) => void;
 	onSave: () => void;
@@ -56,8 +58,8 @@ export interface CalendarQuickCreateCardProps {
 	failure?: CalendarFailure;
 	failureRef?: Ref<HTMLDivElement>;
 	titleRef?: Ref<HTMLInputElement>;
-	/** Where the calendar settings live, for when no calendar accepts writes. */
-	settingsHref: string;
+	/** The way to the calendar settings, for when no calendar accepts writes. */
+	settingsLink: ReactNode;
 	/** The header drag, from the popover around the card. */
 	dragHandle?: { onPointerDown: (event: PointerEvent<HTMLElement>) => void };
 	/** A bottom sheet on a phone: thumb-sized controls, no drag header. */
@@ -86,6 +88,7 @@ export function CalendarQuickCreateCard({
 	calendars,
 	taskLists,
 	guestSuggestions,
+	guestSuggestionsPending,
 	onGuestQuery,
 	onChange,
 	onSave,
@@ -96,7 +99,7 @@ export function CalendarQuickCreateCard({
 	failure,
 	failureRef,
 	titleRef,
-	settingsHref,
+	settingsLink,
 	dragHandle,
 	touch = false,
 }: CalendarQuickCreateCardProps) {
@@ -159,15 +162,15 @@ export function CalendarQuickCreateCard({
 							className={cn("w-auto", control)}
 						/>
 						{taskFields.dueTime === "" ? (
-							<button
-								type="button"
+							<Button
+								variant="link"
 								onClick={() =>
 									onTaskChange({ ...taskFields, dueTime: "09:00" })
 								}
-								className="rounded-md px-2 font-medium text-primary hover:tint [--c:var(--fabric-primary)]"
+								className={control}
 							>
 								Add time
-							</button>
+							</Button>
 						) : (
 							<Input
 								type="time"
@@ -231,6 +234,7 @@ export function CalendarQuickCreateCard({
 						value={fields.guests}
 						onChange={(guests) => onChange({ ...fields, guests })}
 						suggestions={guestSuggestions}
+						pending={guestSuggestionsPending}
 						onQuery={onGuestQuery}
 						touch={touch}
 					/>
@@ -262,13 +266,7 @@ export function CalendarQuickCreateCard({
 						tabIndex={-1}
 						className="text-dense text-muted-foreground"
 					>
-						None of your calendars accepts new events.{" "}
-						<a
-							href={settingsHref}
-							className="font-medium text-primary hover:underline"
-						>
-							Calendar settings
-						</a>
+						None of your calendars accepts new events. {settingsLink}
 					</p>
 				) : (
 					<CalendarPicker
@@ -296,39 +294,36 @@ export function CalendarQuickCreateCard({
 				{isTask ? (
 					<span />
 				) : (
-					<button
-						type="button"
+					<Button
+						variant="ghost"
+						size="lg"
 						onClick={onMoreOptions}
-						className={cn(
-							"rounded-md px-3 text-dense font-medium text-primary outline-none hover:tint [--c:var(--fabric-primary)] focus-visible:ring-2 focus-visible:ring-ring",
-							touch ? "min-h-11" : "h-9",
-						)}
+						className={cn("text-primary", control)}
 					>
 						More options
-					</button>
+					</Button>
 				)}
-				<button
+				<Button
+					size="lg"
 					type="submit"
 					disabled={noWritable || saving || blocked}
-					className={cn(
-						"rounded-md bg-primary px-5 text-dense font-medium text-primary-foreground outline-none hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
-						touch ? "min-h-11" : "h-9",
-					)}
+					className={control}
 				>
 					{saving ? "Saving…" : "Save"}
-				</button>
+				</Button>
 			</div>
-			<button
-				type="button"
+			<Button
+				variant="ghost"
+				size="icon"
 				aria-label="Close"
 				onClick={onClose}
 				className={cn(
-					"absolute top-0 right-1 flex items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-card hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-					touch ? "size-11" : "size-8",
+					"absolute top-0 right-1 text-muted-foreground hover:bg-card",
+					touch && "size-11",
 				)}
 			>
 				<X className="size-4" />
-			</button>
+			</Button>
 		</form>
 	);
 }

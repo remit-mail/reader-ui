@@ -33,6 +33,8 @@ export interface SelectionTopBarNotice {
 export interface SelectionTopBarSelectAll {
 	checked: boolean;
 	indeterminate?: boolean;
+	/** No rows to tick. The control keeps its place, so the bar does not shift. */
+	disabled?: boolean;
 	onChange: () => void;
 }
 
@@ -60,13 +62,11 @@ export interface SelectionTopBarProps {
 	onCheckAgain?: () => void;
 	/**
 	 * The list header's own chrome, rendered only while nothing is ticked: the
-	 * nav button, the unread count beside the title, and the search affordance.
+	 * unread count beside the title, the filter and the refresh button.
 	 * The bar is the list header, so these live here rather than on a second
 	 * row above it.
 	 */
-	navSlot?: ReactNode;
 	titleMeta?: ReactNode;
-	searchSlot?: ReactNode;
 	/**
 	 * The expanded search field, which owns the title's place for as long as it
 	 * is up. Idle only — a ticked row hands the row back to the count.
@@ -74,7 +74,7 @@ export interface SelectionTopBarProps {
 	searchField?: ReactNode;
 	/**
 	 * A row below the action row, up only while nothing is ticked — the
-	 * search's make-this-a-filter affordance. A selection's own verbs take the
+	 * search's make-this-a-filter affordance, or the filter that is on. A selection's own verbs take the
 	 * bar over, so the second way into the same wizard stands down.
 	 */
 	idleSlot?: ReactNode;
@@ -139,10 +139,17 @@ function SelectAllToggle({
 	className: string;
 }) {
 	return (
-		<Label className={cn("min-h-11 cursor-pointer text-primary", className)}>
+		<Label
+			className={cn(
+				"min-h-11 text-primary",
+				selectAll.disabled ? "opacity-50" : "cursor-pointer",
+				className,
+			)}
+		>
 			<Checkbox
 				checked={selectAll.checked}
 				indeterminate={selectAll.indeterminate}
+				disabled={selectAll.disabled}
 				onCheckedChange={selectAll.onChange}
 			/>
 			<span className="sr-only @xs:not-sr-only">
@@ -174,9 +181,7 @@ export function SelectionTopBar({
 	onJunk,
 	onMarkRead,
 	onCheckAgain,
-	navSlot,
 	titleMeta,
-	searchSlot,
 	searchField,
 	idleSlot,
 	overflowSlot,
@@ -218,12 +223,15 @@ export function SelectionTopBar({
 		});
 	}
 	return (
-		<header data-selection-bar="" className="@container flex shrink-0 flex-col">
+		<header
+			data-selection-bar=""
+			className="@container relative flex shrink-0 flex-col"
+		>
 			<div
 				data-selection-bar-row="actions"
 				className="flex h-10 items-center gap-1 px-3 md:px-4"
 			>
-				{selecting ? (
+				{selecting && (
 					<Button
 						variant="ghost"
 						size="icon-lg"
@@ -233,8 +241,6 @@ export function SelectionTopBar({
 					>
 						<ArrowLeft className="size-5" />
 					</Button>
-				) : (
-					navSlot
 				)}
 				{selectAll && (
 					<SelectAllToggle
@@ -262,7 +268,6 @@ export function SelectionTopBar({
 							{title}
 						</h1>
 						{titleMeta}
-						{searchSlot}
 					</>
 				)}
 				{selecting && !isCounting && (
@@ -325,7 +330,8 @@ export function SelectionTopBar({
 				</div>
 			)}
 			{progress && progress.max > 0 && (
-				<div className="px-3 pb-2">
+				// In the gap under Stop, so the list doesn't move when a run starts or ends.
+				<div className="absolute inset-x-3 bottom-0.5">
 					<Progress
 						value={progress.value}
 						max={progress.max}
@@ -346,6 +352,7 @@ export function SelectionTopBar({
 							<Button
 								variant="secondary"
 								size="sm"
+								className="min-h-11 desktop:min-h-7"
 								onClick={notice.action.onClick}
 							>
 								{notice.action.label}

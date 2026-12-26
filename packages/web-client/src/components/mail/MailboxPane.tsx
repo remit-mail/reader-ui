@@ -23,7 +23,10 @@ import {
 	threadOperationsListThreads,
 	threadOperationsSearchThreads,
 } from "@remit/api-http-client/sdk.gen.ts";
-import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
+import type {
+	RemitImapThreadMessageResponse,
+	ThreadOperationsSearchThreadsData,
+} from "@remit/api-http-client/types.gen.ts";
 import {
 	inboxFilterConfig,
 	type MessageListFilter,
@@ -33,7 +36,7 @@ import {
 	type ResultCount,
 	type SearchResult,
 } from "@remit/ui";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { infiniteQueryOptions } from "@tanstack/react-query";
 import {
 	createContext,
 	type ReactNode,
@@ -49,11 +52,9 @@ import {
 	useArchiveMailbox,
 	useDraftsMailbox,
 	useJunkMailbox,
-	useTrashByAccount,
-	useTrashMailbox,
 } from "../../hooks/useArchiveMailbox";
+import { useCloseRemovedThread } from "../../hooks/useCloseRemovedThread";
 import {
-	useCurrentMailboxMessageCount,
 	useCurrentMailboxName,
 	useCurrentMailboxUnseenCount,
 } from "../../hooks/useCurrentMailboxName";
@@ -61,30 +62,34 @@ import {
 	type OnDeleteMessages,
 	useDeleteMessages,
 } from "../../hooks/useDeleteMessages";
-import { useEmptyTrash } from "../../hooks/useEmptyTrash";
 import type { EscalationSearchQuery } from "../../hooks/useEscalatedActions";
 import { useIntelligenceData } from "../../hooks/useIntelligenceData";
 import { useLayoutTier } from "../../hooks/useLayoutTier";
 import { useMailboxAccount } from "../../hooks/useMailboxAccount";
 import { useToggleReadFor } from "../../hooks/useMarkAsRead";
 import { useMoveMessages } from "../../hooks/useMoveMessages";
+import {
+	useOnConversation,
+	useWaitingFiling,
+} from "../../hooks/useOnConversation";
 import { useRefreshControl } from "../../hooks/useRefreshControl";
 import { useRescueCandidates } from "../../hooks/useRescueCandidates";
 import { useResultCount } from "../../hooks/useResultCount";
 import { useSearchTokenContext } from "../../hooks/useSearchTokenContext";
+import { type ShownSearch, useShownSearch } from "../../hooks/useShownSearch";
+import { useSwipeNeighbours } from "../../hooks/useSwipeNeighbours";
 import { useThreadActions } from "../../hooks/useThreadActions";
-import { useThreadMessages } from "../../hooks/useThreadMessages";
 import { useThreadRow } from "../../hooks/useThreadRow";
 import { useToggleStar } from "../../hooks/useToggleStar";
 import { useTriageContext, useTriageLayer } from "../../hooks/useTriageLayer";
 import { useUpdateAddressFlags } from "../../hooks/useUpdateAddressFlags";
 import type { ConversationTarget } from "../../lib/conversation-target";
 import { dedupeThreadMessages } from "../../lib/dedupe-thread-messages";
+import { whyItFailed } from "../../lib/error-classifier";
 import {
 	filterReach,
 	hasInboxFilter,
 	type InboxFilterCriteria,
-	type InboxFilterParams,
 	inboxFilterParams,
 	sameInboxFilter,
 } from "../../lib/inbox-filters";
@@ -92,6 +97,7 @@ import { junkDestination } from "../../lib/junk-destination";
 import { listNarrowing } from "../../lib/list-narrowing";
 import { useMailContext } from "../../lib/mail-context";
 import { useMailFreshness } from "../../lib/mail-freshness";
+import { asOpenedNow } from "../../lib/opened-folders";
 import { isRescueCandidate } from "../../lib/rescue-candidates";
 import { recordRescueSentToJunk } from "../../lib/rescue-telemetry";
 import { shouldRequestResultCount } from "../../lib/result-count";
@@ -105,7 +111,6 @@ import {
 } from "../../lib/thread-search-tokens";
 import {
 	type OpenThreadPath,
-	type OpenThreadTarget,
 	type ReplyMode,
 	replyToThread,
 	useCloseThread,
@@ -119,7 +124,7 @@ import {
 import { useReplyWithText } from "../compose/reply-with-times";
 import { ConversationView } from "./ConversationView";
 import { DraftsView } from "./DraftsView";
-import { EmptyTrashBar } from "./EmptyTrashBar";
+import { EmptyTrash } from "./EmptyTrashBar";
 import { IntelligenceDrawer } from "./IntelligenceDrawer";
 import { MailViewChrome } from "./MailViewChrome";
 import { MessageList, type MessageListCommands } from "./MessageList";
@@ -139,9 +144,12 @@ interface MailboxPaneContextValue {
 	/** The conversation the pane shows, or none when the address names no thread. */
 	conversation: ConversationTarget | undefined;
 	/** Opens a conversation in this folder's reading pane. */
-	onOpenThread: (target: OpenThreadTarget) => void;
+	onOpenThread: ReturnType<typeof useOpenThread>;
 	threads: RemitImapThreadMessageResponse[];
+	/** The whole folder is listed, and there is nothing in it. */
+	isFolderEmpty: boolean;
 	isLoading: boolean;
+	isOffline: boolean;
 	isError: boolean;
 	error: unknown;
 	mailboxAccountId: string | undefined;
@@ -170,6 +178,8 @@ interface MailboxPaneContextValue {
 	 * Undefined when nothing narrows the list.
 	 */
 	listFilter: MessageListFilter | undefined;
+	/** The search the rows answer, and how it relates to the text in the field. */
+	shownSearch: ShownSearch;
 	/**
 	 * The free text the empty state names. The typed tokens narrow the list too,
 	 * but `listFilter` already names them, and a headline saying the same
@@ -196,12 +206,15 @@ interface MailboxPaneContextValue {
 	resultCount: ResultCount;
 	// List actions
 	onDeleteMessages: OnDeleteMessages;
-	onMoveMessages: (ids: string[], dest: string) => void;
+	onMoveMessages: ReturnType<typeof useMoveMessages>["moveMessages"];
 	isDeleting: boolean;
 	isMoving: boolean;
 	onLoadMore: () => void;
 	hasMore: boolean;
 	isLoadingMore: boolean;
+	pageCount: number;
+	/** The next page failed. The rows already loaded stand. */
+	loadMoreFailed: boolean;
 	onTriageContextChange: (ctx: {
 		focusedMessageId: string | undefined;
 		selectedIds: string[];
@@ -223,9 +236,6 @@ interface MailboxPaneContextValue {
 	onToolbarMove: (destMailboxId: string) => void;
 	// Phone actions
 	onBack: () => void;
-	/** The rows either side of the open one — the phone's swipe gestures. */
-	nextThread: OpenThreadTarget | undefined;
-	previousThread: OpenThreadTarget | undefined;
 }
 
 /** The server's own default page size (`DEFAULT_THREADS_PAGE_SIZE`), sent so the
@@ -239,6 +249,51 @@ function useMailboxPane(): MailboxPaneContextValue {
 	if (!ctx) throw new Error("MailboxPane.* must be used inside <MailboxPane>");
 	return ctx;
 }
+
+/** One folder's listing, narrowed on the server when there is a search. */
+const folderListing = (
+	mailboxId: string,
+	search: ThreadOperationsSearchThreadsData["query"],
+) =>
+	infiniteQueryOptions({
+		// One predicate, one query key, so the key and the branch below cannot
+		// diverge.
+		queryKey: search
+			? threadOperationsSearchThreadsQueryKey({
+					path: { mailboxId },
+					query: search,
+				})
+			: threadOperationsListThreadsQueryKey({
+					path: { mailboxId },
+					query: { order: "desc" },
+				}),
+		queryFn: async ({ pageParam }) => {
+			if (search) {
+				const { data } = await threadOperationsSearchThreads({
+					path: { mailboxId },
+					query: { ...search, continuationToken: pageParam },
+					throwOnError: true,
+				});
+				return data;
+			}
+			const { data } = await threadOperationsListThreads({
+				path: { mailboxId },
+				query: { order: "desc", continuationToken: pageParam },
+				throwOnError: true,
+			});
+			return data;
+		},
+		initialPageParam: undefined as string | undefined,
+		getNextPageParam: (lastPage) => lastPage.continuationToken,
+		// Previous rows while another folder's first page is in flight, but only
+		// under the filter that fetched them — a chip change restarts the list on
+		// the skeleton rather than showing the old predicate's mail under the new
+		// chip for one round trip. What a search keeps is `useShownSearch`'s call.
+		placeholderData: (previousData, previousQuery) =>
+			sameInboxFilter(previousQuery?.queryKey, search ?? {})
+				? previousData
+				: undefined,
+	});
 
 /* ------------------------------------------------------------------ */
 /* Provider                                                             */
@@ -267,32 +322,11 @@ function MailboxPaneProvider({
 		searchQuery,
 		onToggleIntelligence,
 		onOpenIntelligence,
-		onSearchClearQuery,
+		onLeaveSearch,
 	} = useMailContext();
 	const tokenContext = useSearchTokenContext();
 
 	const normalizedSearchQuery = normalizeSearchQuery(searchQuery);
-	const hasSearchQuery = normalizedSearchQuery.length > 0;
-	// Filter tokens narrow this literal search to the params
-	// `threadOperationsSearchThreads` supports (`from`, `subject`, `category`,
-	// `unread`, `starred`, `attachments`). What the endpoint has no parameter for
-	// — `before:`/`after:`/`account:`, and any second value for a parameter that
-	// takes one — comes back as residue and is applied over the returned rows
-	// below, because a token neither sent nor applied silently widens the result
-	// to mail the user asked to exclude. `in:` never reaches here at all: this
-	// view is scoped to one mailbox by its route, so `useSearchTokenContext` does
-	// not resolve the term and it stays free text.
-	const { freeText, tokens: searchTokens } = parseSearchTokens(
-		normalizedSearchQuery,
-		tokenContext,
-	);
-	// The same free text in the reader's own casing. The request's copy is folded
-	// to lowercase so equivalent searches share a cache entry; a sentence quoting
-	// the query back to the reader must not be.
-	const typedFreeText = parseSearchTokens(
-		searchQuery.trim(),
-		tokenContext,
-	).freeText;
 
 	const [filterCategory, setFilterCategory] = useState("all");
 	const [filterAttributes, setFilterAttributes] = useState<ReadonlySet<string>>(
@@ -307,103 +341,90 @@ function MailboxPaneProvider({
 		[filterCriteria],
 	);
 
-	// The chips are query parameters, not a browser-side pass over the loaded
-	// pages: a category whose mail sits below the newest page is why the filter
-	// showed an empty inbox at all (#306). `listThreads` takes no filters, so any
-	// active chip routes the listing through `searchThreads` — one predicate, one
-	// query key, so the key and the branch below cannot diverge.
-	const hasServerFilter = hasSearchQuery || hasInboxFilter(filterCriteria);
-	// The chips are spread last: where a chip and a token set the same parameter
-	// the visible control decides, and the token drops to the residue.
-	const { params: tokenParams, residual: residualTokens } = threadSearchTokens(
-		searchTokens,
-		filterParams,
+	const requestFor = (query: string) => {
+		const normalizedQuery = normalizeSearchQuery(query);
+		const hasSearchQuery = normalizedQuery.length > 0;
+		// Filter tokens narrow this literal search to the params
+		// `threadOperationsSearchThreads` supports (`from`, `subject`, `category`,
+		// `unread`, `starred`, `attachments`). What the endpoint has no parameter for
+		// — `before:`/`after:`/`account:`, and any second value for a parameter that
+		// takes one — comes back as residue and is applied over the returned rows
+		// below, because a token neither sent nor applied silently widens the result
+		// to mail the user asked to exclude. `in:` never reaches here at all: this
+		// view is scoped to one mailbox by its route, so `useSearchTokenContext` does
+		// not resolve the term and it stays free text.
+		const { freeText, tokens: searchTokens } = parseSearchTokens(
+			normalizedQuery,
+			tokenContext,
+		);
+		// The chips are spread last: where a chip and a token set the same parameter
+		// the visible control decides, and the token drops to the residue.
+		const { params: tokenParams, residual: residualTokens } =
+			threadSearchTokens(searchTokens, filterParams);
+		// What the list is asking about, with nothing about paging in it. The count
+		// is a property of the criteria alone, so it keys on this and a page fetch
+		// can never trigger one.
+		const searchCriteria = {
+			order: "desc" as const,
+			...(freeText ? { query: freeText } : {}),
+			...tokenParams,
+			...filterParams,
+		};
+		const searchThreadsQuery = {
+			...searchCriteria,
+			// Explicit: an unspecified limit clamps to THREAD_SEARCH_MAX_LIMIT (500),
+			// so switching paths without it multiplies the page size by ten.
+			limit: THREADS_PAGE_SIZE,
+		};
+		return {
+			hasSearchQuery,
+			freeText,
+			searchTokens,
+			residualTokens,
+			searchCriteria,
+			searchThreadsQuery,
+			// The same free text in the reader's own casing. The request's copy is
+			// folded to lowercase so equivalent searches share a cache entry; a
+			// sentence quoting the query back to the reader must not be.
+			typedFreeText: parseSearchTokens(query.trim(), tokenContext).freeText,
+			// The chips are query parameters, not a browser-side pass over the loaded
+			// pages: a category whose mail sits below the newest page is why the
+			// filter showed an empty inbox at all (#306). `listThreads` takes no
+			// filters, so any active chip routes the listing through `searchThreads`.
+			listing: folderListing(
+				mailboxId,
+				hasSearchQuery || hasInboxFilter(filterCriteria)
+					? searchThreadsQuery
+					: undefined,
+			),
+		};
+	};
+
+	const { shownSearch, listing } = useShownSearch(
+		(query) => requestFor(query).listing,
 	);
-	// What the list is asking about, with nothing about paging in it. The count
-	// is a property of the criteria alone, so it keys on this and a page fetch
-	// can never trigger one.
-	const searchCriteria = {
-		order: "desc" as const,
-		...(freeText ? { query: freeText } : {}),
-		...tokenParams,
-		...filterParams,
-	};
-	const searchThreadsQuery = {
-		...searchCriteria,
-		// Explicit: an unspecified limit clamps to THREAD_SEARCH_MAX_LIMIT (500),
-		// so switching paths without it multiplies the page size by ten.
-		limit: THREADS_PAGE_SIZE,
-	};
-	// What the request actually narrows by, whoever set it. `placeholderData`
-	// keeps the previous rows only under the same predicate, and a token
-	// narrowing the list is as much that predicate as a chip is.
-	const activeFilterParams: InboxFilterParams = {
-		category: searchThreadsQuery.category,
-		unread: searchThreadsQuery.unread,
-		starred: searchThreadsQuery.starred,
-		attachments: searchThreadsQuery.attachments,
-	};
-
-	const queryKey = hasServerFilter
-		? threadOperationsSearchThreadsQueryKey({
-				path: { mailboxId },
-				query: searchThreadsQuery,
-			})
-		: threadOperationsListThreadsQueryKey({
-				path: { mailboxId },
-				query: { order: "desc" },
-			});
-
 	const {
-		data: threadsData,
-		isLoading,
-		isError,
-		error,
-		refetch,
-		fetchNextPage,
-		hasNextPage,
-		isFetchingNextPage,
-	} = useInfiniteQuery({
-		queryKey,
-		queryFn: async ({ pageParam }) => {
-			if (hasServerFilter) {
-				const { data } = await threadOperationsSearchThreads({
-					path: { mailboxId },
-					query: {
-						...searchThreadsQuery,
-						continuationToken: pageParam,
-					},
-					throwOnError: true,
-				});
-				return data;
-			}
-			const { data } = await threadOperationsListThreads({
-				path: { mailboxId },
-				query: { order: "desc", continuationToken: pageParam },
-				throwOnError: true,
-			});
-			return data;
-		},
-		initialPageParam: undefined as string | undefined,
-		getNextPageParam: (lastPage) => lastPage.continuationToken,
-		// Previous rows while the next page is in flight, but only under the
-		// filter that fetched them — a chip change restarts the list on the
-		// skeleton rather than showing the old predicate's mail under the new
-		// chip for one round trip.
-		placeholderData: (previousData, previousQuery) =>
-			sameInboxFilter(previousQuery?.queryKey, activeFilterParams)
-				? previousData
-				: undefined,
-	});
+		hasSearchQuery,
+		freeText,
+		searchTokens,
+		residualTokens,
+		searchCriteria,
+		searchThreadsQuery,
+		typedFreeText,
+	} = requestFor(shownSearch.query);
 
 	const resultCount = useResultCount({
 		mailboxId,
 		criteria: searchCriteria,
-		enabled: shouldRequestResultCount({
-			hasSearchQuery,
-			freeText,
-			residualTokenCount: residualTokens.length,
-		}),
+		// After the rows, as in `useCollectionList`.
+		enabled:
+			listing.pageCount > 0 &&
+			!listing.isPlaceholderData &&
+			shouldRequestResultCount({
+				hasSearchQuery,
+				freeText,
+				residualTokenCount: residualTokens.length,
+			}),
 	});
 
 	const { accountId: mailboxAccountId, isLoading: mailboxAccountLoading } =
@@ -411,9 +432,7 @@ function MailboxPaneProvider({
 	const mailboxName = useCurrentMailboxName({ accounts });
 
 	const threads = applyResidualTokens(
-		dedupeThreadMessages(
-			threadsData?.pages.flatMap((page) => page.items ?? []) ?? [],
-		),
+		dedupeThreadMessages(listing.threads),
 		residualTokens,
 		mailboxAccountId,
 	);
@@ -434,13 +453,6 @@ function MailboxPaneProvider({
 		setFilterAttributes(new Set());
 	}, []);
 
-	// The empty state's way out has to clear everything its headline names, or
-	// it is a button that leaves the list exactly as narrowed as it found it.
-	const onClearNarrowing = useCallback(() => {
-		onClearFilters();
-		onSearchClearQuery();
-	}, [onClearFilters, onSearchClearQuery]);
-
 	// The empty state has to say how much was read, and the reach comes off the
 	// request rather than the call site: the day a chip is answered over a window
 	// instead of the whole mailbox, the sentence changes with it.
@@ -451,7 +463,8 @@ function MailboxPaneProvider({
 			residualTokens.length > 0
 				? "loaded-pages"
 				: filterReach(searchThreadsQuery),
-		onClear: onClearNarrowing,
+		onClearFilters,
+		onLeaveSearch,
 	});
 
 	// The row this folder itself lists, preferred because a mutation patches it in
@@ -483,14 +496,7 @@ function MailboxPaneProvider({
 	// triage layer), then the open thread — which is a navigation up to the list,
 	// so nothing is left mounted below it.
 
-	const handleDeselectIfRemoved = useCallback(
-		(removedIds: string[]) => {
-			if (!selectedMessageId) return;
-			if (!removedIds.includes(selectedMessageId)) return;
-			closeThread();
-		},
-		[selectedMessageId, closeThread],
-	);
+	const handleDeselectIfRemoved = useCloseRemovedThread(selectedMessageId);
 
 	const { deleteMessages: handleDeleteMessages, isPending: isDeleting } =
 		useDeleteMessages({
@@ -534,7 +540,7 @@ function MailboxPaneProvider({
 
 	const { archiveMailboxId } = useArchiveMailbox(mailboxAccountId);
 
-	const getThreadMessages = useThreadMessages();
+	const onConversation = useOnConversation();
 
 	const openReply = useOpenReply();
 
@@ -561,14 +567,6 @@ function MailboxPaneProvider({
 	const isReplying = useIsReplying();
 	const openCompose = useOpenCompose();
 
-	const messageIdsForFocusedThread = useCallback(
-		(thread: typeof focusedThread): string[] => {
-			if (!thread) return [];
-			return getThreadMessages(thread).map((message) => message.messageId);
-		},
-		[getThreadMessages],
-	);
-
 	const { toggleStar: focusedToggleStar } = useToggleStar({
 		threadId: focusedThread?.threadId ?? "",
 		mailboxId,
@@ -576,6 +574,7 @@ function MailboxPaneProvider({
 
 	const { toggleReadFor: triageToggleReadFor } = useToggleReadFor({
 		mailboxId,
+		threadId: focusedThread?.threadId,
 	});
 
 	const { junkMailboxId } = useJunkMailbox(mailboxAccountId);
@@ -615,11 +614,6 @@ function MailboxPaneProvider({
 		[replyToFocusedThread],
 	);
 
-	const triageTargetMessageIds = useCallback(
-		(): string[] => messageIdsForFocusedThread(focusedThread),
-		[messageIdsForFocusedThread, focusedThread],
-	);
-
 	// Every verb the list can take, it takes: over a selection it opens the
 	// wizard, which is where a bulk action is reviewed before it reaches the mail
 	// server (#477 1.4, #508). What falls through is aimed at the bare cursor, or
@@ -630,17 +624,23 @@ function MailboxPaneProvider({
 		if (!focusedThread) return;
 		const owner = focusedThread.accountId ?? mailboxAccountId;
 		if (!owner) throw new Error("Missing original message account");
-		triageDelete(
-			getThreadMessages(focusedThread).map((message) => ({
-				id: message.messageId,
-				mailboxId: message.mailboxId,
-				accountId: message.accountId ?? owner,
-			})),
+		void onConversation(
+			focusedThread,
+			"delete",
+			"Couldn't delete this conversation",
+			(messages) =>
+				triageDelete(
+					messages.map((message) => ({
+						id: message.messageId,
+						mailboxId: message.mailboxId,
+						accountId: message.accountId ?? owner,
+					})),
+				),
 		);
 	}, [
 		listCommandsRef,
 		focusedThread,
-		getThreadMessages,
+		onConversation,
 		triageDelete,
 		mailboxAccountId,
 	]);
@@ -648,18 +648,25 @@ function MailboxPaneProvider({
 	const triageMarkJunk = useCallback(() => {
 		if (listCommandsRef.current?.requestVerb("junk")) return;
 		if (!junkDestinationId) return;
-		const ids = triageTargetMessageIds();
-		if (ids.length === 0) return;
-		recordRescueSentToJunk(telemetry, {
-			count: ids.length,
-			senderTrust: focusedThread?.senderTrust ?? "unknown",
-			wasRescuable: focusedThread ? isRescueCandidate(focusedThread) : false,
-		});
-		triageMove(ids, junkDestinationId);
+		if (!focusedThread) return;
+		const asOpened = asOpenedNow();
+		void onConversation(
+			focusedThread,
+			"move",
+			"Couldn't move this conversation to Spam",
+			(messages) => {
+				recordRescueSentToJunk(telemetry, {
+					count: messages.length,
+					senderTrust: focusedThread.senderTrust ?? "unknown",
+					wasRescuable: isRescueCandidate(focusedThread),
+				});
+				triageMove(messages.map(asOpened), junkDestinationId);
+			},
+		);
 	}, [
 		listCommandsRef,
 		junkDestinationId,
-		triageTargetMessageIds,
+		onConversation,
 		triageMove,
 		telemetry,
 		focusedThread,
@@ -686,16 +693,19 @@ function MailboxPaneProvider({
 
 	const triageToggleRead = useCallback(() => {
 		if (listCommandsRef.current?.requestVerb("markRead")) return;
-		const ids = triageTargetMessageIds();
-		if (ids.length === 0) return;
-		const nextRead = !(focusedThread?.isRead ?? false);
-		triageToggleReadFor(ids, nextRead);
-	}, [
-		listCommandsRef,
-		triageTargetMessageIds,
-		focusedThread,
-		triageToggleReadFor,
-	]);
+		if (!focusedThread) return;
+		const nextRead = !focusedThread.isRead;
+		void onConversation(
+			focusedThread,
+			"read",
+			`Couldn't mark this conversation as ${nextRead ? "read" : "unread"}`,
+			(messages) =>
+				triageToggleReadFor(
+					messages.map((message) => message.messageId),
+					nextRead,
+				),
+		);
+	}, [listCommandsRef, onConversation, focusedThread, triageToggleReadFor]);
 
 	const triageMute = useCallback(() => {
 		if (!focusedAddressId) return;
@@ -726,9 +736,8 @@ function MailboxPaneProvider({
 		}
 	}, [normalizedSearchQuery, mailboxType, telemetry]);
 
-	const { goBack, nextMessageId, previousMessageId } = useTriageLayer({
+	const { goBack } = useTriageLayer({
 		context: triage,
-		orderedIds: threads.map((t) => t.messageId),
 		selectedMessageId,
 		// The list stays mounted under both writing surfaces, so the triage keys
 		// would otherwise fire at the message behind whatever is being typed — or
@@ -757,17 +766,6 @@ function MailboxPaneProvider({
 		},
 	});
 
-	// The swipe gestures open a whole conversation, so the adjacent row has to
-	// name its thread. This folder's own listing is where that is looked up, so a
-	// row it does not hold offers no gesture rather than a tap that goes nowhere.
-	const adjacentThread = (
-		messageId: string | undefined,
-	): OpenThreadTarget | undefined => {
-		if (!messageId) return undefined;
-		const row = threads.find((t) => t.messageId === messageId);
-		return row ? { threadId: row.threadId, messageId } : undefined;
-	};
-
 	const ctx: MailboxPaneContextValue = {
 		mailboxId,
 		selectedMessageId,
@@ -775,9 +773,17 @@ function MailboxPaneProvider({
 		conversation,
 		onOpenThread: openThread,
 		threads,
-		isLoading,
-		isError,
-		error,
+		isFolderEmpty:
+			!hasSearchQuery &&
+			!hasInboxFilter(filterCriteria) &&
+			listing.pageCount > 0 &&
+			!listing.isPlaceholderData &&
+			listing.threads.length === 0 &&
+			!listing.hasNextPage,
+		isLoading: listing.isLoading,
+		isOffline: listing.isOffline,
+		isError: listing.isError,
+		error: listing.error,
 		mailboxAccountId,
 		mailboxAccountLoading,
 		mailboxName,
@@ -791,43 +797,39 @@ function MailboxPaneProvider({
 		onToggleFilterAttribute,
 		onClearFilters,
 		listFilter,
+		shownSearch,
 		listSearchText: typedFreeText || undefined,
 		handleDeselectIfRemoved,
 		// Escalation ("select all N matching") re-issues this predicate server-side
 		// and acts on every match, so it is only offered when the predicate IS the
 		// search: a residual token narrows the rows on screen but not the request,
 		// and a bulk delete over the broader set would reach mail the search
-		// excluded.
+		// excluded. The same goes for a search the reader has typed past.
 		searchPredicate:
-			hasSearchQuery && residualTokens.length === 0
+			hasSearchQuery &&
+			residualTokens.length === 0 &&
+			shownSearch.answer === "answered"
 				? searchThreadsQuery
 				: undefined,
 		resultCount,
-		onDeleteMessages: (ids, eraseConfirmed) => {
-			if (!mailboxAccountId)
-				throw new Error("Missing original message account");
-			handleDeleteMessages(
-				ids.map((id) => ({ id, mailboxId, accountId: mailboxAccountId })),
-				eraseConfirmed,
-			);
-		},
+		onDeleteMessages: handleDeleteMessages,
 		onMoveMessages: handleMoveMessages,
 		isDeleting,
 		isMoving,
-		onLoadMore: fetchNextPage,
-		hasMore: hasNextPage,
-		isLoadingMore: isFetchingNextPage,
+		onLoadMore: listing.fetchNextPage,
+		hasMore: listing.hasNextPage,
+		isLoadingMore: listing.isFetchingNextPage,
+		loadMoreFailed: listing.isFetchNextPageError,
+		pageCount: listing.pageCount,
 		onTriageContextChange: handleTriageContextChange,
 		listCommandsRef,
-		onRetry: () => refetch(),
+		onRetry: () => listing.refetch(),
 		onReply: replyToOpenThread,
 		onToolbarDelete: toolbarActions.deleteThread,
 		onToolbarStar: toolbarActions.toggleStar,
 		isStarred: toolbarActions.isStarred,
 		onToolbarMove: toolbarActions.moveThread,
 		onBack: goBack,
-		nextThread: adjacentThread(nextMessageId),
-		previousThread: adjacentThread(previousMessageId),
 	};
 
 	return (
@@ -842,12 +844,18 @@ function MailboxPaneProvider({
 /**
  * List pane: MessageList or DraftsView.
  */
-function MailboxList() {
+function MailboxList({
+	returnTo,
+}: {
+	returnTo?: RefObject<string | undefined>;
+}) {
 	const {
 		mailboxId,
 		selectedMessageId,
 		threads,
+		isFolderEmpty,
 		isLoading,
+		isOffline,
 		isError,
 		error,
 		onDeleteMessages,
@@ -857,6 +865,7 @@ function MailboxList() {
 		onLoadMore,
 		hasMore,
 		isLoadingMore,
+		loadMoreFailed,
 		mailboxAccountId,
 		mailboxName,
 		unreadCount,
@@ -872,29 +881,21 @@ function MailboxList() {
 		onToggleFilterAttribute,
 		onClearFilters,
 		listFilter,
+		shownSearch,
 		listSearchText,
 		searchPredicate,
 		resultCount,
 	} = useMailboxPane();
-	const { searchQuery, searchInput, accounts, resultFolderIndex } =
-		useMailContext();
+	const { searchInput, resultFolderIndex } = useMailContext();
+	const stale = shownSearch.answer === "kept";
 	const tier = useLayoutTier();
 	const openThread = useOpenThread();
 
 	const listTitle = mailboxName ?? "Inbox";
 	const preset = useMemo(() => inboxFilterConfig(), []);
-
-	// Empty Trash, on the same test the Spam rescue strip uses: the open mailbox
-	// is the one this account appoints to the role. Whether it may be emptied is
-	// never decided here — the press goes to the server and the 409 answers it.
-	const { trashMailboxId } = useTrashMailbox(mailboxAccountId);
-	const trashMessageCount = useCurrentMailboxMessageCount();
-	const { trashByAccount } = useTrashByAccount();
-	const emptyTrash = useEmptyTrash({
-		accountId: mailboxAccountId,
-		mailboxId,
-	});
-	const isTrashFolder = trashMailboxId != null && trashMailboxId === mailboxId;
+	const searchFailure = isError
+		? { message: whyItFailed(error), onRetry }
+		: undefined;
 
 	// The account owning this folder — undefined for the instant before
 	// `useMailboxAccount` resolves it, which simply means there is nothing to
@@ -958,14 +959,21 @@ function MailboxList() {
 	// Drafts keep their own dedicated view (and header); they don't carry the
 	// inbox category/attribute filter.
 	if (isDraftsMailbox && mailboxAccountId) {
-		return (
+		const drafts = (
 			<DraftsView
 				accountId={mailboxAccountId}
 				selectedMessageId={selectedMessageId}
 				imapThreads={threads}
+				isLoading={isLoading}
+				stale={stale}
 				title={mailboxName ?? "Drafts"}
 				unreadCount={unreadCount ?? undefined}
 			/>
+		);
+		return tier === "phone" ? (
+			<PullToRefresh accountId={mailboxAccountId}>{drafts}</PullToRefresh>
+		) : (
+			drafts
 		);
 	}
 
@@ -974,73 +982,40 @@ function MailboxList() {
 			mailboxId={mailboxId}
 			threads={threads}
 			selectedMessageId={selectedMessageId}
+			returnTo={returnTo}
 			isLoading={isLoading}
+			stale={stale}
+			isOffline={isOffline}
 			isError={isError}
 			error={error}
 			onRetry={onRetry}
-			searchQuery={searchQuery}
+			searchQuery={shownSearch.query}
 			searchPredicate={searchPredicate}
 			resultCount={resultCount}
 			onDeleteMessages={onDeleteMessages}
+			onMoveMessages={onMoveMessages}
 			isDeleting={isDeleting}
 			isMoving={isMoving}
 			onLoadMore={onLoadMore}
 			hasMore={hasMore}
 			isLoadingMore={isLoadingMore}
+			loadMoreFailed={loadMoreFailed}
 			accountId={mailboxAccountId}
 			listTitle={listTitle}
 			listFilter={listFilter}
 			listSearchText={listSearchText}
 			listScopeLabel={listTitle}
-			hideHeader
 			onTriageContextChange={onTriageContextChange}
 			commandsRef={listCommandsRef}
 		/>
 	);
 
-	const phoneAccountId = accounts[0]?.accountId;
 	const listBody =
-		tier === "phone" && phoneAccountId ? (
-			<PullToRefresh accountId={phoneAccountId}>{messageList}</PullToRefresh>
+		tier === "phone" ? (
+			<PullToRefresh accountId={mailboxAccountId}>{messageList}</PullToRefresh>
 		) : (
 			messageList
 		);
-
-	const spamBody =
-		isSpamFolder && rescueCandidates.length > 0 && mailboxAccountId ? (
-			<SpamRescue
-				accountId={mailboxAccountId}
-				currentMailboxId={mailboxId}
-				candidates={rescueCandidates}
-				onMove={onMoveMessages}
-			>
-				{listBody}
-			</SpamRescue>
-		) : (
-			listBody
-		);
-
-	const body = isTrashFolder ? (
-		<EmptyTrashBar
-			key={mailboxId}
-			messageCount={trashMessageCount}
-			isEmptying={emptyTrash.isEmptying}
-			deletedCount={emptyTrash.deletedCount}
-			refusalReason={emptyTrash.refusal?.reason}
-			trashFolderLabel={mailboxName ?? undefined}
-			staleFolderLabel={
-				mailboxAccountId
-					? trashByAccount.get(mailboxAccountId)?.staleFolderPath
-					: undefined
-			}
-			onEmpty={emptyTrash.emptyTrash}
-			onRepair={emptyTrash.repair}
-		>
-			{spamBody}
-		</EmptyTrashBar>
-	) : (
-		spamBody
-	);
 
 	return (
 		<MailViewChrome
@@ -1052,8 +1027,10 @@ function MailboxList() {
 			onSelectCategory={onSelectFilterCategory}
 			onToggleFilter={onToggleFilterAttribute}
 			onClearFilters={onClearFilters}
+			shownSearch={shownSearch}
 			searchResults={searchResults}
 			searchLoading={isLoading}
+			searchFailure={isOffline ? "offline" : searchFailure}
 			onSelectSearchResult={handleSelectSearchResult}
 			// A committed mailbox search renders in the body's own `MessageList`
 			// (its threads filter to the results), so the multi-select toolbar and
@@ -1062,7 +1039,32 @@ function MailboxList() {
 			searchResultsInBody
 			refreshControl={refreshControl}
 		>
-			{body}
+			{/* The banners sit beside the list, never around it: they arrive after it,
+			    and a list that changes parent is rebuilt under the reader's click. */}
+			<div className="relative flex h-full min-h-0 flex-col">
+				{mailboxAccountId && (
+					<EmptyTrash
+						key={mailboxId}
+						accountId={mailboxAccountId}
+						mailboxId={mailboxId}
+						isListEmpty={isFolderEmpty}
+					/>
+				)}
+				{isSpamFolder && rescueCandidates.length > 0 && mailboxAccountId && (
+					<SpamRescue
+						accountId={mailboxAccountId}
+						currentMailboxId={mailboxId}
+						candidates={rescueCandidates}
+						onMove={(ids, destinationMailboxId) =>
+							onMoveMessages(
+								ids.map((id) => ({ id, mailboxId })),
+								destinationMailboxId,
+							)
+						}
+					/>
+				)}
+				<div className="min-h-0 flex-1">{listBody}</div>
+			</div>
 		</MailViewChrome>
 	);
 }
@@ -1081,6 +1083,7 @@ function MailboxReading() {
 		onToolbarMove,
 	} = useMailboxPane();
 	const hasThread = Boolean(conversation);
+	const waiting = useWaitingFiling(conversation?.threadId);
 	const { intelligenceOpen, onToggleIntelligence, onOpenIntelligence } =
 		useMailContext();
 
@@ -1122,6 +1125,7 @@ function MailboxReading() {
 						: undefined
 				}
 				moveContextLoading={mailboxAccountLoading}
+				waiting={waiting}
 			/>
 			<div className="min-h-0 flex-1 overflow-hidden">{detailPane}</div>
 		</section>
@@ -1158,9 +1162,30 @@ function MailboxIntelligence() {
  * Use this on phones instead of the slot sub-views.
  */
 function MailboxPhone() {
-	const { conversation, onOpenThread, onBack, nextThread, previousThread } =
-		useMailboxPane();
-	const { intelligenceOpen, onToggleIntelligence } = useMailContext();
+	const {
+		conversation,
+		onOpenThread,
+		onBack,
+		threads,
+		pageCount,
+		hasMore,
+		isLoadingMore,
+		loadMoreFailed,
+		onLoadMore,
+	} = useMailboxPane();
+	const { onToggleIntelligence } = useMailContext();
+	const { next, previous, pastLast, returnTo } = useSwipeNeighbours(
+		{
+			rows: threads,
+			pageCount,
+			hasMore,
+			isLoadingMore,
+			loadMoreFailed,
+			onLoadMore,
+			onOpenThread,
+		},
+		conversation,
+	);
 
 	if (conversation) {
 		return (
@@ -1172,16 +1197,14 @@ function MailboxPhone() {
 				spamRow={conversation.row}
 				onBack={onBack}
 				onOpenIntelligence={onToggleIntelligence}
-				onSwipeNext={nextThread ? () => onOpenThread(nextThread) : undefined}
-				onSwipePrevious={
-					previousThread ? () => onOpenThread(previousThread) : undefined
-				}
-				mobileIntelligenceOpen={intelligenceOpen}
+				next={next}
+				previous={previous}
+				pastLast={pastLast}
 			/>
 		);
 	}
 
-	return <MailboxList />;
+	return <MailboxList returnTo={returnTo} />;
 }
 
 /* ------------------------------------------------------------------ */

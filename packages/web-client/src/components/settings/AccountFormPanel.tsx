@@ -4,6 +4,7 @@ import {
 	accountOperationsCreateAccountMutation,
 	accountOperationsTestConnectionMutation,
 	configOperationsGetConfigQueryKey,
+	syncOperationsTriggerSyncMutation,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
 import {
@@ -11,11 +12,14 @@ import {
 	Checkbox,
 	ComposeLanguageSetting,
 	cn,
+	FailureAlert,
 	Field,
+	FieldContent,
 	FieldDescription,
 	FieldError,
 	FieldGroup,
 	FieldLabel,
+	formatErrorMessage,
 	Input,
 	PasswordInput,
 	type ServerSecurity,
@@ -27,52 +31,28 @@ import {
 import { Check, LoaderCircle, X } from "@remit/ui/icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useForm } from "react-hook-form";
+import { type DefaultValues, useForm } from "react-hook-form";
 import { z } from "zod";
 import { useComposeLanguages } from "../../hooks/useComposeLanguages";
 import { useHoldUpdates } from "../../hooks/useHoldUpdates";
 import { useSignature } from "../../hooks/useSignature";
+import { mayHaveHappened, whyItFailed } from "../../lib/error-classifier";
 import {
 	getPresetById,
 	type ProviderPreset,
 } from "../../lib/provider-presets.js";
 import { invalidateSidebar } from "../../lib/sidebar";
+import { mailSignInOf } from "../../lib/sign-in";
 import { ProviderSelect } from "../ProviderSelect";
 import {
 	appendAppPasswordHint,
+	changedServers,
 	computeSmtpAutoFill,
 	deriveSmtpHostFromImap,
+	deriveUseDifferentSmtpCreds,
+	isPasswordRequiredRefusal,
+	passwordToAskFor,
 } from "./account-form-helpers.js";
-
-/**
- * True when the account authenticates via Microsoft OAuth — not a
- * password-based IMAP account. Used to hide irrelevant credential /
- * server fields and show a read-only summary instead.
- *
- * Exported for unit tests.
- */
-export const isOAuthMicrosoftAccount = (
-	account: Pick<RemitImapAccountResponse, "authType">,
-): boolean => account.authType === "oauthMicrosoft";
-
-/**
- * Derive the initial state of the "use different SMTP credentials" checkbox
- * from a persisted account. Returns true when the account stores an SMTP
- * username distinct from the IMAP username (i.e. the user previously opted
- * in to separate SMTP credentials).
- *
- * The API response intentionally omits the SMTP password, so `smtpUsername`
- * is the only available signal.
- */
-export const deriveUseDifferentSmtpCreds = (
-	account: Pick<RemitImapAccountResponse, "username"> & {
-		smtpUsername?: string;
-	},
-): boolean => {
-	const smtpUsername = account.smtpUsername?.trim();
-	if (!smtpUsername) return false;
-	return smtpUsername !== account.username;
-};
 
 const securityOf = (tls?: boolean, startTls?: boolean): ServerSecurity => {
 	if (tls) return "tls";
@@ -84,11 +64,11 @@ const accountFormSchema = z.object({
 	displayName: z.string().optional(),
 	username: z.string().optional(),
 	password: z.string().optional(),
-	imapHost: z.string().min(1, "IMAP host is required"),
+	imapHost: z.string().trim().min(1, "IMAP host is required"),
 	imapPort: z.coerce.number<number>().int().min(1).max(65535),
 	imapTls: z.boolean(),
 	imapStartTls: z.boolean(),
-	smtpHost: z.string().optional(),
+	smtpHost: z.string().trim().optional(),
 	smtpPort: z.coerce.number<number>().int().min(1).max(65535).optional(),
 	smtpTls: z.boolean().optional(),
 	smtpStartTls: z.boolean().optional(),
@@ -99,9 +79,50 @@ const accountFormSchema = z.object({
 
 type AccountFormData = z.infer<typeof accountFormSchema>;
 
+const NEW_ACCOUNT: DefaultValues<AccountFormData> = {
+	email: "",
+	displayName: "",
+	username: "",
+	password: "",
+	imapHost: "",
+	imapPort: 993,
+	imapTls: true,
+	imapStartTls: false,
+	smtpHost: "",
+	smtpPort: 587,
+	smtpTls: false,
+	smtpStartTls: true,
+	useDifferentSmtpCreds: false,
+};
+
+const formValuesOf = (
+	account: RemitImapAccountResponse,
+): DefaultValues<AccountFormData> => {
+	const useDifferentSmtpCreds = deriveUseDifferentSmtpCreds(account);
+	return {
+		email: account.email,
+		displayName: account.displayName || "",
+		username: account.username || "",
+		password: "",
+		imapHost: account.imapHost,
+		imapPort: account.imapPort,
+		imapTls: account.imapTls,
+		imapStartTls: account.imapStartTls,
+		// Without a server these are only what the form proposes.
+		smtpHost: account.smtpHost || "",
+		smtpPort: account.smtpPort || 587,
+		smtpTls: account.smtpHost ? account.smtpTls : false,
+		smtpStartTls: account.smtpHost ? account.smtpStartTls : true,
+		smtpUsername: useDifferentSmtpCreds ? account.smtpUsername : "",
+		smtpPassword: "",
+		useDifferentSmtpCreds,
+	};
+};
+
 interface AccountFormPanelProps {
 	isOpen: boolean;
 	onClose: () => void;
+	/** The form keeps what it opened with, so another account needs another `key`. */
 	account?: RemitImapAccountResponse;
 	focusSmtp?: boolean;
 }
@@ -115,6 +136,7 @@ export const AccountFormPanel = ({
 	useHoldUpdates(isOpen);
 	const queryClient = useQueryClient();
 	const isEditing = !!account;
+	const waitsForPassword = account?.connectionState === "credentials_missing";
 
 	// Selected provider preset (empty string = "Custom / other", manual entry)
 	const [presetId, setPresetId] = useState("");
@@ -126,64 +148,17 @@ export const AccountFormPanel = ({
 
 	const smtpSectionRef = useRef<HTMLElement | null>(null);
 
+	const passwordRef = useRef<HTMLInputElement | null>(null);
+
 	const form = useForm<AccountFormData>({
 		resolver: zodResolver(accountFormSchema),
-		defaultValues: {
-			email: "",
-			displayName: "",
-			username: "",
-			password: "",
-			imapHost: "",
-			imapPort: 993,
-			imapTls: true,
-			imapStartTls: false,
-			smtpHost: "",
-			smtpPort: 587,
-			smtpTls: false,
-			smtpStartTls: true,
-			useDifferentSmtpCreds: false,
-		},
+		defaultValues: account ? formValuesOf(account) : NEW_ACCOUNT,
 	});
-
-	// Populate form when editing an existing account
-	useEffect(() => {
-		if (account) {
-			const useDifferentSmtpCreds = deriveUseDifferentSmtpCreds(account);
-			form.reset({
-				email: account.email,
-				displayName: account.displayName || "",
-				username: account.username || "",
-				password: "",
-				imapHost: account.imapHost,
-				imapPort: account.imapPort,
-				imapTls: account.imapTls,
-				imapStartTls: account.imapStartTls,
-				smtpHost: account.smtpHost || "",
-				smtpPort: account.smtpPort || 587,
-				smtpTls: account.smtpTls || false,
-				smtpStartTls: account.smtpStartTls || true,
-				smtpUsername: useDifferentSmtpCreds ? account.smtpUsername || "" : "",
-				smtpPassword: "",
-				useDifferentSmtpCreds,
-			});
-		} else {
-			form.reset({
-				email: "",
-				displayName: "",
-				username: "",
-				password: "",
-				imapHost: "",
-				imapPort: 993,
-				imapTls: true,
-				imapStartTls: false,
-				smtpHost: "",
-				smtpPort: 587,
-				smtpTls: false,
-				smtpStartTls: true,
-				useDifferentSmtpCreds: false,
-			});
-		}
-	}, [account, form]);
+	const passwordField = form.register("password");
+	const useDifferentSmtpCreds = form.watch("useDifferentSmtpCreds");
+	const dropsSmtpLogin =
+		form.formState.defaultValues?.useDifferentSmtpCreds &&
+		!useDifferentSmtpCreds;
 
 	const testMutation = useMutation({
 		...accountOperationsTestConnectionMutation(),
@@ -200,13 +175,22 @@ export const AccountFormPanel = ({
 		},
 	});
 
+	const triggerSync = useMutation(syncOperationsTriggerSyncMutation());
+
 	const updateMutation = useMutation({
 		...accountDetailOperationsUpdateAccountMutation(),
-		onSuccess: () => {
+		// Offline it fails at once. Waiting would save it later, also after Cancel.
+		networkMode: "always",
+		onSuccess: (_saved, { path: { accountId }, body }) => {
+			if (waitsForPassword && body.password)
+				triggerSync.mutate({ path: { accountId } });
+			onClose();
+		},
+		// After a lost answer too: the save may have arrived.
+		onSettled: () => {
 			queryClient.invalidateQueries({
 				queryKey: configOperationsGetConfigQueryKey(),
 			});
-			onClose();
 		},
 	});
 
@@ -259,41 +243,11 @@ export const AccountFormPanel = ({
 			return;
 		}
 
-		// Safety net: when the user filled IMAP but left SMTP blank,
-		// derive sensible SMTP defaults from the IMAP host so the account
-		// can actually send mail. Only fills blanks — never overrides
-		// values the user typed. See issue #196.
-		const autoFill = computeSmtpAutoFill({
-			imapHost: values.imapHost,
-			smtpHost: values.smtpHost,
-			smtpPort: values.smtpPort,
-			smtpTls: values.smtpTls,
-			smtpStartTls: values.smtpStartTls,
-		});
-		if (autoFill) {
-			form.setValue("smtpHost", autoFill.smtpHost);
-			form.setValue("smtpPort", autoFill.smtpPort);
-			form.setValue("smtpTls", autoFill.smtpTls);
-			form.setValue("smtpStartTls", autoFill.smtpStartTls);
-		}
-
-		const effectiveSmtpHost = autoFill?.smtpHost ?? values.smtpHost;
-		const effectiveSmtpPort = autoFill?.smtpPort ?? values.smtpPort;
-		const effectiveSmtpTls = autoFill?.smtpTls ?? values.smtpTls;
-		const effectiveSmtpStartTls = autoFill?.smtpStartTls ?? values.smtpStartTls;
-
-		const baseBody = {
+		const credentials = {
 			email: values.email,
 			displayName: values.displayName?.trim() || undefined,
 			username: values.username || undefined,
-			imapHost: values.imapHost,
-			imapPort: Number(values.imapPort),
-			imapTls: values.imapTls,
-			imapStartTls: values.imapStartTls,
-			smtpHost: effectiveSmtpHost || undefined,
-			smtpPort: effectiveSmtpPort ? Number(effectiveSmtpPort) : undefined,
-			smtpTls: effectiveSmtpTls,
-			smtpStartTls: effectiveSmtpStartTls,
+			password: values.password || undefined,
 			smtpUsername: values.useDifferentSmtpCreds
 				? values.smtpUsername || undefined
 				: undefined,
@@ -302,22 +256,68 @@ export const AccountFormPanel = ({
 				: undefined,
 		};
 
-		if (isEditing && account) {
-			const body = {
-				...baseBody,
-				password: values.password || undefined,
-			};
-			updateMutation.mutate({ path: { accountId: account.accountId }, body });
-		} else {
-			// Password is validated above for new accounts
-			const body = {
-				...baseBody,
-				password: values.password as string,
-			};
-			createMutation.mutate({ body });
+		if (account) {
+			// Against what the form opened with: the account may be read again since.
+			const servers = changedServers(values, form.formState.defaultValues);
+			updateMutation.mutate(
+				{
+					path: { accountId: account.accountId },
+					body: {
+						...credentials,
+						...(dropsSmtpLogin && { smtpUsername: "" }),
+						...servers,
+						// Only for somebody who came here to send mail. Another SMTP server
+						// turns it on by itself.
+						smtpEnabled:
+							focusSmtp && values.smtpHost && !account.smtpEnabled
+								? true
+								: undefined,
+						// An import leaves the account switched off until it has a password.
+						isActive: waitsForPassword && values.password ? true : undefined,
+					},
+				},
+				{
+					onError: (error) => {
+						if (!isPasswordRequiredRefusal(error)) return;
+						const field = passwordToAskFor(
+							servers,
+							values.password,
+							!!values.useDifferentSmtpCreds,
+						);
+						form.setError(
+							field,
+							{ message: formatErrorMessage(error) },
+							{ shouldFocus: true },
+						);
+					},
+				},
+			);
+			return;
 		}
+
+		const servers = {
+			imapHost: values.imapHost,
+			imapPort: values.imapPort,
+			imapTls: values.imapTls,
+			imapStartTls: values.imapStartTls,
+			smtpHost: values.smtpHost || undefined,
+			smtpPort: values.smtpPort,
+			smtpTls: values.smtpTls,
+			smtpStartTls: values.smtpStartTls,
+			// A new account that has no SMTP server gets the one that belongs to its
+			// IMAP server, so it can send mail (#196).
+			...computeSmtpAutoFill(values),
+		};
+		createMutation.mutate({
+			body: {
+				...credentials,
+				...servers,
+				password: values.password as string,
+			},
+		});
 	});
 
+	const saveError = createMutation.error ?? updateMutation.error;
 	const isSaving = createMutation.isPending || updateMutation.isPending;
 
 	const {
@@ -455,11 +455,11 @@ export const AccountFormPanel = ({
 		</section>
 	);
 
-	const isOAuthAccount = account ? isOAuthMicrosoftAccount(account) : false;
+	const signIn = account && mailSignInOf(account);
 
-	// OAuth Microsoft accounts: show a read-only summary panel instead of
-	// the credential / server configuration form.
-	if (isOAuthAccount && isEditing) {
+	// An account that signs in with a provider has no password or servers to
+	// edit: show a read-only summary instead of the form.
+	if (signIn) {
 		return (
 			<SidePanel
 				open={isOpen}
@@ -474,7 +474,7 @@ export const AccountFormPanel = ({
 				<div className="space-y-6">
 					<section>
 						<h3 className="text-xs font-semibold text-faint uppercase tracking-wider mb-3">
-							Microsoft 365 Account
+							{signIn.name} account
 						</h3>
 						<FieldGroup>
 							<div className="rounded-md border border-border bg-muted px-3 py-2.5 text-dense text-muted-foreground">
@@ -488,12 +488,12 @@ export const AccountFormPanel = ({
 									Authentication
 								</span>
 								<span className="text-foreground">
-									Microsoft OAuth (XOAUTH2)
+									Sign-in with {signIn.name}
 								</span>
 							</div>
 							<p className="text-xs text-muted-foreground">
-								Server settings are managed automatically for Microsoft 365
-								accounts. To update credentials, use the Reconnect button.
+								Remit gets the server settings from {signIn.name}. When the
+								sign-in ends, the account says so and you can sign in again.
 							</p>
 						</FieldGroup>
 					</section>
@@ -509,8 +509,19 @@ export const AccountFormPanel = ({
 			open={isOpen}
 			onClose={onClose}
 			title={isEditing ? "Edit Account" : "Add Account"}
+			initialFocus={waitsForPassword ? passwordRef : undefined}
 			footer={
 				<>
+					{saveError && !isPasswordRequiredRefusal(saveError) && (
+						<FailureAlert
+							title={
+								mayHaveHappened(saveError)
+									? "This page can't tell if the account was saved."
+									: "Nothing was saved."
+							}
+							error={whyItFailed(saveError)}
+						/>
+					)}
 					<Button type="button" variant="secondary" onClick={onClose}>
 						Cancel
 					</Button>
@@ -575,11 +586,26 @@ export const AccountFormPanel = ({
 							<FieldLabel htmlFor="account-password">Password</FieldLabel>
 							<PasswordInput
 								id="account-password"
-								{...form.register("password")}
+								{...passwordField}
+								ref={(input) => {
+									passwordField.ref(input);
+									passwordRef.current = input;
+								}}
 								aria-invalid={!!form.formState.errors.password}
-								placeholder={isEditing ? "Leave empty to keep current" : ""}
+								placeholder={
+									isEditing &&
+									!waitsForPassword &&
+									!form.formState.errors.password
+										? "Leave empty to keep current"
+										: ""
+								}
 							/>
 							<FieldError errors={[form.formState.errors.password]} />
+							{waitsForPassword && (
+								<FieldDescription>
+									This account needs its password. Enter it here and save.
+								</FieldDescription>
+							)}
 							{selectedPreset && (
 								<FieldDescription>
 									{selectedPreset.passwordHelp.text}{" "}
@@ -604,13 +630,14 @@ export const AccountFormPanel = ({
 							Incoming Mail (IMAP)
 						</h3>
 						{selectedPreset && (
-							<button
-								type="button"
+							<Button
+								variant="ghost"
+								size="xs"
 								onClick={() => setAdvancedOpen((v) => !v)}
-								className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+								className="text-muted-foreground"
 							>
 								{advancedOpen ? "Use preset settings" : "Advanced"}
-							</button>
+							</Button>
 						)}
 					</div>
 					{serversLocked && (
@@ -693,14 +720,15 @@ export const AccountFormPanel = ({
 							Outgoing Mail (SMTP)
 						</h3>
 						{!serversLocked && (
-							<button
-								type="button"
+							<Button
+								variant="ghost"
+								size="xs"
 								onClick={handlePrefillFromImap}
 								disabled={!form.watch("imapHost")}
-								className="text-xs text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
+								className="text-muted-foreground"
 							>
 								Pre-fill from IMAP
-							</button>
+							</Button>
 						)}
 					</div>
 					<FieldGroup>
@@ -739,16 +767,31 @@ export const AccountFormPanel = ({
 						<Field orientation="horizontal">
 							<Checkbox
 								id="smtp-different-credentials"
-								checked={form.watch("useDifferentSmtpCreds")}
+								aria-describedby="smtp-different-credentials-hint"
+								checked={useDifferentSmtpCreds}
 								onCheckedChange={(checked) =>
 									form.setValue("useDifferentSmtpCreds", checked)
 								}
 							/>
-							<FieldLabel htmlFor="smtp-different-credentials">
-								Use different credentials for SMTP
-							</FieldLabel>
+							<FieldContent>
+								<FieldLabel
+									htmlFor="smtp-different-credentials"
+									className="w-full"
+								>
+									Use different credentials for SMTP
+								</FieldLabel>
+								{dropsSmtpLogin && (
+									<FieldDescription
+										id="smtp-different-credentials-hint"
+										role="status"
+									>
+										Saving removes the SMTP username and password. Sending then
+										uses the username and password of this account.
+									</FieldDescription>
+								)}
+							</FieldContent>
 						</Field>
-						{form.watch("useDifferentSmtpCreds") && (
+						{useDifferentSmtpCreds && (
 							<>
 								<Field>
 									<FieldLabel htmlFor="smtp-username">SMTP Username</FieldLabel>
@@ -757,12 +800,26 @@ export const AccountFormPanel = ({
 										{...form.register("smtpUsername")}
 									/>
 								</Field>
-								<Field>
+								<Field data-invalid={!!form.formState.errors.smtpPassword}>
 									<FieldLabel htmlFor="smtp-password">SMTP Password</FieldLabel>
 									<PasswordInput
 										id="smtp-password"
 										{...form.register("smtpPassword")}
+										aria-invalid={!!form.formState.errors.smtpPassword}
+										placeholder={
+											isEditing &&
+											!waitsForPassword &&
+											!form.formState.errors.smtpPassword
+												? "Leave empty to keep current"
+												: ""
+										}
 									/>
+									<FieldError errors={[form.formState.errors.smtpPassword]} />
+									{waitsForPassword && (
+										<FieldDescription>
+											Sending mail has a login of its own.
+										</FieldDescription>
+									)}
 								</Field>
 							</>
 						)}

@@ -17,7 +17,7 @@ import {
 } from "../packages/web-client/src/lib/offline-store.ts";
 
 const shellStatus =
-	/Session verified|session unverified|Opening downloads|Restoring downloads|MiB used|may be removed|Keep downloads on this device|Remove downloads|Verify your session to download mail|First-time offline sign-in|Persistent storage granted|Verify session \/ sign in|Could not save downloads/;
+	/Session verified|session unverified|Opening downloads|Restoring downloads|Storage used by this app|may be removed|Keep downloads on this device|Remove downloads|Verify your session to download mail|First-time offline sign-in|Persistent storage granted|Verify session \/ sign in|Could not save downloads/;
 const initialImageRequests = [
 	"https://tracking.invalid/pixel?token=one",
 	"https://tracking.invalid/pixel?token=refused",
@@ -184,20 +184,29 @@ export async function testBackgroundRefresh(
 		const synced = (await readStore(page, inboxRecord)).reading?.body;
 		assert.match(synced ?? "", /refresh-mail/);
 		assert.doesNotMatch(synced ?? "", /foreground-mail/);
-		setMessages("missing-mail", "next-mail");
+		setMessages("missing-mail", "next-mail", "described-mail");
 		await run();
 		assert.deepEqual(
 			await page.evaluate(async () =>
 				Promise.all(
-					["missing-mail", "next-mail"].map(
+					["missing-mail", "next-mail", "described-mail"].map(
 						async (messageId) =>
 							!!(await caches.match(`/content/${messageId}/html`)),
 					),
 				),
 			),
-			[false, true],
-			"a 404 leaves the next body downloadable",
+			[false, true, false],
+			"a 404 leaves the next body downloadable, and a described one is not asked for",
 		);
+		await context.setOffline(true);
+		await page.goto(`${origin}/downloads/described-mail`);
+		await page
+			.frameLocator('iframe[title="Email content"]')
+			.getByText("Body that came with its description")
+			.waitFor();
+		await context.setOffline(false);
+		await page.goto(`${origin}/downloads`);
+		await page.waitForFunction(() => window.pwaTest.offline()?.state.partition);
 		const before401 = (await readStore(page, inboxRecord)).reading?.body;
 		await run({
 			path: "/api/session",
@@ -316,13 +325,31 @@ const remoteImageReady = async (page: Page) =>
 			image.naturalWidth === 1
 		);
 	});
+/**
+ * Waits until the app has had no query under way for 500 ms. One that reaches
+ * the server after the session lapsed renews it before the test has typed.
+ */
+const queriesQuiet = (page: Page) =>
+	page.waitForFunction(() => {
+		const scope = window as Window & { quietSince?: number };
+		if (window.pwaTest.queryClient?.isFetching() !== 0)
+			scope.quietSince = undefined;
+		else scope.quietSince ??= performance.now();
+		return (
+			scope.quietSince !== undefined &&
+			performance.now() - scope.quietSince > 500
+		);
+	});
 const recordOfflineReports = (page: Page) =>
 	page.evaluate(() => {
 		const reports: string[] = [];
 		window.pwaTest.offlineReports = reports;
-		window.addEventListener("remit:offline-error", (event) => {
-			reports.push((event as CustomEvent<Error>).detail.message);
-		});
+		const runtime = window.pwaTest.offline()!;
+		const { report } = runtime;
+		runtime.report = (error) => {
+			reports.push((error as Error).message);
+			report(error);
+		};
 	});
 const attachment = async (
 	page: Page,
@@ -801,7 +828,7 @@ export async function testOfflineReading(
 		assert.doesNotMatch(await page.locator("body").innerText(), shellStatus);
 		// The no-store part was never saved, so neither it nor its file opens offline.
 		await page.goto(`${origin}/downloads/unsaved-mail`);
-		await page.getByTestId("message-body-error-banner").waitFor();
+		await page.getByText("No connection", { exact: true }).waitFor();
 		await page
 			.getByRole("button", { name: "Download unsaved.pdf", exact: true })
 			.click();
@@ -834,6 +861,7 @@ export async function testOfflineReading(
 					: (editor?.textContent ?? "");
 			}, body);
 		await page.evaluate(() => window.pwaTest.checkSession());
+		await queriesQuiet(page);
 		controls.setLapsed(true);
 		await page.locator(body).first().click();
 		await page.keyboard.type(" Typed while the session lapsed.");
@@ -874,6 +902,7 @@ export async function testOfflineReading(
 		);
 		assert.equal(await page.evaluate(() => !!window.pwaTest.offline()), false);
 		await page.evaluate(() => window.pwaTest.checkSession());
+		await queriesQuiet(page);
 		controls.setLapsed(true);
 		await page.locator(body).first().click();
 		await page.keyboard.type(" Typed in a No browser.");
@@ -1243,6 +1272,33 @@ export async function testOfflineChoice(
 		server.signIn(true);
 		await page.goto(message);
 	};
+	/** Leaves the page as its session check reads the downloads, and has the browser keep it for the Back button. */
+	const leaveMidCheck = async (page: Page, url: string) => {
+		await page.evaluate(async () => {
+			await window.pwaTest.checkSession();
+			const { json } = Response.prototype;
+			await new Promise<void>((answered) => {
+				Response.prototype.json = async function () {
+					const body = await json.call(this);
+					if (!this.url.endsWith("/api/session")) return body;
+					answered();
+					await new Promise<void>((left) =>
+						window.addEventListener("pagehide", ({ persisted }) => {
+							sessionStorage.setItem("kept-page", String(persisted));
+							left();
+						}),
+					);
+					return body;
+				};
+				void window.pwaTest.checkSession();
+			});
+		});
+		await page.goto(url);
+		assert.equal(
+			await page.evaluate(() => sessionStorage.getItem("kept-page")),
+			"true",
+		);
+	};
 	server.serveNext(false);
 	server.signIn(true);
 	try {
@@ -1293,8 +1349,9 @@ export async function testOfflineChoice(
 		await wiped(page);
 		assert.equal(await choice(page), "no");
 
-		// 4. A No tab signs out after another tab opted in.
-		await page.goto(message);
+		// 4. A No tab signs out after another tab opted in. The page it left before
+		// that must not hold up the other tab.
+		await leaveMidCheck(page, message);
 		await page.getByRole("button", { name: "Account", exact: true }).waitFor();
 		const optIn = await context.newPage();
 		await toggle(optIn);

@@ -18,7 +18,7 @@ import {
 	comfortableRowClass,
 	compactRowClass,
 	type Density,
-	mergeProps,
+	MailRowSwipes,
 	modifiersOf,
 	type RowToggleEvent,
 	type SelectionModifiers,
@@ -27,6 +27,7 @@ import {
 } from "@remit/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { type MouseEvent, memo, type ReactNode, useCallback } from "react";
+import type { RowSwipes } from "../../hooks/useRowSwipes";
 import { NavLink } from "../../routing";
 import { useThreadRowInteraction } from "./ThreadListInteraction";
 import { useModifierSelect } from "./useModifierSelect";
@@ -82,6 +83,8 @@ export interface MessageRowProps {
 	onClick?: () => void;
 	/** Called when the row takes DOM focus, so the roving cursor follows it. */
 	onFocusRow?: (messageId: string) => void;
+	/** What swiping the row does, below the desktop width. */
+	swipesFor?: (thread: ThreadRowData) => RowSwipes;
 }
 
 const MessageRowComponent = ({
@@ -97,6 +100,7 @@ const MessageRowComponent = ({
 	link,
 	onClick,
 	onFocusRow: onFocusRowProp,
+	swipesFor,
 }: MessageRowProps) => {
 	const queryClient = useQueryClient();
 	const messageId = thread.id;
@@ -168,11 +172,8 @@ const MessageRowComponent = ({
 		onLongPress?.(messageId);
 	}, [onLongPress, messageId]);
 
-	// Threshold comes from useLongPress' default so the plain row and the
-	// swipeable row can't drift apart on timing.
 	const { longPressProps } = useLongPress({
 		onLongPress: handleLongPress,
-		accessibilityDescription: isChecked ? "Deselect message" : "Select message",
 	});
 
 	// Intent-based prefetch: by the time the user clicks, the body is in
@@ -188,26 +189,32 @@ const MessageRowComponent = ({
 		onFocusRow?.(messageId);
 	}, [prefetchMessage, onFocusRow, messageId]);
 
-	// Listbox semantics + roving tabindex, shared by both densities. Merged (not
-	// spread) with the mobile long-press props, so the gesture's pointer
-	// handlers chain with the row's own instead of replacing them.
-	const interactionProps = mergeProps(
-		{
-			"data-list-row": "",
-			"data-message-row": true,
-			"data-message-id": messageId,
-			...(inListbox
-				? { role: "option" as const, "aria-selected": isChecked }
-				: {}),
-			tabIndex: isTabStop ? 0 : -1,
-			onClick: handleRowClick,
-			onMouseDown: modifierSelect.onMouseDown,
-			onContextMenu: modifierSelect.onContextMenu,
-			onMouseEnter: prefetchMessage,
-			onFocus: handleRowFocus,
+	const pressProps = isDesktop || !selection ? undefined : longPressProps;
+
+	// Listbox semantics + roving tabindex, shared by both densities.
+	const interactionProps = {
+		"data-list-row": "",
+		"data-message-row": true,
+		"data-message-id": messageId,
+		...(inListbox
+			? { role: "option" as const, "aria-selected": isChecked }
+			: {}),
+		tabIndex: isTabStop ? 0 : -1,
+		onClick: handleRowClick,
+		onMouseDown: modifierSelect.onMouseDown,
+		onMouseEnter: prefetchMessage,
+		onFocus: handleRowFocus,
+		...pressProps,
+		...(pressProps
+			? {
+					"aria-description": isChecked ? "Deselect message" : "Select message",
+				}
+			: {}),
+		onContextMenu: (event: MouseEvent<HTMLElement>) => {
+			modifierSelect.onContextMenu(event);
+			pressProps?.onContextMenu?.(event);
 		},
-		isDesktop || !selection ? {} : longPressProps,
-	);
+	};
 
 	const className = cn(
 		density === "compact"
@@ -242,24 +249,30 @@ const MessageRowComponent = ({
 			/>
 		);
 
-	if (link === undefined) {
-		return (
+	const row =
+		link === undefined ? (
 			<button type="button" {...interactionProps} className={className}>
 				{body}
 			</button>
+		) : (
+			<NavLink
+				to="/mail/$mailboxId/$threadId/$messageId"
+				params={{ ...link, messageId }}
+				search={(prev) => prev}
+				{...interactionProps}
+				className={className}
+			>
+				{body}
+			</NavLink>
 		);
-	}
+	if (isDesktop || !swipesFor) return row;
 
+	// A tap ticks the row while selecting, so nothing swipes. The wrapper stays: the
+	// long press that starts selecting still has its finger on the row.
 	return (
-		<NavLink
-			to="/mail/$mailboxId/$threadId/$messageId"
-			params={{ ...link, messageId }}
-			search={(prev) => prev}
-			{...interactionProps}
-			className={className}
-		>
-			{body}
-		</NavLink>
+		<MailRowSwipes {...(isMultiSelectMode ? {} : swipesFor(thread))}>
+			{row}
+		</MailRowSwipes>
 	);
 };
 

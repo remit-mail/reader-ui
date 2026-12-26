@@ -8,12 +8,9 @@
  * pressing `j` once walked the list underneath it and the conversation on top
  * of it at the same time.
  *
- * Each key is settled where `shortcut-tree` already declares it, rather than
- * handing the open thread everything: `focusNext`/`focusPrevious` sit at
- * `detail` only where no list is visible, so a list on screen keeps the cursor
- * keys and `ConversationView` stands down from them; `reply`/`replyAll`/
- * `forward` sit at `detail` on `threadOpen` alone, so the open thread answers
- * at every width and the layer drops all three.
+ * A list on screen keeps the cursor keys and `ConversationView` stands down
+ * from them. The open thread answers reply, reply all and forward at every
+ * width, and the layer drops all three.
  *
  * The first half stands the list in with a stub `MessageListCommands` — the
  * same seam `MailboxPane` wires the real list through (`listCommandsRef`), so
@@ -213,7 +210,6 @@ function PaneShell({
 
 	useTriageLayer({
 		context: triage,
-		orderedIds: [MESSAGE_ID, OTHER_MESSAGE_ID],
 		selectedMessageId: MESSAGE_ID,
 		hasOpenThread,
 		onClose: () => undefined,
@@ -297,7 +293,7 @@ const mount = async (
 	http = mockFetch((call) => {
 		if (call.path.endsWith("/config")) return { accounts: [account] };
 		if (call.path.endsWith(`/threads/${THREAD_ID}/messages`)) {
-			return { items: [openingMessage, threadMessage] };
+			return { items: [threadMessage, openingMessage] };
 		}
 		if (call.path.endsWith(`/messages/${MESSAGE_ID}`)) return describeMessage;
 		return { items: [] };

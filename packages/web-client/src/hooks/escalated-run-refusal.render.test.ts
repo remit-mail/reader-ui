@@ -14,10 +14,18 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, createElement, type ReactNode, useEffect, useRef } from "react";
-import { BulkRunProvider } from "../components/mail/BulkRunProvider";
+import {
+	BulkRunProvider,
+	type BulkRunRequest,
+} from "../components/mail/BulkRunProvider";
 import { RoleAppointmentPromptProvider } from "../components/mail/RoleAppointmentPromptProvider";
 import { ErrorBannerProvider } from "../components/ui/ErrorBannerProvider";
-import type { BulkRunOutcome, EscalatedAction } from "../lib/bulk-actions";
+import type {
+	BulkRunOutcome,
+	BulkRunStart,
+	EscalatedAction,
+} from "../lib/bulk-actions";
+import { ranOutcome } from "../test-support/bulk-run";
 import { createDomHarness, type DomHarness } from "../test-support/dom";
 import { type HttpCall, type HttpMock, mockFetch } from "../test-support/http";
 import {
@@ -152,7 +160,7 @@ describe("a bulk delete refused for its folder role", () => {
 
 		const text = harness?.text() ?? "";
 		assert.match(text, /Confirm this account's Trash folder/);
-		assert.doesNotMatch(text, /Couldn't delete these messages/);
+		assert.doesNotMatch(text, /Couldn't delete this message/);
 		assert.doesNotMatch(
 			text,
 			/Settings › Folder roles/,
@@ -181,9 +189,26 @@ describe("a bulk delete refused for its folder role", () => {
 		await runDelete();
 
 		const text = harness?.text() ?? "";
-		assert.match(text, /Couldn't delete these messages/);
+		assert.match(text, /Couldn't delete this message/);
 		assert.doesNotMatch(text, /Confirm this account's Trash folder/);
 	});
+});
+
+it("is red about a search that didn't load, and selects nothing", async () => {
+	await mount((path) =>
+		path.includes("/search")
+			? new Response(JSON.stringify({ status: 503, message: "Busy." }), {
+					status: 503,
+					headers: { "content-type": "application/json" },
+				})
+			: CONFIG,
+	);
+	act(() => hook?.escalate());
+	await settle();
+
+	assert.match(harness?.text() ?? "", /Couldn't count matching messages/);
+	assert.match(harness?.text() ?? "", /Report an issue/);
+	assert.deepEqual(hook?.phase, { kind: "idle" });
 });
 
 const MAILBOXES = {
@@ -263,7 +288,7 @@ const deleteOne = (mailboxId: string, id: string, claimed: boolean): void => {
 	void mounted.hook.runAction(
 		{ kind: "delete" },
 		[{ id, accountId: ACCOUNT, mailboxId }],
-		claimed ? mounted.claimEnding : undefined,
+		claimed ? { claimEnding: mounted.claimEnding } : undefined,
 	);
 };
 
@@ -286,9 +311,8 @@ const pressConfirm = async (): Promise<void> => {
 };
 
 /**
- * The replay is a new run and claims nothing (#112). The claim the refused run
- * was started under belongs to the screen that started it, and that screen has
- * usually gone by the time the folder is appointed — its release has already
+ * The replay is a new run (#112). It goes to the screen that started the refused
+ * one while that is still up. With that screen gone its release has already
  * fired, so a replay re-claiming under it would be held back by nobody and end
  * in silence.
  */
@@ -324,6 +348,60 @@ describe("the run replayed once the folder is appointed", () => {
 		assert.equal(endings[0]?.kind, "delete");
 		assert.equal(endings[0]?.outcome.done, 1);
 		assert.equal(endings[0]?.outcome.error, undefined);
+	});
+
+	it("goes to the screen that is still up, with only what was left", async () => {
+		const sent: string[][] = [];
+		let accept = () => {};
+		await mountApp((call) => {
+			if (call.path.endsWith("/config")) return CONFIG;
+			if (call.path.endsWith("/sidebar")) return MAILBOXES;
+			if (call.path.endsWith("/messages/delete")) {
+				const { messageIds } = call.body as { messageIds: string[] };
+				sent.push(messageIds);
+				if (sent.length === 2) return refusal();
+				const accepted = { successCount: 1, failureCount: 0 };
+				if (sent.length === 1) return accepted;
+				return new Promise((resolve) => {
+					accept = () => resolve(accepted);
+				});
+			}
+			return {};
+		}, screenFor(INBOX));
+
+		const { hook: live, claimEnding } = screen(INBOX);
+		const replays: Promise<BulkRunStart>[] = [];
+		const covered: BulkRunRequest["targets"][] = [];
+		await act(async () => {
+			void live.runAction(
+				{ kind: "delete" },
+				[
+					{ id: "msg-1", accountId: "acc-2", mailboxId: "inbox-2" },
+					{ id: "msg-2", accountId: ACCOUNT, mailboxId: INBOX },
+				],
+				{
+					claimEnding,
+					onReplay: (replay, targets) => {
+						replays.push(replay);
+						covered.push(targets);
+					},
+				},
+			);
+		});
+		await settle(promptIsUp);
+		await pressConfirm();
+		await settle(() => sent.length === 3 && !promptIsUp());
+		// The screen shows this run, so the prompt doesn't cover it.
+		assert.equal(promptIsUp(), false);
+		await act(async () => accept());
+
+		assert.deepEqual(sent, [["msg-1"], ["msg-2"], ["msg-2"]]);
+		assert.equal(replays.length, 1);
+		assert.deepEqual(covered, [
+			[{ id: "msg-2", accountId: ACCOUNT, mailboxId: INBOX }],
+		]);
+		assert.equal(ranOutcome(await replays[0]).done, 1);
+		assert.equal(endings.length, 0, "the screen says how it ended");
 	});
 
 	it("banners a replay refused because another run holds the slot", async () => {
@@ -363,7 +441,7 @@ describe("the run replayed once the folder is appointed", () => {
 		await settle(() => (harness?.text() ?? "").includes("still running"));
 
 		const text = harness?.text() ?? "";
-		assert.match(text, /Couldn't delete these messages/);
+		assert.match(text, /Couldn't delete this message/);
 		assert.match(
 			text,
 			/still running/,

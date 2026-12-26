@@ -99,10 +99,23 @@ describe("sameInboxFilter", () => {
 	test("holds across a query the user is still typing", () => {
 		assert.equal(
 			sameInboxFilter(key({ query: "inv", category: ["personal"] }), {
+				query: "invoice",
 				category: ["personal"],
 			}),
 			true,
 		);
+	});
+
+	test("fails when the first query narrows the listing, and when it goes", () => {
+		assert.equal(
+			sameInboxFilter(key({ order: "desc" }), { query: "inv" }),
+			false,
+		);
+		assert.equal(
+			sameInboxFilter(key({ order: "desc" }), { from: "ada" }),
+			false,
+		);
+		assert.equal(sameInboxFilter(key({ query: "inv" }), {}), false);
 	});
 
 	test("fails the moment the category changes", () => {
@@ -122,7 +135,7 @@ describe("sameInboxFilter", () => {
 		);
 	});
 
-	test("holds between the unfiltered listing and an unfiltered search", () => {
+	test("holds while nothing narrows the listing", () => {
 		assert.equal(sameInboxFilter(key({ order: "desc" }), {}), true);
 	});
 

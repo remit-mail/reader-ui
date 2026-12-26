@@ -55,7 +55,7 @@ export function CalendarSheet({
 			aria-labelledby={labelledBy}
 			data-calendar-popover=""
 			className={cn(
-				"fixed inset-x-0 bottom-0 z-50 max-h-[70dvh] overflow-y-auto rounded-t-2xl border-t border-border bg-popover pb-[env(safe-area-inset-bottom,0px)] shadow-2xl shadow-black/30",
+				"fixed inset-x-0 bottom-0 z-50 max-h-[70dvh] overflow-y-auto rounded-t-xl border-t border-border bg-card pb-[env(safe-area-inset-bottom,0px)] shadow-float",
 				className,
 			)}
 			style={{

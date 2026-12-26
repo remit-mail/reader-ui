@@ -27,6 +27,7 @@ const compiled = !import.meta.url.endsWith(".ts");
 const codeRoot = resolve(here, "..");
 const packageRoot = compiled ? resolve(codeRoot, "..") : codeRoot;
 const ENTRY_ID = "/@remit-web-client/entry";
+const BUILD_TIME = new Date().toISOString();
 
 const resolveGitSha = (): string => {
 	if (process.env.GITHUB_SHA) return process.env.GITHUB_SHA;
@@ -84,43 +85,68 @@ const indexHtml = (entry: string): Plugin => {
 	};
 };
 
+/**
+ * `config.js` names the build, so that a release which changes no script leaves
+ * every script its name. The entry's name lets a page see that this file belongs
+ * to another build.
+ */
 const runtimeConfigFile = (
+	commit: string,
 	runtimeConfig?: RawRuntimeConfig & Record<string, unknown>,
 ): Plugin => {
-	const served = (): string | undefined =>
-		process.env.REMIT_RUNTIME_CONFIG ??
-		(runtimeConfig ? JSON.stringify(runtimeConfig) : undefined);
-	const serve = (
-		req: IncomingMessage,
-		res: ServerResponse,
-		next: () => void,
-	): void => {
-		const body = served();
-		if (req.url !== "/config.js" || body === undefined) {
-			next();
-			return;
-		}
-		res.setHeader("Content-Type", "application/javascript");
-		res.end(`window.__REMIT_CONFIG__ = ${body};\n`);
-	};
+	const assign = (body: string): string =>
+		`window.__REMIT_CONFIG__ = ${body};\n`;
+	const serve =
+		(body: string | undefined) =>
+		(req: IncomingMessage, res: ServerResponse, next: () => void): void => {
+			if (req.url !== "/config.js" || body === undefined) {
+				next();
+				return;
+			}
+			res.setHeader("Content-Type", "application/javascript");
+			res.end(assign(body));
+		};
+	const override = process.env.REMIT_RUNTIME_CONFIG;
+	let base = "/";
 	return {
 		name: "remit-web-client-runtime-config",
+		configResolved(config) {
+			base = config.base;
+		},
 		configureServer(server) {
-			server.middlewares.use(serve);
+			server.middlewares.use(
+				serve(override ?? (runtimeConfig && JSON.stringify(runtimeConfig))),
+			);
 		},
 		configurePreviewServer(server) {
-			server.middlewares.use(serve);
+			server.middlewares.use(serve(override));
 		},
-		generateBundle() {
-			if (!runtimeConfig) return;
+		generateBundle(_options, bundle) {
+			const entry = Object.values(bundle).find(
+				(file) => file.type === "chunk" && file.isEntry,
+			);
+			if (!entry) throw new Error("The build has no entry script");
+			const config = runtimeConfig
+				? assign(JSON.stringify(runtimeConfig))
+				: readFileSync(join(packageRoot, "public", "config.js"), "utf8");
 			this.emitFile({
 				type: "asset",
 				fileName: "config.js",
-				source: `window.__REMIT_CONFIG__ = ${JSON.stringify(runtimeConfig)};\n`,
+				source: `${config}window.__REMIT_CONFIG__.build = ${JSON.stringify({ commit, time: BUILD_TIME, entry: base + entry.fileName })};\n`,
 			});
 		},
 	};
 };
+
+/**
+ * What every page needs from npm, in a script that changes only with it. A
+ * package listed here is downloaded whole by the first page, so one that only a
+ * lazy route needs stays out.
+ */
+const LIBRARIES =
+	/\/node_modules\/(?:@base-ui|@floating-ui|react|react-dom|scheduler|use-sync-external-store|@tanstack\/(?:react-router|router-core|react-store|store|history|react-query|query-core)|zod|tailwind-merge|i18next|react-i18next|i18next-browser-languagedetector|i18next-http-backend)\//;
+const librariesChunk = (id: string): string | undefined =>
+	LIBRARIES.test(id) ? "libraries" : undefined;
 
 const routes = (): PluginOption =>
 	tanstackRouter({
@@ -157,27 +183,31 @@ const allowedHosts = (): string[] | undefined =>
 export const webClientPreset = ({
 	entry,
 	runtimeConfig,
-	commit,
+	commit = resolveGitSha(),
 	pwa,
 }: WebClientPresetOptions): UserConfig => ({
 	plugins: [
 		indexHtml(entry),
-		runtimeConfigFile(runtimeConfig),
+		runtimeConfigFile(commit, runtimeConfig),
 		routes(),
 		react(),
 		tailwindcss(),
 		spellcheckPlugin(),
 		spellcheckWorkerStub(),
-		...pwaPlugins(packageRoot, pwa),
+		pwaPlugins(packageRoot, pwa),
 	],
 	publicDir: join(packageRoot, "public"),
+	build: {
+		rollupOptions: { output: { manualChunks: librariesChunk } },
+	},
 	define: {
 		__REMIT_PWA_ENABLED__: JSON.stringify(pwa?.enabled ?? false),
 		__REMIT_PWA_NAVIGATION_DENYLIST__: JSON.stringify(
 			pwa?.navigationDenylist ?? [],
 		),
-		__APP_SHA__: JSON.stringify(commit ?? resolveGitSha()),
-		__APP_BUILD_TIME__: JSON.stringify(new Date().toISOString()),
+		// For the service worker only: in a script they rename it on every release.
+		__APP_SHA__: JSON.stringify(commit),
+		__APP_BUILD_TIME__: JSON.stringify(BUILD_TIME),
 	},
 	server: {
 		host: "0.0.0.0",

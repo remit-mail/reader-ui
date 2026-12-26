@@ -3,7 +3,7 @@
  *
  * The wizard host wires routing, history and several data hooks together, so
  * the decision is taken out of it and asserted by its result — the same move
- * `runEndingBanner` made for the completion banner. What the run screen then
+ * `runEndingBanner` made for the list's own notice. What the run screen then
  * shows for each state is `@remit/ui`'s `selection-wizard.render.test.ts`, and
  * the poll a refresh re-issues is `../../hooks/useOrganizeJob.render.test.ts`.
  */
@@ -27,7 +27,6 @@ const target = (id: string): BulkActionTarget => ({
 
 const context = (over: Partial<RetryContext> = {}): RetryContext => ({
 	runState: "backApplyComplete",
-	isEscalated: false,
 	committedScope: "just-these",
 	createFilterFailed: false,
 	backApplyPending: false,
@@ -47,7 +46,6 @@ describe("retrying a run whose status could not be read", () => {
 	// The back-apply is still running on the server, so every other branch —
 	// each of which starts something — has to lose to this one.
 	for (const over of [
-		{ isEscalated: true },
 		{ committedScope: "standing" as const, backApplyPending: true },
 		{ committedScope: "temporary" as const, createFilterFailed: true },
 		{ committedScope: "all-like-these" as const, widenRunsAsJob: true },
@@ -60,14 +58,6 @@ describe("retrying a run whose status could not be read", () => {
 			);
 		});
 	}
-});
-
-describe("retrying an escalated predicate", () => {
-	it("re-resolves the predicate rather than resuming a page list", () => {
-		assert.deepEqual(retryIntent(context({ isEscalated: true })), {
-			kind: "rerunEscalated",
-		});
-	});
 });
 
 describe("retrying a filter that was being saved", () => {
@@ -182,14 +172,14 @@ describe("which runner the stop reaches", () => {
 		};
 	};
 
-	it("stops the list's runner when the selection is a predicate", () => {
+	it("stops the list's runner when a whole search is selected", () => {
 		const { called, escalated, stopBulk } = spies();
 		stopRunner(escalated, stopBulk);
 		assert.deepEqual(called, ["escalated"]);
 	});
 
 	// A bounded select-all runs on the wizard's own runner and reaches the same
-	// control, so a stop that only knows about the predicate leaves that button
+	// control, so a stop that only knows about that one leaves that button
 	// on screen doing nothing at all.
 	it("stops the wizard's own runner for a bounded selection", () => {
 		const { called, stopBulk } = spies();

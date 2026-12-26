@@ -23,8 +23,10 @@ import {
 	suggestRuleName,
 	useOverlayScope,
 	type Verb,
+	verbCopy,
 	type WizardDraft,
 	type WizardMessage,
+	WizardOverlay,
 	wizardScopeFor,
 } from "@remit/ui";
 import { useQueryClient } from "@tanstack/react-query";
@@ -35,38 +37,32 @@ import {
 	useFolderAppointments,
 	useInboxMailbox,
 	useJunkMailbox,
-	useTrashByAccount,
 } from "../../hooks/useArchiveMailbox";
 import { useClauseSuggestions } from "../../hooks/useClauseSuggestions";
 import { useCreateMailbox } from "../../hooks/useCreateMailbox";
 import { useDeleteOutcome } from "../../hooks/useDeleteOutcome";
 import {
-	type EscalationSearchQuery,
+	type UseEscalatedActionsResult,
 	useEscalatedActions,
 } from "../../hooks/useEscalatedActions";
 import { useCreateFilter } from "../../hooks/useFilters";
 import { useFolderLabelTranslator } from "../../hooks/useFolderLabelTranslator";
 import { useHoldUpdates } from "../../hooks/useHoldUpdates";
-import {
-	useMatchSample,
-	useSearchMatchSample,
-} from "../../hooks/useMatchSample";
+import { SAMPLE_LIMIT, useMatchSample } from "../../hooks/useMatchSample";
 import { useOrganizeJob } from "../../hooks/useOrganizeJob";
 import { useRulePreview } from "../../hooks/useRulePreview";
 import { useSelectedSubjects } from "../../hooks/useSelectedSubjects";
 import { useAccountFolders } from "../../hooks/useSidebar";
-import type {
-	BulkActionProgress,
-	BulkActionTarget,
-	BulkRunOutcome,
-	BulkRunStart,
-	EscalatedAction,
-} from "../../lib/bulk-actions";
+import { callFailureReason } from "../../lib/bulk-action-copy";
 import {
-	deleteExpunges,
-	isInConfirmedTrash,
-	markErased,
-} from "../../lib/format";
+	asRetry,
+	type BulkActionProgress,
+	type BulkActionTarget,
+	type BulkRunOutcome,
+	type BulkRunStart,
+	type EscalatedAction,
+} from "../../lib/bulk-actions";
+import { deleteExpunges, markErased } from "../../lib/format";
 import { NO_JUNK_FOLDER_REASON } from "../../lib/junk-destination";
 import { useMailContext } from "../../lib/mail-context";
 import { buildMoveOptions, folderDelimiter } from "../../lib/move-options";
@@ -84,10 +80,9 @@ import { searchRuleAccountId } from "../../lib/organize/search-to-rule";
 import { useSearchConversion } from "../../lib/search-conversion";
 import type { WizardSelectionMessage } from "../../lib/wizard-selection";
 import { useWizardEntryValue, useWizardStep } from "../../routing";
-import { useBulkRun } from "./BulkRunProvider";
-import { bulkRunReport } from "./bulk-run-state";
+import { bulkRunReport, isLeftInDoubt } from "./bulk-run-state";
 import { useDeleteConfirm } from "./DeleteConfirmProvider";
-import { organizeRunState } from "./organize-run-state";
+import { organizeRunState, savedRuleRun } from "./organize-run-state";
 import {
 	retryIntent,
 	runIsInFlight,
@@ -101,7 +96,7 @@ interface SelectionWizardSessionProps extends SelectionWizardHostProps {
 	/** The step the URL holds. The session is mounted only while there is one. */
 	step: StepId;
 	goToStep: (step: StepId) => void;
-	goBack: () => void;
+	goBack: (count: number) => void;
 	closeWizard: (steps: readonly StepId[], step: StepId) => void;
 	/**
 	 * The wizard was entered by converting a search rather than by ticking rows
@@ -114,35 +109,21 @@ interface SelectionWizardSessionProps extends SelectionWizardHostProps {
 }
 
 /**
- * The selection the list escalated to a predicate — every message matching the
- * query it is showing, rather than the rows on screen (#508). The wizard walks
- * it exactly as it walks a ticked selection: the same screens, the same review
- * before anything is sent. What differs is that the match has no member list,
- * so the count and the sample both come from the server that resolved it.
+ * Every message matching the search the list is showing, rather than the rows on
+ * screen (#508). The wizard walks it exactly as it walks a ticked selection: the
+ * same screens, the same review before anything is sent.
  */
 export interface EscalatedSelection {
-	/** What the predicate covers, in the words the list escalated it with. */
+	/** What the search covers, in the words the list escalated it with. */
 	scope: string;
-	/** The server's count of the whole match, which the run is offered against. */
-	total: number;
-	/** The predicate itself, which the sample and the run both re-resolve. */
-	searchQuery: EscalationSearchQuery;
+	/** The messages it found when it was selected, which is all a run covers. */
+	messages: readonly (WizardMessage & BulkActionTarget)[];
 	/**
-	 * Runs one verb over the whole predicate, paging it server-side. The chunked
-	 * runner the list already owns: the run screen drives it, and the review
-	 * screen is what now stands in front of it. The run belongs to the list, so
-	 * it survives the wizard closing over it — as the run screen promises.
+	 * The runner the list already owns, so the run survives the wizard closing
+	 * over it — as the run screen promises.
 	 */
-	run: (
-		action: EscalatedAction,
-		/**
-		 * Handed the release for the ending of the run it starts, so the wizard's
-		 * run screen states that ending in place and the list does not banner it a
-		 * second time (#112).
-		 */
-		claimEnding: (release: () => void) => void,
-	) => Promise<BulkRunStart>;
-	/** Ends that run at the next page boundary, which leaving the wizard does not. */
+	run: UseEscalatedActionsResult["runAction"];
+	/** Ends that run at the next batch, which leaving the wizard does not. */
 	stop: () => void;
 }
 
@@ -162,13 +143,13 @@ export interface SelectionWizardHostProps {
 	 * and the wizard states that one (#525).
 	 */
 	selectionRestriction?: SelectionRestriction;
-	/** Present when the selection is a predicate rather than the ticked rows. */
+	/** Present when the selection is a whole search rather than the ticked rows. */
 	escalated?: EscalatedSelection;
 	/**
 	 * How far the escalated runner has got. Read live and passed apart from
 	 * {@link EscalatedSelection}, which the wizard holds for the whole walk: the
 	 * list's escalation returns to idle when a run ends, so a progress reading
-	 * taken off the held predicate would be frozen at `undefined` for every
+	 * taken off the held selection would be frozen at `undefined` for every
 	 * retry after the first and the bar would never move.
 	 */
 	escalatedProgress?: BulkActionProgress;
@@ -238,12 +219,20 @@ interface RunSnapshot {
 	applied: number;
 	failed: number;
 	failures: readonly WizardMessage[];
+	/** How many messages past a server-side pass may still match. */
+	remaining?: number;
 	/**
 	 * Why a commit never started, when the reason is one the same commit cannot
 	 * get past. Carried to the run screen, which states it and offers no retry
 	 * (#522).
 	 */
 	failureReason?: string;
+	/** What the server said when it refused a call. */
+	refusal?: string;
+	/** The call that failed may have worked. */
+	unconfirmed?: boolean;
+	/** All mail of a second try to erase was in Trash. */
+	wasInTrash?: boolean;
 }
 
 const NOT_STARTED: RunSnapshot = {
@@ -336,13 +325,12 @@ function SelectionWizardSession({
 	// still settling underneath cannot rewrite the notice a user is reading while
 	// the clauses beside it stay as they were seeded.
 	const [conversion] = useState(() => searchConversion);
-	// The predicate this walk is for, held for the walk. The list's escalation
+	// The search this walk is for, held for the walk. The list's escalation
 	// returns to idle the moment a run ends, and a wizard reading it live would
-	// lose the match its run screen is reporting on — and would offer a retry over
-	// the loaded rows instead of over the predicate.
+	// lose the match its run screen is reporting on.
 	const [escalated] = useState(() => escalatedSelection);
 	const fromSearch = conversion !== undefined;
-	// The door the wizard is on. An escalated predicate is not one of them and is
+	// The door the wizard is on. An escalated search is not one of them and is
 	// not held here: it is a property of the selection the list handed over, so
 	// the mode below is derived rather than settable. No screen can escalate a
 	// selection, and the commit path can be typed to the doors.
@@ -369,8 +357,10 @@ function SelectionWizardSession({
 		| {
 				matched: number;
 				/** What the run was sent, so a retry of what it missed keeps each
-				 *  id's account. Empty for an escalated run, which has no id list. */
+				 *  id's account. */
 				sent: readonly (string | BulkActionTarget)[];
+				/** An earlier try of this mail may have worked. */
+				isInDoubt: boolean;
 				outcome?: BulkRunOutcome;
 				failureReason?: string;
 		  }
@@ -415,8 +405,8 @@ function SelectionWizardSession({
 	);
 
 	// A door the wizard resolves itself, through the preview endpoint. The
-	// escalated predicate is resolved by the list before the wizard opens, and
-	// the ticked list is its own answer, so neither is previewed.
+	// escalated search is read by the list before the wizard opens, and the
+	// ticked list is its own answer, so neither is previewed.
 	const previewed = mode === "properties";
 	const predicate: OrganizeMatchPredicate = useMemo(
 		() => ({
@@ -436,17 +426,14 @@ function SelectionWizardSession({
 		predicate,
 	);
 	const matchSample = useMatchSample(previewed ? matchedIds : []);
-	// The escalated match's own members, read from the search that resolved it.
-	const escalatedSample = useSearchMatchSample(
-		escalated ? mailboxId : undefined,
-		escalated?.searchQuery,
-	);
 
-	const count: MatchCount = escalated
-		? { status: "ready", count: escalated.total }
-		: previewed
-			? previewCount
-			: { status: "ready", count: selection.length };
+	// The messages the question is about, which are the ones the commit sends.
+	const rows = escalated?.messages ?? selection;
+	const { outcome: deleteOutcome } = useDeleteOutcome(rows);
+
+	const count: MatchCount = previewed
+		? previewCount
+		: { status: "ready", count: rows.length };
 
 	const { folders: accountFolders } = useAccountFolders(accountId);
 	const folderAppointments = useFolderAppointments(accountId);
@@ -526,15 +513,11 @@ function SelectionWizardSession({
 	});
 	const { runAction } = bulk;
 
-	const { offerUndo } = useBulkRun();
-	const { trashByAccount } = useTrashByAccount();
-	const selectionDelete = useDeleteOutcome(selection);
 	// Review stays in the list while it is on screen. A refresh can drop the last
 	// row in Trash there, and a list without Review would show the opening step on
 	// Review's history entry and count one entry too few on the way out.
 	const requiresReview =
-		verb === "delete" &&
-		(step === "review" || selectionDelete.outcome !== "trash");
+		verb === "delete" && (step === "review" || deleteOutcome !== "trash");
 	const steps =
 		committedSteps ??
 		stepsFor({
@@ -568,7 +551,7 @@ function SelectionWizardSession({
 			: undefined;
 	};
 	const blockedReason =
-		restrictionFor(current) ?? stepBlockedReason(current, named, count);
+		restrictionFor(current) ?? stepBlockedReason(current, named, count, verb);
 
 	const seedPropertyClauses = useCallback(
 		() => withIds(derivePropertyClauses(senders, subjects), "seed"),
@@ -619,6 +602,7 @@ function SelectionWizardSession({
 		setClauseEdit((edit) => {
 			if (!edit) return undefined;
 			const value = normalizeClauseValue(edit.draft.field, edit.draft.value);
+			if (value === "") return edit;
 			const next = { ...edit.draft, value };
 			setDraft((held) => ({
 				...held,
@@ -633,137 +617,73 @@ function SelectionWizardSession({
 	}, []);
 
 	const runBulk = useCallback(
-		async (targets: readonly (string | BulkActionTarget)[]) => {
+		async (
+			targets: readonly (string | BulkActionTarget)[],
+			retry?: { accountId?: string; isInDoubt: boolean },
+		) => {
+			const holding = (sent: typeof targets) => ({
+				matched: sent.length,
+				sent,
+				isInDoubt: retry?.isInDoubt ?? false,
+			});
 			const action = bulkActionFor(verb, named.moveMailboxId, junkMailboxId);
 			if (!action) {
 				setBulkRun({
-					matched: targets.length,
-					sent: targets,
+					...holding(targets),
 					failureReason: noDestinationReason(verb),
 				});
 				return;
 			}
-			setBulkRun({ matched: targets.length, sent: targets });
-			const started = await runAction(action, targets, claimEnding);
-			if (
-				mode === "selected" &&
-				started.kind === "ran" &&
-				started.outcome.refused === 0 &&
-				!started.outcome.cancelled &&
-				started.outcome.failedIds.length === 0 &&
-				(verb !== "delete" || selectionDelete.outcome === "trash")
-			) {
-				const originals = selection.filter((message) =>
-					targets.some(
-						(target) => typeof target !== "string" && target.id === message.id,
-					),
-				);
-				offerUndo(
-					"Selection updated",
-					verb === "markRead"
-						? {
-								kind: "markRead",
-								targets: originals,
-							}
-						: {
-								kind: "move",
-								targets: originals.map((message) => {
-									const destinationMailboxId =
-										action.kind === "move"
-											? action.destinationMailboxId
-											: trashByAccount.get(message.accountId)?.mailboxId;
-									if (!destinationMailboxId)
-										throw new Error("Missing Trash for completed delete");
-									return {
-										...message,
-										originalMailboxId: message.mailboxId,
-										mailboxId: destinationMailboxId,
-									};
-								}),
-							},
-					mailboxId ?? "",
-				);
-			}
-			setBulkRun({
-				matched: targets.length,
-				sent: targets,
-				outcome: started.kind === "ran" ? started.outcome : undefined,
-				failureReason: started.kind === "refused" ? started.reason : undefined,
-			});
+			const follow = async (
+				starting: Promise<BulkRunStart>,
+				sent: typeof targets,
+			) => {
+				const held = holding(sent);
+				setBulkRun(held);
+				const started = await starting;
+				setBulkRun({
+					...held,
+					outcome: started.kind === "ran" ? started.outcome : undefined,
+					failureReason:
+						started.kind === "refused" ? started.reason : undefined,
+				});
+			};
+			// The list's own runner also ends the selection it escalated.
+			const run = escalated?.run ?? runAction;
+			await follow(
+				run(
+					action.kind === "delete"
+						? { ...action, retriedIn: retry?.accountId }
+						: action,
+					targets,
+					{ claimEnding, onReplay: follow },
+				),
+				targets,
+			);
 		},
 		[
+			escalated,
 			verb,
 			named.moveMailboxId,
 			junkMailboxId,
 			runAction,
 			claimEnding,
-			mode,
-			selectionDelete.outcome,
-			selection,
-			mailboxId,
-			offerUndo,
-			trashByAccount,
 		],
 	);
 
-	// The escalated predicate, run by the chunked runner the list already owns.
-	// It pages the match on the server rather than acting on ids the browser
-	// loaded, so the verb reaches every message the review screen counted.
-	const runEscalated = useCallback(async () => {
-		if (!escalated) return;
-		const action = bulkActionFor(verb, named.moveMailboxId, junkMailboxId);
-		if (!action) {
-			setBulkRun({
-				matched: escalated.total,
-				sent: [],
-				failureReason: noDestinationReason(verb),
-			});
-			return;
-		}
-		setBulkRun({ matched: escalated.total, sent: [] });
-		const started = await escalated.run(
-			action.kind === "delete"
-				? {
-						kind: "delete",
-						erasedFrom:
-							confirmedRows.current !== undefined &&
-							mailboxId !== undefined &&
-							isInConfirmedTrash(
-								{ accountId, mailboxId },
-								readTrashByAccount(queryClient),
-							)
-								? mailboxId
-								: undefined,
-					}
-				: action,
-			claimEnding,
-		);
-		setBulkRun({
-			matched: escalated.total,
-			sent: [],
-			outcome: started.kind === "ran" ? started.outcome : undefined,
-			failureReason: started.kind === "refused" ? started.reason : undefined,
-		});
-	}, [
-		escalated,
-		verb,
-		named.moveMailboxId,
-		junkMailboxId,
-		claimEnding,
-		accountId,
-		mailboxId,
-		queryClient,
-	]);
-
-	const { start: startJob, watch: watchJob } = organizeJob;
+	const {
+		start: startJob,
+		startForFilter,
+		watch: watchJob,
+		resumeFrom,
+	} = organizeJob;
 	const { createFilterAsync } = createFilter;
 
 	const sendCommit = useCallback(() => {
-		// An escalated predicate is not a rule and has no scope to reconstruct: it
-		// is the search the list is showing, applied once, by the runner that
-		// resolved it.
+		// A whole search is not a rule and has no scope to reconstruct: it is
+		// applied once.
 		if (escalated) {
-			void runEscalated();
+			void runBulk(confirmedRows.current ?? rows);
 			return;
 		}
 		const scope = organizeScopeFor({ mode: door, ruleScope: named.scope });
@@ -788,13 +708,16 @@ function SelectionWizardSession({
 				(named.name ?? "").trim(),
 			).then((created) => {
 				if (!created) return;
-				watchJob(created.organizeJobId);
+				// A rule that a retry found comes without its job. Running it again is
+				// safe: a pass files only what is still in the inbox.
+				if (created.organizeJobId) watchJob(created.organizeJobId);
+				else startForFilter(created.filterId);
 				if (outsideInbox.length > 0) void runBulk(outsideInbox);
 			});
 			return;
 		}
 		if (scope === "all-like-these" && widenedRunsAsJob(verb)) {
-			startJob(organizeDraft);
+			startJob(organizeDraft, resumeFrom);
 			return;
 		}
 		// A widened match is resolved by the account's own preview, so every id it
@@ -804,19 +727,20 @@ function SelectionWizardSession({
 			void runBulk(matchedIds);
 			return;
 		}
-		void runBulk(confirmedRows.current ?? selection);
+		void runBulk(confirmedRows.current ?? rows);
 	}, [
 		escalated,
-		runEscalated,
 		door,
 		named,
 		verb,
-		selection,
+		rows,
 		matchedIds,
 		createFilterAsync,
 		watchJob,
+		startForFilter,
 		outsideInbox,
 		startJob,
+		resumeFrom,
 		runBulk,
 	]);
 
@@ -840,16 +764,15 @@ function SelectionWizardSession({
 		if (
 			verb === "delete" &&
 			mode !== "properties" &&
-			deleteExpunges(selectionDelete.outcome)
+			deleteExpunges(deleteOutcome)
 		) {
 			confirmDelete({
-				targets: selection,
-				count: escalated?.total ?? selection.length,
+				targets: rows,
 				onConfirm: () => {
 					// The rows as the dialog asked about them, not as the list holds
 					// them by now. The server refuses the ones that have moved since.
 					confirmedRows.current = markErased(
-						selection,
+						rows,
 						readTrashByAccount(queryClient),
 					);
 					send();
@@ -866,9 +789,8 @@ function SelectionWizardSession({
 		sendCommit,
 		verb,
 		mode,
-		selectionDelete.outcome,
-		selection,
-		escalated,
+		deleteOutcome,
+		rows,
 		confirmDelete,
 		queryClient,
 	]);
@@ -886,12 +808,20 @@ function SelectionWizardSession({
 
 	const jobSnapshot = useCallback(
 		(ruleSaved: boolean): RunSnapshot => {
-			const progress = organizeJob.progress;
+			const { progress, failure } = organizeJob;
+			const unconfirmed = failure?.unconfirmed;
+			const refusal =
+				failure === undefined ||
+				failure.kind === "statusUnreadable" ||
+				unconfirmed
+					? undefined
+					: callFailureReason(failure.error);
 			const state = organizeRunState({
-				failure: organizeJob.failure,
+				failure,
 				isStarting: organizeJob.isStarting,
 				isRunning: organizeJob.isRunning,
 				isDone: organizeJob.isDone,
+				isFailed: progress.state === "Failed",
 				failedCount: progress.failedCount,
 				ruleSaved,
 			});
@@ -900,7 +830,7 @@ function SelectionWizardSession({
 				state === "commitFailed" ||
 				state === "backApplyStartFailed"
 			) {
-				return { ...NOT_STARTED, state };
+				return { ...NOT_STARTED, state, unconfirmed, refusal };
 			}
 			return {
 				state,
@@ -911,6 +841,9 @@ function SelectionWizardSession({
 						? progress.failedCount
 						: 0,
 				failures: [],
+				remaining: progress.remainingCount,
+				unconfirmed,
+				refusal,
 			};
 		},
 		[organizeJob],
@@ -919,18 +852,16 @@ function SelectionWizardSession({
 	// Every row the wizard has seen a description of, so a run that names what it
 	// did not reach can name it rather than listing an id.
 	const rowsById = useMemo(() => {
-		const rows = new Map<string, WizardMessage>();
-		for (const message of [
-			...selection,
-			...matchSample.messages,
-			...escalatedSample.messages,
-		]) {
-			rows.set(message.id, message);
+		const known = new Map<string, WizardMessage>();
+		for (const message of [...rows, ...matchSample.messages]) {
+			known.set(message.id, message);
 		}
-		return rows;
-	}, [selection, matchSample.messages, escalatedSample.messages]);
+		return known;
+	}, [rows, matchSample.messages]);
 
 	const runProgress = escalated ? escalatedProgress : bulk.progress;
+
+	const ruleSaved = createFilter.isSuccess;
 
 	const bulkSnapshot = useCallback((): RunSnapshot => {
 		if (!bulkRun) return NOT_STARTED;
@@ -939,36 +870,54 @@ function SelectionWizardSession({
 			outcome: bulkRun.outcome,
 			failureReason: bulkRun.failureReason,
 			progressDone: runProgress?.done ?? 0,
+			ruleSaved,
+			isInDoubt: bulkRun.isInDoubt,
 		});
 		return {
 			state: report.state,
 			matched: report.matched,
 			applied: report.applied,
 			failed: report.failed,
-			failures: report.failedIds
+			failures: (escalated
+				? report.failedIds.slice(0, SAMPLE_LIMIT)
+				: report.failedIds
+			)
 				.map((id) => rowsById.get(id))
 				.filter((message): message is WizardMessage => message !== undefined),
 			failureReason: report.failureReason,
+			refusal: report.refusal,
+			wasInTrash: bulkRun.sent.every(
+				(target) => typeof target !== "string" && target.permanent,
+			),
+			// An erase that is tried again finds no mail where the first one worked.
+			unconfirmed:
+				report.unconfirmed ||
+				(report.state === "backApplyComplete" &&
+					bulkRun.sent.some(
+						(target) =>
+							typeof target !== "string" && target.isRetry && target.permanent,
+					)),
 		};
-	}, [bulkRun, runProgress, rowsById]);
+	}, [bulkRun, runProgress, rowsById, ruleSaved, escalated]);
 
 	const createdFilter = createFilter.data;
-	// The direct action on ticked rows outside the inbox fell short. Its
-	// failures are reported over the job's progress: they are mail the user
-	// picked, and the job will never reach them.
-	const bulkFellShort =
-		bulkRun !== undefined &&
-		(bulkRun.failureReason !== undefined ||
-			(bulkRun.outcome?.failedIds.length ?? 0) > 0);
-
 	const runSnapshot = (): RunSnapshot => {
 		if (escalated) return bulkSnapshot();
 		if (committedScope === "standing" || committedScope === "temporary") {
 			if (createFilter.isError)
-				return { ...NOT_STARTED, state: "commitFailed" };
+				return {
+					...NOT_STARTED,
+					state: "commitFailed",
+					unconfirmed: createFilter.unconfirmed,
+					refusal: createFilter.unconfirmed
+						? undefined
+						: callFailureReason(createFilter.error),
+				};
 			if (!createFilter.isSuccess) return NOT_STARTED;
-			if (bulkFellShort) return bulkSnapshot();
-			return jobSnapshot(true);
+			return savedRuleRun(
+				jobSnapshot(true),
+				bulkRun ? bulkSnapshot() : undefined,
+			);
 		}
 		if (committedScope === "all-like-these" && widenedRunsAsJob(verb)) {
 			return jobSnapshot(false);
@@ -982,22 +931,35 @@ function SelectionWizardSession({
 	// walking back to Review, which would push an entry the wizard does not own
 	// and leave Cancel rewinding to a step instead of out.
 	const retry = (): void => {
-		const ruleSaved =
-			committedScope === "standing" || committedScope === "temporary";
-		if (ruleSaved && bulkFellShort && bulkRun) {
-			const failed = new Set(bulkRun.outcome?.failedIds ?? []);
+		const again = (targets: readonly (string | BulkActionTarget)[]) =>
 			void runBulk(
-				failed.size > 0
-					? bulkRun.sent.filter((target) =>
-							failed.has(typeof target === "string" ? target : target.id),
-						)
-					: bulkRun.sent,
+				targets.map((target) =>
+					typeof target === "string" ? target : asRetry(target),
+				),
+				{
+					accountId,
+					isInDoubt: bulkRun !== undefined && isLeftInDoubt(bulkRun),
+				},
 			);
-			return;
+		// The direct run and the job each have their own way on. One that was refused
+		// names no ids, and is not sent again.
+		const unreached = new Set(bulkRun?.outcome?.failedIds ?? []);
+		if (
+			ruleSaved &&
+			bulkRun &&
+			unreached.size > 0 &&
+			run.state !== "statusUnknown"
+		) {
+			again(
+				bulkRun.sent.filter((target) =>
+					unreached.has(typeof target === "string" ? target : target.id),
+				),
+			);
+			const job = jobSnapshot(true);
+			if (job.state === "backApplyComplete" && !job.remaining) return;
 		}
 		const intent = retryIntent({
 			runState: run.state,
-			isEscalated: escalated !== undefined,
 			committedScope,
 			createFilterFailed: createFilter.isError,
 			backApplyPending: createdFilter !== undefined,
@@ -1009,9 +971,6 @@ function SelectionWizardSession({
 			case "refreshStatus":
 				organizeJob.refreshStatus();
 				return;
-			case "rerunEscalated":
-				void runEscalated();
-				return;
 			case "resetAndResend":
 				createFilter.reset();
 				sendCommit();
@@ -1020,12 +979,16 @@ function SelectionWizardSession({
 				sendCommit();
 				return;
 			case "startBackApply":
-				if (createdFilter) organizeJob.startForFilter(createdFilter.filterId);
+				if (createdFilter)
+					organizeJob.startForFilter(
+						createdFilter.filterId,
+						organizeJob.resumeFrom,
+					);
 				return;
 			case "waitOnJob":
 				return;
 			case "rerunBulk":
-				void runBulk(intent.targets);
+				again(intent.targets);
 				return;
 		}
 	};
@@ -1040,10 +1003,25 @@ function SelectionWizardSession({
 	// aimed at are no longer a selection waiting to be acted on. It leaves the
 	// run alone: the screen says so in as many words, and stopping it is a
 	// control of its own.
+	const dismissed = useRef(false);
 	const dismiss = useCallback(() => {
+		// The rewind lands later. A second one would go past the wizard's entries.
+		if (dismissed.current) return;
+		dismissed.current = true;
 		closeWizard(steps, current);
 		onFinished();
 	}, [closeWizard, steps, current, onFinished]);
+
+	// A run that covered everything has nothing to say: the mail left the list.
+	const finished =
+		current === "run" &&
+		run.state === "backApplyComplete" &&
+		run.failed === 0 &&
+		!run.remaining &&
+		run.failureReason === undefined;
+	useEffect(() => {
+		if (finished) dismiss();
+	}, [finished, dismiss]);
 
 	const { stop: stopBulk } = bulk;
 	const stopRun = useCallback(() => {
@@ -1070,108 +1048,112 @@ function SelectionWizardSession({
 		disabled: current !== "run",
 	});
 
-	const sampleMessages = escalated
-		? escalatedSample.messages
-		: previewed
-			? matchSample.messages
-			: selection;
+	const sampleMessages = previewed ? matchSample.messages : rows;
 	const sample = {
-		messages: sampleMessages,
+		messages: escalated
+			? sampleMessages.slice(0, SAMPLE_LIMIT)
+			: sampleMessages,
 		count,
 		label: mode === "selected" ? "Your selection" : "A sample of what matches",
-		loading: escalated
-			? escalatedSample.isPending
-			: previewed && (count.status === "loading" || matchSample.isPending),
+		loading: previewed && (count.status === "loading" || matchSample.isPending),
 	};
 
 	return (
-		<SelectionWizard
-			verb={verb}
-			steps={steps}
-			step={current}
-			blockedReason={blockedReason}
-			nudged={nudgedStep === current}
-			onBack={goBack}
-			// Every exit from the run screen is the same movement: the header's X,
-			// the header arrow, the footer and hardware Back all leave a run that
-			// has already been sent, and all of them drop the selection with it.
-			onExit={wizardExit(current, { dismiss, cancel })}
-			onContinue={advance}
-			onCommit={commit}
-			match={{
-				selectedCount: selection.length,
-				mode,
-				accountId: wizardScope.accountId,
-				onModeChange: changeMode,
-				escalatedScope: escalated?.scope,
-				sample,
-			}}
-			properties={{
-				clauses: named.clauses,
-				matchOperator: named.matchOperator,
-				onMatchOperatorChange: (matchOperator) =>
-					setDraft((held) => ({ ...held, matchOperator })),
-				clauseEdit,
-				onStartAddClause: startAddClause,
-				onStartEditClause: startEditClause,
-				onRemoveClause: removeClause,
-				onChangeDraft: changeClauseDraft,
-				onSubmitClause: submitClause,
-				onCancelClause: () => setClauseEdit(undefined),
-				clauseFields: SUPPORTED_CLAUSE_FIELDS,
-				clauseSuggestions,
-				conversionNotice: conversion
-					? searchConversionNotice(conversion)
-					: undefined,
-				sample: { ...sample, label: "What this matches" },
-			}}
-			folder={{
-				folders: mailboxes,
-				mailboxId: named.moveMailboxId,
-				delimiter: folderDelimiter(accountFolders),
-				onSelect: (moveMailboxId) =>
-					setDraft((held) => ({ ...held, moveMailboxId })),
-				onCreateFolder: accountId ? createFolderIn : undefined,
-				restriction: wizardScope.destination,
-			}}
-			rule={{
-				draft: named,
-				onScopeChange: (scope) => setDraft((held) => ({ ...held, scope })),
-				onUntilChange: (until) => setDraft((held) => ({ ...held, until })),
-				restriction: ruleRestriction,
-			}}
-			name={{
-				name: named.name ?? "",
-				onNameChange: (name) => setDraft((held) => ({ ...held, name })),
-				nudged: nudgedStep === current,
-			}}
-			review={{
-				verb,
-				mode,
-				selectedCount: selection.length,
-				clauses: named.clauses,
-				matchOperator: named.matchOperator,
-				folder: folderLabel,
-				scope: named.scope,
-				until: named.until,
-				ruleName: steps.includes("name") ? named.name : undefined,
-				escalatedScope: escalated?.scope,
-				sample,
-			}}
-			run={{
-				state: run.state,
-				verb,
-				scope: named.scope,
-				matched: run.matched,
-				applied: run.applied,
-				failedCount: run.failed,
-				failures: run.failures,
-				failureReason: run.failureReason,
-				onRetry: retry,
-				onDismiss: dismiss,
-				onCancelRun: runIsInFlight(bulkRun) ? stopRun : undefined,
-			}}
-		/>
+		<WizardOverlay label={verbCopy(verb).label}>
+			<SelectionWizard
+				verb={verb}
+				steps={steps}
+				step={current}
+				blockedReason={blockedReason}
+				nudged={nudgedStep === current}
+				onBack={goBack}
+				// Every exit from the run screen is the same movement: the header's X,
+				// the header arrow, the footer and hardware Back all leave a run that
+				// has already been sent, and all of them drop the selection with it.
+				onExit={wizardExit(current, { dismiss, cancel })}
+				onContinue={advance}
+				onCommit={commit}
+				match={{
+					selectedCount: selection.length,
+					mode,
+					accountId: wizardScope.accountId,
+					onModeChange: changeMode,
+					escalatedScope: escalated?.scope,
+					sample,
+				}}
+				properties={{
+					clauses: named.clauses,
+					matchOperator: named.matchOperator,
+					onMatchOperatorChange: (matchOperator) =>
+						setDraft((held) => ({ ...held, matchOperator })),
+					clauseEdit,
+					onStartAddClause: startAddClause,
+					onStartEditClause: startEditClause,
+					onRemoveClause: removeClause,
+					onChangeDraft: changeClauseDraft,
+					onSubmitClause: submitClause,
+					onCancelClause: () => setClauseEdit(undefined),
+					clauseFields: SUPPORTED_CLAUSE_FIELDS,
+					clauseSuggestions: clauseSuggestions.suggestions,
+					clauseSuggestionsPending: clauseSuggestions.pending,
+					conversionNotice: conversion
+						? searchConversionNotice(conversion)
+						: undefined,
+					sample: { ...sample, label: "What this matches" },
+				}}
+				folder={{
+					folders: mailboxes,
+					mailboxId: named.moveMailboxId,
+					delimiter: folderDelimiter(accountFolders),
+					onSelect: (moveMailboxId) =>
+						setDraft((held) => ({ ...held, moveMailboxId })),
+					onCreateFolder: accountId ? createFolderIn : undefined,
+					restriction: wizardScope.destination,
+				}}
+				rule={{
+					draft: named,
+					onScopeChange: (scope) => setDraft((held) => ({ ...held, scope })),
+					onUntilChange: (until) => setDraft((held) => ({ ...held, until })),
+					restriction: ruleRestriction,
+				}}
+				name={{
+					name: named.name ?? "",
+					onNameChange: (name) => setDraft((held) => ({ ...held, name })),
+					nudged: nudgedStep === current,
+				}}
+				review={{
+					verb,
+					mode,
+					selectedCount: selection.length,
+					clauses: named.clauses,
+					matchOperator: named.matchOperator,
+					folder: folderLabel,
+					scope: named.scope,
+					until: named.until,
+					ruleName: steps.includes("name") ? named.name : undefined,
+					escalatedScope: escalated?.scope,
+					sample,
+				}}
+				run={{
+					// It closes with its bar full, instead of showing an ending on the way out.
+					state: finished ? "backApplyRunning" : run.state,
+					verb,
+					scope: named.scope,
+					matched: run.matched,
+					applied: run.applied,
+					failedCount: run.failed,
+					failures: run.failures,
+					failureReason: run.failureReason,
+					refusal: run.refusal,
+					unconfirmed: run.unconfirmed,
+					wasInTrash: run.wasInTrash,
+					remaining: run.remaining,
+					onRetry: retry,
+					onDismiss: dismiss,
+					onCancelRun: runIsInFlight(bulkRun) ? stopRun : undefined,
+				}}
+			/>
+		</WizardOverlay>
 	);
 }
 

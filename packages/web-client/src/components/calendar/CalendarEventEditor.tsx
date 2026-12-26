@@ -3,7 +3,6 @@ import {
 	CalendarEventGone,
 	CalendarEventSidebar,
 	type CalendarFailure,
-	ConfirmPrompt,
 	type EventDraft,
 	type RecurrenceScope,
 	RecurrenceScopePrompt,
@@ -41,8 +40,9 @@ import {
 	useCalendarNavigation,
 	useNewEventBounds,
 } from "../../routing";
-import { eventDraftOf } from "./CalendarQuickCreate";
+import { eventDraftOf, NEW_EVENT_CONFLICT } from "./CalendarQuickCreate";
 import { useCalendarSession } from "./CalendarSession";
+import { DiscardDraftPrompt } from "./DiscardDraftPrompt";
 
 const CONFLICT =
 	"This calendar changed while you were writing. Close the form and try again.";
@@ -67,6 +67,9 @@ const rangeOfDraft = (draft: EventDraft): SessionDraft["range"] => ({
 const transparencyOf = (busy: boolean): RemitImapCalendarTransparency =>
 	busy ? "Opaque" : "Transparent";
 
+/** The form adds the retry as it draws, so that sends what it holds by then. */
+type SaveFailure = Omit<CalendarFailure, "onRetry">;
+
 interface Extras {
 	notes: string;
 	repeat: string;
@@ -86,12 +89,12 @@ function useFirstFocus(
 		focused.current = true;
 		const label = carriedFocus.current;
 		carriedFocus.current = "";
-		const carried =
-			label === ""
-				? null
-				: document.querySelector<HTMLElement>(
-						`[data-event-sidebar] [aria-label="${CSS.escape(label)}"]`,
-					);
+		const fields = document.querySelectorAll<HTMLElement>(
+			"[data-event-sidebar] [aria-label]",
+		);
+		const carried = Array.from(fields).find(
+			(field) => field.getAttribute("aria-label") === label,
+		);
 		(carried ?? titleRef.current)?.focus();
 	}, [carriedFocus, titleRef, ready]);
 }
@@ -123,19 +126,14 @@ function useSidebarClose(touched: boolean) {
 		};
 	}, [requestClose]);
 	const confirm = (
-		<ConfirmPrompt
+		<DiscardDraftPrompt
 			isOpen={confirming}
-			title="Discard draft?"
-			description="Your event has unsaved changes. Are you sure you want to discard them?"
-			confirmLabel="Discard"
-			cancelLabel="Keep editing"
-			destructive
-			onConfirm={() => {
+			onDiscard={() => {
 				discarding.current = true;
 				setConfirming(false);
 				closeToView();
 			}}
-			onCancel={() => setConfirming(false)}
+			onKeep={() => setConfirming(false)}
 		/>
 	);
 	const leave = () => {
@@ -172,7 +170,7 @@ export function CalendarNewEventSidebar() {
 		busy: true,
 	});
 	const [problem, setProblem] = useState("");
-	const [failure, setFailure] = useState<CalendarFailure | undefined>();
+	const [failure, setFailure] = useState<SaveFailure | undefined>();
 	const [initial] = useState(() =>
 		session.mode === "sidebar" ? session.draft : undefined,
 	);
@@ -254,6 +252,7 @@ export function CalendarNewEventSidebar() {
 		setFailure(undefined);
 		void createEvent({
 			...built.input,
+			eventId: draft.eventId,
 			transparency: transparencyOf(extras.busy),
 		}).then((outcome) => {
 			if (outcome.kind === "created") {
@@ -265,12 +264,11 @@ export function CalendarNewEventSidebar() {
 			}
 			const text =
 				outcome.kind === "conflict"
-					? CONFLICT
+					? NEW_EVENT_CONFLICT
 					: `Couldn't save this event: ${outcome.message}`;
 			setFailure({
 				text,
 				reportHref: calendarEventReportHref(text),
-				onRetry: save,
 			});
 		});
 	};
@@ -308,7 +306,7 @@ export function CalendarNewEventSidebar() {
 				busy={extras.busy}
 				onBusy={(busy) => setExtras((current) => ({ ...current, busy }))}
 				guests={{
-					suggestions: guestSuggestions,
+					...guestSuggestions,
 					onQuery: setGuestQuery,
 					senders,
 					sender: senderId,
@@ -319,7 +317,7 @@ export function CalendarNewEventSidebar() {
 				onCancel={close}
 				saving={isWriting}
 				problem={problem}
-				failure={failure}
+				failure={failure && { ...failure, onRetry: save }}
 				failureRef={failureRef}
 				titleRef={titleRef}
 			/>
@@ -369,7 +367,9 @@ export function CalendarEditEventSidebar({
 	const [timeZone, setTimeZone] = useState(deviceTimeZone());
 	const [asking, setAsking] = useState(false);
 	const [problem, setProblem] = useState("");
-	const [failure, setFailure] = useState<CalendarFailure | undefined>();
+	const [failure, setFailure] = useState<
+		(SaveFailure & { scope: RecurrenceScope | undefined }) | undefined
+	>();
 
 	useEffect(() => {
 		if (before || !event || !resource) return;
@@ -509,7 +509,7 @@ export function CalendarEditEventSidebar({
 			setFailure({
 				text,
 				reportHref: calendarEventReportHref(text),
-				onRetry: () => save(scope),
+				scope,
 			});
 		});
 	};
@@ -534,7 +534,7 @@ export function CalendarEditEventSidebar({
 				guests={
 					guestsEditable
 						? {
-								suggestions: guestSuggestions,
+								...guestSuggestions,
 								onQuery: setGuestQuery,
 								senders,
 								sender: senderId,
@@ -547,7 +547,7 @@ export function CalendarEditEventSidebar({
 				onCancel={close}
 				saving={isWriting}
 				problem={problem}
-				failure={failure}
+				failure={failure && { ...failure, onRetry: () => save(failure.scope) }}
 				failureRef={failureRef}
 				titleRef={titleRef}
 			>

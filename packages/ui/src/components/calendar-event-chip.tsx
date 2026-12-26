@@ -1,7 +1,6 @@
-import type { ReactNode } from "react";
-import { calendarEventBodyClasses } from "../lib/calendar-event-shell.js";
+import { Globe, Mail, Repeat } from "../icons.js";
+import { calendarColorClasses } from "../lib/calendar-color.js";
 import { cn } from "../lib/cn.js";
-import { CalendarEventChipContent } from "./calendar-event-chip-content.js";
 import type {
 	CalendarColorId,
 	RsvpState,
@@ -13,11 +12,7 @@ export interface CalendarEventChipProps {
 	/** Rendered ahead of the title; empty for an all-day entry. */
 	timeText: string;
 	color: CalendarColorId;
-	/**
-	 * `row` is the horizontal pill of the all-day band and the month grid.
-	 * `column` is the block that fills its slot in a time grid.
-	 */
-	layout: "row" | "column";
+	/** The reader's own reply. A declined event dims; it never recolours. */
 	rsvp: RsvpState;
 	status: "confirmed" | "tentative";
 	/** Carries the mail mark that says this event has a thread behind it. */
@@ -25,17 +20,7 @@ export interface CalendarEventChipProps {
 	isRecurring: boolean;
 	zoneCertainty: ZoneCertainty;
 	selected: boolean;
-	onClick?: () => void;
-	/**
-	 * Rendered inside the control but outside the coloured body, ahead of it —
-	 * the agenda's time gutter, which has to line up down a whole day and so
-	 * cannot sit inside a block whose width follows the title.
-	 */
-	leading?: ReactNode;
-	/** Rendered at the far end of the title line — a length, a count. */
-	trailing?: ReactNode;
-	/** A second line under the title: where it is, who is coming, whose calendar. */
-	detail?: ReactNode;
+	onClick: () => void;
 }
 
 /**
@@ -48,7 +33,6 @@ export function CalendarEventChip({
 	title,
 	timeText,
 	color,
-	layout,
 	rsvp,
 	status,
 	hasThread,
@@ -56,11 +40,10 @@ export function CalendarEventChip({
 	zoneCertainty,
 	selected,
 	onClick,
-	leading,
-	trailing,
-	detail,
 }: CalendarEventChipProps) {
-	const isColumn = layout === "column";
+	const hue = calendarColorClasses(color);
+	const provisional = rsvp === "tentative" || status === "tentative";
+	const zoneAmbiguous = zoneCertainty === "ambiguous";
 
 	return (
 		<button
@@ -68,39 +51,39 @@ export function CalendarEventChip({
 			onClick={onClick}
 			aria-pressed={selected}
 			className={cn(
-				"group flex w-full min-w-0 text-left outline-none transition-colors",
+				"flex w-full min-w-0 items-center gap-1.5 overflow-hidden rounded-md border-l-2 px-1.5 py-0.5 text-left text-xs outline-none transition-colors",
 				"focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-card",
-				isColumn ? "h-full" : "items-start",
-				leading !== undefined && "gap-2",
+				hue.soft,
+				hue.rail,
+				provisional && "border-y border-r border-dashed",
+				provisional && hue.border,
+				rsvp === "declined" && "opacity-60",
+				selected && "ring-2 ring-ring",
 			)}
 		>
-			{leading}
 			<span
 				className={cn(
-					calendarEventBodyClasses({
-						color,
-						layout,
-						rsvp,
-						status,
-						selected,
-						stacked: detail !== undefined,
-					}),
-					"flex-1",
-					isColumn && "h-full",
+					"flex min-w-0 items-center gap-1",
+					rsvp === "declined" && "line-through",
 				)}
 			>
-				<CalendarEventChipContent
-					title={title}
-					timeText={timeText}
-					layout={layout}
-					rsvp={rsvp}
-					hasThread={hasThread}
-					isRecurring={isRecurring}
-					zoneCertainty={zoneCertainty}
-					trailing={trailing}
-					detail={detail}
-				/>
+				{timeText !== "" && (
+					<span className="shrink-0 tabular-nums opacity-80">{timeText}</span>
+				)}
+				<span className="truncate font-medium">{title}</span>
 			</span>
+			{(isRecurring || hasThread || zoneAmbiguous) && (
+				<span className="ml-auto flex shrink-0 items-center gap-1">
+					{isRecurring && <Repeat className="size-2.5" aria-label="Repeats" />}
+					{hasThread && <Mail className="size-2.5" aria-label="From mail" />}
+					{zoneAmbiguous && (
+						<Globe
+							className="size-2.5 text-warning"
+							aria-label="Unclear zone"
+						/>
+					)}
+				</span>
+			)}
 		</button>
 	);
 }

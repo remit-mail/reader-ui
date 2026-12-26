@@ -1,4 +1,5 @@
-import { ApiError } from "./api";
+import { formatErrorMessage } from "@remit/ui";
+import { ApiError, messageIn } from "./api";
 import { NetworkError } from "./network-error";
 
 /**
@@ -82,6 +83,33 @@ export const isNetworkError = (error: unknown): boolean => {
 	if (error instanceof NetworkError) return true;
 	return isOffline();
 };
+
+/**
+ * The write behind this error may have gone through. A 4xx refuses it before
+ * anything changes. A 5xx can follow the change, and a lost answer says nothing.
+ */
+export const mayHaveHappened = (error: unknown): boolean => {
+	const status = getErrorStatus(error);
+	return status === undefined || status >= 500;
+};
+
+/**
+ * What went wrong, in words that help a person: the server's own sentence when it
+ * refused, and never the browser's words for a lost answer or a bare status.
+ */
+export const plainReason = (error: unknown): string =>
+	(mayHaveHappened(error)
+		? undefined
+		: messageIn(error instanceof ApiError ? error.body : error)) ??
+	(error instanceof NetworkError
+		? "Remit didn't answer."
+		: "Something went wrong in Remit.");
+
+/** The browser's own words for a lost connection don't say what to do. */
+export const whyItFailed = (error: unknown): string =>
+	error instanceof NetworkError
+		? "Remit didn't answer. Check your internet connection and try again."
+		: formatErrorMessage(error);
 
 /** The record is not there. */
 export const isNotFound = (error: unknown): boolean =>

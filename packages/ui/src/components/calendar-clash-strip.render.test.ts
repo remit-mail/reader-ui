@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { CalendarClashStrip } from "./calendar-clash-strip.js";
-import type { CalendarClash } from "./calendar-types.js";
+import type { CalendarClash, CalendarClashCheck } from "./calendar-types.js";
 
 const dentist: CalendarClash = {
 	id: "evt_dentist",
@@ -15,13 +15,18 @@ const planning: CalendarClash = {
 	label: "Sprint planning · 14:00 – 15:00 · Work (work@)",
 };
 
-const render = (clashes: CalendarClash[], clearText?: string) =>
-	renderToString(createElement(CalendarClashStrip, { clashes, clearText }));
+const render = (clashes: CalendarClashCheck) =>
+	renderToString(createElement(CalendarClashStrip, { clashes }));
 
 describe("CalendarClashStrip", () => {
 	it("says the span is clear rather than rendering nothing", () => {
 		const html = render([]);
 		assert.match(html, /Nothing else is booked over it/);
+	});
+
+	it("doesn't call the span clear before it was checked, or when that failed", () => {
+		assert.doesNotMatch(render("reading"), /Nothing else is booked/);
+		assert.doesNotMatch(render("failed"), /Nothing else is booked/);
 	});
 
 	it("counts the collisions rather than leaving the tally to the eye", () => {

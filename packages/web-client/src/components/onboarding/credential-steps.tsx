@@ -5,8 +5,8 @@
  * They are shared rather than copied because two flows reach them. Onboarding
  * arrives with server settings the user just confirmed; a config import arrives
  * with server settings the file carried and a credential it deliberately did
- * not, and both then need the same answer from the same test endpoint. The rail
- * labels differ between the two, so they are props.
+ * not, and both then need the same answer from the same test endpoint. The step
+ * lists differ between the two, so the flow is a prop.
  */
 
 import { accountOperationsTestConnectionMutation } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
@@ -16,12 +16,12 @@ import {
 	CheckRow,
 	FailureAlert,
 	Field,
+	FieldDescription,
 	FieldGroup,
 	FieldLabel,
 	Input,
 	PasswordInput,
 	securityToApi,
-	WizardShell,
 } from "@remit/ui";
 import { useMutation } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
@@ -29,6 +29,8 @@ import {
 	getAppPasswordUrl,
 	type SecurityMode,
 } from "../../lib/autodiscovery.js";
+import { whyItFailed } from "../../lib/error-classifier";
+import { type Flow, FlowStep, useStepKeys } from "./FlowStep.js";
 
 export interface ServerConfig {
 	host: string;
@@ -53,80 +55,80 @@ interface TestResult {
 }
 
 export interface CredentialsStepProps {
-	steps: string[];
-	activeStep: number;
+	flow: Flow;
 	title: string;
 	subtitle: string;
 	email: string;
 	username: string;
 	password: string;
+	/** The login an account sends with, when that is another one. */
+	smtpLogin?: { username: string; host: string; isOff?: boolean };
+	smtpPassword?: string;
 	/** Shown above the fields — the import flow says where the servers came from. */
 	notice?: React.ReactNode;
 	/** A refusal from the last attempt, in the server's own words. */
 	error?: string;
 	continueLabel?: string;
-	backLabel?: string;
 	onContinue: () => void;
 	onBack: () => void;
-	onChange: (username: string, password: string) => void;
+	onChange: (username: string, password: string, smtpPassword: string) => void;
 }
 
 export function CredentialsStep({
-	steps,
-	activeStep,
+	flow,
 	title,
 	subtitle,
 	email,
 	username,
 	password,
+	smtpLogin,
+	smtpPassword = "",
 	notice,
 	error,
 	continueLabel = "Test connection",
-	backLabel = "Back",
 	onContinue,
 	onBack,
 	onChange,
 }: CredentialsStepProps) {
 	const [localUsername, setLocalUsername] = useState(username || email);
 	const [localPassword, setLocalPassword] = useState(password);
+	const [localSmtpPassword, setLocalSmtpPassword] = useState(smtpPassword);
 	const [validationError, setValidationError] = useState<string | null>(null);
 
 	const appPasswordUrl = getAppPasswordUrl(email);
-	const isValid = localUsername.trim() !== "" && localPassword.trim() !== "";
+	const isValid =
+		localUsername.trim() !== "" &&
+		localPassword.trim() !== "" &&
+		(!smtpLogin || localSmtpPassword.trim() !== "");
 
 	useEffect(() => {
-		onChange(localUsername, localPassword);
-	}, [localUsername, localPassword, onChange]);
+		onChange(localUsername, localPassword, localSmtpPassword);
+	}, [localUsername, localPassword, localSmtpPassword, onChange]);
 
 	const handleContinue = useCallback(() => {
 		if (!isValid) {
-			setValidationError("Enter your username and password.");
+			setValidationError(
+				smtpLogin
+					? "Enter your username and both passwords."
+					: "Enter your username and password.",
+			);
 			return;
 		}
 		setValidationError(null);
 		onContinue();
-	}, [isValid, onContinue]);
+	}, [isValid, onContinue, smtpLogin]);
 
-	// Keyboard: Enter advances, Esc goes back
-	useEffect(() => {
-		const handler = (e: KeyboardEvent) => {
-			if (e.key === "Enter") handleContinue();
-			if (e.key === "Escape") onBack();
-		};
-		window.addEventListener("keydown", handler);
-		return () => window.removeEventListener("keydown", handler);
-	}, [handleContinue, onBack]);
+	useStepKeys({ onEnter: handleContinue, onEscape: onBack });
 
 	return (
-		<WizardShell
-			steps={steps}
-			activeStep={activeStep}
+		<FlowStep
+			flow={flow}
 			title={title}
 			subtitle={subtitle}
-			footer={
+			actions={
 				<>
-					<Button variant="ghost" onClick={onBack}>
-						{backLabel}
+					<Button variant="secondary" onClick={onBack}>
+						Back
 					</Button>
 					<Button onClick={handleContinue}>{continueLabel}</Button>
 				</>
@@ -162,20 +164,47 @@ export function CredentialsStep({
 						autoComplete="current-password"
 					/>
 				</Field>
+				{smtpLogin && (
+					<Field>
+						<FieldLabel htmlFor="credentials-smtp-password">
+							Password for sending mail
+						</FieldLabel>
+						{/* Above the field: below it, the buttons cover it on a phone. */}
+						<FieldDescription id="credentials-smtp-password-hint">
+							{smtpLogin.isOff
+								? "Sending is turned off. When you turn it on, mail goes out as "
+								: "This account sends mail as "}
+							{smtpLogin.username} through {smtpLogin.host}.
+						</FieldDescription>
+						<PasswordInput
+							id="credentials-smtp-password"
+							aria-describedby="credentials-smtp-password-hint"
+							value={localSmtpPassword}
+							onChange={(e) => {
+								setLocalSmtpPassword(e.target.value);
+								setValidationError(null);
+							}}
+							autoComplete="off"
+						/>
+					</Field>
+				)}
 				<AppPasswordHint url={appPasswordUrl} />
 			</FieldGroup>
-		</WizardShell>
+		</FlowStep>
 	);
 }
 
 export interface ConnectionTestStepProps {
-	steps: string[];
-	activeStep: number;
+	flow: Flow;
 	email: string;
 	imapConfig: ServerConfig;
 	smtpConfig: ServerConfig;
 	username: string;
 	password: string;
+	/** What it sends with, when that is another login. */
+	smtpCredentials?: { username: string; password: string };
+	/** Why sending is not tested, for an account that has a server for it. */
+	smtpUntested?: string;
 	/** Where Back goes when the server refused the credential. */
 	onBackToCredentials: () => void;
 	/**
@@ -191,13 +220,14 @@ export interface ConnectionTestStepProps {
 }
 
 export function ConnectionTestStep({
-	steps,
-	activeStep,
+	flow,
 	email,
 	imapConfig,
 	smtpConfig,
 	username,
 	password,
+	smtpCredentials,
+	smtpUntested,
 	onSuccess,
 	onBackToCredentials,
 	onBackToServers,
@@ -211,12 +241,13 @@ export function ConnectionTestStep({
 		phase: "running",
 	});
 	const [attempt, setAttempt] = useState(0);
-	const smtpConfigured = smtpConfig.host.trim() !== "";
+	const smtpConfigured = !smtpUntested && smtpConfig.host.trim() !== "";
 	const imapTls = securityToApi(imapConfig.security);
 	const smtpTls = securityToApi(smtpConfig.security);
 
 	const testMutation = useMutation({
 		...accountOperationsTestConnectionMutation(),
+		networkMode: "always",
 	});
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: runs on mount and each Retry via `attempt`; the connection inputs are read intentionally and must not re-trigger the test on every render
@@ -239,10 +270,12 @@ export function ConnectionTestStep({
 					imapPort: imapConfig.port,
 					imapTls: imapTls.tls,
 					imapStartTls: imapTls.startTls,
-					smtpHost: smtpConfig.host,
+					smtpHost: smtpConfigured ? smtpConfig.host : "",
 					smtpPort: smtpConfig.port,
 					smtpTls: smtpTls.tls,
 					smtpStartTls: smtpTls.startTls,
+					smtpUsername: smtpCredentials?.username,
+					smtpPassword: smtpCredentials?.password,
 				},
 			},
 			{
@@ -256,7 +289,7 @@ export function ConnectionTestStep({
 
 					setTestResult({
 						imapState: imapOk ? "ok" : "failed",
-						smtpState: smtpConfigured ? "running" : "ok",
+						smtpState: smtpConfigured ? "running" : "pending",
 						imapDetail: imapOk
 							? `Connected — ${imapConfig.host}:${imapConfig.port}`
 							: data.imapError,
@@ -288,7 +321,7 @@ export function ConnectionTestStep({
 							setTestResult({
 								imapState: imapOk ? "ok" : "failed",
 								smtpState: !smtpConfigured
-									? "ok"
+									? "pending"
 									: data.smtpSuccess
 										? "ok"
 										: "failed",
@@ -325,13 +358,11 @@ export function ConnectionTestStep({
 				},
 				onError: (err) => {
 					if (cancelled) return;
-					const msg = err instanceof Error ? err.message : "Connection failed";
+					// Remit didn't get to either server, so neither is marked.
 					setTestResult({
-						imapState: "failed",
-						smtpState: "failed",
-						imapDetail: msg,
-						smtpDetail: msg,
-						rawError: msg,
+						imapState: "pending",
+						smtpState: "pending",
+						rawError: whyItFailed(err),
 						phase: "network-failure",
 					});
 				},
@@ -346,52 +377,45 @@ export function ConnectionTestStep({
 
 	const { phase } = testResult;
 
-	// Keyboard: Esc goes back based on failure type
-	useEffect(() => {
-		const handler = (e: KeyboardEvent) => {
-			if (e.key === "Escape") {
-				if (phase === "auth-failure") onBackToCredentials();
-				else if (phase === "network-failure") onBackToServers();
-			}
-		};
-		window.addEventListener("keydown", handler);
-		return () => window.removeEventListener("keydown", handler);
-	}, [phase, onBackToCredentials, onBackToServers]);
+	useStepKeys({
+		onEscape:
+			phase === "auth-failure"
+				? onBackToCredentials
+				: phase === "network-failure"
+					? onBackToServers
+					: undefined,
+	});
 
-	const footer =
+	const actions =
 		phase === "auth-failure" ? (
 			<>
-				<Button variant="ghost" onClick={onBackToCredentials}>
+				<Button variant="secondary" onClick={onBackToCredentials}>
 					{credentialsBackLabel}
 				</Button>
 				<Button onClick={() => setAttempt((a) => a + 1)}>Retry</Button>
 			</>
 		) : phase === "network-failure" ? (
 			<>
-				<Button variant="ghost" onClick={onBackToServers}>
+				<Button variant="secondary" onClick={onBackToServers}>
 					{serversBackLabel}
 				</Button>
 				<Button onClick={() => setAttempt((a) => a + 1)}>Retry</Button>
 			</>
 		) : phase === "success" ? (
 			<>
-				<span className="text-xs text-faint">Connection verified</span>
 				<Button onClick={onSuccess}>{successLabel}</Button>
+				<span className="text-xs text-faint">Connection verified</span>
 			</>
 		) : (
-			<>
-				<span className="text-xs text-faint">Testing…</span>
-				<span />
-			</>
+			<span className="text-xs text-faint">Testing…</span>
 		);
 
 	return (
-		<WizardShell
-			steps={steps}
-			activeStep={activeStep}
+		<FlowStep
+			flow={flow}
 			title="Testing the connection"
 			subtitle={`Checking ${email}`}
-			footer={footer}
+			actions={actions}
 		>
 			<div className="divide-y divide-border">
 				<CheckRow
@@ -408,7 +432,8 @@ export function ConnectionTestStep({
 					detail={
 						smtpConfigured
 							? testResult.smtpDetail
-							: "Not set up — you can add sending later in Settings"
+							: (smtpUntested ??
+								"Not set up — you can add sending later in Settings")
 					}
 					state={testResult.smtpState}
 				/>
@@ -426,6 +451,6 @@ export function ConnectionTestStep({
 						</div>
 					)}
 			</div>
-		</WizardShell>
+		</FlowStep>
 	);
 }

@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { useEffect, useState } from "react";
+import { expect, screen, waitFor } from "storybook/test";
 import type { FolderTreeNode } from "../lib/folder-tree.js";
 import {
 	type PromptPhase,
@@ -115,8 +116,8 @@ export const Stale: Story = {
 
 /**
  * Empty Trash on a folder reader only matched by name. The guess starts
- * selected, so the common case is one tap, and the confirm is the danger
- * variant — this is the only framing whose confirm expunges.
+ * selected, so the common case is one tap. The confirm only sets the folder:
+ * how many messages are erased is asked after it, over the folder itself.
  */
 export const Unconfirmed: Story = {
 	name: "unconfirmed",
@@ -127,6 +128,24 @@ export const Unconfirmed: Story = {
 		trashRoleLabel: "Prullenbak",
 		initialSelectedId: "mb-deleted",
 		phase: choosing,
+	},
+};
+
+/** On a phone every button fits a thumb, and no field brings up the keyboard. */
+export const UnconfirmedPhone: Story = {
+	...Unconfirmed,
+	name: "unconfirmed — phone",
+	globals: { viewport: { value: "mobile" } },
+	play: async () => {
+		for (const name of ["Cancel", "Set as Trash", "Close"]) {
+			const { height } = (
+				await screen.findByRole("button", { name })
+			).getBoundingClientRect();
+			await expect(height).toBeGreaterThanOrEqual(44);
+		}
+		await waitFor(() =>
+			expect(screen.getByText(/^Confirm INBOX\/Deleted/)).toHaveFocus(),
+		);
 	},
 };
 

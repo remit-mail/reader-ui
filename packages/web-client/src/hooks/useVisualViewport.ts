@@ -1,3 +1,4 @@
+import { keyboardHeight } from "@remit/ui";
 import { useEffect, useState } from "react";
 
 interface VisualViewportState {
@@ -6,9 +7,6 @@ interface VisualViewportState {
 	/** True when the viewport has shrunk significantly (e.g. software keyboard open). */
 	isKeyboardOpen: boolean;
 }
-
-/** Minimum shrinkage (px) from window.innerHeight to consider the keyboard open. */
-const KEYBOARD_THRESHOLD = 150;
 
 /**
  * Tracks `window.visualViewport` resize events and reports whether the
@@ -20,10 +18,9 @@ export const useVisualViewport = (): VisualViewportState => {
 		if (typeof window === "undefined" || !window.visualViewport) {
 			return { viewportHeight: 0, isKeyboardOpen: false };
 		}
-		const h = window.visualViewport.height;
 		return {
-			viewportHeight: h,
-			isKeyboardOpen: window.innerHeight - h > KEYBOARD_THRESHOLD,
+			viewportHeight: window.visualViewport.height,
+			isKeyboardOpen: keyboardHeight(window.visualViewport) > 0,
 		};
 	});
 
@@ -33,10 +30,9 @@ export const useVisualViewport = (): VisualViewportState => {
 		const vv = window.visualViewport;
 
 		const update = () => {
-			const h = vv.height;
 			setState({
-				viewportHeight: h,
-				isKeyboardOpen: window.innerHeight - h > KEYBOARD_THRESHOLD,
+				viewportHeight: vv.height,
+				isKeyboardOpen: keyboardHeight(vv) > 0,
 			});
 		};
 

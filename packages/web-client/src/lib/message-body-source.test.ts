@@ -27,6 +27,7 @@ describe("pickRenderablePart", () => {
 		const picked = pickRenderablePart([text, html]);
 		assert.deepEqual(picked, {
 			kind: "html",
+			partPath: "1",
 			contentUrl: "https://cdn.test/html",
 		});
 	});
@@ -39,6 +40,7 @@ describe("pickRenderablePart", () => {
 		const picked = pickRenderablePart([text]);
 		assert.deepEqual(picked, {
 			kind: "text",
+			partPath: "1",
 			contentUrl: "https://cdn.test/text",
 		});
 	});
@@ -67,6 +69,7 @@ describe("pickRenderablePart", () => {
 		const picked = pickRenderablePart([attachment, text]);
 		assert.deepEqual(picked, {
 			kind: "text",
+			partPath: "1",
 			contentUrl: "https://cdn.test/text",
 		});
 	});
@@ -84,6 +87,7 @@ describe("pickRenderablePart", () => {
 		const picked = pickRenderablePart([html]);
 		assert.deepEqual(picked, {
 			kind: "html",
+			partPath: "1",
 			contentUrl: "https://cdn.test/lower",
 		});
 	});
@@ -109,6 +113,7 @@ describe("pickRenderablePart", () => {
 		});
 		assert.deepEqual(pickRenderablePart([outer, forwarded, innerHtml]), {
 			kind: "text",
+			partPath: "1",
 			contentUrl: "https://cdn.test/outer",
 		});
 	});

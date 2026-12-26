@@ -6,54 +6,33 @@
  * getThemePreference) so the same preference that boots from theme.ts
  * is the one the picker shows and changes.
  */
-import { SettingsShell, Tabs, TabsList, TabsTrigger } from "@remit/ui";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { type Density, Tabs, TabsList, TabsTrigger } from "@remit/ui";
+import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
+import { SettingsPage } from "../../components/settings/SettingsPage";
+import { useIsDesktop } from "../../hooks/useMediaQuery";
+import { LIST_DENSITY_KEY, readDensity, writeDensity } from "../../lib/density";
 import {
 	getThemePreference,
 	setThemePreference,
 	type ThemePreference,
 } from "../../lib/theme-preference";
-import { useOpenSettingsSection } from "../../routing/sections";
-import { useSettingsNavItems } from "../settings";
 import { appearanceHelp } from "./-shared/help-copy";
 
 export const Route = createFileRoute("/settings/appearance")({
 	component: AppearanceSettings,
 });
 
-/* ------------------------------------------------------------------ */
-/* Density helpers (local-only until user-preference storage exists)  */
-/* ------------------------------------------------------------------ */
-
-const DENSITY_KEY = "remit.density";
-type Density = "comfortable" | "compact";
-
-function readDensity(): Density {
-	if (typeof localStorage === "undefined") return "comfortable";
-	return (localStorage.getItem(DENSITY_KEY) as Density | null) ?? "comfortable";
-}
-
-/* ------------------------------------------------------------------ */
-/* Page component                                                     */
-/* ------------------------------------------------------------------ */
-
 function AppearanceSettings() {
-	const navigate = useNavigate();
-	const navItems = useSettingsNavItems();
-	const openSettingsSection = useOpenSettingsSection();
-	const [helpOpen, setHelpOpen] = useState(true);
-
-	const [density, setDensity] = useState<Density>(readDensity);
+	// The mail list on a phone has one density, so there is nothing to choose.
+	const isDesktop = useIsDesktop();
+	const [density, setDensity] = useState(() => readDensity(LIST_DENSITY_KEY));
 	// Read the current stored preference so the picker reflects the boot-time value
 	const [theme, setTheme] = useState<ThemePreference>(getThemePreference);
 
 	const handleDensity = (value: Density) => {
 		setDensity(value);
-		// Density is read by the mail list from the same localStorage key
-		if (typeof localStorage !== "undefined") {
-			localStorage.setItem(DENSITY_KEY, value);
-		}
+		writeDensity(LIST_DENSITY_KEY, value);
 	};
 
 	const handleTheme = (value: ThemePreference) => {
@@ -62,31 +41,28 @@ function AppearanceSettings() {
 	};
 
 	return (
-		<SettingsShell
-			items={navItems}
+		<SettingsPage
 			activeId="appearance"
 			title="Appearance"
-			description="Display density and colour theme — instant-apply."
+			description="How the app looks on this device. Changes apply at once."
 			help={appearanceHelp}
-			helpOpen={helpOpen}
-			onToggleHelp={() => setHelpOpen((v) => !v)}
-			onSelect={openSettingsSection}
-			onBackToMail={() => void navigate({ to: "/mail" })}
 		>
 			<div className="space-y-5">
-				{/* Density */}
-				<div className="space-y-2">
-					<p className="text-dense font-medium text-foreground">Density</p>
-					<Tabs value={density} onValueChange={handleDensity}>
-						<TabsList aria-label="Density">
-							<TabsTrigger value="comfortable">Comfortable</TabsTrigger>
-							<TabsTrigger value="compact">Compact</TabsTrigger>
-						</TabsList>
-					</Tabs>
-					<p className="text-xs text-faint">
-						Controls the spacing of message rows in the mail list.
-					</p>
-				</div>
+				{isDesktop && (
+					<div className="space-y-2">
+						<p className="text-dense font-medium text-foreground">Density</p>
+						<Tabs value={density} onValueChange={handleDensity}>
+							<TabsList aria-label="Density">
+								<TabsTrigger value="comfortable">Comfortable</TabsTrigger>
+								<TabsTrigger value="compact">Compact</TabsTrigger>
+							</TabsList>
+						</Tabs>
+						<p className="text-xs text-faint">
+							Sets the spacing of message rows in a folder. Unified inbox,
+							Starred, labels, Drafts and Outbox keep their comfortable rows.
+						</p>
+					</div>
+				)}
 
 				{/* Theme */}
 				<div className="space-y-2">
@@ -103,6 +79,6 @@ function AppearanceSettings() {
 					</p>
 				</div>
 			</div>
-		</SettingsShell>
+		</SettingsPage>
 	);
 }

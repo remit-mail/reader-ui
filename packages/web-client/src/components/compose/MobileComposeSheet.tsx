@@ -7,16 +7,19 @@ import {
 	useCloseCompose,
 	useComposeDraftId,
 } from "../../routing";
-import { ComposeForm } from "./ComposeForm";
+import { type CloseAnswer, ComposeForm } from "./ComposeForm";
 import { composeSurfaceTitle } from "./compose-title";
+import { DISCARD_UNSAVED_QUESTION } from "./draft-failure-copy";
 
 export const MobileComposeSheet = () => {
 	const outboxMessageId = useComposeDraftId();
 	const adoptCreatedDraft = useAdoptComposeDraft();
 	const closeCompose = useCloseCompose();
-	const closeRequestRef = useRef<(() => Promise<boolean>) | null>(null);
+	const closeRequestRef = useRef<(() => Promise<CloseAnswer>) | null>(null);
+	const dropEditsRef = useRef<(() => void) | null>(null);
 	const closingRef = useRef(false);
 	const [showConfirm, setShowConfirm] = useState(false);
+	const [saveFailure, setSaveFailure] = useState<string>();
 
 	const {
 		isError: isConfigError,
@@ -31,9 +34,13 @@ export const MobileComposeSheet = () => {
 		if (closingRef.current) return;
 		closingRef.current = true;
 		try {
-			const saved = await closeRequestRef.current?.();
-			if (saved !== false) closeCompose();
-			else setShowConfirm(true);
+			const request = closeRequestRef.current;
+			const answer = request ? await request() : true;
+			if (answer === true) closeCompose();
+			else if (answer !== undefined) {
+				setSaveFailure(answer ? answer.saveFailed : undefined);
+				setShowConfirm(true);
+			}
 		} finally {
 			closingRef.current = false;
 		}
@@ -41,6 +48,7 @@ export const MobileComposeSheet = () => {
 
 	const handleConfirmDiscard = useCallback(() => {
 		setShowConfirm(false);
+		dropEditsRef.current?.();
 		closeCompose();
 	}, [closeCompose]);
 
@@ -73,6 +81,7 @@ export const MobileComposeSheet = () => {
 						outboxMessageId={outboxMessageId}
 						onDraftCreated={adoptCreatedDraft}
 						closeRequestRef={closeRequestRef}
+						dropEditsRef={dropEditsRef}
 						onClose={closeCompose}
 					/>
 				)}
@@ -80,8 +89,8 @@ export const MobileComposeSheet = () => {
 
 			<ConfirmPrompt
 				isOpen={showConfirm}
-				title="Discard draft?"
-				description="Your message has unsaved content. Are you sure you want to discard it?"
+				title={saveFailure ? "Couldn't save draft" : "Discard draft?"}
+				description={saveFailure ?? DISCARD_UNSAVED_QUESTION}
 				confirmLabel="Discard"
 				cancelLabel="Keep editing"
 				destructive

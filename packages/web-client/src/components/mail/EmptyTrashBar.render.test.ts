@@ -1,7 +1,6 @@
 /**
  * The Empty Trash strip and its three refusals (#847). Rendered as the app
- * renders it — no providers, because every fact it shows arrives as a prop and
- * the 409 is what decides which one.
+ * renders it — no providers, because every fact it shows arrives as a prop.
  */
 
 import assert from "node:assert/strict";
@@ -23,10 +22,12 @@ const propsFor = (
 	overrides: Partial<EmptyTrashBarProps>,
 ): EmptyTrashBarProps => ({
 	messageCount: 128,
+	isAsking: false,
 	isEmptying: false,
+	onAsk: noop,
+	onCancel: noop,
 	onEmpty: noop,
 	onRepair: noop,
-	children: createElement("div", { id: "list" }, "list"),
 	...overrides,
 });
 
@@ -47,24 +48,17 @@ describe("EmptyTrashBar", () => {
 	it("offers the verb when the open Trash folder holds mail", () => {
 		const html = render({});
 		assert.match(text(html), /Empty Trash/);
-		assert.match(html, /id="list"/);
 	});
 
-	it("offers nothing over an empty folder, and still renders the list", () => {
+	it("offers nothing over an empty folder", () => {
 		const html = render({ messageCount: 0 });
 		assert.doesNotMatch(text(html), /Empty Trash/);
-		assert.match(html, /id="list"/);
 	});
 
-	it("disables the button while the empty is in flight", () => {
+	it("offers no button while Trash is being emptied", () => {
 		const html = render({ isEmptying: true });
-		assert.match(text(html), /Emptying/);
-		assert.match(html, /disabled/);
-	});
-
-	it("reports the service's own count once the run finishes", () => {
-		const html = render({ messageCount: 0, deletedCount: 128 });
-		assert.match(text(html), /128 messages erased from the mail server\./);
+		assert.match(text(html), /Emptying Trash… You can leave this folder\./);
+		assert.doesNotMatch(html, /<button/);
 	});
 
 	it("keeps the refusal standing after the folder count drops to zero", () => {
@@ -124,6 +118,10 @@ describe("EmptyTrashBar", () => {
 		assert.equal(
 			emptyTrashConfirmCopy(1).description,
 			"1 message is erased from the mail server and cannot be restored.",
+		);
+		assert.match(
+			emptyTrashConfirmCopy(2, 1).description,
+			/ 1 more is still on its way and stays\.$/,
 		);
 	});
 });

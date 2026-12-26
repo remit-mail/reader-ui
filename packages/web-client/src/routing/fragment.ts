@@ -1,4 +1,4 @@
-import { useLocation, useNavigate } from "@tanstack/react-router";
+import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { useCallback } from "react";
 import { z } from "zod";
 
@@ -8,7 +8,12 @@ import { z } from "zod";
  * independent of in-memory data, so a cold load of the URL reproduces it
  * exactly.
  */
-const panelFragmentSchema = z.enum(["intelligence", "nav", "shortcuts"]);
+const panelFragmentSchema = z.enum([
+	"intelligence",
+	"nav",
+	"shortcuts",
+	"add-calendar",
+]);
 
 export type PanelFragment = z.infer<typeof panelFragmentSchema>;
 
@@ -31,11 +36,15 @@ export function useOpenPanel(): PanelFragment | undefined {
  * to go: Back belongs to the message the reader came from. The fragment names a
  * panel and never an element, so it is not an anchor to scroll to either.
  */
-export function useSetOpenPanel(): (panel: PanelFragment | undefined) => void {
+export function useSetOpenPanel(): (
+	panel: PanelFragment | undefined,
+	options?: { ignoreBlocker: boolean },
+) => void {
 	const navigate = useNavigate();
 	return useCallback(
-		(panel: PanelFragment | undefined) => {
+		(panel, options) => {
 			navigate({
+				...options,
 				search: true,
 				hash: panel,
 				replace: true,
@@ -44,4 +53,20 @@ export function useSetOpenPanel(): (panel: PanelFragment | undefined) => void {
 		},
 		[navigate],
 	);
+}
+
+/**
+ * Closes the panel for a link in it to follow, so Back shows the page without the
+ * panel. The history folds the writes of one tick into one entry, so the page
+ * being left is written before the link adds its own. A blocker would delay that
+ * write past the link's, and has no say here: the page itself is not left. A
+ * Ctrl-click leaves nothing, and must not call this.
+ */
+export function useLeavePanel(): () => void {
+	const { history } = useRouter();
+	const setOpenPanel = useSetOpenPanel();
+	return useCallback(() => {
+		setOpenPanel(undefined, { ignoreBlocker: true });
+		history.flush();
+	}, [history, setOpenPanel]);
 }

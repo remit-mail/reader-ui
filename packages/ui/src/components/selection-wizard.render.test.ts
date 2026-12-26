@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { createElement } from "react";
+import { createElement, type ReactElement } from "react";
 import { renderToString } from "react-dom/server";
 import type { MatchCount, StepId, WizardDraft } from "../lib/wizard-steps.js";
 import {
@@ -15,6 +15,7 @@ import {
 } from "./filter-rule.js";
 import {
 	FolderStepBody,
+	type FooterNavProps,
 	MatchStepBody,
 	PropertiesStepBody,
 	ReviewStepBody,
@@ -25,7 +26,6 @@ import {
 	SelectionWizard,
 	type SelectionWizardProps,
 	type WizardMessage,
-	type WizardScreenProps,
 } from "./selection-wizard.js";
 
 const noop = () => {};
@@ -274,7 +274,12 @@ describe("MatchStepBody with no single account", () => {
 		assert.deepEqual([...matchDoorsFor(undefined)], ["selected"]);
 		// The only door left is its own count, so nothing about the match is still
 		// settling by the time the review is reached.
-		const blockedReason = stepBlockedReason("review", draft(), counted(2));
+		const blockedReason = stepBlockedReason(
+			"review",
+			draft(),
+			counted(2),
+			"delete",
+		);
 		assert.equal(blockedReason, undefined);
 		const html = text(
 			renderToString(
@@ -461,8 +466,7 @@ describe("ReviewStepBody", () => {
 			text(html),
 			/Delete<\/span> all 1,284 messages matching &quot;npm&quot;/,
 		);
-		// The count is one reading of a live predicate, and the run takes another.
-		assert.match(html, /anything else matching by the time it runs/);
+		assert.doesNotMatch(html, /by the time it runs/);
 	});
 
 	it("names the rule and its stop date once the scope persists", () => {
@@ -518,12 +522,18 @@ describe("RunStepBody", () => {
 				...runProps,
 				state: "runStopped",
 				scope: "once",
-				matched: 4,
+				matched: 1284,
 				applied: 2,
+				failedCount: 1282,
 				failures: messages,
 			}),
 		);
 		assert.match(html, /Stopped after 2/);
+		assert.ok(
+			text(html).includes(
+				`and ${(1282 - messages.length).toLocaleString()} more`,
+			),
+		);
 		assert.match(html, /The rest were not sent/);
 		assert.match(html, /Not confirmed/);
 		assert.doesNotMatch(html, /Server rejected/);
@@ -579,7 +589,7 @@ describe("RunStepBody", () => {
 				failedCount: 84,
 			}),
 		);
-		assert.match(html, /1200 of 1284 moved/);
+		assert.match(html, /1,200 of 1,284 moved/);
 		assert.match(html, /rejected 84/);
 		assert.match(html, /role="progressbar"/);
 		assert.doesNotMatch(html, /Nothing has changed/);
@@ -603,18 +613,6 @@ describe("RunStepBody", () => {
 		assert.match(html, /role="progressbar"/);
 		assert.doesNotMatch(html, /Nothing has changed/);
 		assert.doesNotMatch(html, /never started/);
-	});
-
-	it("says a filter saved with nothing to back-apply is live", () => {
-		const html = renderToString(
-			createElement(RunStepBody, {
-				...runProps,
-				state: "filterSaved",
-				scope: "standing",
-			}),
-		);
-		assert.match(html, /Filter saved/);
-		assert.doesNotMatch(html, /role="progressbar"/);
 	});
 });
 
@@ -727,32 +725,42 @@ describe("SelectionWizard", () => {
 		const html = renderToString(
 			createElement(SelectionWizard, wizardProps({ steps, step: "folder" })),
 		);
-		assert.match(text(html), /Step 3 of 5 · Folder/);
+		assert.match(text(html), /Step 3 of 5<span class="sr-only"> · Folder/);
 	});
 
-	it("leaves the wizard on Back from the opening step and from the run", () => {
+	it("leaves the wizard on Back from the opening step, and rewinds from a later one", () => {
 		const steps = stepsFor({ verb: "move", mode: "selected" });
-		let backs = 0;
+		const rewound: number[] = [];
 		let exits = 0;
-		const handlers = {
-			onBack: () => {
-				backs += 1;
-			},
-			onExit: () => {
-				exits += 1;
-			},
-		};
-		const pressBack = (step: StepId) => {
-			const screen = SelectionWizard(wizardProps({ steps, step, ...handlers }));
-			(screen.props as WizardScreenProps).onBack();
-		};
+		const screen = (step: StepId) =>
+			SelectionWizard(
+				wizardProps({
+					steps,
+					step,
+					onBack: (count) => rewound.push(count),
+					onExit: () => {
+						exits += 1;
+					},
+				}),
+			);
+		const pressBack = (step: StepId) =>
+			(
+				screen(step).props.actions as ReactElement<FooterNavProps>
+			).props.onBack();
 
 		pressBack("match");
-		pressBack("run");
-		assert.deepEqual({ backs, exits }, { backs: 0, exits: 2 });
+		assert.deepEqual({ rewound, exits }, { rewound: [], exits: 1 });
 
 		pressBack("folder");
-		assert.deepEqual({ backs, exits }, { backs: 1, exits: 2 });
+		assert.deepEqual({ rewound, exits }, { rewound: [1], exits: 1 });
+	});
+
+	it("closes every step behind the run", () => {
+		const steps = stepsFor({ verb: "move", mode: "selected" });
+		const html = renderToString(
+			createElement(SelectionWizard, wizardProps({ steps, step: "run" })),
+		);
+		assert.equal(html.match(/Already done\./g)?.length, steps.length - 1);
 	});
 
 	it("flips the header from the verb to Done once the job has ended", () => {
@@ -767,12 +775,12 @@ describe("SelectionWizard", () => {
 				}),
 			),
 		);
-		assert.match(running, /<h1[^>]*>Move<\/h1>/);
+		assert.match(running, /<span[^>]*>Move<\/span>/);
 
 		const ended = renderToString(
 			createElement(SelectionWizard, wizardProps({ steps, step: "run" })),
 		);
-		assert.match(ended, /<h1[^>]*>Done<\/h1>/);
+		assert.match(ended, /<span[^>]*>Done<\/span>/);
 
 		const failed = renderToString(
 			createElement(
@@ -784,8 +792,8 @@ describe("SelectionWizard", () => {
 				}),
 			),
 		);
-		assert.match(failed, /<h1[^>]*>Move<\/h1>/);
-		assert.doesNotMatch(failed, /<h1[^>]*>Done<\/h1>/);
+		assert.match(failed, /<span[^>]*>Move<\/span>/);
+		assert.doesNotMatch(failed, /<span[^>]*>Done<\/span>/);
 	});
 
 	it("keeps a blocked Continue pressable and dimmed, and says what is missing", () => {
@@ -804,7 +812,7 @@ describe("SelectionWizard", () => {
 		// Nothing disables (#477 1.7), and `aria-disabled` disables it for
 		// everyone driving the page by anything other than a mouse.
 		assert.doesNotMatch(html, /aria-disabled/);
-		assert.doesNotMatch(html, /<button[^>]*disabled=""/);
+		assert.doesNotMatch(html, /<button[^>]*disabled=""[^>]*>Continue/);
 	});
 
 	it("carries the blocked reason on the control before it is pressed, and announces it after", () => {

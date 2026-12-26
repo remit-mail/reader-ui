@@ -29,7 +29,7 @@ import { formatEmailDate } from "./format.js";
 import { rowSettlement } from "./row-settlement.js";
 
 /**
- * Map a Remit outbox draft to the ThreadRowData shape used by remit-ui row
+ * Map a Remit outbox draft to the ThreadRowData shape used by @remit/ui row
  * components.
  */
 export function toDraftRowData(
@@ -41,7 +41,7 @@ export function toDraftRowData(
 		accountId: draft.accountId,
 		fromName: draft.fromName ?? draft.fromAddress ?? "Me",
 		fromEmail: draft.fromAddress ?? "",
-		subject: draft.subject ?? "(No subject)",
+		subject: draft.subject || "(No subject)",
 		snippet: recipients ? `To: ${recipients}` : "(No recipients)",
 		timeLabel: formatEmailDate(draft.updatedAt),
 		isRead: true,
@@ -50,7 +50,7 @@ export function toDraftRowData(
 
 /**
  * Map a RemitImapThreadMessageResponse to the ThreadRowData shape used by
- * remit-ui row body components.  Mirrors toThreadRowData in lib/thread-rows.ts.
+ * @remit/ui row body components.  Mirrors toThreadRowData in lib/thread-rows.ts.
  */
 export function toImapDraftRowData(
 	thread: RemitImapThreadMessageResponse,

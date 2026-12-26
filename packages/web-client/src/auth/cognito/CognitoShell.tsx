@@ -100,10 +100,7 @@ const remitTheme = createTheme({
 				router: {
 					borderColor: { value: BORDER },
 					borderWidth: { value: "1px" },
-					boxShadow: {
-						value:
-							"0 10px 30px -10px rgb(15 23 42 / 0.18), 0 4px 12px -6px rgb(15 23 42 / 0.1)",
-					},
+					boxShadow: { value: "none" },
 					backgroundColor: { value: CARD_BG },
 				},
 				form: {

@@ -19,16 +19,25 @@ import type {
 	MessageBulkOperationsMoveMessagesData,
 	MessageBulkOperationsMoveMessagesResponse,
 	MessageBulkOperationsUpdateFlagsResponse,
+	MessageBulkOperationsUpdateMessageLabelsData,
+	MessageBulkOperationsUpdateMessageLabelsResponse,
 	MessageCalendarSuggestionOperationsListMessageCalendarSuggestionsResponse,
 	MessageOperationsUpdateMessageFlagsData,
 	MessageOperationsUpdateMessageFlagsResponse,
+	OAuthOperationsOauthStartResponse,
 	OrganizeOperationsPreviewOrganizeResponse,
 	OutboxOperationsListOutboxMessagesResponse,
 	PeopleOperationsListPeopleErrors,
+	RemitImapCalendarEventInstance,
+	RemitImapCalendarResponse,
 	RemitImapConfigDescriptionResponse,
+	RemitImapCopyOutboxAttachmentInput,
+	RemitImapCreateCalendarInput,
 	RemitImapCreateOutboxMessageInput,
 	RemitImapDescribeMessageResponse,
+	RemitImapOutboxAttachmentResponse,
 	RemitImapOutboxMessageResponse,
+	RemitImapRefreshCalendarsResponse,
 	RemitImapRescanInput,
 	RemitImapRescanResult,
 	RemitImapSpamReportBulkResult,
@@ -42,26 +51,47 @@ import type {
 	SystemOperationsGetSystemUpdateResponse,
 	ThreadDetailOperationsListThreadMessagesResponse,
 	ThreadOperationsListThreadsResponse,
+	TrashOperationsEmptyTrashResponse,
+	TrashOperationsGetTrashResponse,
 } from "@remit/api-http-client/types.gen.ts";
-import { type HttpHandler, HttpResponse, http } from "msw";
+import { delay, type HttpHandler, HttpResponse, http } from "msw";
+import { copiedAttachmentId } from "../../lib/copied-attachment-id";
 import { makeConfig, makeSidebar } from "../../test-support/fixtures";
+import { subscribedCalendar } from "./calendar-story-fixtures";
 import { instancesWithin } from "./calendar-window";
 import type { MailWorld } from "./mail-world";
 
 const API = "/api";
+/** The server gives a conversation this many mails at a time. */
+const CONVERSATION_PAGE = 100;
+const MAX_MESSAGE_BYTES = 25 * 1024 * 1024;
 
 export interface MailHandlerOptions {
 	withholdCounts?: boolean;
 	pageSize?: number;
 	holdLaterPages?: boolean;
 	draftSave?: "saves" | "refused";
+	/** Another device deletes a draft right after it was opened. */
+	deletedElsewhere?: boolean;
 	draftDiscard?: "discards" | "refused";
-	send?: "sends" | "holds";
+	/** What another device makes of a draft, right after it is opened here. */
+	changedElsewhere?: string;
+	send?: "sends" | "holds" | "unanswered";
+	/** Adding a file of the original to a forward. */
+	forwardFile?: "adds" | "holds" | "unanswered" | "draftIsGone";
 	search?: "answers" | "holds";
 	config?: "answers" | "holds";
 	/** The calendar reads: answered, lost on the network, or never answered. */
 	calendarEvents?: "answers" | "fails" | "holds";
-	calendars?: "answers" | "fails";
+	calendars?: "answers" | "fails" | "holds";
+	/** Adding a calendar: read, or refused for one of three reasons, or never answered. */
+	subscribe?: "reads" | "refused" | "tooLarge" | "invalid" | "holds";
+	/** How long the address of a calendar takes to read, in milliseconds. */
+	subscribeTakes?: number;
+	/** What reading the subscribed calendars again finds: the same, or `feedEvents`. */
+	refresh?: "same" | "changed";
+	/** Deleted and moved mail stays gone from its folder. */
+	remembersMoves?: boolean;
 }
 
 const contentPath = (row: RemitImapThreadMessageResponse): string =>
@@ -72,6 +102,7 @@ const attachmentOnly = (row: RemitImapThreadMessageResponse): boolean =>
 
 const bodyPartsOf = (
 	row: RemitImapThreadMessageResponse,
+	body: string | undefined,
 ): RemitImapDescribeMessageResponse["bodyParts"] =>
 	attachmentOnly(row)
 		? [
@@ -83,6 +114,7 @@ const bodyPartsOf = (
 					sizeOctets: 48_000,
 					isMultipart: false,
 					disposition: "attachment",
+					isAttachment: true,
 					dispositionFilename: "scan.pdf",
 					contentUrl: contentPath(row),
 				},
@@ -92,15 +124,18 @@ const bodyPartsOf = (
 					bodyPartId: `part-${row.messageId}`,
 					partPath: "1",
 					mediaType: "TEXT",
-					mediaSubtype: "plain",
+					mediaSubtype: body?.startsWith("<") ? "html" : "plain",
 					sizeOctets: (row.snippet ?? "").length,
 					isMultipart: false,
+					isAttachment: false,
 					contentUrl: contentPath(row),
 				},
 			];
 
 const describe = (
 	row: RemitImapThreadMessageResponse,
+	body: string | undefined,
+	files: RemitImapDescribeMessageResponse["bodyParts"] = [],
 ): RemitImapDescribeMessageResponse => ({
 	message: {
 		messageId: row.messageId,
@@ -135,7 +170,7 @@ const describe = (
 		senderTrust: row.senderTrust,
 	},
 	flags: row.isRead ? ["\\Seen"] : [],
-	bodyParts: bodyPartsOf(row),
+	bodyParts: [...bodyPartsOf(row, body), ...files],
 	references: [],
 });
 
@@ -214,7 +249,26 @@ export const mailHandlers = (
 	seed: MailWorld,
 	options: MailHandlerOptions = {},
 ): HttpHandler[] => {
-	const world = { ...seed, threads: seed.threads.map((row) => ({ ...row })) };
+	const world = {
+		...seed,
+		threads: seed.threads.map((row) => ({ ...row })),
+		mailboxes: seed.mailboxes.map((mailbox) => ({ ...mailbox })),
+	};
+	const addedCalendars: RemitImapCalendarResponse[] = [];
+	const addedEvents: RemitImapCalendarEventInstance[] = [];
+	let feedsReadAt = 0;
+	let feedsChanged = false;
+	const readFeeds = (requestedAt: number) => {
+		feedsReadAt = requestedAt;
+		if (options.refresh !== "changed" || feedsChanged) return;
+		feedsChanged = true;
+		for (const { calendarId, source } of world.calendars) {
+			if (source !== "Subscribed") continue;
+			addedEvents.push(
+				...world.feedEvents.map((event) => ({ ...event, calendarId })),
+			);
+		}
+	};
 	const byMessageId = new Map(world.threads.map((row) => [row.messageId, row]));
 	const inboxIds = new Set(
 		world.accounts.flatMap((account) =>
@@ -224,15 +278,45 @@ export const mailHandlers = (
 		),
 	);
 
+	// The server goes by the mail server's own mark, not by the appointment, and
+	// outside Starred by the path of Gmail's Trash as well.
+	const leftOutIds = (starred: boolean) =>
+		new Set(
+			world.mailboxes
+				.filter(
+					({ specialUse, fullPath }) =>
+						specialUse?.includes("Trash") ||
+						(!starred && fullPath.toLowerCase() === "[gmail]/trash"),
+				)
+				.map((mailbox) => mailbox.mailboxId),
+		);
+
 	const mutedAccountIds = new Set(
 		world.accounts
 			.filter((account) => account.muted?.value)
 			.map((account) => account.accountId),
 	);
 
+	let changedElsewhere = false;
 	const outbox = new Map(
 		world.outbox.map((message) => [message.outboxMessageId, message]),
 	);
+	const put = (messageIds: readonly string[], mailboxId?: string) => {
+		if (!options.remembersMoves) return;
+		for (const row of world.threads) {
+			if (!messageIds.includes(row.messageId)) continue;
+			const trash = world.accounts
+				.find((account) => account.accountId === row.accountId)
+				?.folderAppointments.find(({ role }) => role === "Trash")?.mailboxId;
+			row.mailboxId = mailboxId ?? trash ?? row.mailboxId;
+		}
+	};
+	const trashOf = (accountId: unknown) =>
+		world.mailboxes.find(
+			(mailbox) =>
+				mailbox.accountId === accountId &&
+				mailbox.specialUse?.includes("Trash"),
+		);
 	let draftsCreated = 0;
 	let userSettings = world.userSettings;
 	const refuseSave = () =>
@@ -257,7 +341,11 @@ export const mailHandlers = (
 					),
 				),
 		);
-		return world.threads.filter((row) => folderIds.has(row.mailboxId));
+		return world.threads.filter(
+			(row) =>
+				folderIds.has(row.mailboxId) ||
+				row.labels?.some((label) => label.labelId === labelId),
+		);
 	};
 
 	return [
@@ -272,7 +360,9 @@ export const mailHandlers = (
 			options.config === "holds"
 				? pending()
 				: HttpResponse.json<RemitImapConfigDescriptionResponse>(
-						makeConfig(world.accounts),
+						makeConfig(world.accounts, {
+							signInProviders: world.signInProviders,
+						}),
 					),
 		),
 		http.patch(
@@ -321,6 +411,15 @@ export const mailHandlers = (
 			`${API}/accounts/:accountId`,
 			() => new HttpResponse(null, { status: 204 }),
 		),
+		http.post(`${API}/accounts/oauth/:provider/start`, () =>
+			HttpResponse.json<OAuthOperationsOauthStartResponse>({
+				authorizationUrl: "#sign-in",
+			}),
+		),
+		http.delete(
+			`${API}/accounts/:accountId/sign-in`,
+			() => new HttpResponse(null, { status: 204 }),
+		),
 		http.get(`${API}/addresses/search`, ({ request }) => {
 			const params = new URL(request.url).searchParams;
 			const needle = (params.get("q") ?? "").toLowerCase();
@@ -367,6 +466,26 @@ export const mailHandlers = (
 					})),
 			}),
 		),
+		http.get(`${API}/accounts/:accountId/trash`, ({ params }) => {
+			const messageCount = trashOf(params.accountId)?.messageCount ?? 0;
+			return HttpResponse.json<TrashOperationsGetTrashResponse>({
+				messageCount,
+				arrivingCount: 0,
+				confirmation: `${messageCount}-counted`,
+			});
+		}),
+		http.post(`${API}/accounts/:accountId/trash/empty`, async ({ params }) => {
+			await delay(400);
+			const trash = trashOf(params.accountId);
+			const deletedCount = trash?.messageCount ?? 0;
+			if (trash) trash.messageCount = 0;
+			world.threads = world.threads.filter(
+				(row) => row.mailboxId !== trash?.mailboxId,
+			);
+			return HttpResponse.json<TrashOperationsEmptyTrashResponse>({
+				deletedCount,
+			});
+		}),
 		http.get(`${API}/accounts/:accountId/labels`, () =>
 			HttpResponse.json<LabelOperationsListLabelsResponse>({
 				items: world.labels,
@@ -394,7 +513,9 @@ export const mailHandlers = (
 					{ status: 404, message: "Message not found" },
 					{ status: 404 },
 				);
-			return HttpResponse.json<RemitImapDescribeMessageResponse>(describe(row));
+			return HttpResponse.json<RemitImapDescribeMessageResponse>(
+				describe(row, world.bodies[row.messageId], world.files[row.messageId]),
+			);
 		}),
 		http.patch(
 			`${API}/messages/:messageId/flags`,
@@ -422,17 +543,31 @@ export const mailHandlers = (
 				failureCount: 0,
 			}),
 		),
+		http.post(`${API}/messages/labels`, async ({ request }) => {
+			const { messageIds, labelId } =
+				(await request.json()) as MessageBulkOperationsUpdateMessageLabelsData["body"];
+			const label = world.labels.find((one) => one.labelId === labelId);
+			for (const messageId of messageIds) {
+				const row = byMessageId.get(messageId);
+				if (row && label) row.labels = [label];
+			}
+			return HttpResponse.json<MessageBulkOperationsUpdateMessageLabelsResponse>(
+				{ successCount: messageIds.length, failureCount: 0 },
+			);
+		}),
 		http.post(`${API}/messages/delete`, async ({ request }) => {
 			const { messageIds } =
 				(await request.json()) as MessageBulkOperationsDeleteMessagesData["body"];
+			put(messageIds);
 			return HttpResponse.json<MessageBulkOperationsDeleteMessagesResponse>({
 				successCount: messageIds.length,
 				failureCount: 0,
 			});
 		}),
 		http.post(`${API}/messages/move`, async ({ request }) => {
-			const { messageIds } =
+			const { messageIds, destinationMailboxId } =
 				(await request.json()) as MessageBulkOperationsMoveMessagesData["body"];
+			put(messageIds, destinationMailboxId);
 			return HttpResponse.json<MessageBulkOperationsMoveMessagesResponse>({
 				successCount: messageIds.length,
 				failureCount: 0,
@@ -456,25 +591,35 @@ export const mailHandlers = (
 						"",
 				),
 		),
-		http.get(`${API}/threads/:threadId/messages`, ({ params }) =>
-			HttpResponse.json<ThreadDetailOperationsListThreadMessagesResponse>({
-				items: world.threads.filter((row) => row.threadId === params.threadId),
-			}),
-		),
+		http.get(`${API}/threads/:threadId/messages`, ({ request, params }) => {
+			const asked = new URL(request.url).searchParams;
+			if (options.holdLaterPages && asked.has("continuationToken"))
+				return pending();
+			const { items = [], continuationToken } = listing(
+				world.threads.filter((row) => row.threadId === params.threadId),
+				asked,
+				{ pageSize: CONVERSATION_PAGE },
+			);
+			return HttpResponse.json<ThreadDetailOperationsListThreadMessagesResponse>(
+				{ items, continuationToken },
+			);
+		}),
 		http.get(`${API}/threads`, ({ request }) => {
 			const params = new URL(request.url).searchParams;
 			const searching = params.has("query");
 			const labelId = params.get("labelId");
+			const starred = params.get("starred") === "true";
+			const leftOut = leftOutIds(starred);
 			const scope = (
 				labelId
 					? threadsOfLabel(labelId)
 					: world.threads.filter(
-							(row) =>
-								searching ||
-								params.get("starred") === "true" ||
-								inboxIds.has(row.mailboxId),
+							(row) => searching || starred || inboxIds.has(row.mailboxId),
 						)
-			).filter((row) => !mutedAccountIds.has(row.accountId));
+			).filter(
+				(row) =>
+					!mutedAccountIds.has(row.accountId) && !leftOut.has(row.mailboxId),
+			);
 			if (options.holdLaterPages && params.has("continuationToken"))
 				return pending();
 			if (searching && options.search === "holds") return pending();
@@ -528,6 +673,7 @@ export const mailHandlers = (
 				textBody: input.textBody,
 				htmlBody: input.htmlBody,
 				references: input.references ?? [],
+				missingOriginalId: input.missingOriginalId,
 				status: "draft",
 				createdAt: Date.UTC(2026, 8, 24, 13, 0),
 				updatedAt: Date.UTC(2026, 8, 24, 13, 0),
@@ -543,6 +689,15 @@ export const mailHandlers = (
 					{ status: 404, message: "Outbox message not found" },
 					{ status: 404 },
 				);
+			if (options.changedElsewhere && !changedElsewhere) {
+				changedElsewhere = true;
+				outbox.set(message.outboxMessageId, {
+					...message,
+					textBody: options.changedElsewhere,
+				});
+			}
+			// The composer has read it by then.
+			if (options.deletedElsewhere) outbox.delete(message.outboxMessageId);
 			return HttpResponse.json<RemitImapOutboxMessageResponse>(message);
 		}),
 		http.patch(
@@ -558,18 +713,84 @@ export const mailHandlers = (
 					);
 				const input =
 					(await request.json()) as RemitImapUpdateOutboxMessageInput;
-				const { attachmentIds: _attachmentIds, ...fields } = input;
+				const {
+					attachmentIds,
+					missingOriginalId = current.missingOriginalId,
+					...fields
+				} = input;
 				const updated: RemitImapOutboxMessageResponse = {
 					...current,
 					...fields,
+					missingOriginalId: missingOriginalId ?? undefined,
+					attachments: current.attachments.filter(
+						({ outboxAttachmentId }) =>
+							attachmentIds?.includes(outboxAttachmentId) ?? true,
+					),
 					status: "draft",
 				};
 				outbox.set(id, updated);
 				return HttpResponse.json<RemitImapOutboxMessageResponse>(updated);
 			},
 		),
+		http.post(
+			`${API}/outbox/:outboxMessageId/attachments/from-message`,
+			async ({ params, request }) => {
+				if (options.forwardFile === "holds") return pending();
+				if (options.forwardFile === "unanswered") return HttpResponse.error();
+				const { messageId, partPath } =
+					(await request.json()) as RemitImapCopyOutboxAttachmentInput;
+				const id = String(params.outboxMessageId);
+				if (options.forwardFile === "draftIsGone") outbox.delete(id);
+				const draft = outbox.get(id);
+				const row = byMessageId.get(messageId);
+				const part =
+					row &&
+					bodyPartsOf(row, undefined)
+						.concat(world.files[messageId] ?? [])
+						.find((candidate) => candidate.partPath === partPath);
+				if (!draft || !part)
+					return HttpResponse.json(
+						{ code: "not_found", message: "Not found" },
+						{ status: 404 },
+					);
+				const filename = part.dispositionFilename ?? "picture-1.png";
+				if (part.sizeOctets > MAX_MESSAGE_BYTES)
+					return HttpResponse.json(
+						{
+							code: "attachment_rejected",
+							reason: "FileTooLarge",
+							message: `"${filename}" is over the 25.0 MB a message can carry.`,
+							limitBytes: MAX_MESSAGE_BYTES,
+							usedBytes: 0,
+						},
+						{ status: 413 },
+					);
+				const copy: RemitImapOutboxAttachmentResponse = {
+					outboxAttachmentId: copiedAttachmentId(id, messageId, partPath),
+					outboxMessageId: id,
+					filename,
+					contentType: `${part.mediaType}/${part.mediaSubtype}`.toLowerCase(),
+					sizeBytes: part.sizeOctets,
+					contentId: `${partPath}@files.example`,
+					contentUrl: part.contentUrl,
+					state: "Stored",
+				};
+				outbox.set(id, {
+					...draft,
+					attachments: [
+						...draft.attachments.filter(
+							({ outboxAttachmentId }) =>
+								outboxAttachmentId !== copy.outboxAttachmentId,
+						),
+						copy,
+					],
+				});
+				return HttpResponse.json<RemitImapOutboxAttachmentResponse>(copy);
+			},
+		),
 		http.post(`${API}/outbox/:outboxMessageId/send`, ({ params }) => {
 			if (options.send === "holds") return pending();
+			if (options.send === "unanswered") return HttpResponse.error();
 			const id = String(params.outboxMessageId);
 			const current = outbox.get(id);
 			if (!current)
@@ -589,13 +810,75 @@ export const mailHandlers = (
 			outbox.delete(String(params.outboxMessageId));
 			return new HttpResponse(null, { status: 204 });
 		}),
-		http.get(`${API}/calendars`, () =>
-			options.calendars === "fails"
+		http.get(`${API}/calendars`, () => {
+			if (options.calendars === "holds") return pending();
+			return options.calendars === "fails"
 				? HttpResponse.error()
 				: HttpResponse.json<CalendarOperationsListCalendarsResponse>({
-						items: world.calendars,
-					}),
-		),
+						items: [...world.calendars, ...addedCalendars].map((calendar) =>
+							calendar.source === "Subscribed"
+								? {
+										...calendar,
+										subscriptionCheckedAt: Math.max(
+											calendar.subscriptionCheckedAt,
+											feedsReadAt,
+										),
+										syncSequence: calendar.syncSequence + Number(feedsChanged),
+									}
+								: calendar,
+						),
+					});
+		}),
+		http.post(`${API}/calendars/refresh`, () => {
+			const requestedAt = Date.now();
+			setTimeout(() => readFeeds(requestedAt), 500);
+			return HttpResponse.json<RemitImapRefreshCalendarsResponse>(
+				{ requestedAt },
+				{ status: 202 },
+			);
+		}),
+		http.post(`${API}/calendars`, async ({ request }) => {
+			if (options.subscribe === "holds") return pending();
+			await delay(options.subscribeTakes ?? 0);
+			if (options.subscribe === "refused")
+				return HttpResponse.json(
+					{
+						code: "subscription_unreachable",
+						message: "the calendar was not created: the feed answered HTTP 404",
+					},
+					{ status: 400 },
+				);
+			if (options.subscribe === "tooLarge")
+				return HttpResponse.json(
+					{
+						code: "subscription_too_large",
+						message:
+							"the calendar was not created: the feed is larger than 2.5 MB",
+						details: { maxMegabytes: "2.5" },
+					},
+					{ status: 400 },
+				);
+			const input = (await request.json()) as RemitImapCreateCalendarInput;
+			if (options.subscribe === "invalid")
+				return HttpResponse.json(
+					{
+						code: "invalid_subscription_url",
+						message: `not an address: ${input.subscriptionUrl}`,
+					},
+					{ status: 400 },
+				);
+			const added = subscribedCalendar(input, addedCalendars.length);
+			addedCalendars.push(added);
+			addedEvents.push(
+				...world.feedEvents.map((event) => ({
+					...event,
+					calendarId: added.calendarId,
+				})),
+			);
+			return HttpResponse.json<RemitImapCalendarResponse>(added, {
+				status: 201,
+			});
+		}),
 		http.get(`${API}/calendar-events`, ({ request }) => {
 			if (options.calendarEvents === "holds") return pending();
 			return options.calendarEvents === "fails"
@@ -603,7 +886,7 @@ export const mailHandlers = (
 				: HttpResponse.json<CalendarEventOperationsListCalendarEventsResponse>({
 						items: instancesWithin(
 							new URL(request.url),
-							world.calendarEvents,
+							[...world.calendarEvents, ...addedEvents],
 							({ start }) => start,
 						),
 					});
@@ -613,7 +896,7 @@ export const mailHandlers = (
 				{
 					items: instancesWithin(
 						new URL(request.url),
-						world.calendarEvents,
+						[...world.calendarEvents, ...addedEvents],
 						({ start }) => start,
 					).map(({ start, end }) => ({ start, end })),
 				},

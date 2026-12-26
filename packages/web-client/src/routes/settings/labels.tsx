@@ -11,16 +11,16 @@ import {
 	Field,
 	FieldLabel,
 	Input,
-	SettingsShell,
 	Skeleton,
 } from "@remit/ui";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import {
 	LabelColorSelect,
 	LabelsList,
 } from "../../components/settings/LabelsList";
+import { SettingsPage } from "../../components/settings/SettingsPage";
 import { formatErrorDetail } from "../../components/ui/error-banners";
 import {
 	useCreateLabel,
@@ -29,8 +29,7 @@ import {
 	useUpdateLabel,
 } from "../../hooks/useLabels";
 import { deleteLabelConfirmCopy } from "../../lib/organize/label-delete-copy";
-import { useOpenSettingsSection } from "../../routing/sections";
-import { useSettingsNavItems } from "../settings";
+import { mailAccountsOf } from "../../lib/sign-in";
 
 export const Route = createFileRoute("/settings/labels")({
 	component: LabelsSettings,
@@ -190,11 +189,6 @@ function AccountLabels({ account }: { account: RemitImapAccountResponse }) {
 }
 
 function LabelsSettings() {
-	const navigate = useNavigate();
-	const navItems = useSettingsNavItems();
-	const openSettingsSection = useOpenSettingsSection();
-	const [helpOpen, setHelpOpen] = useState(true);
-
 	const {
 		data: config,
 		isPending,
@@ -204,16 +198,11 @@ function LabelsSettings() {
 	} = useQuery(configOperationsGetConfigOptions());
 
 	return (
-		<SettingsShell
-			items={navItems}
+		<SettingsPage
 			activeId="labels"
 			title="Labels"
 			description="Mark mail without moving it, per account."
 			help={labelsHelp}
-			helpOpen={helpOpen}
-			onToggleHelp={() => setHelpOpen((v) => !v)}
-			onSelect={openSettingsSection}
-			onBackToMail={() => void navigate({ to: "/mail" })}
 		>
 			{isPending ? (
 				<Skeleton
@@ -229,17 +218,17 @@ function LabelsSettings() {
 						refetch();
 					}}
 				/>
-			) : config.accounts.length === 0 ? (
+			) : mailAccountsOf(config).length === 0 ? (
 				<p className="py-12 text-dense text-muted-foreground">
-					No accounts configured.
+					No mail accounts configured.
 				</p>
 			) : (
 				<div className="space-y-8">
-					{config.accounts.map((account) => (
+					{mailAccountsOf(config).map((account) => (
 						<AccountLabels key={account.accountId} account={account} />
 					))}
 				</div>
 			)}
-		</SettingsShell>
+		</SettingsPage>
 	);
 }

@@ -8,6 +8,7 @@ import {
 import { Badge } from "./reui/badge.js";
 import { SenderAvatar } from "./sender-avatar.js";
 import { SenderTrustIndicator } from "./sender-trust-indicator.js";
+import { Button } from "./ui/button.js";
 import { Checkbox } from "./ui/checkbox.js";
 
 /** Every suspected-safe message from one sender, as one reviewable unit. */
@@ -122,7 +123,7 @@ export function RescueSenderGroupRow({
 				<SenderAvatar name={group.senderName} />
 
 				<div className="min-w-0 flex-1">
-					<div className="flex items-center gap-1.5">
+					<div className="flex flex-wrap items-center gap-x-1.5">
 						<span className="truncate text-dense font-medium text-foreground">
 							{group.senderName}
 						</span>
@@ -142,15 +143,16 @@ export function RescueSenderGroupRow({
 					</div>
 				</div>
 
-				<button
-					type="button"
+				<Button
+					variant="ghost"
+					size="xs"
 					onClick={() => setExpanded((v) => !v)}
 					aria-expanded={expanded}
-					className="flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+					className="text-muted-foreground aria-expanded:not-hover:bg-transparent aria-expanded:not-hover:text-muted-foreground"
 				>
 					{`${count} ${plural(count)}`}
 					<Chevron className="size-3.5" aria-hidden />
-				</button>
+				</Button>
 			</div>
 
 			{expanded && (

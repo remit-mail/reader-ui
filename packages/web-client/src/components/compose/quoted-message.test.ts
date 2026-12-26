@@ -8,8 +8,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { RemitImapDescribeMessageResponse } from "@remit/api-http-client/types.gen.ts";
+import * as rules from "@remit/data-ports/quoted-message";
 import type { RichTextValue } from "@remit/ui";
-import { buildQuotedBlock, outgoingBody } from "./quoted-message";
+import { outgoingBody, quoteOriginal } from "./quoted-message";
+
+const quoted = (...args: Parameters<typeof quoteOriginal>) => {
+	const original = quoteOriginal(...args);
+	assert.ok(original !== "too-large");
+	return original;
+};
 
 type Envelope = RemitImapDescribeMessageResponse["envelope"];
 
@@ -32,7 +39,7 @@ const written = (text: string, html: string): RichTextValue => ({
 });
 
 describe("the quoted original a reply carries", () => {
-	const block = buildQuotedBlock("reply", envelope, {
+	const block = quoted(rules, "reply", envelope, {
 		kind: "text",
 		content: "Are we still on for Thursday?\n\nI can do 12:30.",
 	});
@@ -54,7 +61,8 @@ describe("the quoted original a reply carries", () => {
 });
 
 describe("the quoted original a forward carries", () => {
-	const block = buildQuotedBlock(
+	const block = quoted(
+		rules,
 		"forward",
 		{
 			...envelope,
@@ -85,7 +93,7 @@ describe("the quoted original a forward carries", () => {
 
 describe("the two representations of one original", () => {
 	it("reads an HTML original into lines for the text column", () => {
-		const block = buildQuotedBlock("reply", envelope, {
+		const block = quoted(rules, "reply", envelope, {
 			kind: "html",
 			content: "<p>First paragraph.</p><p>Second paragraph.</p>",
 		});
@@ -95,7 +103,7 @@ describe("the two representations of one original", () => {
 	});
 
 	it("escapes a plain-text original on its way into the HTML column", () => {
-		const block = buildQuotedBlock("reply", envelope, {
+		const block = quoted(rules, "reply", envelope, {
 			kind: "text",
 			content: '5 < 6 & "quoted"',
 		});
@@ -105,7 +113,7 @@ describe("the two representations of one original", () => {
 });
 
 describe("the body a send leaves with", () => {
-	const block = buildQuotedBlock("reply", envelope, {
+	const block = quoted(rules, "reply", envelope, {
 		kind: "text",
 		content: "Are we still on for Thursday?",
 	});
@@ -154,5 +162,35 @@ describe("the body a send leaves with", () => {
 		);
 		assert.equal(body.textBody, "A new message.");
 		assert.equal(body.htmlBody, '<div lang="en"><p>A new message.</p></div>');
+	});
+
+	it("writes an emptied message as empty text", () => {
+		for (const [mode, html] of [
+			["rich", "<p><br></p>"],
+			["plain", ""],
+		] as const) {
+			const body = outgoingBody(mode, written("", html), "en", undefined);
+			assert.equal(body.textBody, "");
+		}
+	});
+});
+
+describe("the most a quote may take on this host", () => {
+	const body = { kind: "text" as const, content: "Schöne Grüße\n".repeat(50) };
+	const { text, html } = quoted(rules, "reply", envelope, body);
+	const size = Buffer.byteLength(
+		JSON.stringify({ textBody: text, htmlBody: html }),
+	);
+	const quoteOn = (quoteMaxBytes: number | undefined) => {
+		globalThis.__REMIT_CONFIG__ = { quoteMaxBytes };
+		const quote = quoteOriginal(rules, "reply", envelope, body);
+		globalThis.__REMIT_CONFIG__ = undefined;
+		return quote;
+	};
+
+	it("leaves out a quote over it, and only that", () => {
+		assert.equal(quoteOn(size - 1), "too-large");
+		assert.notEqual(quoteOn(size), "too-large");
+		assert.notEqual(quoteOn(undefined), "too-large");
 	});
 });

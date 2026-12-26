@@ -111,7 +111,6 @@ function mount(entry: EventSuggestion, answers: Answers = {}) {
 				onAdd: answers.onAdd ?? (() => undefined),
 				onReview: answers.onReview ?? (() => undefined),
 				onDismiss: () => undefined,
-				onOpenThread: () => undefined,
 			}),
 		);
 	});

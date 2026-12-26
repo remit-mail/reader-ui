@@ -62,6 +62,9 @@ const calendars = [
 		source: "Default",
 		timezone: "Europe/Amsterdam",
 		syncSequence: 1,
+		accountId: "",
+		remoteCalendarId: "",
+		readOnly: false,
 		subscriptionUrl: "",
 		subscriptionEnabled: false,
 		subscriptionCheckedAt: 0,
@@ -230,6 +233,274 @@ describe("the invitation beside the open message", () => {
 			() => harness?.text().includes("You declined") === true,
 			"the decline to land without a calendar",
 		);
+	});
+
+	it("doesn't call the time free when the calendars couldn't be checked", async () => {
+		const answering = server(() => "Accepted");
+		await mount((call) =>
+			call.path.endsWith("/calendar-free-busy")
+				? httpError(500)
+				: answering(call),
+		);
+		await harness?.waitFor(
+			() => harness?.text().includes("Couldn't check your calendars") === true,
+			"the failed check to be stated",
+		);
+		press("Add to calendar");
+		await harness?.waitFor(
+			() => harness?.text().includes("On your calendar") === true,
+			"the card to read back the accepted state",
+		);
+		assert.doesNotMatch(harness?.text() ?? "", /Nothing else is booked/);
+	});
+
+	it("offers no other times until the calendars were checked, and checks again when asked", async () => {
+		const answering = server(() => "Accepted");
+		const reads: ((answer: unknown) => void)[] = [];
+		await mount((call) =>
+			call.path.endsWith("/calendar-free-busy")
+				? new Promise((resolve) => {
+						reads.push(resolve);
+					})
+				: answering(call),
+		);
+		const says = (text: string) =>
+			harness?.waitFor(
+				() => harness?.text().includes(text) === true,
+				`the card to say "${text}"`,
+			);
+		const offersNoTimes = () => {
+			const offer = harness?.byText("button", "Offer other times") as
+				| HTMLButtonElement
+				| undefined;
+			assert.equal(offer?.disabled, true);
+			press("Offer other times");
+			assert.doesNotMatch(harness?.text() ?? "", /Free, half an hour each/);
+		};
+
+		await says("Reading your calendars");
+		offersNoTimes();
+
+		await harness?.waitFor(() => reads.length === 1, "the first check");
+		reads[0](httpError(500));
+		await says("Couldn't check your calendars");
+		offersNoTimes();
+
+		press("Try again");
+		await harness?.waitFor(() => reads.length === 2, "the second check");
+		await says("Reading your calendars");
+		offersNoTimes();
+
+		reads[1]({ items: [] });
+		await says("Nothing else is booked over it");
+		press("Offer other times");
+		await says("Free, half an hour each");
+	});
+
+	it("takes open times away while they are unchecked, and brings them back with the ticks", async () => {
+		const answering = server(() => "Declined");
+		const reads: ((answer: unknown) => void)[] = [];
+		await mount((call) =>
+			call.path.endsWith("/calendar-free-busy")
+				? new Promise((resolve) => {
+						reads.push(resolve);
+					})
+				: answering(call),
+		);
+		const says = (text: string) =>
+			harness?.waitFor(
+				() => harness?.text().includes(text) === true,
+				`the panel to say "${text}"`,
+			);
+		const listsNoTimes = () =>
+			assert.doesNotMatch(harness?.text() ?? "", /Free, half an hour each/);
+		const ticked = () =>
+			harness
+				?.queryAll('button[aria-pressed="true"]')
+				.map((slot) => slot.textContent);
+
+		await harness?.waitFor(() => reads.length === 1, "the first check");
+		reads[0]({ items: [] });
+		await says("Nothing else is booked over it");
+		press("Offer other times");
+		await says("Free, half an hour each");
+		press("09:00 – 09:30");
+		const before = ticked();
+		assert.equal(before?.length, 1);
+
+		press("Decline");
+		await harness?.waitFor(() => reads.length === 2, "the second check");
+		reads[1](httpError(500));
+		await says("Couldn't check your calendars");
+		listsNoTimes();
+
+		press("Try again");
+		await says("Reading your calendars");
+		listsNoTimes();
+
+		await harness?.waitFor(() => reads.length === 3, "the third check");
+		reads[2]({ items: [] });
+		await says("Free, half an hour each");
+		assert.deepEqual(ticked(), before);
+	});
+
+	it("opens no times for the next invitation until asked, and ticks none of them", async () => {
+		let state: RemitImapCalendarSuggestionResponse["state"] = "Pending";
+		const reads: ((answer: unknown) => void)[] = [];
+		await mount((call) => {
+			if (call.path.endsWith("/calendars")) return { items: calendars };
+			if (call.path.endsWith("/decline")) state = "Declined";
+			if (call.path.endsWith("/calendar-suggestions"))
+				return {
+					items: [
+						invitation(state),
+						{
+							...invitation("Pending"),
+							suggestionId: READING,
+							icalUid: "uid-2",
+							summary: "Planning day",
+							dtStart: "2026-09-08T08:00:00+00:00",
+							dtEnd: "2026-09-08T09:00:00+00:00",
+							endsAtUtc: "2026-09-08T09:00:00Z",
+						},
+					],
+				};
+			if (
+				call.path.endsWith("/calendar-free-busy") &&
+				call.url.includes("2026-09-08")
+			)
+				return new Promise((resolve) => {
+					reads.push(resolve);
+				});
+			return call.path.endsWith("/decline") ? invitation(state) : { items: [] };
+		});
+		await harness?.waitFor(
+			() => harness?.text().includes("Nothing else is booked") === true,
+			"the first day to be checked",
+		);
+		press("Offer other times");
+		press("09:00 – 09:30");
+		press("Decline");
+		await harness?.waitFor(
+			() =>
+				/Attached invitationPlanning day.*Reading your calendars/.test(
+					harness?.text() ?? "",
+				),
+			"the next invitation to be read",
+		);
+		assert.doesNotMatch(harness?.text() ?? "", /Free, half an hour each/);
+
+		await harness?.waitFor(() => reads.length === 1, "that day's check");
+		reads[0]({ items: [] });
+		await harness?.waitFor(
+			() => harness?.text().includes("Nothing else is booked") === true,
+			"that day to be checked",
+		);
+		assert.doesNotMatch(harness?.text() ?? "", /Free, half an hour each/);
+
+		press("Offer other times");
+		await harness?.waitFor(
+			() => harness?.text().includes("Free, half an hour each") === true,
+			"the times of the checked day",
+		);
+		assert.equal(harness?.queryAll('button[aria-pressed="true"]').length, 0);
+	});
+
+	for (const [label, state] of [
+		["Add to calendar", "Accepted"],
+		["Maybe", "Tentative"],
+		["Stop offering invitations from Alice", "Dismissed"],
+	] as const)
+		it(`closes the times on "${label}", and brings them back on Change`, async () => {
+			const answering = server((call) =>
+				call.path.endsWith("/reopen") ? "Pending" : state,
+			);
+			await mount(answering);
+			await harness?.waitFor(
+				() => harness?.text().includes("Nothing else is booked") === true,
+				"the day to be checked",
+			);
+			press("Offer other times");
+			press("09:00 – 09:30");
+
+			press(label);
+			await harness?.waitFor(
+				() =>
+					harness
+						?.queryAll("button")
+						.some((button) => button.textContent === "Change") === true,
+				"the answered card",
+			);
+			assert.doesNotMatch(harness?.text() ?? "", /Free, half an hour each/);
+
+			await harness?.waitFor(
+				() => !harness?.byText("button", "Change").hasAttribute("disabled"),
+				"the answer to land",
+			);
+			press("Change");
+			await harness?.waitFor(
+				() => harness?.text().includes("Free, half an hour each") === true,
+				"the times to come back",
+			);
+			assert.equal(harness?.queryAll('button[aria-pressed="true"]').length, 1);
+		});
+
+	it("doesn't take the event it just added for a clash", async () => {
+		const answering = server(() => "Accepted");
+		let accepted = false;
+		let showAnswer = () => {};
+		await mount(async (call) => {
+			if (call.path.endsWith("/accept")) accepted = true;
+			if (accepted && call.path.endsWith("/calendar-free-busy"))
+				return {
+					items: [
+						{ start: "2026-09-01T08:00:00Z", end: "2026-09-01T09:00:00Z" },
+					],
+				};
+			if (
+				accepted &&
+				call.path.endsWith("/messages/msg-1/calendar-suggestions")
+			)
+				await new Promise<void>((resolve) => {
+					showAnswer = resolve;
+				});
+			return answering(call);
+		});
+		press("Add to calendar");
+		await harness?.waitFor(
+			() => http?.to("/calendar-free-busy").length === 2,
+			"the busy time to be read again",
+		);
+		await harness?.wait(50);
+		assert.doesNotMatch(harness?.text() ?? "", /This clashes with/);
+		showAnswer();
+		await harness?.waitFor(
+			() => harness?.text().includes("On your calendar") === true,
+			"the card to read back the accepted state",
+		);
+	});
+
+	it("doesn't call the time free once a clash was accepted", async () => {
+		const answering = server(() => "Accepted");
+		await mount((call) =>
+			call.path.endsWith("/calendar-free-busy")
+				? {
+						items: [
+							{ start: "2026-09-01T08:30:00Z", end: "2026-09-01T10:00:00Z" },
+						],
+					}
+				: answering(call),
+		);
+		await harness?.waitFor(
+			() => harness?.text().includes("This clashes with") === true,
+			"the clash to show",
+		);
+		press("Add to calendar");
+		await harness?.waitFor(
+			() => harness?.text().includes("On your calendar") === true,
+			"the card to read back the accepted state",
+		);
+		assert.doesNotMatch(harness?.text() ?? "", /Nothing else is booked/);
 	});
 
 	it("declines through the API", async () => {
@@ -444,6 +715,64 @@ describe("changing a suggestion beside the message before adding it", () => {
 			"the cancellation to be applied",
 		);
 		assert.equal(router.state.location.pathname, "/mail");
+	});
+});
+
+describe("a subscribed calendar behind the panel", () => {
+	const opened = async (items: RemitImapCalendarSuggestionResponse[]) => {
+		let reads = 0;
+		http = mockFetch(({ path }) => {
+			if (path.endsWith("/calendars/refresh")) {
+				reads += 1;
+				return { requestedAt: 100 };
+			}
+			if (path.endsWith("/calendars"))
+				return {
+					items: [
+						{
+							...calendars[0],
+							source: "Subscribed",
+							subscriptionEnabled: true,
+							subscriptionCheckedAt: reads * 100,
+							syncSequence: 1 + reads,
+						},
+					],
+				};
+			if (path.endsWith("/calendar-suggestions")) return { items };
+			if (path.endsWith("/calendar-free-busy") && reads > 0)
+				return {
+					items: [
+						{ start: "2026-09-01T08:30:00Z", end: "2026-09-01T10:00:00Z" },
+					],
+				};
+			return { items: [] };
+		});
+		harness = createDomHarness();
+		const router = threadRouter(Harness, "/mail/inbox/thread-1/msg-1");
+		await router.load();
+		harness.renderApp(createElement(RouterProvider, { router }));
+	};
+
+	it("is read again, and a new clash shows by itself", async () => {
+		await opened([invitation("Pending")]);
+		await harness?.waitFor(
+			() => harness?.text().includes("This clashes with") === true,
+			"the clash to show",
+			5000,
+		);
+		assert.equal(http?.to("/calendars/refresh").length, 1);
+	});
+
+	it("is left alone for a message that is not about a time", async () => {
+		await opened([]);
+		await harness?.waitFor(
+			() =>
+				http?.to("/calendar-suggestions").length === 1 &&
+				harness?.queryClient.isFetching() === 0,
+			"the panel to be read",
+		);
+		await harness?.wait(10);
+		assert.equal(http?.to("/calendars/refresh").length, 0);
 	});
 });
 

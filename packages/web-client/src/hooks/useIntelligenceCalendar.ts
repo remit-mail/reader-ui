@@ -56,12 +56,14 @@ import {
 	useCalendars,
 	useMessageCalendarSuggestions,
 } from "./calendar";
+import { useCalendarRefresh } from "./calendar/useCalendarRefresh";
 
 /** What the reader is in the middle of, for one message and no other. */
 interface Working {
 	messageId: string;
 	tab: IntelligenceTabId | undefined;
-	offering: boolean;
+	/** The invitation other times were opened for, and whose half-hours are ticked. */
+	offering: string;
 	picked: string[];
 	answering: string;
 	/** The card the last refusal was about, and what it said. */
@@ -71,7 +73,7 @@ interface Working {
 const fresh = (messageId: string): Working => ({
 	messageId,
 	tab: undefined,
-	offering: false,
+	offering: "",
 	picked: [],
 	answering: "",
 	failure: { suggestionId: "", text: "" },
@@ -143,6 +145,7 @@ export function useIntelligenceCalendar(
 
 	const anchor = invitation ?? readings[0];
 	const date = anchor ? suggestionDate(anchor) : "";
+	useCalendarRefresh({ staysCurrent: false, enabled: date !== "" });
 	const dayWindow = calendarWindowOfDays(date === "" ? "1970-01-01" : date, 1);
 	const dayEvents = useCalendarEventWindow({
 		...dayWindow,
@@ -182,7 +185,19 @@ export function useIntelligenceCalendar(
 	const otherFailure =
 		working.failure.suggestionId === invitationId ? "" : working.failure.text;
 
+	const unchecked =
+		gate === "loading" || freeBusy.isLoading
+			? ("reading" as const)
+			: freeBusy.error
+				? ("failed" as const)
+				: undefined;
+
 	const standing = invitation ? inviteStanding(invitation) : undefined;
+	// Only while the card has "Offer other times": an answer that keeps the
+	// invitation, or waves it away, closes them.
+	const offering =
+		working.offering === invitationId &&
+		(standing?.state === "pending" || standing?.rsvp === "declined");
 	const invite =
 		invitation && standing
 			? {
@@ -196,12 +211,11 @@ export function useIntelligenceCalendar(
 							?.name ?? "Calendar",
 					color: colorByCalendarId[defaultCalendarId] ?? "cal-1",
 					clashes:
-						standing.state === "pending"
-							? clashesOver(
-									{ start: invitation.dtStart, end: invitation.dtEnd },
-									freeBusy.spans,
-								)
-							: [],
+						unchecked ??
+						clashesOver(
+							{ start: invitation.dtStart, end: invitation.dtEnd },
+							freeBusy.spans,
+						),
 					rsvp: standing.rsvp,
 					busy: working.answering === invitation.suggestionId,
 					failure: inviteFailure,
@@ -212,7 +226,10 @@ export function useIntelligenceCalendar(
 			: undefined;
 
 	const slots: CalendarSlotPick[] =
-		date === "" ? [] : slotOffersOn(date, freeBusy.spans);
+		date === "" ? [] : slotOffersOn(date, freeBusy.spans, working.picked);
+	const picked = working.picked.filter((start) =>
+		slots.some(({ startTime }) => startTime === start),
+	);
 
 	const day: CalendarDayEntry[] = dayEvents.instances
 		.filter(isDrawnInstance)
@@ -260,8 +277,7 @@ export function useIntelligenceCalendar(
 			suggestion.method !== "Cancel"
 		);
 	};
-	const pickedText =
-		date === "" ? "" : slotsAsText(date, slots, working.picked);
+	const pickedText = date === "" ? "" : slotsAsText(date, slots, picked);
 	const overtaken =
 		invitation !== undefined &&
 		invitation.answerOvertakenBy !== CalendarAnswerOvertaken.None;
@@ -313,7 +329,12 @@ export function useIntelligenceCalendar(
 							messageId: invitation.supersededByMessageId,
 						})
 				: undefined,
-		onOfferOtherTimes: () => update({ offering: true }),
+		onOfferOtherTimes: () =>
+			update({
+				offering: invitationId,
+				picked: working.offering === invitationId ? working.picked : [],
+			}),
+		onCheckCalendarsAgain: freeBusy.refetch,
 		onToggleSlot: (slot) =>
 			update({
 				picked: working.picked.includes(slot.startTime)
@@ -369,12 +390,12 @@ export function useIntelligenceCalendar(
 			data: {
 				invite,
 				prose:
-					working.offering && date !== ""
+					offering && unchecked === undefined
 						? {
 								dayLabel: formatDayLabel(date),
 								proposals: [],
 								slots,
-								picked: working.picked,
+								picked,
 							}
 						: undefined,
 				suggestions: deck,

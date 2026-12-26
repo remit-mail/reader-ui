@@ -4,11 +4,10 @@
  * loading, nothing had failed, and the composer sent a forward carrying none of
  * the original at all.
  *
- * The composer sends a text body and an html body and no attachments, so that
- * forward has nothing to arrive with: it is refused, in words. A reply still
- * carries the answer and the thread's references, so it goes out and says the
- * original is not quoted in it. And a source that has not arrived yet is a
- * third thing again — still loading, not a message with nothing in it.
+ * Its files go along with a forward now, so it goes out with them (#1910). A
+ * reply takes no files: it carries the answer and the thread's references, and
+ * says the original is not quoted in it. And a source that has not arrived yet
+ * is a third thing again: still loading, not a message with nothing in it.
  */
 
 import assert from "node:assert/strict";
@@ -17,7 +16,6 @@ import type {
 	RemitImapAccountResponse,
 	RemitImapDescribeMessageResponse,
 } from "@remit/api-http-client/types.gen.ts";
-import { NO_QUOTABLE_BODY_FORWARD_MESSAGE } from "@remit/ui";
 import {
 	type AnyRouter,
 	createMemoryHistory,
@@ -28,7 +26,7 @@ import {
 } from "@tanstack/react-router";
 import { createElement, useState } from "react";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
-import { type HttpMock, mockFetch } from "../../test-support/http";
+import { type HttpMock, mockDraftFetch } from "../../test-support/http";
 import { ComposeForm } from "./ComposeForm";
 import type { ComposeMode } from "./ComposeProvider";
 import { ComposeProvider } from "./ComposeProvider";
@@ -41,7 +39,7 @@ const account = {
 	smtpEnabled: true,
 } as unknown as RemitImapAccountResponse;
 
-/** Two scans and a cover sheet — no text part anywhere in it. */
+/** A scan, and no text part anywhere in it. */
 const attachmentOnlySource = {
 	message: { messageId: "msg-1" },
 	envelope: {
@@ -64,6 +62,9 @@ const attachmentOnlySource = {
 		{
 			mediaType: "IMAGE",
 			mediaSubtype: "JPEG",
+			partPath: "2",
+			sizeOctets: 1200,
+			dispositionFilename: "scan.jpg",
 			disposition: "attachment",
 			contentUrl: "/content/msg-1/2.jpg",
 			isMultipart: false,
@@ -133,8 +134,18 @@ const mount = async (options: {
 	/** Left out for the deep link that opened before the source landed. */
 	sourceMessage?: RemitImapDescribeMessageResponse;
 }): Promise<void> => {
-	http = mockFetch(async (call) => {
+	http = mockDraftFetch(async (call) => {
 		if (call.path.endsWith("/config")) return { accounts: [account] };
+		if (call.path.endsWith("/from-message"))
+			return {
+				outboxAttachmentId: "copy-1",
+				filename: "scan.jpg",
+				contentType: "image/jpeg",
+				contentId: "copy-1@example.com",
+				contentUrl: "/content/copy-1",
+				sizeBytes: 1200,
+				state: "Stored",
+			};
 		return outboxEntry();
 	});
 
@@ -180,28 +191,19 @@ const press = async (): Promise<void> => {
 };
 
 describe("a source with nothing to quote (#1030)", () => {
-	it("refuses a forward of a message that is attachments only", async () => {
+	it("sends a forward of it with its files", async () => {
 		await mount({ mode: "forward", sourceMessage: attachmentOnlySource });
+		assert.equal(harness?.query("[data-testid=compose-quote-missing]"), null);
+		assert.match(harness?.text() ?? "", /scan\.jpg/);
 
 		addRecipient("bob@example.com");
 		await press();
+		await harness?.waitFor(() => dispatches() === 1);
 
-		assert.equal(
-			dispatches(),
-			0,
-			"a forward left with nothing of the message it forwards",
+		assert.deepEqual(
+			http?.to("/from-message").map(({ body }) => body),
+			[{ messageId: "msg-1", partPath: "2" }],
 		);
-		assert.ok(
-			(harness?.text() ?? "").includes(NO_QUOTABLE_BODY_FORWARD_MESSAGE),
-			"the refusal was not stated",
-		);
-	});
-
-	it("says so on screen before the forward is even written", async () => {
-		await mount({ mode: "forward", sourceMessage: attachmentOnlySource });
-
-		const banner = harness?.query("[data-testid=compose-quote-missing]");
-		assert.ok(banner, "nothing said the message had no body to quote");
 	});
 
 	it("sends a reply to it, saying the original is not quoted", async () => {

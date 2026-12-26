@@ -6,6 +6,8 @@ import {
 	AuthFooter,
 	AuthHero,
 	Button,
+	Card,
+	CardContent,
 	FailureAlert,
 	Field,
 	FieldDescription,
@@ -38,18 +40,13 @@ type Problem =
 
 const SET_FAILED = "Your password was not set";
 
-/**
- * A report for a reset the server failed. The address carries the reset token,
- * so the report names the page and never the token.
- */
 const resetReportHref = (message: string): string =>
-	buildGitHubIssueUrl({
-		...buildBugReportContext({
+	buildGitHubIssueUrl(
+		buildBugReportContext({
 			title: `Reset password: ${message}`,
 			errorMessage: message,
 		}),
-		href: `${window.location.origin}/reset-password/<token>`,
-	});
+	);
 
 const problemFor = (failure: unknown): Problem => {
 	if (authRefusal(failure) === "signInOff") return { kind: "signInOff" };
@@ -128,67 +125,70 @@ export function ResetPasswordPage({ token, onDone }: ResetPasswordPageProps) {
 	return (
 		<AuthCard>
 			<AuthHero />
-			<form
-				onSubmit={submit}
-				className="mt-6 flex flex-col gap-4 rounded-lg border border-border bg-card p-7 shadow-lg"
-			>
-				<h1 className="text-sm font-semibold text-foreground">
-					Choose a new password
-				</h1>
+			<Card className="mt-6">
+				<CardContent>
+					<form onSubmit={submit} className="flex flex-col gap-4">
+						<h1 className="text-sm font-semibold text-foreground">
+							Choose a new password
+						</h1>
 
-				{problem?.kind === "deadLink" && (
-					<FailureAlert title="This link no longer works. Ask for a new one." />
-				)}
-				{problem?.kind === "signInOff" && (
-					<Alert role="status">
-						<Info aria-hidden="true" />
-						<AlertTitle>Sign-in is turned off on this server.</AlertTitle>
-						<AlertDescription>
-							The link works once the person who runs this server turns sign-in
-							back on.
-						</AlertDescription>
-					</Alert>
-				)}
-				{problem?.kind === "inline" && <FailureAlert title={problem.message} />}
-				{problem?.kind === "server" && (
-					<FailureAlert
-						title={problem.message}
-						reportHref={resetReportHref(problem.message)}
-					/>
-				)}
+						{problem?.kind === "deadLink" && (
+							<FailureAlert title="This link no longer works. Ask for a new one." />
+						)}
+						{problem?.kind === "signInOff" && (
+							<Alert role="status">
+								<Info aria-hidden="true" />
+								<AlertTitle>Sign-in is turned off on this server.</AlertTitle>
+								<AlertDescription>
+									The link works once the person who runs this server turns
+									sign-in back on.
+								</AlertDescription>
+							</Alert>
+						)}
+						{problem?.kind === "inline" && (
+							<FailureAlert title={problem.message} />
+						)}
+						{problem?.kind === "server" && (
+							<FailureAlert
+								title={problem.message}
+								reportHref={resetReportHref(problem.message)}
+							/>
+						)}
 
-				<Field data-invalid={problem?.kind === "password"}>
-					<FieldLabel htmlFor="reset-new-password">New password</FieldLabel>
-					<PasswordInput
-						ref={inputRef}
-						id="reset-new-password"
-						autoComplete="new-password"
-						value={password}
-						onChange={(event) => {
-							setPassword(event.target.value);
-							if (problem?.kind === "password") setProblem(null);
-						}}
-						placeholder="12 to 128 characters"
-						aria-invalid={problem?.kind === "password"}
-						aria-describedby="reset-new-password-hint"
-						required
-					/>
-					{problem?.kind === "password" ? (
-						<FieldError id="reset-new-password-hint">
-							{problem.message}
-						</FieldError>
-					) : (
-						<FieldDescription id="reset-new-password-hint">
-							Use 12 to 128 characters. Spaces and any symbols are fine. A long
-							phrase is easy to remember.
-						</FieldDescription>
-					)}
-				</Field>
+						<Field data-invalid={problem?.kind === "password"}>
+							<FieldLabel htmlFor="reset-new-password">New password</FieldLabel>
+							<PasswordInput
+								ref={inputRef}
+								id="reset-new-password"
+								autoComplete="new-password"
+								value={password}
+								onChange={(event) => {
+									setPassword(event.target.value);
+									if (problem?.kind === "password") setProblem(null);
+								}}
+								placeholder="12 to 128 characters"
+								aria-invalid={problem?.kind === "password"}
+								aria-describedby="reset-new-password-hint"
+								required
+							/>
+							{problem?.kind === "password" ? (
+								<FieldError id="reset-new-password-hint">
+									{problem.message}
+								</FieldError>
+							) : (
+								<FieldDescription id="reset-new-password-hint">
+									Use 12 to 128 characters. Spaces and any symbols are fine. A
+									long phrase is easy to remember.
+								</FieldDescription>
+							)}
+						</Field>
 
-				<Button type="submit" aria-busy={submitting}>
-					Set password
-				</Button>
-			</form>
+						<Button type="submit" aria-busy={submitting}>
+							Set password
+						</Button>
+					</form>
+				</CardContent>
+			</Card>
 			<AuthFooter
 				note={authFooterNote({
 					betterAuthEnabled: true,

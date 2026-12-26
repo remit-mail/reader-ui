@@ -37,7 +37,7 @@ describe("selectMessagesToMarkRead", () => {
 			make({ messageId: "m2", threadMessageId: "tm2", isRead: true }),
 			make({ messageId: "m3", threadMessageId: "tm3", isRead: false }),
 		];
-		const expanded = new Set(["tm1", "tm3"]);
+		const expanded = new Set(["m1", "m3"]);
 		const got = selectMessagesToMarkRead(
 			messages,
 			expanded,
@@ -51,7 +51,7 @@ describe("selectMessagesToMarkRead", () => {
 		const messages = [
 			make({ messageId: "m1", threadMessageId: "tm1", isRead: true }),
 		];
-		const expanded = new Set(["tm1"]);
+		const expanded = new Set(["m1"]);
 		const got = selectMessagesToMarkRead(
 			messages,
 			expanded,
@@ -66,7 +66,7 @@ describe("selectMessagesToMarkRead", () => {
 			make({ messageId: "m1", threadMessageId: "tm1", isRead: false }),
 			make({ messageId: "m2", threadMessageId: "tm2", isRead: false }),
 		];
-		const expanded = new Set(["tm1"]);
+		const expanded = new Set(["m1"]);
 		const got = selectMessagesToMarkRead(
 			messages,
 			expanded,
@@ -80,7 +80,7 @@ describe("selectMessagesToMarkRead", () => {
 		const messages = [
 			make({ messageId: "m1", threadMessageId: "tm1", isRead: false }),
 		];
-		const expanded = new Set(["tm1"]);
+		const expanded = new Set(["m1"]);
 		const got = selectMessagesToMarkRead(
 			messages,
 			expanded,
@@ -94,7 +94,7 @@ describe("selectMessagesToMarkRead", () => {
 		const messages = [
 			make({ messageId: "m1", threadMessageId: "tm1", isRead: false }),
 		];
-		const expanded = new Set(["tm1"]);
+		const expanded = new Set(["m1"]);
 		const got = selectMessagesToMarkRead(
 			messages,
 			expanded,
@@ -128,7 +128,7 @@ describe("selectMessagesToMarkRead", () => {
 			make({ messageId: "m2", threadMessageId: "tm2", isRead: false }),
 			make({ messageId: "m3", threadMessageId: "tm3", isRead: false }),
 		];
-		const expanded = new Set(["tm1"]);
+		const expanded = new Set(["m1"]);
 		const got = selectMessagesToMarkRead(
 			messages,
 			expanded,
@@ -159,7 +159,7 @@ describe("selectMessagesToMarkRead", () => {
 		];
 		// ConversationView now expands both messages[0] AND the selected message.
 		// Here the selected message is the older one, so both are expanded.
-		const expanded = new Set(["tm-newest", "tm-older"]);
+		const expanded = new Set(["m-newest", "m-older"]);
 		const got = selectMessagesToMarkRead(
 			messages,
 			expanded,

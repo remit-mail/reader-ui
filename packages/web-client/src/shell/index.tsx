@@ -2,9 +2,9 @@ import { onlineManager, QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { RouterProvider } from "@tanstack/react-router";
 import { Fragment, StrictMode, useEffect } from "react";
-import { createRoot } from "react-dom/client";
 import { type AuthProvider, AuthProviderProvider } from "../auth/provider";
 import { InstallProvider } from "../components/install/InstallProvider";
+import { AppPage } from "../components/ui/ErrorBannerProvider";
 import { install as installConsoleErrorCatcher } from "../lib/console-errors";
 import { setFatalErrorTelemetry } from "../lib/fatal-error";
 import { OfflineChoicePrompt, OfflineProvider } from "../lib/OfflineProvider";
@@ -23,6 +23,7 @@ import { createAppRouter } from "../router";
 import { getRuntimeConfig } from "../runtime-config";
 import { SettingsProvider, type SettingsSlot } from "../settings-slots";
 import "../lib/i18n";
+import { createAppRoot } from "./app-root";
 import { createShellQueryClient } from "./query-client";
 import "../index.css";
 import { installPwaBuildObservation } from "../lib/client";
@@ -67,10 +68,9 @@ export const mountApp = ({
 
 	// The host offers offline mail; this browser opts in once.
 	const offlineChoice = offline && readOfflineChoice();
-	const offlineRuntime =
-		offline && offlineChoice === "yes"
-			? installOfflineRuntime(offline)
-			: undefined;
+	const offlineRuntime = installOfflineRuntime(
+		offlineChoice === "yes" ? offline : undefined,
+	);
 
 	onlineManager.setOnline(navigator.onLine);
 	const queryClient = createShellQueryClient(!!offlineRuntime);
@@ -94,7 +94,7 @@ export const mountApp = ({
 	const Gate = authProvider.SessionGate ?? Fragment;
 	const app = <RouterProvider router={router} />;
 
-	const root = createRoot(rootElement);
+	const root = createAppRoot(rootElement);
 	let registration: Promise<void> | undefined;
 	installSession({
 		getToken: authProvider.getToken,
@@ -135,9 +135,11 @@ export const mountApp = ({
 							<InstallProvider>
 								<Provider>
 									{offlineRuntime ? (
-										<OfflineProvider runtime={offlineRuntime} gate={Gate}>
-											{app}
-										</OfflineProvider>
+										<AppPage>
+											<OfflineProvider runtime={offlineRuntime} gate={Gate}>
+												{app}
+											</OfflineProvider>
+										</AppPage>
 									) : offline && !offlineChoice ? (
 										<Gate>
 											<SessionCheck />
@@ -150,7 +152,7 @@ export const mountApp = ({
 									) : (
 										<Gate>
 											{offline && !offlineRuntime && <SessionCheck />}
-											{app}
+											<AppPage>{app}</AppPage>
 										</Gate>
 									)}
 									{!import.meta.env.PROD &&

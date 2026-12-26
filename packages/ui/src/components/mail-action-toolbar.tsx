@@ -9,6 +9,7 @@ import {
 } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import { Button } from "./ui/button.js";
+import { Spinner } from "./ui/spinner.js";
 
 /** The verbs the reading-pane toolbar exposes. No archive: Remit is IMAP-backed
  *  and has no archive verb — the IMAP-native equivalent is move-to-folder. */
@@ -38,13 +39,8 @@ export interface MailActionToolbarProps {
 	 * unstarred state it does not know yet.
 	 */
 	isStarred?: boolean;
-	/**
-	 * Whether to render the triage cluster (move-to-trash / move / flag).
-	 * Defaults to `true` for the desktop reading-pane toolbar. The mobile pane
-	 * sets it `false` because its management bar already owns triage — rendering
-	 * both would create duplicate accessible names.
-	 */
-	showTriage?: boolean;
+	/** What was pressed and waits for its mail. Nothing else can take the mail meanwhile. */
+	waiting?: "delete" | "move" | "notSpam";
 	onReply?: () => void;
 	onReplyAll?: () => void;
 	onForward?: () => void;
@@ -64,20 +60,20 @@ export interface MailActionToolbarProps {
 }
 
 /**
- * The reading-pane action toolbar, shared between the remit-ui AppShell
- * reference and the live client. Buttons are always pressable: where a press
+ * The reading-pane action toolbar, as the app shows it. Buttons are always pressable: where a press
  * cannot act — no thread open, or no handler wired for that verb — it calls
  * `onUnavailable(action)` so the host can explain why, rather than greying out
  * (the never-disable tenet — a `disabled` button gives the user no path to
  * learn what it does or what they must do first). Every press is answered; the
- * bar has no branch that ends in silence.
+ * bar has no branch that ends in silence. While an action is `waiting` for its
+ * mail, Delete and Move are off: a second one would act on the same mail.
  */
 export function MailActionToolbar({
 	hasThread,
 	onUnavailable,
 	unavailableHint,
 	isStarred,
-	showTriage = true,
+	waiting,
 	onReply,
 	onReplyAll,
 	onForward,
@@ -140,41 +136,38 @@ export function MailActionToolbar({
 				>
 					<Forward />
 				</Button>
-				{showTriage && (
-					<>
-						<span className="mx-1 h-4 w-px bg-border" aria-hidden />
-						<Button
-							variant="ghost"
-							size="icon-sm"
-							title={deleteTitle}
-							aria-label="Move to Trash"
-							onClick={act("delete", onDelete)}
-						>
-							<Trash />
-						</Button>
-						{moveSlot ?? (
-							<Button
-								variant="ghost"
-								size="icon-sm"
-								title="Move to mailbox"
-								aria-label="Move to mailbox"
-								onClick={act("move", onMove)}
-							>
-								<FolderInput />
-							</Button>
-						)}
-						<Button
-							variant="ghost"
-							size="icon-sm"
-							title={flagTitle}
-							aria-label="Star"
-							aria-pressed={isStarred}
-							onClick={act("flag", onToggleStar)}
-						>
-							<Star className={cn(isStarred && "fill-warning text-warning")} />
-						</Button>
-					</>
+				<span className="mx-1 h-4 w-px bg-border" aria-hidden />
+				<Button
+					variant="ghost"
+					size="icon-sm"
+					title={deleteTitle}
+					aria-label="Move to Trash"
+					onClick={act("delete", onDelete)}
+					disabled={waiting !== undefined}
+				>
+					{waiting === "delete" ? <Spinner /> : <Trash />}
+				</Button>
+				{moveSlot ?? (
+					<Button
+						variant="ghost"
+						size="icon-sm"
+						title="Move to mailbox"
+						aria-label="Move to mailbox"
+						onClick={act("move", onMove)}
+					>
+						<FolderInput />
+					</Button>
 				)}
+				<Button
+					variant="ghost"
+					size="icon-sm"
+					title={flagTitle}
+					aria-label="Star"
+					aria-pressed={isStarred}
+					onClick={act("flag", onToggleStar)}
+				>
+					<Star className={cn(isStarred && "fill-warning text-warning")} />
+				</Button>
 				<div className="flex-1" />
 				{children}
 			</header>

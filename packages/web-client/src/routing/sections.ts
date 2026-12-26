@@ -1,5 +1,8 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useCallback } from "react";
+import { configOptions } from "../lib/config-options";
+import { signedInServicesOf } from "../lib/sign-in";
 
 /**
  * A top-level destination, as the sidebar and the keyboard name it. These are
@@ -12,6 +15,7 @@ export type AppSection =
 	| "outbox"
 	| "settings"
 	| "accounts"
+	| "calendars"
 	| "importConfig";
 
 const sectionRoute = {
@@ -20,6 +24,7 @@ const sectionRoute = {
 	outbox: "/mail/outbox",
 	settings: "/settings",
 	accounts: "/settings/accounts",
+	calendars: "/settings/calendars",
 	importConfig: "/import",
 } as const satisfies Record<AppSection, string>;
 
@@ -65,5 +70,33 @@ export function useOpenSettingsSection(): (slotId: string) => void {
 			navigate({ to: "/settings/$slotId", params: { slotId } });
 		},
 		[navigate],
+	);
+}
+
+/**
+ * Open what a sign-in with a provider brought: the calendar when the account has
+ * one, and else its mail. That is the confirmation, so no page says it worked.
+ * The accounts are read first, because both screens send a person without any to
+ * the onboarding.
+ */
+export function useOpenSignedIn(): (accountId: string) => Promise<void> {
+	const navigate = useNavigate();
+	const queryClient = useQueryClient();
+	return useCallback(
+		async (accountId: string) => {
+			const { queryKey } = configOptions();
+			await queryClient.refetchQueries({ queryKey });
+			const account = queryClient
+				.getQueryData(queryKey)
+				?.accounts.find((candidate) => candidate.accountId === accountId);
+			await navigate({
+				to:
+					account && signedInServicesOf(account).includes("Calendar")
+						? "/calendar"
+						: "/mail/inbox",
+				replace: true,
+			});
+		},
+		[navigate, queryClient],
 	);
 }

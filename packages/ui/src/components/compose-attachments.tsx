@@ -1,6 +1,7 @@
 import { CircleAlert, LoaderCircle, Paperclip, X } from "../icons.js";
 import { formatByteSize } from "../lib/attachment-file.js";
 import { cn } from "../lib/cn.js";
+import { Button } from "./ui/button.js";
 
 /**
  * Where one file on a draft stands. A refusal cannot be built without the
@@ -8,6 +9,9 @@ import { cn } from "../lib/cn.js";
  * file over the cap stays over the cap, a dropped connection may not.
  */
 export type ComposeAttachmentState =
+	/** A file of the forwarded message, which goes along and isn't on the draft yet. */
+	| { status: "waiting" }
+	| { status: "adding" }
 	| { status: "uploading" }
 	| { status: "attached" }
 	| { status: "failed"; reason: string; retryable: boolean };
@@ -26,8 +30,14 @@ export interface ComposeAttachmentsProps {
 	className?: string;
 }
 
+const PROGRESS: Partial<Record<ComposeAttachmentState["status"], string>> = {
+	waiting: " · Goes along",
+	adding: " · Adding…",
+	uploading: " · Uploading…",
+};
+
 const StateIcon = ({ state }: { state: ComposeAttachmentState }) => {
-	if (state.status === "uploading") {
+	if (state.status === "uploading" || state.status === "adding") {
 		return (
 			<LoaderCircle
 				className="size-4 shrink-0 animate-spin text-faint"
@@ -75,7 +85,7 @@ export function ComposeAttachments({
 							: "border-border",
 					)}
 				>
-					<div className="flex items-center gap-2 px-2 py-1.5">
+					<div className="flex items-center gap-2 px-2 desktop:py-1.5">
 						<StateIcon state={item.state} />
 						<span className="min-w-0 flex-1">
 							<bdi
@@ -86,26 +96,28 @@ export function ComposeAttachments({
 							</bdi>
 							<span className="block text-xs text-faint">
 								{formatByteSize(item.sizeBytes)}
-								{item.state.status === "uploading" ? " · Uploading…" : ""}
+								{PROGRESS[item.state.status]}
 							</span>
 						</span>
 						{item.state.status === "failed" && item.state.retryable && (
-							<button
-								type="button"
+							<Button
+								variant="link"
+								size="xs"
+								className="min-h-11 desktop:min-h-6"
 								onClick={() => onRetry(item.key)}
-								className="text-xs font-medium text-primary hover:underline"
 							>
 								Try again
-							</button>
+							</Button>
 						)}
-						<button
-							type="button"
+						<Button
+							variant="ghost"
+							size="icon"
 							aria-label={`Remove ${item.filename}`}
 							onClick={() => onRemove(item.key)}
-							className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+							className="size-11 text-muted-foreground desktop:size-8"
 						>
 							<X className="size-4" aria-hidden />
-						</button>
+						</Button>
 					</div>
 					{item.state.status === "failed" && (
 						<p

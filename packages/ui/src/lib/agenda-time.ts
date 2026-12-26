@@ -4,7 +4,6 @@
  * Every function is pure and reads its clock from a parameter, so a story and a
  * test give the same answer.
  */
-import { Temporal } from "temporal-polyfill";
 import type { CalendarEventData } from "../components/calendar-types.js";
 
 /** The window a free stretch is measured inside. Nobody wants "free 02:00–07:00". */
@@ -93,6 +92,22 @@ export function mergeBusySpans(spans: readonly BusySpan[]): BusySpan[] {
 	return merged;
 }
 
+/** Declining an event frees its time, and an all-day one takes no hours. */
+export const takesTime = (event: CalendarEventData): boolean =>
+	!event.allDay && event.myRsvp !== "declined";
+
+/** When the first event after `now` starts, or Infinity when there is none. */
+export const nextStart = (
+	events: readonly CalendarEventData[],
+	now: Date,
+): number =>
+	Math.min(
+		...events
+			.filter(takesTime)
+			.map((event) => Date.parse(event.start))
+			.filter((start) => start > now.getTime()),
+	);
+
 function insideWindow(minute: number): number {
 	return Math.min(Math.max(minute, DAY_START_MINUTE), DAY_END_MINUTE);
 }
@@ -166,55 +181,6 @@ export interface ClashOptions {
 	ignoreIds?: readonly string[];
 }
 
-export interface WallSpan {
-	start: string;
-	end: string;
-}
-
-/**
- * The hours a mail printed, read as times on `sourceZone` and written again on
- * `displayZone` — the clock this calendar stores and draws.
- *
- * A zoneless reading carries an offset it has no right to: 16:00 sits in the
- * fixture on +02:00 because something had to be written there. Once the reader
- * says which clock the mail meant, the wall times are what survive and the
- * instants are recomputed from them, so picking Lisbon moves the event an hour
- * rather than relabelling it. Both zones are arguments; neither is read from
- * the environment.
- *
- * Only the start is converted; the end is the start plus the span the mail
- * printed. Converting both ends independently silently rewrites the length of
- * anything that straddles a transition — an hour of a two-hour meeting is lost
- * across a spring-forward and an hour is invented across a fall-back.
- *
- * A wall time the source zone skips moves forward to the hour that replaced it,
- * and one it repeats takes the first of the two, which is what `compatible`
- * disambiguation means. An all-day value has no clock to read and passes
- * through untouched.
- */
-export function wallSpanOn(
-	span: WallSpan,
-	sourceZone: string,
-	displayZone: string,
-): WallSpan {
-	if (!span.start.includes("T") || !span.end.includes("T"))
-		return { start: span.start, end: span.end };
-	const printedStart = Temporal.PlainDateTime.from(span.start.slice(0, 19));
-	const printedEnd = Temporal.PlainDateTime.from(span.end.slice(0, 19));
-	const start = printedStart
-		.toZonedDateTime(sourceZone)
-		.withTimeZone(displayZone);
-	const end = start.add(
-		printedStart.until(printedEnd, {
-			largestUnit: "minute",
-		}),
-	);
-	return {
-		start: start.toString({ timeZoneName: "never" }),
-		end: end.toString({ timeZoneName: "never" }),
-	};
-}
-
 /**
  * Whatever a candidate span runs into, so the clash is named before the answer.
  *
@@ -231,7 +197,7 @@ export function clashesWith(
 	const from = Date.parse(candidate.start);
 	const to = Date.parse(candidate.end);
 	return source.filter((item) => {
-		if (item.allDay || item.myRsvp === "declined") return false;
+		if (!takesTime(item)) return false;
 		if (ignoreIds.includes(item.id)) return false;
 		return Date.parse(item.start) < to && from < Date.parse(item.end);
 	});

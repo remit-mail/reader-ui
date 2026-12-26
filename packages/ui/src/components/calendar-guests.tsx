@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { Check, CircleQuestionMark, Clock3, Crown, X } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import { type GuestEntry, parseGuest, withGuest } from "../lib/guest-list.js";
@@ -8,7 +8,8 @@ import {
 } from "./calendar-event-popup.js";
 import type { CalendarAttendee, RsvpState } from "./calendar-types.js";
 import { FailureAlert } from "./failure-alert.js";
-import { SuggestCombobox, type Suggestion } from "./suggest-combobox.js";
+import { SuggestCombobox } from "./suggest-combobox.js";
+import { Button } from "./ui/button.js";
 import { ComboboxInput } from "./ui/combobox.js";
 import {
 	Select,
@@ -29,6 +30,8 @@ export interface CalendarGuestsFieldProps {
 	onChange: (value: GuestEntry[]) => void;
 	/** Contacts matching what is being typed. */
 	suggestions: readonly GuestSuggestion[];
+	/** The contacts for what is being typed are still on their way. */
+	pending?: boolean;
 	/** What is being typed, so the caller can look contacts up. */
 	onQuery: (query: string) => void;
 	touch?: boolean;
@@ -46,12 +49,12 @@ export function CalendarGuestsField({
 	value,
 	onChange,
 	suggestions,
+	pending,
 	onQuery,
 	touch = false,
 }: CalendarGuestsFieldProps) {
 	const noteId = useId();
 	const [draft, setDraft] = useState("");
-	const highlighted = useRef<Suggestion | undefined>(undefined);
 	const guests = value;
 	const invalid = guests.find((guest) => !guest.valid);
 
@@ -92,14 +95,15 @@ export function CalendarGuestsField({
 							<span className="truncate">
 								{guest.valid ? guest.displayName : guest.text}
 							</span>
-							<button
-								type="button"
+							<Button
+								variant="ghost"
+								size="icon-xs"
 								aria-label={`Remove ${guest.valid ? guest.email : guest.text}`}
 								onClick={() => remove(guest)}
-								className="rounded-full p-0.5 hover:bg-card focus-visible:ring-2 focus-visible:ring-ring"
+								className="size-4 rounded-full hover:bg-card"
 							>
 								<X className="size-3" />
-							</button>
+							</Button>
 						</li>
 					))}
 				</ul>
@@ -118,28 +122,29 @@ export function CalendarGuestsField({
 					value: email,
 					...(name === "" ? {} : { label: name, hint: email }),
 				}))}
+				pending={pending}
 				onPick={(suggestion) => commit(suggestion.value)}
 				label="Guest suggestions"
-				onHighlight={(suggestion) => {
-					highlighted.current = suggestion;
+				waitsForList
+				onEnter={(event) => {
+					if (draft.trim() === "") return;
+					event.preventDefault();
+					commit(draft);
 				}}
 			>
-				<ComboboxInput
-					aria-label="Guests"
-					aria-describedby={invalid ? noteId : undefined}
-					aria-invalid={invalid ? true : undefined}
-					placeholder="Add guests"
-					autoComplete="off"
-					showTrigger={false}
-					onKeyDown={(event) => {
-						if (event.key !== "Enter" || highlighted.current) return;
-						if (draft.trim() === "") return;
-						event.preventDefault();
-						commit(draft);
-					}}
-					onBlur={() => commit(draft)}
-					className={touch ? "h-11" : ""}
-				/>
+				{(onKeyDown) => (
+					<ComboboxInput
+						aria-label="Guests"
+						aria-describedby={invalid ? noteId : undefined}
+						aria-invalid={invalid ? true : undefined}
+						placeholder="Add guests"
+						autoComplete="off"
+						showTrigger={false}
+						onKeyDown={onKeyDown}
+						onBlur={() => commit(draft)}
+						className={touch ? "h-11" : ""}
+					/>
+				)}
 			</SuggestCombobox>
 			{invalid && (
 				<p id={noteId} role="status" className="text-dense text-destructive">
@@ -162,7 +167,6 @@ export interface CalendarSenderFieldProps {
 	value: string;
 	onChange: (accountId: string) => void;
 	disabled?: boolean;
-	touch?: boolean;
 }
 
 /** The account an event's invitations go out from. */
@@ -172,7 +176,6 @@ export function CalendarSenderField({
 	value,
 	onChange,
 	disabled = false,
-	touch = false,
 }: CalendarSenderFieldProps) {
 	const options = senders.map((sender) => ({
 		value: sender.accountId,
@@ -185,10 +188,7 @@ export function CalendarSenderField({
 			disabled={disabled}
 			onValueChange={(next) => next && onChange(next)}
 		>
-			<SelectTrigger
-				aria-label={label}
-				className={cn("w-full", touch && "h-11")}
-			>
+			<SelectTrigger aria-label={label} className="w-full">
 				<SelectValue />
 			</SelectTrigger>
 			<SelectContent>
@@ -310,21 +310,15 @@ export function CalendarReplyRow({
 					Going?
 				</span>
 				{ANSWERS.map(([answer, label]) => (
-					<button
+					<Button
+						variant={current === answer ? "default" : "outline"}
 						key={answer}
-						type="button"
 						aria-pressed={current === answer}
 						disabled={sending}
 						onClick={() => onAnswer(answer)}
-						className={cn(
-							"h-8 rounded-full border px-3 text-dense font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
-							current === answer
-								? "border-primary bg-primary text-primary-foreground"
-								: "border-border hover:bg-muted",
-						)}
 					>
 						{label}
-					</button>
+					</Button>
 				))}
 			</fieldset>
 			{failure && <CalendarFailureBlock failure={failure} />}
@@ -357,37 +351,5 @@ export function CalendarInvitationsNotSent({
 			reportHref={reportHref}
 			onDismiss={onDismiss}
 		/>
-	);
-}
-
-export interface CalendarCancellationsSentProps {
-	/** The guests a deleted event's cancellation is going to. */
-	guests: readonly string[];
-	onDismiss: () => void;
-}
-
-/** The event is deleted; these guests are being told. */
-export function CalendarCancellationsSent({
-	guests,
-	onDismiss,
-}: CalendarCancellationsSentProps) {
-	if (guests.length === 0) return null;
-	return (
-		<div
-			role="status"
-			className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-muted px-3 py-2 text-dense"
-		>
-			<p className="text-foreground">
-				Deleted. A cancellation is going to {guests.join(", ")}.
-			</p>
-			<button
-				type="button"
-				aria-label="Dismiss"
-				onClick={onDismiss}
-				className="ml-auto rounded-full p-1 text-muted-foreground hover:bg-card focus-visible:ring-2 focus-visible:ring-ring"
-			>
-				<X className="size-4" />
-			</button>
-		</div>
 	);
 }

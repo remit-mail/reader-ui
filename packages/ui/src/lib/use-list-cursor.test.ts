@@ -145,24 +145,6 @@ describe("useListCursor — selection", () => {
 		act(() => cursor().exitSelection());
 		assert.equal(cursor().selection.selectedCount, 0);
 	});
-
-	it("runs the caller's teardown before clearing", () => {
-		const order: string[] = [];
-		let latest: ListCursor | undefined;
-		const Probe = () => {
-			latest = useListCursor({
-				orderedIds: IDS,
-				isDesktop: true,
-				onExitSelection: () => order.push("teardown"),
-			});
-			return null;
-		};
-		act(() => root.render(createElement(Probe)));
-		act(() => latest?.selectAllLoaded());
-		act(() => latest?.exitSelection());
-		assert.deepEqual(order, ["teardown"]);
-		assert.equal(latest?.selection.selectedCount, 0);
-	});
 });
 
 describe("useListCursor — mouse selection semantics", () => {

@@ -75,6 +75,8 @@ afterEach(() => {
 // `window`.
 (globalThis as { self?: typeof globalThis }).self ??= globalThis;
 
+const keepSearch = () => undefined;
+
 /** Stands in for the list: it takes the chrome and renders the field slot. */
 function ChromeProbe() {
 	const chrome = useListHeaderChrome();
@@ -93,10 +95,10 @@ function Header() {
 			resultFolderIndex: EMPTY_RESULT_FOLDER_INDEX,
 			searchQuery: committedQuery ?? query,
 			searchInput: query,
-			searchViewKey: "list",
+			searchOpen: false,
+			onCloseSearch: keepSearch,
 			onSearchChange: setQuery,
-			onSearchClear: clear,
-			onSearchClearQuery: clear,
+			onLeaveSearch: clear,
 			intelligenceOpen: false,
 			onToggleIntelligence: () => undefined,
 			onOpenIntelligence: () => undefined,
@@ -117,6 +119,7 @@ function Header() {
 			createElement(MailListHeader, {
 				title: "Inbox",
 				unreadCount: null,
+				shownSearch: { query, answer: "answered" },
 				// Set, the body renders the committed search itself and the read-only
 				// results panel stays out of the chrome; unset, the panel rides in the
 				// chrome, which is the other thing a keystroke must not churn.

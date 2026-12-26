@@ -1,12 +1,8 @@
 /**
  * Settings layout route — a pass-through Outlet. Each child page
  * (`/settings/accounts`, `/settings/senders`, …) renders its own
- * full-viewport `SettingsShell` from @remit/ui, exactly as the
- * approved Storybook stories do. This route only provides the route
- * boundary; no layout chrome lives here.
- *
- * Shared nav items and helpers are exported so every child page imports
- * them from this file, keeping a single source of truth for nav shape.
+ * `SettingsPage`. This route only provides the route boundary and the
+ * categories.
  */
 import type { SettingsNavItem } from "@remit/ui";
 import {
@@ -15,6 +11,7 @@ import {
 	Funnel,
 	Inbox,
 	Palette,
+	Puzzle,
 	ShieldAlert,
 	Sparkles,
 	Tag,
@@ -67,6 +64,11 @@ export const SETTINGS_NAV_ITEMS: SettingsNavItem[] = [
 		id: "calendars",
 		label: "Calendars",
 		icon: <CalendarDays className="size-4" />,
+	},
+	{
+		id: "connected-apps",
+		label: "Connected apps",
+		icon: <Puzzle className="size-4" />,
 	},
 	{
 		id: "appearance",

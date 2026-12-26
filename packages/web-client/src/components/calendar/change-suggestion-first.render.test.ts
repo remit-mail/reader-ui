@@ -44,6 +44,9 @@ const calendars = [
 		source: "Default",
 		timezone: "Europe/Amsterdam",
 		syncSequence: 1,
+		accountId: "",
+		remoteCalendarId: "",
+		readOnly: false,
 		subscriptionUrl: "",
 		subscriptionEnabled: false,
 		subscriptionCheckedAt: 0,
@@ -274,6 +277,35 @@ describe("changing a suggestion before adding it", () => {
 		assert.match(harness?.text() ?? "", /Couldn't add this to your calendar/);
 		assert.equal(fieldValue("Title"), "Kickoff, renamed");
 		assert.equal(router.state.location.pathname, ENTRY);
+	});
+
+	it("sends what was typed since the refusal on Try again", async () => {
+		await mount(server(reading(), () => httpError(503, "The server is busy")));
+		const typeAndPress = async (title: string, name: string) => {
+			const before = acceptedEdits().length;
+			harness?.type(harness.byLabel("Title"), title);
+			harness?.click(harness.byText("button", name));
+			assert.doesNotMatch(harness?.text() ?? "", /Try again/);
+			await harness?.waitFor(
+				() => acceptedEdits().length > before,
+				"the answer to be sent",
+			);
+		};
+
+		await typeAndPress("Lunch", "Add");
+		await harness?.waitFor(
+			() => harness?.text().includes("Try again") === true,
+			"the refusal to be stated",
+		);
+		await typeAndPress("Dinner", "Try again");
+
+		const events = acceptedEdits().map(
+			({ body }) => body?.event as { summary?: string },
+		);
+		assert.deepEqual(
+			events.map(({ summary }) => summary),
+			["Lunch", "Dinner"],
+		);
 	});
 
 	it("finds a suggestion that is not on the first page of what waits", async () => {

@@ -1,9 +1,8 @@
 import {
-	messageBulkOperationsDeleteMessages,
-	messageBulkOperationsMoveMessages,
 	messageBulkOperationsUpdateFlags,
+	messageBulkOperationsUpdateMessageLabels,
 } from "@remit/api-http-client/sdk.gen.ts";
-import { useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import {
 	createContext,
 	type ReactNode,
@@ -18,7 +17,9 @@ import {
 	bulkActionFailureDetail,
 	bulkActionFailureTitle,
 	bulkRunBusyRefusal,
-	refusedDeleteBanner,
+	callFailureBanner,
+	refusedBanner,
+	runRefusedBanner,
 } from "../../lib/bulk-action-copy";
 import {
 	type ApplyBatch,
@@ -26,29 +27,33 @@ import {
 	type BulkActionTarget,
 	type BulkRunOutcome,
 	type BulkRunStart,
-	deleteBody,
 	type EscalatedAction,
-	type FetchIdsPage,
-	honestProgress,
 	mailboxesTouchedBy,
 	runChunkedAction,
-	runPredicateAction,
 } from "../../lib/bulk-actions";
+import { sendDelete } from "../../lib/delete-call";
+import { sendMove } from "../../lib/move-call";
 import { holdUpdates } from "../../lib/pwa-update";
 import { invalidateSidebar } from "../../lib/sidebar";
 import {
 	EVERY_THREAD_LISTING,
 	invalidateThreadListQueries,
+	OPEN_THREAD,
 	threadListCacheKeys,
 } from "../../lib/thread-list-cache";
 import { useErrorBanners } from "../ui/error-banner-context";
-import { buildMutationErrorBanner } from "../ui/error-banners";
+import { isMessageNotFoundError } from "../ui/error-banners";
 import { isFolderRoleRefusal } from "../ui/folder-role-refusal";
+import {
+	isPlacementRefusal,
+	placementRefusalBanner,
+} from "../ui/placement-refusal";
 import { useRoleAppointmentPrompt } from "./RoleAppointmentPromptProvider";
 
 const applyBulkAction = (
+	queryClient: QueryClient,
 	action: EscalatedAction,
-	targets: readonly (string | BulkActionTarget)[] = [],
+	targets: readonly (string | BulkActionTarget)[],
 ): ApplyBatch => {
 	const rows = new Map(
 		targets.flatMap((target) =>
@@ -56,58 +61,46 @@ const applyBulkAction = (
 		),
 	);
 	return async (ids, signal) => {
+		const row = rows.get(ids[0]);
 		if (action.kind === "move")
+			return sendMove(
+				{
+					messageIds: ids,
+					destinationMailboxId: action.destinationMailboxId,
+					expectedMailboxId: row?.mailboxId,
+				},
+				signal,
+			);
+		if (action.kind === "markRead")
 			return (
-				await messageBulkOperationsMoveMessages({
+				await messageBulkOperationsUpdateFlags({
+					body: { messageIds: ids, isRead: true },
+					signal,
+					throwOnError: true,
+				})
+			).data;
+		if (action.kind === "label")
+			return (
+				await messageBulkOperationsUpdateMessageLabels({
 					body: {
 						messageIds: ids,
-						destinationMailboxId: action.destinationMailboxId,
+						labelId: action.labelId,
+						action: "Apply",
 					},
 					signal,
 					throwOnError: true,
 				})
 			).data;
-		if (action.kind === "markRead")
-			return (
-				await messageBulkOperationsUpdateFlags({
-					body: { messageIds: ids, isRead: action.isRead ?? true },
-					signal,
-					throwOnError: true,
-				})
-			).data;
-		return (
-			await messageBulkOperationsDeleteMessages({
-				body: deleteBody(
-					ids,
-					action.erasedFrom === undefined
-						? rows.get(ids[0])
-						: { mailboxId: action.erasedFrom, permanent: true },
-				),
-				signal,
-				throwOnError: true,
-			})
-		).data;
+		return sendDelete(
+			queryClient,
+			ids,
+			action.retriedIn !== undefined && !row
+				? { accountId: action.retriedIn, permanent: false, isRetry: true }
+				: row,
+			signal,
+		);
 	};
 };
-
-export type MailUndo =
-	| {
-			kind: "move";
-			targets: readonly (BulkActionTarget & { originalMailboxId: string })[];
-	  }
-	| {
-			kind: "markRead";
-			targets: readonly (BulkActionTarget & { isRead: boolean })[];
-	  };
-
-/**
- * What the run pages, which is the one thing a bounded and an escalated run do
- * differently: a ticked selection is a list of ids the surface already holds,
- * an escalated one is a predicate the server re-resolves page by page.
- */
-export type BulkRunSource =
-	| { kind: "targets"; targets: readonly (string | BulkActionTarget)[] }
-	| { kind: "predicate"; fetchPage: FetchIdsPage };
 
 export interface BulkRunRequest {
 	action: EscalatedAction;
@@ -115,9 +108,7 @@ export interface BulkRunRequest {
 	mailboxId: string;
 	/** That mailbox in the user's words, for a refusal that names this run. */
 	mailboxLabel?: string;
-	/** The count the run was offered against, for the bar and for the ending. */
-	matched: number;
-	source: BulkRunSource;
+	targets: readonly (string | BulkActionTarget)[];
 	/**
 	 * States how the run ended, once no screen is left reporting on it in place.
 	 * Called by the provider rather than by the caller, so an ending that lands
@@ -136,16 +127,22 @@ export interface BulkRunRequest {
 	 * already going (#112). Released when that screen goes.
 	 */
 	claimEnding?: (release: () => void) => void;
-	/** Runs what is left again, from the banner that says the run failed. */
-	onRetry?: () => void;
+	/**
+	 * Handed the run that takes this one's place once a missing folder is chosen,
+	 * and what it covers, for a screen that is still up to show it.
+	 */
+	onReplay?: (
+		replay: Promise<BulkRunStart>,
+		targets: BulkRunRequest["targets"],
+	) => void;
 }
 
 /** A run in flight, as any screen reads it. */
 export interface ActiveBulkRun {
 	action: EscalatedAction;
 	mailboxId: string;
-	/** Seeded from the count the run was offered against, so the bar has a
-	 *  denominator before the first batch comes back. */
+	/** Seeded with how many the run covers, so the bar has a denominator before
+	 *  the first batch comes back. */
 	progress: BulkActionProgress;
 }
 
@@ -164,7 +161,6 @@ interface BulkRunContextValue {
 	 * and reaches nothing.
 	 */
 	stop: (mailboxId: string) => void;
-	offerUndo: (title: string, inverse: MailUndo, mailboxId: string) => void;
 }
 
 const BulkRunContext = createContext<BulkRunContextValue | undefined>(
@@ -205,7 +201,7 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 	// claims over runs in general, which any commit could hold against any run.
 	const claimsRef = useRef(new Set<symbol>());
 	const queryClient = useQueryClient();
-	const { pushError, dismissError } = useErrorBanners();
+	const { pushError } = useErrorBanners();
 	const { requestAppointment } = useRoleAppointmentPrompt();
 	// The run replays itself once a folder is appointed, so it needs a handle on
 	// itself that does not make `start` its own dependency.
@@ -221,14 +217,15 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 				queryClient,
 				refused > 0
 					? EVERY_THREAD_LISTING
-					: threadListCacheKeys([
-							...mailboxesTouchedBy(request.action, request.mailboxId),
-							...(request.source.kind === "targets"
-								? request.source.targets.flatMap((target) =>
-										typeof target === "string" ? [] : [target.mailboxId],
-									)
-								: []),
-						]),
+					: [
+							...threadListCacheKeys([
+								...mailboxesTouchedBy(request.action, request.mailboxId),
+								...request.targets.flatMap((target) =>
+									typeof target === "string" ? [] : [target.mailboxId],
+								),
+							]),
+							OPEN_THREAD,
+						],
 			);
 			void invalidateSidebar(queryClient);
 		},
@@ -243,52 +240,47 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 					kind: "refused",
 					reason: bulkRunBusyRefusal(
 						inFlight.action.kind,
-						inFlight.matched,
+						inFlight.targets.length,
 						inFlight.mailboxLabel,
 					),
 				};
 			}
+			const { action, targets } = request;
+			const matched = targets.length;
 			const token = Symbol("bulk-run");
 			const controller = new AbortController();
 			controllerRef.current = controller;
 			liveRunRef.current = token;
 			liveRequestRef.current = request;
+			let isShown = false;
 			if (request.claimEnding) {
+				isShown = true;
 				claimsRef.current.add(token);
-				request.claimEnding(() => claimsRef.current.delete(token));
+				request.claimEnding(() => {
+					isShown = false;
+					claimsRef.current.delete(token);
+				});
 			}
 			setRun({
-				action: request.action,
+				action,
 				mailboxId: request.mailboxId,
-				progress: { done: 0, total: request.matched },
+				progress: { done: 0, total: matched },
 			});
-			// `honestProgress` widens `total` if `done` overtakes it (#109) — the
-			// predicate can match more by the time the run pages it than the count
-			// saw, and the bar must never show more done than out of.
-			const onProgress = (next: BulkActionProgress) => {
+			const onProgress = (progress: BulkActionProgress) => {
 				if (liveRunRef.current !== token) return;
-				setRun((held) =>
-					held ? { ...held, progress: honestProgress(next) } : held,
-				);
+				setRun((held) => held && { ...held, progress });
 			};
 
-			const { source } = request;
 			// Its chunks are not mutations, so the run holds the app update itself.
 			const outcome = await holdUpdates(() =>
-				source.kind === "targets"
-					? runChunkedAction(
-							source.targets,
-							applyBulkAction(request.action, source.targets),
-							onProgress,
-							controller.signal,
-						)
-					: runPredicateAction(
-							source.fetchPage,
-							request.matched,
-							applyBulkAction(request.action),
-							onProgress,
-							controller.signal,
-						),
+				runChunkedAction(
+					targets,
+					applyBulkAction(queryClient, action, targets),
+					onProgress,
+					controller.signal,
+					// A move call names one folder.
+					action.kind === "move",
+				),
 			);
 
 			const reportedInPlace = claimsRef.current.delete(token);
@@ -307,144 +299,88 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 				? isFolderRoleRefusal(outcome.error)
 				: undefined;
 			if (refusal) {
+				// An earlier batch can be done already: a selection spans accounts, and
+				// only one of them may miss its folder.
+				const unreached = new Set(outcome.failedIds);
+				const left = targets.filter((target) =>
+					unreached.has(typeof target === "string" ? target : target.id),
+				);
 				requestAppointment({
 					accountId: refusal.accountId,
 					role: refusal.role,
 					reason: refusal.reason,
-					action: { kind: "delete", count: request.matched },
-					// The replay is a new run, and it claims nothing: the claim the
-					// original was started under belongs to a screen whose release has
-					// already fired or never will for this run, so re-claiming would
-					// leave the replay's ending held back by nobody and never said.
+					action: { kind: "delete", count: left.length },
+					// Not awaited: the wizard or the list's bar shows this run, with its
+					// progress and Stop, and the prompt would cover both.
 					onAppointed: async () => {
-						const replayed = await startRef.current({
+						// A screen that has gone can't hold the ending of the replay back:
+						// nobody would release it, and it would never be said.
+						const follow = isShown ? request.onReplay : undefined;
+						const replay = startRef.current({
 							...request,
-							claimEnding: undefined,
+							targets: left,
+							claimEnding: follow && request.claimEnding,
 						});
-						if (replayed.kind === "refused") {
-							pushError({
-								title: bulkActionFailureTitle(request.action.kind, 0),
-								detail: replayed.reason,
-							});
+						if (follow) {
+							follow(replay, left);
+							return;
 						}
+						void replay.then((replayed) => {
+							if (replayed.kind === "refused")
+								pushError(runRefusedBanner(action.kind, left.length, replayed));
+						});
 					},
 				});
-			} else if (outcome.error) {
-				pushError({
-					...buildMutationErrorBanner(
-						bulkActionFailureTitle(
-							request.action.kind,
-							outcome.done - outcome.refused,
-						),
-						bulkActionFailureDetail(request.action.kind),
-						outcome.error,
-					),
-					onRetry: request.onRetry,
-				});
+			} else if (outcome.error && !reportedInPlace) {
+				// A screen that shows the run says how it ended and why. A banner would
+				// say it twice, and on a phone it lies over the way out.
+				const placement = isPlacementRefusal(outcome.error);
+				const failure = callFailureBanner(outcome.error);
+				pushError(
+					placement
+						? placementRefusalBanner(
+								placement,
+								matched - outcome.done,
+								action.kind === "delete" ? "delete" : "move",
+							)
+						: {
+								...failure,
+								// The server refuses a whole batch for one message that is gone,
+								// and does so again on a second try.
+								detail: isMessageNotFoundError(outcome.error)
+									? "Some of this mail is no longer there. Select the mail again to go on."
+									: (failure.detail ?? bulkActionFailureDetail(action.kind)),
+								title: bulkActionFailureTitle(
+									action.kind,
+									outcome.done - outcome.refused,
+									matched,
+									outcome.unconfirmed,
+								),
+							},
+				);
 			}
-			if (!refusal && outcome.refused > 0) {
+			// A screen of a run that broke off tells only of the mail it didn't reach.
+			const isRefusalSaid =
+				reportedInPlace && !outcome.error && !outcome.cancelled;
+			if (!refusal && outcome.refused > 0 && !isRefusalSaid) {
 				// One banner for the run, not one per chunk: a select-all is walked a
 				// hundred ids at a time, and a refusal in each would stack banners
 				// until the surface caps them. The count is the run's own total.
-				const { action, source } = request;
-				pushError({
-					...refusedDeleteBanner(
-						outcome.refused,
-						request.matched,
-						(action.kind === "delete" && action.erasedFrom !== undefined) ||
-							(source.kind === "targets" &&
-								source.targets.some(
-									(target) => typeof target !== "string" && target.permanent,
-								)),
-					),
-					onRetry: request.onRetry,
-				});
+				pushError(
+					refusedBanner(action.kind, outcome.refused, matched, targets),
+				);
 			}
 			// Nobody is left showing this run, so the ending is said where the user
 			// now is. A screen still reporting on it says it in place instead.
 			if (!reportedInPlace) {
-				request.reportEnding?.(request.action.kind, request.matched, outcome);
+				request.reportEnding?.(action.kind, matched, outcome);
 			}
-			if (outcome.done > 0) invalidateAfterRun(request, outcome.refused);
+			invalidateAfterRun(request, outcome.refused);
 			return { kind: "ran", outcome };
 		},
-		[invalidateAfterRun, pushError, requestAppointment],
+		[invalidateAfterRun, pushError, queryClient, requestAppointment],
 	);
 	startRef.current = start;
-
-	const offerUndo = useCallback(
-		(title: string, inverse: MailUndo, mailboxId: string) => {
-			const groups = new Map<string, BulkActionTarget[]>();
-			if (inverse.kind === "markRead") {
-				for (const target of inverse.targets) {
-					if (target.isRead) continue;
-					const folder = target.mailboxId;
-					groups.set(folder, [...(groups.get(folder) ?? []), target]);
-				}
-			} else {
-				for (const target of inverse.targets)
-					groups.set(target.originalMailboxId, [
-						...(groups.get(target.originalMailboxId) ?? []),
-						target,
-					]);
-			}
-			const pending = [...groups].map(([folder, targets]) => ({
-				targets,
-				action:
-					inverse.kind === "markRead"
-						? ({ kind: "markRead", isRead: false } as const)
-						: ({ kind: "move", destinationMailboxId: folder } as const),
-			}));
-			if (pending.length === 0) return;
-			let running = false;
-			const undo = async () => {
-				if (running) return;
-				running = true;
-				try {
-					while (pending.length) {
-						const next = pending[0];
-						const result = await startRef.current({
-							action: next.action,
-							mailboxId,
-							matched: next.targets.length,
-							source: { kind: "targets", targets: next.targets },
-							onRetry: undo,
-						});
-						if (result.kind === "refused") {
-							pushError({
-								title: "Couldn't undo mail action",
-								detail: result.reason,
-								onRetry: undo,
-							});
-							return;
-						}
-						const { outcome } = result;
-						if (
-							outcome.refused ||
-							outcome.failedIds.length ||
-							outcome.cancelled
-						) {
-							if (!outcome.refused)
-								next.targets = next.targets.filter((target) =>
-									outcome.failedIds.includes(target.id),
-								);
-							return;
-						}
-						pending.shift();
-					}
-					dismissError(id);
-				} finally {
-					running = false;
-				}
-			};
-			const id = pushError({
-				severity: "info",
-				title,
-				action: { kind: "button", label: "Undo", onClick: undo },
-			});
-		},
-		[pushError, dismissError],
-	);
 
 	const stop = useCallback((mailboxId: string) => {
 		if (liveRequestRef.current?.mailboxId !== mailboxId) return;
@@ -466,10 +402,7 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 		};
 	}, []);
 
-	const value = useMemo(
-		() => ({ run, start, stop, offerUndo }),
-		[run, start, stop, offerUndo],
-	);
+	const value = useMemo(() => ({ run, start, stop }), [run, start, stop]);
 
 	return (
 		<BulkRunContext.Provider value={value}>{children}</BulkRunContext.Provider>

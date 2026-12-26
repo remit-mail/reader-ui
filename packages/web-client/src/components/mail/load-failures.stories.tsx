@@ -7,6 +7,12 @@ import {
 	messageUrl,
 } from "../../mocks/story-frame/compose-world";
 import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
+import {
+	mailboxIdFor,
+	mailWorld,
+	newsletterBacklog,
+	PERSONAL,
+} from "../../mocks/story-frame/mail-world";
 
 const world = composeWorld();
 const routeLoad = { timeout: 5000 };
@@ -66,6 +72,58 @@ export const ListRecovers: Story = {
 	),
 };
 
+const failsToSearch = http.get("/api/threads", ({ request }) =>
+	new URL(request.url).searchParams.has("query") && !reachable
+		? new HttpResponse(null, { status: 500 })
+		: undefined,
+);
+
+export const PhoneSearchRecovers: Story = {
+	tags: ["!dev"],
+	args: { url: "/mail/inbox" },
+	globals: { viewport: { value: "mobile", isRotated: false } },
+	parameters: { msw: { handlers: [failsToSearch, ...mailHandlers(world)] } },
+	play: async (context) => {
+		const page = within(context.canvasElement);
+		await page.findByText("Q3 planning", {}, routeLoad);
+		await userEvent.click(page.getByRole("button", { name: "Search" }));
+		await userEvent.type(page.getByLabelText("Search mail"), "planning");
+		await retryRecovers("Couldn't load messages", () =>
+			page.findByText("Top matches", {}, routeLoad),
+		)?.(context);
+	},
+};
+
+const losesNextPage = http.get(
+	"/api/mailboxes/:mailboxId/threads/search",
+	({ request }) =>
+		new URL(request.url).searchParams.has("continuationToken")
+			? HttpResponse.error()
+			: undefined,
+);
+
+export const SearchKeepsItsTotal: Story = {
+	tags: ["!dev"],
+	args: { url: `/mail/${mailboxIdFor(PERSONAL, "Inbox")}?q=notes` },
+	parameters: {
+		msw: {
+			handlers: [
+				losesNextPage,
+				...mailHandlers(mailWorld({ threads: newsletterBacklog(14) }), {
+					pageSize: 5,
+				}),
+			],
+		},
+	},
+	play: async ({ canvasElement }) => {
+		const page = within(canvasElement);
+		await page.findByText(/Couldn't load more mail/, {}, routeLoad);
+		await expect(
+			await page.findByText(/^14 results for/, {}, routeLoad),
+		).toBeVisible();
+	},
+};
+
 export const Conversation: Story = {
 	args: { url: messageUrl("q3-planning") },
 	parameters: {
@@ -84,7 +142,7 @@ export const ConversationRecovers: Story = {
 	play: retryRecovers("Couldn't load this conversation", async (page) =>
 		within(
 			await page.findByTestId("conversation-messages", {}, routeLoad),
-		).findByText("Ada Lovelace"),
+		).findByText("Ada Fennimore"),
 	),
 };
 

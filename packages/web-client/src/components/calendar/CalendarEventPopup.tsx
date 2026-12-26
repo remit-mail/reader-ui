@@ -3,6 +3,7 @@ import type {
 	RemitImapCalendarInviteAnswer,
 } from "@remit/api-http-client/types.gen.ts";
 import {
+	Button,
 	type CalendarAnswer,
 	type CalendarAttendee,
 	CalendarEventGone,
@@ -12,12 +13,12 @@ import {
 	CalendarPopover,
 	CalendarReplyRow,
 	ConfirmPrompt,
-	calendarChip,
 	type RecurrenceScope,
 	RecurrenceScopePrompt,
+	useCalendarChip,
 } from "@remit/ui";
 import { Navigate } from "@tanstack/react-router";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
 	type CalendarWriteOutcome,
 	calendarInstanceId,
@@ -106,9 +107,9 @@ export function CalendarEventPopup({
 	const [failure, setFailure] = useState<CalendarFailure | undefined>(
 		undefined,
 	);
-	const [anchor, setAnchor] = useState<HTMLElement | null>(null);
 
 	const instanceId = calendarInstanceId(calendarObjectId, recurrenceId ?? "");
+	const anchor = useCalendarChip(instanceId);
 	const event = events.find((candidate) => candidate.id === instanceId);
 	const seriesOnly = recurrenceId === undefined && event === undefined;
 	const occurrence = seriesOnly
@@ -130,24 +131,22 @@ export function CalendarEventPopup({
 		event !== undefined && resource !== undefined && !calendar?.readOnly;
 	const repeats = event !== undefined && event.seriesId !== "";
 
-	useLayoutEffect(() => {
-		setAnchor(event ? calendarChip(event.id) : null);
-	}, [event]);
-
 	const gone = search.kind === "Deleted" || search.kind === "NoOccurrenceFound";
 
+	// By its id: the event is drawn anew each time the calendars were read again.
+	const shownId = event?.id;
 	useEffect(() => {
 		if (gone) closeRef.current?.focus();
-		else if (event) headingRef.current?.focus();
-	}, [gone, event]);
+		else if (shownId) headingRef.current?.focus();
+	}, [gone, shownId]);
 
 	useEffect(() => {
 		if (failure) failureRef.current?.focus();
 	}, [failure]);
 
-	useEffect(() => {
-		return () => calendarChip(instanceId)?.focus();
-	}, [instanceId]);
+	const opener = useRef(anchor);
+	opener.current = anchor;
+	useEffect(() => () => opener.current?.focus(), []);
 
 	const write = (scope: RecurrenceScope | undefined): ScopedWrite => ({
 		calendarObjectId,
@@ -298,13 +297,9 @@ export function CalendarEventPopup({
 							Report an issue
 						</a>
 					</p>
-					<button
-						type="button"
-						onClick={closeToView}
-						className="self-end rounded-md border border-border px-3 py-1.5 text-dense font-medium"
-					>
+					<Button variant="outline" onClick={closeToView} className="self-end">
 						Close
-					</button>
+					</Button>
 				</div>
 			</CalendarPopover>
 		);

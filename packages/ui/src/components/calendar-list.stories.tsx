@@ -114,9 +114,15 @@ export const AccountFolded: Story = {
 			visible={new Set(calendars.map((c) => c.id))}
 			onToggle={() => {}}
 			onToggleAccount={() => {}}
-			closedAccountIds={["a2"]}
 		/>
 	),
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(canvas.getByRole("button", { name: "Personal" }));
+		await expect(canvas.getAllByRole("checkbox")).toHaveLength(
+			calendars.filter((c) => c.accountId !== "a2").length,
+		);
+	},
 };
 
 /** Everything off: an unticked calendar keeps its swatch outline, so the key survives. */
@@ -235,5 +241,26 @@ export const SubscriptionFailed: Story = {
 		await expect(
 			canvas.getByText("Not refreshed: the feed answered HTTP 404"),
 		).toBeVisible();
+	},
+};
+
+/** Opened on a calendar further down, such as the one just added. */
+export const Reveal: Story = {
+	render: () => (
+		<div data-testid="list" className="h-24 overflow-y-auto">
+			<CalendarList
+				calendars={calendars}
+				visible={new Set(calendars.map((c) => c.id))}
+				reveal="c5"
+				onToggle={() => {}}
+			/>
+		</div>
+	),
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const list = canvas.getByTestId("list").getBoundingClientRect();
+		const row = canvas.getByText("Travel").getBoundingClientRect();
+		await expect(row.top).toBeGreaterThanOrEqual(list.top);
+		await expect(row.bottom).toBeLessThanOrEqual(list.bottom);
 	},
 };

@@ -13,7 +13,7 @@ import {
 	formatMinute,
 	formatSpan,
 	freeStretchesFromSpans,
-	wallSpanOn,
+	nextStart,
 } from "./agenda-time.js";
 
 const HOME_ZONE = "Europe/Amsterdam";
@@ -230,53 +230,6 @@ describe("clashesWith", () => {
 	});
 });
 
-describe("a clock the mail never named", () => {
-	const printed = {
-		start: "2026-06-17T16:00:00+02:00",
-		end: "2026-06-17T17:00:00+02:00",
-	};
-
-	it("reads the printed hour on the zone that was picked, wherever the machine is", () => {
-		inEveryZone(() => {
-			assert.deepEqual(wallSpanOn(printed, "Europe/Lisbon", HOME_ZONE), {
-				start: "2026-06-17T17:00:00+02:00",
-				end: "2026-06-17T18:00:00+02:00",
-			});
-			assert.deepEqual(wallSpanOn(printed, HOME_ZONE, HOME_ZONE), printed);
-		});
-	});
-
-	it("keeps whole-hour arithmetic away from the zones that are not on it", () => {
-		assert.equal(
-			wallSpanOn(printed, "Asia/Kathmandu", HOME_ZONE).start,
-			"2026-06-17T12:15:00+02:00",
-		);
-	});
-
-	it("carries the printed length over a spring-forward instead of losing an hour", () => {
-		const booked = wallSpanOn(
-			{ start: "2026-03-29T01:30:00+00:00", end: "2026-03-29T03:30:00+00:00" },
-			"Europe/Lisbon",
-			HOME_ZONE,
-		);
-		assert.deepEqual(booked, {
-			start: "2026-03-29T03:30:00+02:00",
-			end: "2026-03-29T05:30:00+02:00",
-		});
-	});
-
-	it("leaves an all-day value alone, having no clock to read", () => {
-		assert.deepEqual(
-			wallSpanOn(
-				{ start: "2026-06-19", end: "2026-06-23" },
-				"Europe/Lisbon",
-				HOME_ZONE,
-			),
-			{ start: "2026-06-19", end: "2026-06-23" },
-		);
-	});
-});
-
 describe("labels and arithmetic", () => {
 	it("says hours and minutes the way a person would", () => {
 		assert.equal(formatSpan(45), "45m");
@@ -298,5 +251,27 @@ describe("labels and arithmetic", () => {
 			"2026-07-01",
 			"2026-07-02",
 		]);
+	});
+});
+
+describe("nextStart", () => {
+	const now = new Date(`${TODAY}T10:40:00${OFFSET}`);
+
+	it("passes over what is running, declined or on all day", () => {
+		const events = [
+			event("later", TODAY, "16:00", "17:00"),
+			event("running", TODAY, "10:00", "11:30"),
+			event("no", TODAY, "11:00", "12:00", { myRsvp: "declined" }),
+			event("next", TODAY, "14:00", "15:00"),
+			banner("fair", "2026-06-11", "2026-06-12"),
+		];
+		assert.equal(
+			nextStart(events, now),
+			Date.parse(`${TODAY}T14:00:00${OFFSET}`),
+		);
+	});
+
+	it("is never when nothing follows", () => {
+		assert.equal(nextStart([], now), Number.POSITIVE_INFINITY);
 	});
 });

@@ -5,10 +5,7 @@ import {
 	type BulkActionTarget,
 	chunkIds,
 	chunkTargets,
-	type FetchIdsPageResult,
-	honestProgress,
 	runChunkedAction,
-	runPredicateAction,
 } from "./bulk-actions.js";
 
 /** A run nobody stops. */
@@ -110,6 +107,21 @@ describe("chunkTargets", () => {
 				{ ...row, id: "a1", mailboxId: "inbox" },
 				{ ...row, id: "a2", mailboxId: "archive" },
 			]),
+			[["a1"], ["a2"]],
+		);
+	});
+
+	test("names one folder per chunk where the caller asks for that", () => {
+		const row = { accountId: "acct-a" };
+		assert.deepEqual(
+			chunkTargets(
+				[
+					{ ...row, id: "a1", mailboxId: "inbox" },
+					{ ...row, id: "a2", mailboxId: "archive" },
+				],
+				100,
+				true,
+			),
 			[["a1"], ["a2"]],
 		);
 	});
@@ -379,154 +391,6 @@ describe("runChunkedAction", () => {
 	});
 });
 
-describe("runPredicateAction", () => {
-	const noopProgress = () => undefined;
-
-	/** Builds a paged fixture: `pages[i]` is what the i-th call returns. */
-	const pagedFetcher = (pages: FetchIdsPageResult[]) => {
-		let call = 0;
-		return async (): Promise<FetchIdsPageResult> => {
-			const page = pages[call];
-			call++;
-			return page;
-		};
-	};
-
-	test("zero matches deletes nothing", async () => {
-		const fetch = pagedFetcher([{ ids: [] }]);
-		const outcome = await runPredicateAction(
-			fetch,
-			0,
-			async (chunk) => ({ successCount: chunk.length, failureCount: 0 }),
-			noopProgress,
-			neverAborted(),
-		);
-		assert.deepEqual(outcome, {
-			done: 0,
-			failedIds: [],
-			refused: 0,
-			cancelled: false,
-		});
-	});
-
-	test("exactly 100 matches — a page size's worth — resolves in a single page with no continuation", async () => {
-		const fetch = pagedFetcher([{ ids: ids(BULK_ACTION_CHUNK_SIZE) }]);
-		const deleteCalls: string[][] = [];
-		const outcome = await runPredicateAction(
-			fetch,
-			BULK_ACTION_CHUNK_SIZE,
-			async (chunk) => {
-				deleteCalls.push(chunk);
-				return { successCount: chunk.length, failureCount: 0 };
-			},
-			noopProgress,
-			neverAborted(),
-		);
-		assert.equal(deleteCalls.length, 1);
-		assert.equal(outcome.done, BULK_ACTION_CHUNK_SIZE);
-	});
-
-	test("pages until the continuation token is exhausted, one delete call per page", async () => {
-		const fetch = pagedFetcher([
-			{ ids: ids(100, "a"), continuationToken: "t1" },
-			{ ids: ids(50, "b") },
-		]);
-		const deleteCalls: string[][] = [];
-		const outcome = await runPredicateAction(
-			fetch,
-			150,
-			async (chunk) => {
-				deleteCalls.push(chunk);
-				return { successCount: chunk.length, failureCount: 0 };
-			},
-			noopProgress,
-			neverAborted(),
-		);
-		assert.equal(deleteCalls.length, 2);
-		assert.equal(outcome.done, 150);
-	});
-
-	test("a list refresh mid-run that adds and removes rows just changes what later pages contain — the predicate resolves fresh, never a stale materialized set", async () => {
-		// Page 1 sees the original matches. Page 2 (fetched only after page 1's
-		// batch has already been deleted) reflects new mail having arrived and
-		// one previously-seen id having been filed elsewhere mid-run.
-		const fetch = pagedFetcher([
-			{ ids: ["a", "b"], continuationToken: "t1" },
-			{ ids: ["new-c", "d"] }, // "b" is gone (filed away), "new-c" just arrived
-		]);
-		const deleteCalls: string[][] = [];
-		const outcome = await runPredicateAction(
-			fetch,
-			4,
-			async (chunk) => {
-				deleteCalls.push(chunk);
-				return { successCount: chunk.length, failureCount: 0 };
-			},
-			noopProgress,
-			neverAborted(),
-		);
-		assert.deepEqual(deleteCalls, [
-			["a", "b"],
-			["new-c", "d"],
-		]);
-		assert.equal(outcome.done, 4);
-	});
-
-	test("cancelling mid-delete stops paging without inventing failedIds for unfetched pages", async () => {
-		let fetchCalls = 0;
-		const stop = new AbortController();
-		const fetch = async (): Promise<FetchIdsPageResult> => {
-			fetchCalls++;
-			return { ids: ["a", "b"], continuationToken: "more" };
-		};
-		const outcome = await runPredicateAction(
-			fetch,
-			1000,
-			async (chunk) => {
-				stop.abort(); // cancel takes effect on the next loop iteration
-				return { successCount: chunk.length, failureCount: 0 };
-			},
-			() => undefined,
-			stop.signal,
-		);
-		assert.equal(outcome.cancelled, true);
-		assert.equal(fetchCalls, 1);
-		assert.equal(outcome.done, 2);
-		assert.deepEqual(outcome.failedIds, []);
-	});
-
-	test("an infra failure while fetching a page stops the run and reports the error", async () => {
-		const boom = new Error("timed out");
-		const fetch = async (): Promise<FetchIdsPageResult> => {
-			throw boom;
-		};
-		const outcome = await runPredicateAction(
-			fetch,
-			100,
-			async (chunk) => ({ successCount: chunk.length, failureCount: 0 }),
-			noopProgress,
-			neverAborted(),
-		);
-		assert.equal(outcome.error, boom);
-		assert.equal(outcome.done, 0);
-	});
-
-	test("an infra failure from the delete call itself stops the run and reports the error", async () => {
-		const boom = new Error("500");
-		const fetch = pagedFetcher([{ ids: ["a"] }]);
-		const outcome = await runPredicateAction(
-			fetch,
-			1,
-			async () => {
-				throw boom;
-			},
-			noopProgress,
-			neverAborted(),
-		);
-		assert.equal(outcome.error, boom);
-	});
-});
-
 // Regression for #113: a stop used to be a flag read between pages, so the
 // search or delete already on the wire ran to completion — up to a hundred
 // messages deleted after the press. The run's signal is now the call's signal.
@@ -551,84 +415,5 @@ describe("stopping a run that has a request in flight", () => {
 		// The aborted batch may or may not have been accepted server-side, so it
 		// comes back with the chunks never attempted rather than counted as done.
 		assert.equal(outcome.failedIds.length, BULK_ACTION_CHUNK_SIZE * 3);
-	});
-
-	test("a predicate run whose delete is aborted sends nothing more and reports a clean stop", async () => {
-		const stop = new AbortController();
-		let fetches = 0;
-		let deletes = 0;
-		const outcome = await runPredicateAction(
-			async () => {
-				fetches++;
-				return { ids: ["a", "b"], continuationToken: "more" };
-			},
-			1000,
-			async (_chunk, signal) => {
-				deletes++;
-				stop.abort();
-				return abortable(signal);
-			},
-			() => undefined,
-			stop.signal,
-		);
-		assert.equal(outcome.cancelled, true);
-		assert.equal(outcome.error, undefined);
-		assert.equal(deletes, 1);
-		assert.equal(fetches, 1);
-		assert.equal(outcome.done, 0);
-	});
-
-	test("a predicate run whose search page is aborted deletes nothing", async () => {
-		const stop = new AbortController();
-		let deletes = 0;
-		const outcome = await runPredicateAction(
-			async (_token, signal) => {
-				stop.abort();
-				return abortable(signal);
-			},
-			1000,
-			async (chunk) => {
-				deletes++;
-				return { successCount: chunk.length, failureCount: 0 };
-			},
-			() => undefined,
-			stop.signal,
-		);
-		assert.equal(outcome.cancelled, true);
-		assert.equal(outcome.error, undefined);
-		assert.equal(deletes, 0);
-	});
-});
-
-describe("honestProgress", () => {
-	// Regression for #109: the count and `runPredicateAction` resolve the same
-	// predicate independently, so the delete can outrun the frozen `total` it
-	// started with when the result set grows in between.
-	test("leaves an on-track progress reading untouched", () => {
-		assert.deepEqual(honestProgress({ done: 50, total: 100 }), {
-			done: 50,
-			total: 100,
-		});
-	});
-
-	test("widens total to match done once done overtakes it, instead of reading past 100%", () => {
-		assert.deepEqual(honestProgress({ done: 1340, total: 1284 }), {
-			done: 1340,
-			total: 1340,
-		});
-	});
-
-	test("done equal to total stays put", () => {
-		assert.deepEqual(honestProgress({ done: 100, total: 100 }), {
-			done: 100,
-			total: 100,
-		});
-	});
-
-	test("never reports a total below zero-progress done", () => {
-		assert.deepEqual(honestProgress({ done: 0, total: 0 }), {
-			done: 0,
-			total: 0,
-		});
 	});
 });

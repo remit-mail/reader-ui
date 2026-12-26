@@ -81,6 +81,12 @@ describe("creating an event", () => {
 		assert.equal(built.input.end, "2026-06-10T10:00:00+02:00");
 	});
 
+	it("sends an empty guest list, which takes guests off when saved again", () => {
+		const built = createInputFromDraft(draft(), IN_AMSTERDAM, ORGANIZER);
+		assert.ok(built.ok);
+		assert.deepEqual(built.input.attendees, []);
+	});
+
 	it("makes an all-day event a civil date ending on the next one", () => {
 		const built = createInputFromDraft(
 			draft({ allDay: true, startTime: "", endTime: "" }),

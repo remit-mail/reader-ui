@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect, screen, userEvent, within } from "storybook/test";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import type { GuestEntry } from "../lib/guest-list.js";
 import { CalendarGuestsField } from "./calendar-guests.js";
 import { SuggestCombobox, type Suggestion } from "./suggest-combobox.js";
@@ -16,12 +16,12 @@ type Story = StoryObj;
 const PEOPLE: Suggestion[] = [
 	{
 		value: "ada@northwind.example",
-		label: "Ada Lovelace",
+		label: "Ada Fennimore",
 		hint: "ada@northwind.example",
 	},
 	{
 		value: "grace@northwind.example",
-		label: "Grace Hopper",
+		label: "Grace Tollmere",
 		hint: "grace@northwind.example",
 	},
 	{ value: "ops@northwind.example", source: "selected" },
@@ -57,14 +57,20 @@ export const Suggestions: Story = {
 	play: async ({ canvasElement }) => {
 		const input = within(canvasElement).getByLabelText("Sender");
 		await userEvent.type(input, "north");
-		await expect(await screen.findByRole("listbox")).toBeVisible();
+		const list = await screen.findByRole("listbox");
+		// The list fades in from nothing.
+		await waitFor(() => expect(list).toBeVisible());
 		await userEvent.keyboard("{Escape}");
+		// The list ignores the arrow keys while the last one fades out.
+		await waitFor(() => expect(list).not.toBeInTheDocument());
 		await expect(input).toHaveValue("north");
 
 		await userEvent.clear(input);
 		await userEvent.type(input, "gra");
-		await screen.findByRole("option", { name: /Grace Hopper/ });
-		await userEvent.keyboard("{ArrowDown}{Enter}");
+		const grace = await screen.findByRole("option", { name: /Grace Tollmere/ });
+		await userEvent.keyboard("{ArrowDown}");
+		await waitFor(() => expect(grace).toHaveAttribute("data-highlighted"));
+		await userEvent.keyboard("{Enter}");
 		await expect(input).toHaveValue("grace@northwind.example");
 	},
 };
@@ -94,18 +100,20 @@ export const EventGuests: Story = {
 		const input = canvas.getByRole("combobox", { name: "Guests" });
 		await userEvent.type(input, "grace");
 		await userEvent.click(
-			await screen.findByRole("option", { name: /Grace Hopper/ }),
+			await screen.findByRole("option", { name: /Grace Tollmere/ }),
 		);
+		// The list ignores the arrow keys while the last one fades out.
+		await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
 		await userEvent.type(input, "ada");
-		await screen.findByRole("option", { name: /Ada Lovelace/ });
+		await screen.findByRole("option", { name: /Ada Fennimore/ });
 		await userEvent.keyboard("{ArrowDown}{Enter}");
 		await userEvent.type(input, "someone@elsewhere.example{Enter}");
 		await userEvent.type(input, "nobody,");
 		await expect(
 			canvas.getAllByRole("listitem").map((guest) => guest.textContent),
 		).toEqual([
-			"Grace Hopper",
-			"Ada Lovelace",
+			"Grace Tollmere",
+			"Ada Fennimore",
 			"someone@elsewhere.example",
 			"nobody",
 		]);
@@ -130,6 +138,13 @@ const Zones = () => {
 	);
 };
 
+/** A press on the field takes the whole zone, so what is typed replaces it. */
+export const TimeZoneChosen: Story = {
+	tags: ["!dev"],
+	render: () => <Zones />,
+};
+
+/** A pick takes the whole zone too, so the next city replaces it. */
 export const TimeZones: Story = {
 	render: () => <Zones />,
 	play: async ({ canvasElement }) => {
@@ -140,5 +155,12 @@ export const TimeZones: Story = {
 			await screen.findByRole("option", { name: "Europe/Lisbon" }),
 		);
 		await expect(input).toHaveValue("Europe/Lisbon");
+
+		await userEvent.keyboard("paris");
+		await expect(input).toHaveValue("paris");
+		await userEvent.click(
+			await screen.findByRole("option", { name: "Europe/Paris" }),
+		);
+		await expect(input).toHaveValue("Europe/Paris");
 	},
 };

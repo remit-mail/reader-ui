@@ -1,4 +1,4 @@
-import { Inbox, LoaderCircle } from "../icons.js";
+import { CloudOff, Inbox, LoaderCircle } from "../icons.js";
 import { FailureAlert } from "./failure-alert.js";
 import { Button } from "./ui/button.js";
 import {
@@ -12,7 +12,7 @@ import {
 import { Skeleton } from "./ui/skeleton.js";
 
 /** Non-ready states the flat mailbox list can be in. "ready" renders rows. */
-export type ListState = "ready" | "loading" | "empty" | "error";
+export type ListState = "ready" | "loading" | "empty" | "offline" | "error";
 
 /** Eight rows in the shape of a message row: sender, subject, snippet. */
 export function MessageListLoading() {
@@ -39,10 +39,13 @@ export function MessageListLoading() {
  * (`senderTrust`, `dkimMismatch`) that page with a continuation token: an empty
  * result there means nothing matched yet, not that nothing matches.
  *
- * A value rather than a `complete` flag, so the day a third reach exists the
- * copy is a case to add and not a boolean to reinterpret.
+ * `whole-search` is a search that reaches past one folder. Trash and muted
+ * accounts stay out of it, so it claims the search and never every folder.
+ *
+ * A value rather than a `complete` flag, so another reach is a case to add and
+ * not a boolean to reinterpret.
  */
-export type FilterReach = "whole-folder" | "loaded-pages";
+export type FilterReach = "whole-folder" | "whole-search" | "loaded-pages";
 
 /**
  * What narrows the list, the way out of it, and how far it reached. All three
@@ -108,7 +111,11 @@ export function MessageListEmpty({
 			</EmptyHeader>
 			{filter && (
 				<EmptyContent>
-					<Button variant="secondary" onClick={filter.onClear}>
+					<Button
+						variant="secondary"
+						onClick={filter.onClear}
+						className="h-11 desktop:h-8"
+					>
 						Clear filter
 					</Button>
 				</EmptyContent>
@@ -124,6 +131,7 @@ export function MessageListEmpty({
  */
 const COMPLETENESS_COPY: Record<FilterReach, string> = {
 	"whole-folder": "Every message in this folder was checked.",
+	"whole-search": "Every message this search covers was checked.",
 	"loaded-pages": "Only the messages loaded so far were checked.",
 };
 
@@ -145,6 +153,21 @@ function filteredHeadline(
 	if (query) return `No results for “${query}” in ${narrowing}`;
 	if (scopeLabel) return `No ${narrowing} in ${scopeLabel}`;
 	return `No ${narrowing}`;
+}
+
+/** There is no connection, so nobody knows what the list holds. It loads by itself. */
+export function MessageListOffline() {
+	return (
+		<Empty role="status" className="h-full">
+			<EmptyHeader>
+				<EmptyMedia variant="icon">
+					<CloudOff />
+				</EmptyMedia>
+				<EmptyTitle>No connection</EmptyTitle>
+				<EmptyDescription>Mail loads when you're online.</EmptyDescription>
+			</EmptyHeader>
+		</Empty>
+	);
 }
 
 /**
@@ -188,7 +211,12 @@ export function MessageListError({
 			onRetry={onRetry}
 		>
 			{onReport && (
-				<Button variant="ghost" size="sm" onClick={onReport}>
+				<Button
+					variant="ghost"
+					size="sm"
+					className="min-h-11 desktop:min-h-7"
+					onClick={onReport}
+				>
 					Report a problem
 				</Button>
 			)}

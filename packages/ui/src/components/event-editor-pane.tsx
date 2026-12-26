@@ -1,12 +1,11 @@
 import type { ReactNode } from "react";
 import { X } from "../icons.js";
 import { cn } from "../lib/cn.js";
+import { Button } from "./ui/button.js";
 
 export interface EventEditorPaneProps {
 	/** What the pane is doing: "New event", "Edit event". */
 	title: string;
-	/** The one line of context the title cannot carry — which day, which series. */
-	subtitle?: string;
 	onClose: () => void;
 	children: ReactNode;
 	className?: string;
@@ -21,7 +20,6 @@ export interface EventEditorPaneProps {
  */
 export function EventEditorPane({
 	title,
-	subtitle,
 	onClose,
 	children,
 	className,
@@ -32,22 +30,18 @@ export function EventEditorPane({
 				<h2 className="shrink-0 text-xs font-medium text-foreground">
 					{title}
 				</h2>
-				{subtitle !== undefined && subtitle !== "" && (
-					<span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-						{subtitle}
-					</span>
-				)}
-				<button
-					type="button"
+				<Button
+					variant="ghost"
+					size="icon-sm"
 					aria-label="Close editor"
 					onClick={onClose}
-					className="ml-auto flex size-7 shrink-0 items-center justify-center rounded-md text-faint outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+					className="ml-auto text-faint"
 				>
 					<X className="size-4" />
-				</button>
+				</Button>
 			</header>
 			<div className="min-h-0 flex-1 overflow-y-auto px-3 py-5">
-				<div className="mx-auto w-full max-w-2xl">{children}</div>
+				<div className="w-full max-w-2xl">{children}</div>
 			</div>
 		</section>
 	);

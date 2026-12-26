@@ -3,11 +3,23 @@ import { ChevronDown, Clock, Funnel } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import { BlockedReason } from "./blocked-reason.js";
 import type { FolderRole } from "./folder-role.js";
+import { KeptResults, SearchingStatus } from "./kept-results.js";
 import type { ResultCount } from "./list-result-header.js";
+import {
+	MessageListError,
+	MessageListLoading,
+	MessageListOffline,
+} from "./message-list-state.js";
 import { type SearchResult, SearchResultRow } from "./search-result-row.js";
 import { SearchTokenChips } from "./search-token-chip.js";
 import { SpamResultsOffer } from "./spam-results-offer.js";
-import { Skeleton } from "./ui/skeleton.js";
+import { Button } from "./ui/button.js";
+import {
+	Empty,
+	EmptyDescription,
+	EmptyHeader,
+	EmptyTitle,
+} from "./ui/empty.js";
 
 /** Rows shown before the "Show N more" expander kicks in. */
 const SECTION_ROW_CAP = 6;
@@ -74,6 +86,11 @@ export function partitionSpamResults(results: SearchResult[]): {
 	return { kept, spam };
 }
 
+/** The search failed: what went wrong and the way to try again, or no connection. */
+export type SearchFailure =
+	| "offline"
+	| { message: string; onRetry: () => void };
+
 export interface SearchResultsProps {
 	/** The current query — narrows what's shown and bolds literal matches. */
 	value: string;
@@ -83,6 +100,13 @@ export interface SearchResultsProps {
 	/** Grouped result sections (e.g. "Top matches"). */
 	sections?: SearchResultSection[];
 	loading?: boolean;
+	/**
+	 * The query the results answer, while the answer to `value` is on its way.
+	 * They fade, and their texts keep this query.
+	 */
+	resultsFor?: string;
+	/** The search failed. It takes the place of any matches, as in the list. */
+	failure?: SearchFailure;
 	onSelectResult?: (result: SearchResult) => void;
 	/**
 	 * Active filter-token chips parsed from the query (`from:`, `has:attachment`,
@@ -101,6 +125,11 @@ export interface SearchResultsProps {
 	 */
 	makeFilter?: MakeFilterActionProps;
 	/**
+	 * Clears the filter that limits this search, offered when nothing matches.
+	 * Omit while no filter is on.
+	 */
+	onClearFilter?: () => void;
+	/**
 	 * Stands under the results, such as the control that fetches the next page. An
 	 * empty page keeps it, because a later page can still hold a match.
 	 */
@@ -111,6 +140,8 @@ export interface MakeFilterActionProps {
 	onClick: () => void;
 	/** What the query is still missing. Dims the action; never disables it. */
 	blockedReason?: string;
+	/** The answer to the search is on its way. */
+	searching?: boolean;
 }
 
 /**
@@ -131,31 +162,34 @@ export interface MakeFilterActionProps {
 export function MakeFilterAction({
 	onClick,
 	blockedReason,
+	searching = false,
 }: MakeFilterActionProps) {
 	const reasonId = useId();
 	const [nudged, setNudged] = useState(false);
 	return (
 		<div className="border-b border-border px-3 py-1.5">
-			<button
-				type="button"
-				onClick={() => {
-					if (blockedReason) {
-						setNudged(true);
-						return;
-					}
-					onClick();
-				}}
-				aria-describedby={blockedReason ? reasonId : undefined}
-				className={cn(
-					"flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-xs font-medium transition-colors",
-					blockedReason
-						? "text-faint opacity-55"
-						: "text-primary hover:bg-muted",
-				)}
-			>
-				<Funnel className="size-3.5 shrink-0" aria-hidden="true" />
-				<span>Make this a filter</span>
-			</button>
+			<div className="flex items-center">
+				<Button
+					variant="ghost"
+					size="sm"
+					onClick={() => {
+						if (blockedReason) {
+							setNudged(true);
+							return;
+						}
+						onClick();
+					}}
+					aria-describedby={blockedReason ? reasonId : undefined}
+					className={cn(
+						"min-w-0 flex-1 justify-start px-1.75",
+						blockedReason ? "text-faint opacity-55" : "text-primary",
+					)}
+				>
+					<Funnel className="size-3.5 shrink-0" aria-hidden="true" />
+					<span>Make this a filter</span>
+				</Button>
+				<SearchingStatus searching={searching} />
+			</div>
 			{blockedReason && (
 				<BlockedReason
 					id={reasonId}
@@ -229,14 +263,15 @@ function CollapsibleResultSection({
 						/>
 					))}
 					{overCap && (
-						<button
-							type="button"
+						<Button
+							variant="ghost"
+							size="sm"
 							onClick={() => setExpanded((v) => !v)}
-							className="flex w-full items-center justify-center border-b border-border px-3 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-muted"
+							className="w-full rounded-none border-b-border text-primary"
 						>
 							{expanded ? "Show less" : `Show ${hiddenCount} more`}
 							{!expanded && <ChevronDown className="ml-1 size-3" />}
-						</button>
+						</Button>
 					)}
 				</>
 			)}
@@ -273,10 +308,13 @@ export function SearchResults({
 	onPickRecent,
 	sections,
 	loading,
+	resultsFor,
+	failure,
 	onSelectResult,
 	tokens,
 	scope = GLOBAL_SCOPE,
 	makeFilter,
+	onClearFilter,
 	footer,
 }: SearchResultsProps) {
 	const hasQuery = value.trim().length > 0;
@@ -305,31 +343,36 @@ export function SearchResults({
 			);
 		}
 		return (
-			<p className="px-3 py-6 text-center text-dense text-faint">
-				Search across your mail by sender, subject or words in the message.
-			</p>
+			<Empty>
+				<EmptyDescription>
+					Search across your mail by sender, subject or words in the message.
+				</EmptyDescription>
+			</Empty>
 		);
 	}
 
 	const chips = tokens && tokens.length > 0 && (
 		<SearchTokenChips tokens={tokens} />
 	);
+	const stale = resultsFor !== undefined;
 	const filterAction = makeFilter && <MakeFilterAction {...makeFilter} />;
 
-	if (loading) {
+	if (loading || failure) {
 		return (
 			<div className="flex flex-col">
 				{filterAction}
 				{chips}
-				<div className="flex flex-col gap-3 px-3 py-4">
-					{[0, 1, 2, 3].map((row) => (
-						<div key={row} className="flex flex-col gap-1.5">
-							<Skeleton className="h-3 w-1/3" />
-							<Skeleton className="h-3 w-2/3" />
-							<Skeleton className="h-2.5 w-1/2" />
-						</div>
-					))}
-				</div>
+				{loading ? (
+					<MessageListLoading />
+				) : (
+					<KeptResults stale={stale}>
+						{failure === "offline" ? (
+							<MessageListOffline />
+						) : (
+							<MessageListError {...failure} />
+						)}
+					</KeptResults>
+				)}
 			</div>
 		);
 	}
@@ -386,16 +429,31 @@ export function SearchResults({
 			<div className="flex flex-col">
 				{filterAction}
 				{chips}
-				{spamOffer}
-				<div className="px-3 py-10 text-center">
-					<p className="text-dense font-medium text-foreground">
-						No matches for &ldquo;{value}&rdquo;
-					</p>
-					<p className="mt-1 text-xs text-faint">
-						Try a different word, or adjust the filters above.
-					</p>
-				</div>
-				{footer}
+				<KeptResults stale={stale} className="flex flex-col">
+					{spamOffer}
+					<Empty>
+						<EmptyHeader>
+							<EmptyTitle>
+								No matches for &ldquo;{resultsFor ?? value}&rdquo;
+							</EmptyTitle>
+							<EmptyDescription>
+								{onClearFilter
+									? "The filter above limits this search."
+									: "Try a different word."}
+							</EmptyDescription>
+						</EmptyHeader>
+						{onClearFilter && (
+							<Button
+								variant="secondary"
+								onClick={onClearFilter}
+								className="h-11"
+							>
+								Clear filter
+							</Button>
+						)}
+					</Empty>
+					{footer}
+				</KeptResults>
 			</div>
 		);
 	}
@@ -404,19 +462,22 @@ export function SearchResults({
 		<div className="flex flex-col">
 			{filterAction}
 			{chips}
-			{spamOffer}
-			{visibleSections
-				.filter((section) => section.results.length > 0)
-				.map((section) => (
-					<CollapsibleResultSection
-						key={section.id}
-						section={section}
-						query={value}
-						showFolder={spansFolders}
-						onSelectResult={onSelectResult}
-					/>
-				))}
-			{footer}
+			<KeptResults stale={stale} className="flex flex-col">
+				{spamOffer}
+				{visibleSections
+					.filter((section) => section.results.length > 0)
+					.map((section) => (
+						<CollapsibleResultSection
+							// Another query starts again from its first few rows.
+							key={`${section.id} ${(resultsFor ?? value).trim()}`}
+							section={section}
+							query={resultsFor ?? value}
+							showFolder={spansFolders}
+							onSelectResult={onSelectResult}
+						/>
+					))}
+				{footer}
+			</KeptResults>
 		</div>
 	);
 }

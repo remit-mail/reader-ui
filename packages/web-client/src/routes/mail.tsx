@@ -1,8 +1,10 @@
 import {
 	FailureAlert,
 	KeyboardShortcutsPanel,
+	type SearchCaretRequest,
 	useTriageKeyboard,
 } from "@remit/ui";
+import { Search, SquarePen } from "@remit/ui/icons";
 import { useQuery } from "@tanstack/react-query";
 import {
 	createFileRoute,
@@ -10,28 +12,35 @@ import {
 	useNavigate,
 	useRouterState,
 } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { flushSync } from "react-dom";
 import { AppFrame } from "../components/layout/AppFrame";
 import { AppShellSkeleton } from "../components/layout/AppShellSkeleton";
-import { ComposeFab } from "../components/layout/ComposeFab";
 import { MailShellProvider } from "../components/layout/MailShell";
 import { MailTopBar } from "../components/layout/MailTopBar";
-import { MailNav } from "../components/mail/MailNav";
+import { MailNav, MailNavSettings } from "../components/mail/MailNav";
 import { MailSidebarAdapter } from "../components/mail/MailSidebarAdapter";
+import { useErrorBanners } from "../components/ui/error-banner-context";
+import { formatErrorDetail } from "../components/ui/error-banners";
 import { useKeyboardNavigation } from "../hooks/useKeyboardNavigation";
 import { isSinglePaneTier, useLayoutTier } from "../hooks/useLayoutTier";
 import { useMailboxNameIndex } from "../hooks/useMailboxNameIndex";
 import { useResultFolderIndex } from "../hooks/useResultFolderIndex";
 import { configOptions } from "../lib/config-options";
+import { whyItFailed } from "../lib/error-classifier";
 import { MailContext } from "../lib/mail-context";
 import { MailFreshnessProvider } from "../lib/mail-freshness";
-import { mailListRoute } from "../lib/mail-route";
+import { MAIL_INBOX_ROUTE_ID, mailListRoute } from "../lib/mail-route";
 import { mailSearchSchema } from "../lib/mail-search";
 import { buildAccountNameIndex } from "../lib/search-token-index";
+import { mailAccountsOf } from "../lib/sign-in";
 import {
+	useBrowsedList,
+	useGoToSection,
 	useIsComposing,
 	useOpenCompose,
 	useOpenPanel,
+	useOpensDetail,
 	useSearchField,
 	useSetOpenPanel,
 } from "../routing";
@@ -78,10 +87,29 @@ function MailLayout() {
 	const {
 		data: config,
 		isLoading,
-		isError: isConfigError,
 		error: configError,
 		refetch: refetchConfig,
 	} = useQuery(configOptions());
+	const isConfigError = configError !== null && !config;
+
+	// Opened without a connection, the page shows kept mail or a new message before
+	// there is an account. Loading the account then takes neither away.
+	const [isPageShown, setIsPageShown] = useState(false);
+	if (!isPageShown && !isLoading && !configError) setIsPageShown(true);
+
+	// A failed refresh keeps the mail on screen.
+	const refreshError = config && configError;
+	const { pushError, dismissError } = useErrorBanners();
+	useEffect(() => {
+		if (!refreshError) return;
+		const id = pushError({
+			title: "Couldn't load your account",
+			detail: formatErrorDetail(refreshError),
+			error: refreshError,
+			onRetry: () => void refetchConfig(),
+		});
+		return () => dismissError(id);
+	}, [refreshError, pushError, dismissError, refetchConfig]);
 
 	// First-run guard: a zero-account user goes to the onboarding wizard. This
 	// lives here (not a blocking beforeLoad) so a cold load paints the skeleton
@@ -116,6 +144,7 @@ function MailLayout() {
 	// opens compose out from under one (#959).
 	const openCompose = useOpenCompose();
 	const isComposing = useIsComposing();
+	const opensDetail = useOpensDetail();
 	const onMailbox = useRouterState({
 		select: (s) => mailListRoute(s.matches)?.list === "mailbox",
 	});
@@ -128,24 +157,66 @@ function MailLayout() {
 		handlers: composeHandlers,
 	});
 
-	// Clears the search field; the list route's mirror drops `q` from the URL
-	// after the debounce settles.
-	const handleSearchClear = useCallback(() => {
-		setSearchInput("");
-	}, [setSearchInput]);
-
-	// Esc inside the search field clears only the query (#489).
-	const handleSearchClearQuery = useCallback(() => {
-		setSearchInput("");
-	}, [setSearchInput]);
-
-	const accounts = config?.accounts ?? [];
+	const accounts = useMemo(() => mailAccountsOf(config), [config]);
 	const mailboxNameIndex = useMailboxNameIndex(accounts);
 	const resultFolderIndex = useResultFolderIndex(accounts).index;
 	const accountNameIndex = useMemo(
 		() => buildAccountNameIndex(accounts),
 		[accounts],
 	);
+
+	// Search belongs to the view it was opened on, so leaving that view closes it.
+	const [openedSearch, setOpenedSearch] = useState<{
+		view: string;
+		as: "screen" | "field";
+		caret?: SearchCaretRequest;
+	}>();
+	const [searchView, setSearchView] = useState(viewKey);
+	if (searchView !== viewKey) {
+		setSearchView(viewKey);
+		if (openedSearch?.view !== viewKey) setOpenedSearch(undefined);
+	}
+	// An email covers the field, and Back from it goes to the list, not to an
+	// empty field.
+	if (openedSearch && opensDetail) setOpenedSearch(undefined);
+	const searchOpen = openedSearch?.view === viewKey && openedSearch;
+	const closeSearch = useCallback(() => setOpenedSearch(undefined), []);
+	const leaveSearch = useCallback(() => {
+		setSearchInput("");
+		closeSearch();
+	}, [setSearchInput, closeSearch]);
+	// The field would otherwise go with the last letter of a query it was shown
+	// for, and the next letters would run the list's shortcuts. The desktop's
+	// field is in the top bar and never goes.
+	const changeSearch = useCallback(
+		(query: string) => {
+			setSearchInput(query);
+			if (!isSinglePane) return;
+			setOpenedSearch((opened) => opened ?? { view: viewKey, as: "field" });
+		},
+		[setSearchInput, isSinglePane, viewKey],
+	);
+	const goToSection = useGoToSection();
+	const browsed = useBrowsedList();
+	const openSearch = () => {
+		const caret = {
+			cursor: searchInput.length,
+			focus: true,
+			onHandled: () =>
+				setOpenedSearch((opened) => opened && { ...opened, caret: undefined }),
+		};
+		const isDrafts =
+			browsed.mailboxId !== undefined &&
+			resultFolderIndex.get(browsed.mailboxId)?.role === "drafts";
+		// These two lists have no search of their own on a phone.
+		if (!isDrafts && browsed.list !== "outbox") {
+			// Within the tap, or a phone does not bring up its keyboard.
+			flushSync(() => setOpenedSearch({ view: viewKey, as: "screen", caret }));
+			return;
+		}
+		setOpenedSearch({ view: MAIL_INBOX_ROUTE_ID, as: "screen", caret });
+		goToSection("inbox");
+	};
 
 	const mailContextValue = {
 		accounts,
@@ -156,10 +227,10 @@ function MailLayout() {
 		// mirrored to the URL for shareable links.
 		searchQuery: committedQuery,
 		searchInput,
-		searchViewKey: viewKey,
-		onSearchChange: setSearchInput,
-		onSearchClear: handleSearchClear,
-		onSearchClearQuery: handleSearchClearQuery,
+		searchOpen,
+		onCloseSearch: closeSearch,
+		onLeaveSearch: leaveSearch,
+		onSearchChange: changeSearch,
 		intelligenceOpen,
 		onToggleIntelligence: intelligenceOpen ? closePanel : openIntelligence,
 		onOpenIntelligence: openIntelligence,
@@ -167,12 +238,20 @@ function MailLayout() {
 
 	const shellChrome = {
 		isSinglePane,
-		isLoading: isLoading || hasNoAccounts,
-		nav: <MailNav accounts={accounts} onClose={closePanel} />,
-		navOpen: openPanel === "nav",
-		onCloseNav: closePanel,
-		overlay: <ComposeFab />,
+		isLoading: (isLoading && !isPageShown) || hasNoAccounts,
 	};
+
+	// The drawer shows it too, because it covers the page that does.
+	const configFailure = isConfigError && (
+		<FailureAlert
+			className="mb-2 max-w-3xl"
+			title="Couldn't load your account"
+			error={whyItFailed(configError)}
+			onRetry={() => {
+				refetchConfig();
+			}}
+		/>
+	);
 
 	return (
 		<MailContext.Provider value={mailContextValue}>
@@ -183,17 +262,34 @@ function MailLayout() {
 						!isConfigError && <MailSidebarAdapter accounts={accounts} />
 					}
 					topBar={<MailTopBar accounts={accounts} />}
+					hideTabBar={opensDetail}
+					drawer={{
+						title: "Folders",
+						open: openPanel === "nav",
+						onOpenChange: (open) => setOpenPanel(open ? "nav" : undefined),
+						actions: <MailNavSettings />,
+						children: (
+							<>
+								{configFailure}
+								<MailNav accounts={accounts} onClose={closePanel} />
+							</>
+						),
+					}}
+					search={{
+						label: "Search",
+						icon: Search,
+						current: searchOpen && searchOpen.as === "screen",
+						onClick: openSearch,
+					}}
+					action={{
+						label: "New message",
+						icon: SquarePen,
+						onClick: openCompose,
+					}}
 				>
 					{isConfigError ? (
 						<div className="h-full bg-card p-4 desktop:rounded-tl-xl">
-							<FailureAlert
-								className="max-w-3xl"
-								title="Couldn't load your account"
-								error={configError}
-								onRetry={() => {
-									refetchConfig();
-								}}
-							/>
+							{configFailure}
 						</div>
 					) : (
 						// Each list route mounts its own panes.

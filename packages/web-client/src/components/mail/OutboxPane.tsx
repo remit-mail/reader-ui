@@ -18,11 +18,9 @@ import {
 	outboxOperationsListOutboxMessagesOptions,
 	outboxOperationsListOutboxMessagesQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
-import type {
-	RemitImapOutboxMessageResponse,
-	RemitImapOutboxMessageStatus,
-} from "@remit/api-http-client/types.gen.ts";
+import type { RemitImapOutboxMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import {
+	Button,
 	cn,
 	Empty,
 	EmptyHeader,
@@ -30,6 +28,7 @@ import {
 	EmptyTitle,
 	LIST_ROW_SELECTOR,
 	OutboxRow,
+	type OutboxStatus,
 	useRovingFocus,
 } from "@remit/ui";
 import {
@@ -59,7 +58,11 @@ import {
 	matchesOutboxSearch,
 	outboxQueryIsUnsupported,
 } from "../../lib/outbox-search";
-import { isOutboxListRow, showsLastError } from "../../lib/outbox-status";
+import {
+	isOutboxListRow,
+	outboxDisplayStatus,
+	showsLastError,
+} from "../../lib/outbox-status";
 import { normalizeSearchQuery } from "../../lib/search-query";
 import { parseSearchTokens } from "../../lib/search-tokens";
 import {
@@ -77,7 +80,7 @@ import { MessageBody } from "./MessageBody";
 /* ------------------------------------------------------------------ */
 
 const STATUS_CONFIG: Record<
-	Exclude<RemitImapOutboxMessageStatus, "draft">,
+	OutboxStatus,
 	{ icon: typeof Send; label: string; className: string }
 > = {
 	queued: {
@@ -98,6 +101,11 @@ const STATUS_CONFIG: Record<
 	unfiled: {
 		icon: TriangleAlert,
 		label: "Sent, not filed",
+		className: "text-warning",
+	},
+	unconfirmed: {
+		icon: TriangleAlert,
+		label: "May have been sent",
 		className: "text-warning",
 	},
 	failed: {
@@ -199,9 +207,11 @@ function OutboxPaneProvider({
 	// The query is parsed the same way every other engine parses it, and only
 	// the free text is used: `Q3 from:billing` still matches on "Q3" rather
 	// than searching the rows for the literal string "from:billing".
-	const { searchQuery } = useMailContext();
+	// It asks nobody, so it follows the field itself: rows for an earlier text
+	// never stand under a newer one.
+	const { searchInput } = useMailContext();
 	const tokenContext = useSearchTokenContext();
-	const normalizedQuery = normalizeSearchQuery(searchQuery);
+	const normalizedQuery = normalizeSearchQuery(searchInput);
 	const parsedQuery = parseSearchTokens(normalizedQuery, tokenContext);
 	const hasQuery = normalizedQuery.length > 0;
 	const unsupportedQuery = outboxQueryIsUnsupported(parsedQuery);
@@ -295,11 +305,8 @@ function OutboxMessageRow({
 		},
 	});
 
-	const status = message.status as Exclude<
-		RemitImapOutboxMessageStatus,
-		"draft"
-	>;
-	if (!STATUS_CONFIG[status]) return null;
+	const status = outboxDisplayStatus(message);
+	if (!status || !STATUS_CONFIG[status]) return null;
 
 	const showError = showsLastError(message.status);
 
@@ -342,28 +349,25 @@ interface OutboxMessageDetailProps {
 }
 
 function OutboxMessageDetail({ message, onBack }: OutboxMessageDetailProps) {
-	const status = message.status as Exclude<
-		RemitImapOutboxMessageStatus,
-		"draft"
-	>;
-	const config = STATUS_CONFIG[status];
+	const status = outboxDisplayStatus(message);
+	const config = status ? STATUS_CONFIG[status] : undefined;
 	const StatusIcon = config?.icon ?? Send;
 	const sentLabel = message.sentAt
 		? formatDateFull(message.sentAt)
 		: formatDateFull(message.updatedAt);
 
 	return (
-		<div className="h-full overflow-y-auto">
+		<div className="h-full overflow-y-auto pb-[var(--app-tab-bar,0px)] scroll-pb-[var(--app-tab-bar,0px)]">
 			<div className="border-b border-border p-4">
 				{onBack && (
-					<button
-						type="button"
+					<Button
+						variant="ghost"
 						onClick={onBack}
-						className="mb-3 inline-flex items-center gap-1 text-dense text-muted-foreground hover:text-foreground"
+						className="-ml-2.75 mb-3 text-muted-foreground"
 					>
 						<ArrowLeft className="size-4" />
 						<span>Back</span>
-					</button>
+					</Button>
 				)}
 				<h1 className="text-xl font-semibold mb-3">
 					{message.subject || "(No subject)"}
@@ -396,7 +400,7 @@ function OutboxMessageDetail({ message, onBack }: OutboxMessageDetailProps) {
 						<span className="text-foreground">{sentLabel}</span>
 					</div>
 					{config && (
-						<div className="flex items-center gap-2 pt-2">
+						<div className="flex flex-wrap items-center gap-2 pt-2">
 							<StatusIcon
 								className={cn(
 									"size-4",
@@ -468,7 +472,10 @@ function OutboxList() {
 	return (
 		<div className="flex h-full flex-col">
 			<OutboxListHeader count={messages.length} />
-			<div ref={listRef} className="flex-1 overflow-y-auto">
+			<div
+				ref={listRef}
+				className="flex-1 overflow-y-auto pb-[var(--app-tab-bar,0px)] scroll-pb-[var(--app-tab-bar,0px)]"
+			>
 				{messages.map((message) => (
 					<OutboxMessageRow
 						key={message.outboxMessageId}

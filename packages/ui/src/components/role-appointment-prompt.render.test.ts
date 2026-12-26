@@ -78,7 +78,7 @@ describe("roleAppointmentPromptCopy", () => {
 		const copy = roleAppointmentPromptCopy("none", { kind: "emptyTrash" });
 		assert.match(copy.description, /^Nothing has been emptied\./);
 		assert.match(copy.description, /and this account has none\.$/);
-		assert.equal(copy.confirmLabel, "Set as Trash and empty it");
+		assert.equal(copy.confirmLabel, "Set as Trash");
 	});
 
 	it("names the folder that vanished", () => {
@@ -92,25 +92,25 @@ describe("roleAppointmentPromptCopy", () => {
 			copy.description,
 			"Nothing has been deleted. You set Prullenbak as this account's Trash and it is no longer on the mail server — another mail app may have renamed or removed it.",
 		);
-		assert.equal(copy.pickerPrompt, "Which folder should reader use instead?");
+		assert.equal(copy.pickerPrompt, "Which folder should Remit use instead?");
 	});
 
 	it("names the guess and the irreversibility when confirming a guess", () => {
 		const copy = roleAppointmentPromptCopy(
 			"unconfirmed",
 			{ kind: "emptyTrash" },
-			{ trashFolderLabel: "Deleted Messages", selectedCount: 512 },
+			{ trashFolderLabel: "Deleted Messages" },
 		);
 		assert.equal(copy.title, "Confirm this account's Trash folder");
 		assert.equal(
 			copy.description,
-			"Nothing has been emptied. reader files this account's deleted mail in Deleted Messages as Trash because of its name — you never chose it, and the mail server doesn't mark it as Trash. Emptying a folder erases everything in it from the mail server, and that cannot be restored.",
+			"Nothing has been emptied. Remit files this account's deleted mail in Deleted Messages as Trash because of its name — you never chose it, and the mail server doesn't mark it as Trash. Emptying a folder erases everything in it from the mail server, and that cannot be restored.",
 		);
 		assert.equal(
 			copy.pickerPrompt,
 			"Confirm Deleted Messages, or pick the folder this account really uses.",
 		);
-		assert.equal(copy.confirmLabel, "Set as Trash and empty 512 messages");
+		assert.equal(copy.confirmLabel, "Set as Trash");
 	});
 
 	it("words the irreversibility as a delete of these rows, not a folder emptying (#876)", () => {
@@ -121,7 +121,7 @@ describe("roleAppointmentPromptCopy", () => {
 		);
 		assert.equal(
 			copy.description,
-			"Nothing has been deleted. reader files this account's deleted mail in Deleted Messages as Trash because of its name — you never chose it, and the mail server doesn't mark it as Trash. Deleting 3 messages there erases them from the mail server, and that cannot be restored.",
+			"Nothing has been deleted. Remit files this account's deleted mail in Deleted Messages as Trash because of its name — you never chose it, and the mail server doesn't mark it as Trash. Deleting 3 messages there erases them from the mail server, and that cannot be restored.",
 		);
 		assert.equal(copy.confirmLabel, "Set as Trash and delete 3 messages");
 	});
@@ -188,7 +188,7 @@ describe("RoleAppointmentPrompt", () => {
 				action: { kind: "emptyTrash" },
 				phase: { kind: "acting" },
 			}),
-			/Emptying Prullenbak…/,
+			/Setting the Trash folder…/,
 		);
 	});
 

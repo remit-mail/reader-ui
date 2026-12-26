@@ -4,6 +4,7 @@ import {
 	cn,
 	type EmailRenderCategory,
 	MessageBodyView,
+	MessageListOffline,
 	Skeleton,
 } from "@remit/ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -41,15 +42,15 @@ export interface MessageBodyPart {
 interface MessageBodyProps {
 	/**
 	 * Body parts from `describeMessage`. The component picks the first
-	 * `text/html` part (fallback `text/plain`) and fetches its `contentUrl`
-	 * from CloudFront. `cid:CONTENT_ID` references in HTML resolve to other
-	 * parts' `contentUrl` via the same list (#224 PR 3).
+	 * `text/html` part (fallback `text/plain`) and shows the text that came with
+	 * the description, or fetches its `contentUrl`. `cid:CONTENT_ID` references
+	 * in HTML resolve to other parts' `contentUrl` via the same list (#224 PR 3).
 	 */
 	bodyParts?: readonly MessageBodyPart[];
 	/**
 	 * Local-render fallback for callers that don't have BodyParts (Outbox
 	 * drafts, Compose preview). When `bodyParts` is provided, these are
-	 * ignored — the component fetches via CloudFront instead.
+	 * ignored.
 	 */
 	html?: string;
 	text?: string;
@@ -151,6 +152,7 @@ export const MessageBody = ({
 		picked,
 		data: fetched,
 		isLoading: isBodyLoading,
+		isOffline,
 		isError: isBodyError,
 		error: bodyError,
 		refetch: refetchBody,
@@ -224,6 +226,13 @@ export const MessageBody = ({
 				</div>
 			);
 		}
+		if (isOffline && !fetched) {
+			return (
+				<div className={cn("message-body", className)}>
+					<MessageListOffline />
+				</div>
+			);
+		}
 		if (isBodyError && !fetched) {
 			return (
 				<div className={cn("message-body", className)}>
@@ -279,9 +288,10 @@ export const MessageBody = ({
 				allowImages={allowImages}
 				loadExternalImage={proxyUrl ? loadExternalImage : undefined}
 				resolveCid={resolveCid}
-				renderBlockedNotice={(blockedImageCount) => (
+				renderBlockedNotice={(blockedImageCount, canLoadBlockedImages) => (
 					<BlockedImagesNotice
 						blockedImageCount={blockedImageCount}
+						canLoadOnce={canLoadBlockedImages}
 						canAlwaysTrust={canAlwaysTrust}
 						isTrustPending={isTrustPending}
 						isSenderBlocked={isBlocked}

@@ -24,9 +24,15 @@ export const describeSearchScope = (query: EscalationScopeQuery): string => {
 export const escalationActionLabel = (query: EscalationScopeQuery): string =>
 	`Select all ${describeSearchScope(query)}`;
 
+/** The bar's status label while a search is read, which can take a while. */
+export const countingLabel = (found: number): string =>
+	found === 0
+		? "Counting matches…"
+		: `Counting matches… ${formatNumber(found)} so far`;
+
 /** "All 3,412 matching "npm" selected" — the bar's status label once escalated. */
 export const escalatedStatusLabel = (
 	query: EscalationScopeQuery,
 	total: number,
 ): string =>
-	`All ${formatNumber(total)} ${describeSearchScope(query)} selected`;
+	`${total === 1 ? "1 message" : `All ${formatNumber(total)}`} ${describeSearchScope(query)} selected`;

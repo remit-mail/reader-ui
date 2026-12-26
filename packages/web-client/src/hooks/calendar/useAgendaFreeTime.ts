@@ -8,11 +8,17 @@ import {
 } from "@remit/ui";
 import { useMemo } from "react";
 import { isoDate } from "../../lib/calendar-route";
-import { agendaWindows, freeStretchesByDate } from "./agenda-window";
+import {
+	agendaWindows,
+	bookedMinutesByDate,
+	freeStretchesByDate,
+} from "./agenda-window";
 import { useCalendarFreeBusyWeeks } from "./useCalendarFreeBusy";
 
 export interface AgendaFreeTime {
 	free: FreeStretch[];
+	/** The minutes booked on each day the agenda covers, by date. */
+	booked: ReadonlyMap<string, number>;
 	/** An unanswered week drawn now would read as a week with nothing in it. */
 	isLoading: boolean;
 	error: unknown;
@@ -29,8 +35,9 @@ export function useAgendaFreeTime(
 	events: readonly CalendarEventData[],
 	enabled: boolean,
 ): AgendaFreeTime {
-	const { spans, pendingWindows, error, refetch } = useCalendarFreeBusyWeeks(
+	const { spans, isLoading, error, refetch } = useCalendarFreeBusyWeeks(
 		enabled ? agendaWindows(date) : [],
+		true,
 	);
 	const today = isoDate(new Date());
 	const free = useMemo(() => {
@@ -49,5 +56,11 @@ export function useAgendaFreeTime(
 		].flat();
 	}, [enabled, today, date, events, spans]);
 
-	return { free, isLoading: pendingWindows.size > 0, error, refetch };
+	const booked = useMemo(
+		() =>
+			bookedMinutesByDate(enabled ? datesFrom(date, AGENDA_DAYS) : [], spans),
+		[enabled, date, spans],
+	);
+
+	return { free, booked, isLoading, error, refetch };
 }

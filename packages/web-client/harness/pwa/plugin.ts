@@ -2,11 +2,11 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { PluginOption } from "vite";
-import { type ManifestOptions, VitePWA } from "vite-plugin-pwa";
 
 export interface PwaOptions {
 	enabled: boolean;
-	manifestOverrides?: Partial<ManifestOptions>;
+	/** Web app manifest members, written over the default manifest. */
+	manifestOverrides?: Record<string, unknown>;
 	/** Host-owned paths excluded from shell navigation, including descendants. */
 	navigationDenylist?: readonly string[];
 	/** Stage required host assets before the precache is generated. */
@@ -22,8 +22,11 @@ const filesIn = (directory: string): string[] =>
 			: [entry.name],
 	);
 
-/** The composer fetches these online; it does not work offline. */
-const SPELLCHECK_DIR = "spellcheck/";
+/**
+ * What a page fetches when it needs it, and does without offline: the composer's
+ * dictionaries, and the monitoring client that most hosts never load.
+ */
+const ON_DEMAND = ["spellcheck/", "assets/aws-rum-"];
 
 export const completePrecache = <T extends { url: string }>(
 	entries: T[],
@@ -34,7 +37,7 @@ export const completePrecache = <T extends { url: string }>(
 		(name) =>
 			!name.endsWith(".map") &&
 			name !== "sw.js" &&
-			!name.startsWith(SPELLCHECK_DIR) &&
+			!ON_DEMAND.some((prefix) => name.startsWith(prefix)) &&
 			!urls.has(name),
 	);
 	for (const required of ["index.html", "config.js"]) {
@@ -48,11 +51,13 @@ export const completePrecache = <T extends { url: string }>(
 	}));
 };
 
-export const pwaPlugins = (
+export const pwaPlugins = async (
 	packageRoot: string,
 	options?: PwaOptions,
-): PluginOption[] => {
+): Promise<PluginOption[]> => {
 	if (!options?.enabled) return [];
+	// An optional peer: a host that builds without the PWA does not install it.
+	const { VitePWA } = await import("vite-plugin-pwa");
 	let outDir = "";
 	const manifest = {
 		...JSON.parse(
@@ -95,7 +100,11 @@ export const pwaPlugins = (
 			injectManifest: {
 				rollupFormat: "iife",
 				globPatterns: ["**/*"],
-				globIgnores: ["**/*.map", "sw.js", `${SPELLCHECK_DIR}**`],
+				globIgnores: [
+					"**/*.map",
+					"sw.js",
+					...ON_DEMAND.map((prefix) => `${prefix}**`),
+				],
 				maximumFileSizeToCacheInBytes: 64 * 1024 * 1024,
 				manifestTransforms: [
 					async (entries) => {

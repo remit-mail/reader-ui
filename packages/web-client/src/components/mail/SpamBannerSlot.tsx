@@ -3,6 +3,7 @@ import { SpamWarningBanner, type SpamWarningPending } from "@remit/ui";
 import { useJunkMailbox } from "../../hooks/useArchiveMailbox";
 import { useMoveMessages } from "../../hooks/useMoveMessages";
 import { useReportSpam } from "../../hooks/useReportSpam";
+import { asOpened } from "../../lib/opened-folders";
 import { raisesSpamWarning } from "../../lib/spam";
 import { useErrorBanners } from "../ui/error-banner-context";
 import { checkAgainRequestOfThread, useCheckAgain } from "./CheckAgainProvider";
@@ -59,7 +60,7 @@ export function SpamBannerSlot({
 			onReport={() => reportSpam([row.messageId])}
 			onMove={() => {
 				if (junkMailboxId) {
-					moveMessages([row.messageId], junkMailboxId);
+					moveMessages([asOpened(row)], junkMailboxId);
 					return;
 				}
 				pushError({
@@ -70,15 +71,9 @@ export function SpamBannerSlot({
 			}}
 			onWhy={() => onOpenIntelligence?.()}
 			onCheckAgain={() =>
-				checkAgain?.checkAgain(
-					[
-						checkAgainRequestOfThread(
-							row,
-							junkMailboxId ? new Set([junkMailboxId]) : new Set(),
-						),
-					],
-					{ panel: false },
-				)
+				checkAgain?.checkAgain([checkAgainRequestOfThread(row)], {
+					panel: false,
+				})
 			}
 		/>
 	);

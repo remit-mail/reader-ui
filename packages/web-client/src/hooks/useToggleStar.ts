@@ -1,19 +1,15 @@
-import {
-	messageOperationsUpdateMessageFlagsMutation,
-	threadDetailOperationsListThreadMessagesQueryKey,
-} from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import { messageOperationsUpdateMessageFlagsMutation } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { formatErrorDetail } from "../components/ui/error-banners";
-import { patchThreadListCache } from "../lib/thread-cache";
+import { invalidateInboxUnread } from "../lib/sidebar";
 import {
 	cancelThreadListQueries,
 	invalidateThreadListQueries,
 	patchThreadListQueries,
 	restoreThreadListQueries,
 	snapshotThreadListQueries,
-	type ThreadMessagesData,
 	type ThreadMutationContext,
 	threadListCacheKeys,
 } from "../lib/thread-list-cache";
@@ -72,63 +68,33 @@ export const useToggleStar = ({
 			const messageId = vars.path.messageId;
 			const nextStarred = vars.body.isStarred ?? false;
 
-			// Use partial-key prefixes so the cancel/snapshot/patch covers the
-			// full key (which includes query options like { order: "desc",
-			// mailboxId }) without us having to enumerate every variant. React
-			// Query matches by prefix on the first key element.
-			const threadMessagesPrefix =
-				threadDetailOperationsListThreadMessagesQueryKey({
-					path: { threadId },
-				});
 			// The list caches to patch: the message's own mailbox plus the unified
 			// cross-account listing that backs the unified inbox and the Flagged
 			// view. Resolved from the shared source so this hook can never fall
 			// behind the others on which listings exist (#149).
-			const listPrefixes = threadListCacheKeys([
-				resolveMailboxForMessage(messageId, messages, mailboxId),
-			]);
+			const listPrefixes = threadListCacheKeys(
+				[resolveMailboxForMessage(messageId, messages, mailboxId)],
+				threadId,
+			);
 
-			await Promise.all([
-				queryClient.cancelQueries({ queryKey: threadMessagesPrefix }),
-				cancelThreadListQueries(queryClient, listPrefixes),
-			]);
-
-			const previousThreadMessages = queryClient
-				.getQueriesData<ThreadMessagesData>({ queryKey: threadMessagesPrefix })
-				.filter(
-					(entry): entry is [readonly unknown[], ThreadMessagesData] =>
-						entry[1] !== undefined,
-				)
-				.map(([queryKey, data]) => ({ queryKey, data }));
+			await cancelThreadListQueries(queryClient, listPrefixes);
 
 			const previousThreadsList = snapshotThreadListQueries(
 				queryClient,
 				listPrefixes,
 			);
 
-			// The thread-detail cache carries the `{ items }` shape too, so it goes
-			// through the same shape-tolerant helper as the listings.
-			queryClient.setQueriesData({ queryKey: threadMessagesPrefix }, (old) =>
-				patchThreadListCache(old, (items) =>
-					toggleStarsInItems(items, messageId, nextStarred),
-				),
-			);
 			patchThreadListQueries(queryClient, listPrefixes, (items) =>
 				toggleStarsInItems(items, messageId, nextStarred),
 			);
 
 			return {
-				threadMessagesPrefix,
 				listPrefixes,
-				previousThreadMessages,
 				previousThreadsList,
 			};
 		},
 		onError: (err, vars, context) => {
 			if (context) {
-				for (const entry of context.previousThreadMessages) {
-					queryClient.setQueryData(entry.queryKey, entry.data);
-				}
 				restoreThreadListQueries(queryClient, context.previousThreadsList);
 			}
 			const nextStarred = vars.body.isStarred ?? false;
@@ -142,8 +108,9 @@ export const useToggleStar = ({
 		},
 		onSettled: (_data, _err, _vars, context) => {
 			if (!context) return;
-			queryClient.invalidateQueries({ queryKey: context.threadMessagesPrefix });
 			invalidateThreadListQueries(queryClient, context.listPrefixes);
+			// A star moves no other unread count.
+			void invalidateInboxUnread(queryClient, { starred: true });
 		},
 	});
 

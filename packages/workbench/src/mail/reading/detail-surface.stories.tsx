@@ -39,22 +39,6 @@ const composeAndSearch = async () => {
 	await expect(page().getAllByLabelText("To:")).toHaveLength(1);
 };
 
-export const TrashMovesWithoutConfirming: Story = {
-	tags: ["!dev"],
-	args: { url: `/mail/${INBOX}` },
-	play: async () => {
-		await page().findByText("Q3 planning");
-		rows()[0]?.focus();
-		await userEvent.keyboard("j");
-		await userEvent.keyboard("k");
-		await userEvent.keyboard("#");
-		await expect(
-			await page().findByRole("button", { name: "Undo" }),
-		).toBeVisible();
-		await expect(page().queryByRole("dialog")).toBeNull();
-	},
-};
-
 export const ComposeOverTheInbox: Story = {
 	tags: ["!dev"],
 	play: async () => {
@@ -69,9 +53,7 @@ export const ComposeOverStarred: Story = {
 	play: async () => {
 		await page().findByText("Invoice #1042");
 		await composeAndSearch();
-		await expect(
-			await page().findByText("Invoice #1042", {}, { timeout: 5000 }),
-		).toBeVisible();
+		await expect(await page().findByText("Invoice #1042")).toBeVisible();
 	},
 };
 
@@ -91,9 +73,7 @@ export const ComposeOnThePhone: Story = {
 	globals: { viewport: { value: "mobile", isRotated: false } },
 	play: async () => {
 		await page().findByText("Q3 planning");
-		await userEvent.click(
-			page().getByRole("button", { name: "Compose new message" }),
-		);
+		await userEvent.click(page().getByRole("button", { name: "New message" }));
 		const sheet = await page().findByRole("dialog");
 		await expect(within(sheet).getByLabelText("To:")).toBeVisible();
 	},

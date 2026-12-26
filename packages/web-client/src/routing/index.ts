@@ -9,11 +9,13 @@ export {
 	type CalendarNavigation,
 	type OpenCalendarEvent,
 	useBackCloses,
+	useBackClosesPanel,
 	useCalendarAddress,
 	useCalendarNavigation,
 	useChangeSuggestionOnCalendar,
 	useChangingSuggestionId,
 	useEditingEvent,
+	useHoldDraft,
 	useIsWritingEvent,
 	useNewEventBounds,
 	useOpenCalendarEvent,
@@ -31,6 +33,7 @@ export {
 export {
 	type PanelFragment,
 	parseOpenPanel,
+	useLeavePanel,
 	useOpenPanel,
 	useSetOpenPanel,
 } from "./fragment";
@@ -76,6 +79,7 @@ export {
 	type AppSection,
 	useConfigureAccountSmtp,
 	useGoToSection,
+	useOpenSignedIn,
 } from "./sections";
 export {
 	ownedHistoryEntries,

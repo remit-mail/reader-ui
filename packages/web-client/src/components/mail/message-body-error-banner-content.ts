@@ -1,4 +1,5 @@
 import { BodyFetchError } from "../../hooks/useMessageBodyContent";
+import { whyItFailed } from "../../lib/error-classifier";
 import type { BodyFetchReason } from "../../lib/message-body-source";
 
 export interface BannerContent {
@@ -78,7 +79,7 @@ export const extractReason = (error: unknown): BodyFetchReason => {
 };
 
 export const extractFallbackDetail = (error: unknown): string => {
-	if (error instanceof Error) return error.message;
+	if (error instanceof Error) return whyItFailed(error);
 	if (typeof error === "string") return error;
 	return "An unexpected error occurred while loading the message body.";
 };

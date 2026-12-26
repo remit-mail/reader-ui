@@ -46,18 +46,18 @@ export const createAppRouter = (
 		defaultPendingMinMs: 300,
 	});
 
-	// The error beacon names the route by its id, never by the concrete path,
-	// and matches the current location even before the provider mounts.
-	setRouteSource(
-		() =>
-			router.getMatchedRoutes(router.latestLocation.pathname).foundRoute?.id,
-	);
+	const routeOf = (pathname: string) =>
+		router.getMatchedRoutes(pathname)[2]?.id;
+
+	// The error beacon and a bug report name the route by its id, never by the
+	// concrete path, and match the current location even before the provider mounts.
+	setRouteSource(() => routeOf(router.latestLocation.pathname));
 
 	router.subscribe("onResolved", (event) => {
 		telemetry.recordPageView(event.toLocation.pathname);
-		// A metadata-only navigation trail for bug reports; pathname only, never
-		// the query string (route-breadcrumbs.ts enforces the redaction).
-		recordRoute(event.toLocation.pathname);
+		// A navigation trail for bug reports: route ids, never the concrete path.
+		const { pathname } = event.toLocation;
+		recordRoute(pathname, routeOf(pathname));
 	});
 
 	return router;

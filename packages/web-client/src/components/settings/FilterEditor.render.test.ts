@@ -17,6 +17,7 @@ import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import {
 	type HttpCall,
 	type HttpMock,
+	httpError,
 	mockFetch,
 } from "../../test-support/http";
 import { FilterEditor } from "./FilterEditor";
@@ -117,6 +118,7 @@ const backend = (
 const mount = (
 	filter: RemitImapFilterResponse,
 	responder?: Responder,
+	onClose = () => {},
 ): DomHarness => {
 	http = mockFetch(responder ?? backend(filter));
 	harness = createDomHarness();
@@ -126,7 +128,7 @@ const mount = (
 			filter,
 			folders: FOLDERS,
 			labels: [],
-			onClose: () => undefined,
+			onClose,
 		}),
 	);
 	return harness;
@@ -196,13 +198,16 @@ describe("FilterEditor — open, edit, save round trip", () => {
 });
 
 describe("FilterEditor — cosmetic rename (RFC 034 Decision 3.2)", () => {
-	it("patches the name alone and offers no re-apply", async () => {
-		const dom = mount(filterFixture());
+	it("patches the name alone, then closes without a word", async () => {
+		let closed = false;
+		const dom = mount(filterFixture(), undefined, () => {
+			closed = true;
+		});
 		await settlePreview(dom);
 
 		dom.type(dom.byLabel("Rule name"), "Invoices");
 		dom.click(primaryButton(dom, "Save rule"));
-		await dom.flush();
+		await dom.waitFor(() => closed);
 
 		const patch = patchCalls();
 		assert.equal(patch.length, 1);
@@ -210,7 +215,6 @@ describe("FilterEditor — cosmetic rename (RFC 034 Decision 3.2)", () => {
 
 		// No predicate field, so the server leaves ruleChangedAt alone — and the
 		// editor never offers to move existing mail.
-		assert.match(dom.text(), /Filter updated/);
 		assert.doesNotMatch(dom.text(), /Move existing mail/);
 	});
 });
@@ -224,10 +228,8 @@ describe("FilterEditor — rule change offers the re-back-apply", () => {
 		await settlePreview(dom);
 
 		dom.click(primaryButton(dom, "Save rule"));
-		await dom.flush();
-
 		// The rule changed, so the editor offers to move the mail already filed.
-		assert.match(dom.text(), /Move existing mail/);
+		await dom.waitFor(() => dom.text().includes("Move existing mail"));
 
 		dom.click(primaryButton(dom, "Move existing mail"));
 		await dom.flush();
@@ -249,6 +251,197 @@ describe("FilterEditor — rule change offers the re-back-apply", () => {
 			{ field: "Subject", value: "invoice" },
 		]);
 	});
+});
+
+/** Saves a changed rule, with `/organize` answered by `organize`. */
+const saveChange = async (
+	organize: Responder,
+	previewCount?: number,
+	onClose?: () => void,
+): Promise<DomHarness> => {
+	const respond = backend(filterFixture(), previewCount);
+	const dom = mount(
+		filterFixture(),
+		(call) =>
+			call.path.includes("/organize") && !call.path.endsWith("/preview")
+				? organize(call)
+				: respond(call),
+		onClose,
+	);
+	await settlePreview(dom);
+	addClause(dom, "Subject", "invoice");
+	await settlePreview(dom);
+	dom.click(primaryButton(dom, "Save rule"));
+	return dom;
+};
+
+const moveExisting = async (organize: Responder): Promise<DomHarness> => {
+	const dom = await saveChange(organize);
+	await dom.waitFor(() => dom.text().includes("Move existing mail"));
+	dom.click(primaryButton(dom, "Move existing mail"));
+	return dom;
+};
+
+const passes = (): HttpCall[] =>
+	(http?.to("/organize") ?? []).filter(({ method }) => method === "POST");
+
+describe("FilterEditor — what became of the move of existing mail", () => {
+	it("says that nothing has moved when the count failed, and offers the move", async () => {
+		const respond = backend(filterFixture());
+		const dom = mount(filterFixture(), (call) =>
+			call.path.endsWith("/organize/preview")
+				? httpError(500, "boom")
+				: respond(call),
+		);
+		await settlePreview(dom);
+		addClause(dom, "Subject", "invoice");
+		await settlePreview(dom);
+		dom.click(primaryButton(dom, "Save rule"));
+		await dom.waitFor(() => dom.text().includes("Move existing mail"));
+		assert.match(
+			dom.text(),
+			/couldn't count the mail already in your mailbox, so none of it has moved/,
+		);
+	});
+
+	it("says that a refused move didn't start, and why, and starts it on Try again", async () => {
+		let refuses = true;
+		const dom = await moveExisting(() =>
+			refuses
+				? httpError(409, "Another move is still running.")
+				: { organizeJobId: "job-1", state: "Running" },
+		);
+		await dom.waitFor(() => dom.text().includes("the move didn't start"));
+		assert.match(dom.text(), /Rule saved/);
+		assert.match(dom.text(), /Another move is still running\./);
+		assert.match(dom.text(), /The mail you already have is where it was/);
+		assert.doesNotMatch(dom.text(), /Move existing mail/);
+
+		refuses = false;
+		dom.click(primaryButton(dom, "Try again"));
+		await dom.waitFor(() => dom.text().includes("Moving existing mail"));
+		assert.equal(passes().length, 2);
+	});
+
+	it("isn't sure about a move whose answer is lost", async () => {
+		const dom = await moveExisting(() => {
+			throw new TypeError("Failed to fetch");
+		});
+		await dom.waitFor(() =>
+			dom.text().includes("Remit isn't sure the move started"),
+		);
+		assert.doesNotMatch(
+			dom.text(),
+			/didn't start|is where it was|Failed to fetch/,
+		);
+		assert.ok(primaryButton(dom, "Try again"));
+	});
+
+	it("offers a move that failed halfway again", async () => {
+		const dom = await moveExisting(() => ({
+			organizeJobId: "job-1",
+			state: "Failed",
+			matchedCount: 8,
+			appliedCount: 3,
+			failedCount: 0,
+		}));
+		await dom.waitFor(() => dom.text().includes("Move failed"));
+		assert.match(dom.text(), /3 of 8 moved\./);
+		assert.doesNotMatch(dom.text(), /Please try again/);
+		dom.click(primaryButton(dom, "Try again"));
+		await dom.waitFor(() => passes().length === 2);
+	});
+
+	it("gives the reason when some mail stayed put, and offers it again", async () => {
+		const dom = await moveExisting(() => ({
+			organizeJobId: "job-1",
+			state: "Complete",
+			matchedCount: 1284,
+			appliedCount: 1200,
+			failedCount: 84,
+			errorMessage: "The mail server closed the connection.",
+		}));
+		await dom.waitFor(() => dom.text().includes("Some mail stayed put"));
+		assert.match(dom.text(), /1,200 of 1,284 moved · 84 failed\./);
+		assert.match(dom.text(), /The mail server closed the connection\./);
+		dom.click(primaryButton(dom, "Try again"));
+		await dom.waitFor(() => passes().length === 2);
+	});
+
+	it("says that it can't read how far the move is, and looks again", async () => {
+		let isReadable = false;
+		const dom = await moveExisting(({ method }) => {
+			if (method === "POST")
+				return { organizeJobId: "job-1", state: "Running" };
+			return isReadable
+				? {
+						organizeJobId: "job-1",
+						state: "Running",
+						matchedCount: 8,
+						appliedCount: 3,
+						failedCount: 0,
+					}
+				: httpError(503);
+		});
+		await dom.waitFor(() => dom.text().includes("its progress over"));
+		assert.match(dom.text(), /Rule saved/);
+		isReadable = true;
+		dom.click(primaryButton(dom, "Check again"));
+		await dom.waitFor(() => dom.text().includes("Moving existing mail"));
+		assert.equal(passes().length, 1);
+	});
+
+	it("isn't sure about the rest when the answer to Continue is lost", async () => {
+		const dom = await moveExisting(({ method }) => {
+			if (method === "POST" && passes().length > 1)
+				throw new TypeError("Failed to fetch");
+			return {
+				organizeJobId: "job-1",
+				state: "Complete",
+				matchedCount: 500,
+				appliedCount: 500,
+				failedCount: 0,
+				remainingCount: 320,
+				nextPosition: "p500",
+			};
+		});
+		await dom.waitFor(() => dom.text().includes("More mail may match"));
+		dom.click(primaryButton(dom, "Continue"));
+		await dom.waitFor(() =>
+			dom.text().includes("Remit isn't sure about the rest"),
+		);
+		assert.match(dom.text(), /500 of 500 moved/);
+		assert.doesNotMatch(dom.text(), /Couldn't/);
+	});
+
+	it("offers no move when nothing matches", async () => {
+		let closed = false;
+		const dom = await saveChange(
+			() => ({}),
+			0,
+			() => {
+				closed = true;
+			},
+		);
+		await dom.waitFor(() => closed);
+		assert.equal(patchCalls().length, 1);
+		assert.doesNotMatch(dom.text(), /Move existing mail|No mail matches yet —/);
+	});
+});
+
+it("offers no move for a rule on words, which the move can't read", async () => {
+	let closed = false;
+	const filter = filterFixture();
+	const dom = mount(filter, undefined, () => {
+		closed = true;
+	});
+	await settlePreview(dom);
+	addClause(dom, "Has the words", "invoice");
+	await settlePreview(dom);
+	dom.click(primaryButton(dom, "Save rule"));
+	await dom.waitFor(() => closed);
+	assert.equal(patchCalls().length, 1);
+	assert.doesNotMatch(dom.text(), /Move existing mail/);
 });
 
 describe("FilterEditor — scope and expiry are editable (reader #266)", () => {
@@ -278,7 +471,9 @@ describe("FilterEditor — scope and expiry are editable (reader #266)", () => {
 		await dom.flush();
 
 		dom.click(primaryButton(dom, "Save until then"));
-		await dom.flush();
+		// A scope/expiry change is a rule reassertion too — it offers the
+		// re-apply exactly like a predicate/action change does.
+		await dom.waitFor(() => dom.text().includes("Move existing mail"));
 
 		const patch = patchCalls();
 		assert.equal(patch.length, 1);
@@ -287,10 +482,6 @@ describe("FilterEditor — scope and expiry are editable (reader #266)", () => {
 		// The predicate/action and the name are untouched, so neither travels.
 		assert.equal("matchOperator" in (patch[0].body ?? {}), false);
 		assert.equal("name" in (patch[0].body ?? {}), false);
-
-		// A scope/expiry change is a rule reassertion too — it offers the
-		// re-apply exactly like a predicate/action change does.
-		assert.match(dom.text(), /Move existing mail/);
 	});
 
 	it("moves an until-a-date filter back to standing and clears the expiry", async () => {

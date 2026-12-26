@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import type { ThreadRowData } from "./app-shell-types.js";
-import { ComfortableRow } from "./message-row.js";
+import { ComfortableRowBody } from "./message-row.js";
 
 const base: ThreadRowData = {
 	id: "t1",
@@ -15,10 +15,10 @@ const base: ThreadRowData = {
 	timeLabel: "9:42",
 };
 
-describe("ComfortableRow category presentation", () => {
+describe("ComfortableRowBody category presentation", () => {
 	const render = (category: ThreadRowData["category"]): string =>
 		renderToString(
-			createElement(ComfortableRow, {
+			createElement(ComfortableRowBody, {
 				thread: { ...base, isRead: true, category },
 			}),
 		);
@@ -37,16 +37,16 @@ describe("ComfortableRow category presentation", () => {
 	});
 });
 
-describe("ComfortableRow selection slot", () => {
+describe("ComfortableRowBody selection slot", () => {
 	it("renders a checkbox reflecting the checked state", () => {
 		const unchecked = renderToString(
-			createElement(ComfortableRow, {
+			createElement(ComfortableRowBody, {
 				thread: { ...base, isRead: true },
 				selection: { checked: false, onToggle: () => undefined },
 			}),
 		);
 		const checked = renderToString(
-			createElement(ComfortableRow, {
+			createElement(ComfortableRowBody, {
 				thread: { ...base, isRead: true },
 				selection: { checked: true, onToggle: () => undefined },
 			}),
@@ -62,7 +62,7 @@ describe("attachment indicator", () => {
 	// than sitting inertly where a control belongs (#683).
 	it("marks a comfortable row as carrying an attachment, without a control", () => {
 		const html = renderToString(
-			createElement(ComfortableRow, {
+			createElement(ComfortableRowBody, {
 				thread: { ...base, isRead: true, hasAttachment: true },
 			}),
 		);

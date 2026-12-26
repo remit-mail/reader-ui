@@ -7,8 +7,9 @@ import {
 } from "../icons.js";
 import { calendarColorValue } from "../lib/calendar-color.js";
 import { cn } from "../lib/cn.js";
-import { ACCOUNT_SERVICE_OFF_LABEL } from "./account-service-status.js";
+import { ACCOUNT_SERVICE_OFF_LABEL } from "./account-service-choice.js";
 import type { CalendarDescriptor } from "./calendar-types.js";
+import { Button } from "./ui/button.js";
 import { Checkbox } from "./ui/checkbox.js";
 
 export interface CalendarListProps {
@@ -20,8 +21,8 @@ export interface CalendarListProps {
 	onToggleAccount?: (accountId: string, nextVisible: boolean) => void;
 	/** Grows every row to a thumb target. */
 	touch?: boolean;
-	/** Accounts folded shut on mount. The list owns the state from there. */
-	closedAccountIds?: string[];
+	/** The calendar to scroll into view as the list opens. */
+	reveal?: string;
 	className?: string;
 }
 
@@ -66,12 +67,10 @@ export function CalendarList({
 	onToggle,
 	onToggleAccount,
 	touch,
-	closedAccountIds,
+	reveal,
 	className,
 }: CalendarListProps) {
-	const [closed, setClosed] = useState<ReadonlySet<string>>(
-		() => new Set(closedAccountIds ?? []),
-	);
+	const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
 	const toggleOpen = (accountId: string) =>
 		setClosed((prev) => {
 			const next = new Set(prev);
@@ -104,13 +103,14 @@ export function CalendarList({
 								<span className="truncate">{group.accountLabel}</span>
 							</button>
 							{onToggleAccount && (
-								<button
-									type="button"
+								<Button
+									variant="ghost"
+									size="xs"
 									onClick={() => onToggleAccount(group.accountId, !allOn)}
-									className="rounded-md text-xs text-faint outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+									className={cn("-my-1 -mr-2 text-faint", touch && "h-11")}
 								>
 									{allOn ? "None" : "All"}
-								</button>
+								</Button>
 							)}
 						</div>
 						{open &&
@@ -120,6 +120,7 @@ export function CalendarList({
 									calendar={calendar}
 									checked={visible.has(calendar.id)}
 									touch={touch}
+									reveal={calendar.id === reveal}
 									onToggle={() => onToggle(calendar.id)}
 								/>
 							))}
@@ -130,22 +131,27 @@ export function CalendarList({
 	);
 }
 
+const scrollToRow = (row: HTMLElement | null) =>
+	row?.scrollIntoView({ block: "center" });
+
 function CalendarListRow({
 	calendar,
 	checked,
 	touch,
+	reveal,
 	onToggle,
 }: {
 	calendar: CalendarDescriptor;
 	checked: boolean;
 	touch?: boolean;
+	reveal: boolean;
 	onToggle: () => void;
 }) {
 	const id = useId();
 	const paused = calendar.sync === "paused";
 	const syncError = calendar.syncError ?? "";
 	return (
-		<div className="flex flex-col">
+		<div ref={reveal ? scrollToRow : undefined} className="flex flex-col">
 			<label
 				htmlFor={id}
 				className={cn(

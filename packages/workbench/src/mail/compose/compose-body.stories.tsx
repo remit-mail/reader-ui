@@ -3,7 +3,7 @@ import type { RichTextValue } from "@remit/ui/rich-text";
 import { ComposeBody, type ConversionFailure } from "@remit/ui/rich-text";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 
 const RICH_DOCUMENT = [
 	"<h2>Quarterly numbers</h2>",
@@ -411,12 +411,9 @@ export const DutchIsDetected: Story = {
 	name: "Dutch prose sets the chip",
 	args: { initialHtml: DUTCH_DOCUMENT },
 	play: async ({ canvasElement }) => {
-		await waitFor(
-			async () => {
-				await expect(chipOf(canvasElement)).toHaveTextContent("NL");
-			},
-			{ timeout: 5000 },
-		);
+		await waitFor(async () => {
+			await expect(chipOf(canvasElement)).toHaveTextContent("NL");
+		});
 		await expect(
 			canvasElement.querySelector("[data-testid=compose-body]"),
 		).toHaveAttribute("lang", "nl");
@@ -437,12 +434,9 @@ export const UnconfiguredAccountStillReadsDutch: Story = {
 		languages: defaultComposeLanguages(["en-US", "en"], ["en", "en-GB", "nl"]),
 	},
 	play: async ({ canvasElement }) => {
-		await waitFor(
-			async () => {
-				await expect(chipOf(canvasElement)).toHaveTextContent("NL");
-			},
-			{ timeout: 5000 },
-		);
+		await waitFor(async () => {
+			await expect(chipOf(canvasElement)).toHaveTextContent("NL");
+		});
 		await expect(
 			canvasElement.querySelector("[data-testid=compose-body]"),
 		).toHaveAttribute("lang", "nl");
@@ -481,16 +475,13 @@ export const ManualPickSticks: Story = {
 
 		await userEvent.click(textarea);
 		await userEvent.keyboard(DUTCH_PROSE);
-		await waitFor(
-			async () => {
-				await expect(chipOf(canvasElement)).toHaveTextContent("NL");
-			},
-			{ timeout: 5000 },
-		);
+		await waitFor(async () => {
+			await expect(chipOf(canvasElement)).toHaveTextContent("NL");
+		});
 
 		await userEvent.click(chipOf(canvasElement));
 		await userEvent.click(
-			within(canvasElement).getByRole("menuitemradio", { name: /English/ }),
+			await screen.findByRole("menuitemradio", { name: /English/ }),
 		);
 		await expect(chipOf(canvasElement)).toHaveTextContent("EN");
 
@@ -526,15 +517,15 @@ export const ChipFromTheKeyboard: Story = {
 		await expect(chipOf(canvasElement)).toHaveFocus();
 
 		await userEvent.keyboard("{Enter}");
-		await waitFor(async () => {
-			await expect(
-				canvasElement.querySelector("[data-testid=compose-language-menu]"),
-			).not.toBeNull();
-		});
+		await waitFor(() =>
+			expect(
+				screen.getByRole("menuitemradio", { name: /Nederlands/ }),
+			).toHaveFocus(),
+		);
 		await userEvent.keyboard("{ArrowDown}{Enter}");
 
 		await expect(chipOf(canvasElement)).toHaveTextContent("EN");
-		await expect(chipOf(canvasElement)).toHaveFocus();
+		await waitFor(() => expect(chipOf(canvasElement)).toHaveFocus());
 		await expect(editable).toHaveAttribute("lang", "en");
 	},
 };
@@ -545,12 +536,9 @@ export const PlainSurfaceCarriesTheLanguage: Story = {
 	name: "Plain text keeps the same language",
 	args: { initialHtml: DUTCH_DOCUMENT },
 	play: async ({ canvasElement }) => {
-		await waitFor(
-			async () => {
-				await expect(chipOf(canvasElement)).toHaveTextContent("NL");
-			},
-			{ timeout: 5000 },
-		);
+		await waitFor(async () => {
+			await expect(chipOf(canvasElement)).toHaveTextContent("NL");
+		});
 
 		await userEvent.click(toggleOf(canvasElement));
 		const textarea = plainSurface(canvasElement);
@@ -575,12 +563,9 @@ export const QuotedTextIsNotRead: Story = {
 			"Bonjour, je vous confirme que la réunion de jeudi est annulée. Je vous propose de la reporter à la semaine prochaine.",
 	},
 	play: async ({ canvasElement }) => {
-		await waitFor(
-			async () => {
-				await expect(chipOf(canvasElement)).toHaveTextContent("NL");
-			},
-			{ timeout: 5000 },
-		);
+		await waitFor(async () => {
+			await expect(chipOf(canvasElement)).toHaveTextContent("NL");
+		});
 		await expect(
 			canvasElement.querySelector("[data-testid=compose-body]"),
 		).toHaveAttribute("lang", "nl");

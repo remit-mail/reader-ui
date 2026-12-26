@@ -172,8 +172,8 @@ export function previewCountSummary(preview: PreviewCount): string {
 	if (preview.status === "loading") return "Counting matches…";
 	if (preview.status === "error") return preview.reason;
 	if (preview.count === 0) return "No mail matches yet";
-	const noun = preview.count === 1 ? "message" : "messages";
-	const base = `${preview.count} ${noun} match`;
+	const matches = preview.count === 1 ? "message matches" : "messages match";
+	const base = `${preview.count.toLocaleString()} ${matches}`;
 	return preview.stale ? `${base} — recounting` : base;
 }
 
@@ -209,8 +209,6 @@ export const ruleBlockedCopy = {
 	noAction: "Pick a folder to move into, or a label to apply.",
 	unnamed: "Name this rule so you can find it later.",
 	noUntilDate: "Pick the date this rule should stop on.",
-	counting: "Counting matches — save once the count settles.",
-	recounting: "Recounting matches — save once the count settles.",
 } as const;
 
 /**
@@ -231,10 +229,13 @@ export const UNCOUNTABLE_PREDICATE_REASON =
  */
 export function previewSettledReason(
 	preview: PreviewCount,
+	/** What the held control does, after "You can". */
+	action = "save",
 ): string | undefined {
-	if (preview.status === "loading") return ruleBlockedCopy.counting;
+	const then = `You can ${action} when the count is done.`;
+	if (preview.status === "loading") return `Counting matches. ${then}`;
 	if (preview.status === "ready" && preview.stale)
-		return ruleBlockedCopy.recounting;
+		return `Recounting matches. ${then}`;
 	return undefined;
 }
 

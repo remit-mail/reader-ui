@@ -31,7 +31,7 @@ import {
 	useRef,
 	useState,
 } from "react";
-import type { OnDeleteTargets } from "../../hooks/useDeleteMessages";
+import type { OnDeleteMessages } from "../../hooks/useDeleteMessages";
 import { useDeleteOutcome } from "../../hooks/useDeleteOutcome";
 import { useFollowFocusOpen } from "../../hooks/useFollowFocusOpen";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
@@ -59,7 +59,7 @@ interface ThreadRowInteraction {
 
 interface ThreadListInteractionValue {
 	rowInteraction: (messageId: string) => ThreadRowInteraction;
-	selectedIds: Set<string>;
+	selectedIds: ReadonlySet<string>;
 	selectedCount: number;
 	exitSelection: () => void;
 	/**
@@ -166,7 +166,7 @@ interface ThreadListInteractionProps {
 	/** Opens a row — the same navigation a click performs. */
 	onOpen: (messageId: string, options?: OpenMessageOptions) => void;
 	/** Deletes a set of messages. Absent disables the delete key for this list. */
-	onDeleteMessages: OnDeleteTargets;
+	onDeleteMessages: OnDeleteMessages;
 	/**
 	 * Runs a verb over the selection — which means opening the wizard on it, the
 	 * one place a bulk action is reviewed before it reaches the mail server
@@ -174,7 +174,6 @@ interface ThreadListInteractionProps {
 	 * second unreviewed route to the same verb.
 	 */
 	onSelectionVerb: (verb: Verb) => void;
-	isDeleting?: boolean;
 	commandsRef?: RefObject<MessageListCommands | null>;
 	onTriageContextChange?: (context: TriageContextUpdate) => void;
 	children?: ReactNode;
@@ -186,7 +185,6 @@ export function ThreadListInteraction({
 	onOpen,
 	onDeleteMessages,
 	onSelectionVerb,
-	isDeleting = false,
 	commandsRef,
 	onTriageContextChange,
 	children,
@@ -491,7 +489,6 @@ export function ThreadListInteraction({
 				accountId={pendingDelete?.[0]?.accountId}
 				staleFolderLabel={staleFolderLabel}
 				guessedMailboxId={guessedMailboxId}
-				isDeleting={isDeleting}
 				onConfirm={confirmDelete}
 				onCancel={cancelDelete}
 			/>
@@ -502,7 +499,6 @@ export function ThreadListInteraction({
 interface ThreadListSelectionBarProps {
 	/** The view's own name, used until the enclosing header supplies one. */
 	title: string;
-	isDeleting?: boolean;
 }
 
 /**
@@ -515,10 +511,7 @@ interface ThreadListSelectionBarProps {
  * move picker needs one account and one source folder to be honest about where
  * the messages go. Delete and mark-read carry no such scope.
  */
-export function ThreadListSelectionBar({
-	title,
-	isDeleting,
-}: ThreadListSelectionBarProps) {
+export function ThreadListSelectionBar({ title }: ThreadListSelectionBarProps) {
 	const chrome = useListHeaderChrome();
 	const {
 		selectedCount,
@@ -533,26 +526,20 @@ export function ThreadListSelectionBar({
 	return (
 		<SelectionTopBar
 			title={chrome.title || title}
-			navSlot={chrome.navSlot}
 			titleMeta={chrome.titleMeta}
-			searchSlot={chrome.searchSlot}
 			searchField={chrome.searchField}
-			idleSlot={chrome.makeFilterSlot}
+			idleSlot={chrome.idleSlot}
 			count={selectedCount}
 			onCancel={exitSelection}
 			onDelete={() => startSelectionVerb("delete")}
 			onMarkRead={() => startSelectionVerb("markRead")}
 			onCheckAgain={checkAgainSelection}
-			isBusy={isDeleting}
-			selectAll={
-				orderedIds.length > 0
-					? {
-							checked: allSelected,
-							indeterminate: selectedCount > 0 && !allSelected,
-							onChange: toggleAllLoaded,
-						}
-					: undefined
-			}
+			selectAll={{
+				checked: allSelected,
+				indeterminate: selectedCount > 0 && !allSelected,
+				disabled: orderedIds.length === 0 || chrome.searchResults !== null,
+				onChange: toggleAllLoaded,
+			}}
 		/>
 	);
 }

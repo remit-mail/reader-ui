@@ -29,19 +29,24 @@ import { NoThreadSelected } from "@remit/ui";
 import {
 	createContext,
 	type ReactNode,
+	type RefObject,
 	useCallback,
 	useContext,
 	useMemo,
 } from "react";
+import { useCloseRemovedThread } from "../../hooks/useCloseRemovedThread";
 import {
 	type CollectionListData,
 	useCollectionList,
 } from "../../hooks/useCollectionList";
 import {
-	type OnDeleteTargets,
+	type OnDeleteMessages,
 	useDeleteMessages,
 } from "../../hooks/useDeleteMessages";
 import { useToggleReadFor } from "../../hooks/useMarkAsRead";
+import { useMoveMessages } from "../../hooks/useMoveMessages";
+import { useWaitingFiling } from "../../hooks/useOnConversation";
+import { useSwipeNeighbours } from "../../hooks/useSwipeNeighbours";
 import {
 	type ThreadActions,
 	useThreadActions,
@@ -93,9 +98,6 @@ interface CollectionPaneContextValue {
 		options?: OpenMessageOptions,
 	) => void;
 	onCloseThread: () => void;
-	/** The rows either side of the open one — the phone's swipe gestures. */
-	nextThread: OpenThreadTarget | undefined;
-	previousThread: OpenThreadTarget | undefined;
 	/**
 	 * Toolbar verbs for the open thread, keyed by the thread's own mailbox and
 	 * account — a collection spans accounts, so there is no route mailbox to key by.
@@ -108,7 +110,8 @@ interface CollectionPaneContextValue {
 	onReply: ((mode: ReplyMode) => void) | undefined;
 	/** Keyboard, multi-select and next/previous, shared with the mailbox view. */
 	triage: TriageContext;
-	onDeleteMessages: OnDeleteTargets;
+	onDeleteMessages: OnDeleteMessages;
+	onMoveMessages: ReturnType<typeof useMoveMessages>["moveMessages"];
 	/**
 	 * Deselects the open message when it's the one a mutation just removed
 	 * from view — wired into every mutation that can take the open message out
@@ -155,7 +158,7 @@ function CollectionPaneProvider({
 	const pointedAtMessageId = thread?.messageId;
 
 	const list = useCollectionList(collection);
-	const { threads, rows } = list;
+	const { threads } = list;
 
 	// The row the collection listing itself holds, preferred because a mutation
 	// patches it in place. A thread reached from a cold address is in no listing
@@ -191,14 +194,7 @@ function CollectionPaneProvider({
 		[openThread, searchInput],
 	);
 
-	const handleDeselectIfRemoved = useCallback(
-		(removedIds: string[]) => {
-			if (!selectedMessageId) return;
-			if (!removedIds.includes(selectedMessageId)) return;
-			closeThread();
-		},
-		[selectedMessageId, closeThread],
-	);
+	const handleDeselectIfRemoved = useCloseRemovedThread(selectedMessageId);
 
 	const actions = useThreadActions({
 		thread: selectedThread,
@@ -215,9 +211,9 @@ function CollectionPaneProvider({
 		mailboxId: selectedThread?.mailboxId ?? "",
 		onAfterOptimisticRemove: handleDeselectIfRemoved,
 	});
-	const { toggleReadFor } = useToggleReadFor({
+	const { moveMessages } = useMoveMessages({
 		mailboxId: selectedThread?.mailboxId ?? "",
-		messages: threads,
+		onAfterOptimisticRemove: handleDeselectIfRemoved,
 	});
 
 	const focusedThreadId = triage.focusedMessageId;
@@ -226,6 +222,11 @@ function CollectionPaneProvider({
 		[threads, focusedThreadId],
 	);
 	const triageTarget = focusedThread ?? selectedThread;
+	const { toggleReadFor } = useToggleReadFor({
+		mailboxId: selectedThread?.mailboxId ?? "",
+		threadId: triageTarget?.threadId,
+		messages: threads,
+	});
 	const triageActions = useThreadActions({
 		thread: triageTarget,
 		isOpen: triageTarget?.messageId === selectedMessageId,
@@ -254,9 +255,8 @@ function CollectionPaneProvider({
 			});
 	}, [openReply, triageTarget]);
 
-	const { nextMessageId, previousMessageId } = useTriageLayer({
+	useTriageLayer({
 		context: triage,
-		orderedIds: rows.map((row) => row.id),
 		selectedMessageId,
 		// The list stays mounted under both writing surfaces, so the triage keys
 		// would otherwise fire at the message behind whatever is being typed — or
@@ -287,18 +287,6 @@ function CollectionPaneProvider({
 		},
 	});
 
-	// The swipe gestures open a whole conversation, so the adjacent row has to
-	// name its thread. The collection listing is where that is looked up, so a row
-	// it does not hold offers no gesture rather than a tap that goes nowhere.
-	const adjacentThread = useCallback(
-		(messageId: string | undefined): OpenThreadTarget | undefined => {
-			if (!messageId) return undefined;
-			const row = threads.find((t) => t.messageId === messageId);
-			return row ? { threadId: row.threadId, messageId } : undefined;
-		},
-		[threads],
-	);
-
 	const ctx: CollectionPaneContextValue = {
 		collection,
 		title,
@@ -308,12 +296,11 @@ function CollectionPaneProvider({
 		conversation,
 		onOpenThread: handleOpenThread,
 		onCloseThread: closeThread,
-		nextThread: adjacentThread(nextMessageId),
-		previousThread: adjacentThread(previousMessageId),
 		actions,
 		onReply: replyToOpenThread,
 		triage,
 		onDeleteMessages: deleteMessages,
+		onMoveMessages: moveMessages,
 		handleDeselectIfRemoved,
 	};
 
@@ -329,7 +316,11 @@ function CollectionPaneProvider({
 /* ------------------------------------------------------------------ */
 
 /** The collection as one flat list. */
-function CollectionListSlot() {
+function CollectionListSlot({
+	returnTo,
+}: {
+	returnTo?: RefObject<string | undefined>;
+}) {
 	const {
 		collection,
 		title,
@@ -338,6 +329,7 @@ function CollectionListSlot() {
 		onOpenThread,
 		triage,
 		onDeleteMessages,
+		onMoveMessages,
 	} = useCollectionPane();
 	return (
 		<CollectionList
@@ -345,10 +337,12 @@ function CollectionListSlot() {
 			title={title}
 			list={list}
 			selectedMessageId={selectedMessageId}
+			returnTo={returnTo}
 			onOpenThread={onOpenThread}
 			commandsRef={triage.listCommandsRef}
 			onTriageContextChange={triage.onTriageContextChange}
 			onDeleteMessages={onDeleteMessages}
+			onMoveMessages={onMoveMessages}
 		/>
 	);
 }
@@ -357,6 +351,7 @@ function CollectionListSlot() {
 function CollectionReading() {
 	const { conversation, actions, onReply } = useCollectionPane();
 	const hasThread = Boolean(conversation);
+	const waiting = useWaitingFiling(conversation?.threadId);
 	const { intelligenceOpen, onToggleIntelligence, onOpenIntelligence } =
 		useMailContext();
 
@@ -382,6 +377,7 @@ function CollectionReading() {
 							}
 						: undefined
 				}
+				waiting={waiting}
 			/>
 			<div className="min-h-0 flex-1 overflow-hidden">
 				{conversation ? (
@@ -428,14 +424,26 @@ function CollectionIntelligence() {
 
 /** Phone view: ConversationView when a thread is open, else the flat list. */
 function CollectionPhone() {
-	const {
+	const { conversation, onCloseThread, onOpenThread, list } =
+		useCollectionPane();
+	const { onToggleIntelligence } = useMailContext();
+	const { threads, rows } = list;
+	const listed = useMemo(() => {
+		const byId = new Map(threads.map((row) => [row.messageId, row]));
+		return rows.flatMap((row) => byId.get(row.id) ?? []);
+	}, [threads, rows]);
+	const { next, previous, pastLast, returnTo } = useSwipeNeighbours(
+		{
+			rows: listed,
+			pageCount: list.pageCount,
+			hasMore: list.hasNextPage,
+			isLoadingMore: list.isFetchingNextPage,
+			loadMoreFailed: list.isFetchNextPageError,
+			onLoadMore: list.fetchNextPage,
+			onOpenThread,
+		},
 		conversation,
-		onCloseThread,
-		onOpenThread,
-		nextThread,
-		previousThread,
-	} = useCollectionPane();
-	const { intelligenceOpen, onToggleIntelligence } = useMailContext();
+	);
 
 	if (conversation) {
 		return (
@@ -447,18 +455,16 @@ function CollectionPhone() {
 				spamRow={conversation.row}
 				onBack={onCloseThread}
 				onOpenIntelligence={onToggleIntelligence}
-				onSwipeNext={nextThread ? () => onOpenThread(nextThread) : undefined}
-				onSwipePrevious={
-					previousThread ? () => onOpenThread(previousThread) : undefined
-				}
-				mobileIntelligenceOpen={intelligenceOpen}
+				next={next}
+				previous={previous}
+				pastLast={pastLast}
 			/>
 		);
 	}
 
 	return (
 		<div className="h-full">
-			<CollectionListSlot />
+			<CollectionListSlot returnTo={returnTo} />
 		</div>
 	);
 }

@@ -2,7 +2,10 @@ import {
 	messageBulkOperationsUpdateFlagsMutation,
 	threadDetailOperationsListThreadMessagesQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
-import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
+import type {
+	MessageBulkOperationsUpdateFlagsData,
+	RemitImapThreadMessageResponse,
+} from "@remit/api-http-client/types.gen.ts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useErrorBanners } from "../components/ui/error-banner-context";
@@ -15,7 +18,6 @@ import {
 	patchThreadListQueries,
 	restoreThreadListQueries,
 	snapshotThreadListQueries,
-	type ThreadMessagesData,
 	type ThreadMutationContext,
 	threadListCacheKeys,
 } from "../lib/thread-list-cache";
@@ -103,7 +105,7 @@ export const selectMessagesToMarkRead = (
 		.filter(
 			(m) =>
 				!m.isRead &&
-				expandedIds.has(m.threadMessageId) &&
+				expandedIds.has(m.messageId) &&
 				!alreadyMarked.has(m.messageId) &&
 				!pending.has(m.messageId),
 		)
@@ -119,6 +121,36 @@ export const useMarkAsRead = ({
 	const { pushError } = useErrorBanners();
 	const markedAsReadRef = useRef<Set<string>>(new Set());
 	const pendingRef = useRef<Set<string>>(new Set());
+	/** Mail the person marked unread, until they close it. */
+	const keptUnreadRef = useRef<Set<string>>(new Set());
+	/** The expanded mail, or undefined while the conversation loads. */
+	const openIdsRef = useRef<Set<string> | undefined>(undefined);
+
+	// The app itself never marks mail unread, so whatever sends that is a person's
+	// press. The messages can't tell it: a press while they load, or one that
+	// follows a mark as read before the refetch, looks like mail nobody read.
+	useEffect(
+		() =>
+			queryClient.getMutationCache().subscribe((event) => {
+				if (event.type !== "updated" || event.action.type !== "pending") return;
+				const body: MessageBulkOperationsUpdateFlagsData["body"] | undefined =
+					event.action.variables?.body;
+				if (body?.isRead !== false) return;
+				for (const id of body.messageIds) {
+					markedAsReadRef.current.delete(id);
+					if (openIdsRef.current?.has(id) ?? true)
+						keptUnreadRef.current.add(id);
+				}
+			}),
+		[queryClient],
+	);
+
+	useEffect(() => {
+		const openIds = messages.length > 0 ? expandedIds : undefined;
+		for (const id of openIdsRef.current ?? [])
+			if (!openIds?.has(id)) keptUnreadRef.current.delete(id);
+		openIdsRef.current = openIds;
+	}, [messages, expandedIds]);
 
 	// Nobody asked for this write and nobody is waiting on it — it fires after a
 	// dwell on an open message. The rollback and the banner below are the whole
@@ -129,41 +161,16 @@ export const useMarkAsRead = ({
 			const messageIds = new Set(variables.body.messageIds ?? []);
 			const isRead = variables.body.isRead ?? true;
 
-			const threadMessagesPrefix =
-				threadDetailOperationsListThreadMessagesQueryKey({
-					path: { threadId },
-				});
 			const listPrefixes = threadListCacheKeys(
 				resolveMailboxesForMessages(messageIds, messages, mailboxId),
+				threadId,
 			);
 
-			await Promise.all([
-				queryClient.cancelQueries({ queryKey: threadMessagesPrefix }),
-				cancelThreadListQueries(queryClient, listPrefixes),
-			]);
-
-			const previousThreadMessages = queryClient
-				.getQueriesData<ThreadMessagesData>({ queryKey: threadMessagesPrefix })
-				.filter(
-					(entry): entry is [readonly unknown[], ThreadMessagesData] =>
-						entry[1] !== undefined,
-				)
-				.map(([queryKey, data]) => ({ queryKey, data }));
+			await cancelThreadListQueries(queryClient, listPrefixes);
 
 			const previousThreadsList = snapshotThreadListQueries(
 				queryClient,
 				listPrefixes,
-			);
-
-			queryClient.setQueriesData<ThreadMessagesData>(
-				{ queryKey: threadMessagesPrefix },
-				(old) => {
-					if (!old) return old;
-					return {
-						...old,
-						items: setReadOnItems(old.items, messageIds, isRead),
-					};
-				},
 			);
 
 			patchThreadListQueries(queryClient, listPrefixes, (items) =>
@@ -171,9 +178,7 @@ export const useMarkAsRead = ({
 			);
 
 			return {
-				threadMessagesPrefix,
 				listPrefixes,
-				previousThreadMessages,
 				previousThreadsList,
 			};
 		},
@@ -190,9 +195,6 @@ export const useMarkAsRead = ({
 				pendingRef.current.delete(id);
 			}
 			if (context) {
-				for (const entry of context.previousThreadMessages) {
-					queryClient.setQueryData(entry.queryKey, entry.data);
-				}
 				restoreThreadListQueries(queryClient, context.previousThreadsList);
 			}
 			const isRead = variables.body.isRead ?? true;
@@ -204,7 +206,6 @@ export const useMarkAsRead = ({
 		},
 		onSettled: (_data, _err, _vars, context) => {
 			if (!context) return;
-			queryClient.invalidateQueries({ queryKey: context.threadMessagesPrefix });
 			invalidateThreadListQueries(queryClient, context.listPrefixes);
 			void invalidateSidebar(queryClient);
 		},
@@ -213,7 +214,10 @@ export const useMarkAsRead = ({
 	const markMessagesRead = useCallback(
 		(messageIds: string[]) => {
 			const idsToMark = messageIds.filter(
-				(id) => !markedAsReadRef.current.has(id) && !pendingRef.current.has(id),
+				(id) =>
+					!markedAsReadRef.current.has(id) &&
+					!pendingRef.current.has(id) &&
+					!keptUnreadRef.current.has(id),
 			);
 			if (idsToMark.length === 0) return;
 
@@ -257,6 +261,7 @@ export const useMarkAsRead = ({
 	useEffect(() => {
 		markedAsReadRef.current.clear();
 		pendingRef.current.clear();
+		keptUnreadRef.current.clear();
 	}, [threadId]);
 };
 
@@ -267,6 +272,8 @@ export const useMarkAsRead = ({
  */
 export const useToggleReadFor = (options: {
 	mailboxId: string;
+	/** The conversation of the messages, whose own copy of them then refreshes too. */
+	threadId?: string;
 	/**
 	 * The threads the ids may come from, when the caller has them. A selection in
 	 * the unified inbox or Flagged spans mailboxes, so the listings to invalidate
@@ -274,7 +281,7 @@ export const useToggleReadFor = (options: {
 	 */
 	messages?: RemitImapThreadMessageResponse[];
 }) => {
-	const { mailboxId, messages } = options;
+	const { mailboxId, threadId, messages } = options;
 	const queryClient = useQueryClient();
 	const { pushError } = useErrorBanners();
 
@@ -307,9 +314,19 @@ export const useToggleReadFor = (options: {
 			if (messageIds.length === 0) return;
 			void runChunkedMutation(messageIds, (chunk) =>
 				mutateAsync({ body: { messageIds: chunk, isRead } }),
-			).then(() => invalidateSidebar(queryClient));
+			).then(() => {
+				// Not in `onSettled`: that reads the options of the last render, and by
+				// the time the answer is here the cursor may be on another thread.
+				if (threadId)
+					void queryClient.invalidateQueries({
+						queryKey: threadDetailOperationsListThreadMessagesQueryKey({
+							path: { threadId },
+						}),
+					});
+				return invalidateSidebar(queryClient);
+			});
 		},
-		[mutateAsync, queryClient],
+		[mutateAsync, queryClient, threadId],
 	);
 
 	return { toggleReadFor, isPending };

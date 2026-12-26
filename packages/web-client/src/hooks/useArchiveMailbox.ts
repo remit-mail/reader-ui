@@ -85,17 +85,6 @@ export const useJunkMailbox = (
 	return { junkMailboxId: mailboxId, isLoading };
 };
 
-/**
- * Returns the account's appointed Trash mailbox id, which is how the mailbox
- * pane tells it is looking at Trash and may offer to empty it (#847).
- */
-export const useTrashMailbox = (
-	accountId: string | undefined,
-): { trashMailboxId: string | undefined; isLoading: boolean } => {
-	const { mailboxId, isLoading } = useFolderRoleMailbox(accountId, "Trash");
-	return { trashMailboxId: mailboxId, isLoading };
-};
-
 const trashByAccountOf = (
 	config: RemitImapConfigDescriptionResponse | undefined,
 ): ReadonlyMap<string, TrashResolution> => {
@@ -143,6 +132,9 @@ export const readTrashByAccount = (
  * paused and reports neither loading nor error while `data` is still
  * undefined — which read as "no Trash anywhere", and promised a reversible
  * move over an expunge that would replay on reconnect.
+ *
+ * `isError` is a read that left nothing to go by. A failed refresh keeps the
+ * appointments it had, which are the ones a delete is sent from.
  */
 export const useTrashByAccount = (): {
 	trashByAccount: ReadonlyMap<string, TrashResolution>;
@@ -156,7 +148,12 @@ export const useTrashByAccount = (): {
 
 	const trashByAccount = useMemo(() => trashByAccountOf(config), [config]);
 
-	return { trashByAccount, hasAppointments: config !== undefined, isError };
+	const hasAppointments = config !== undefined;
+	return {
+		trashByAccount,
+		hasAppointments,
+		isError: isError && !hasAppointments,
+	};
 };
 
 /**

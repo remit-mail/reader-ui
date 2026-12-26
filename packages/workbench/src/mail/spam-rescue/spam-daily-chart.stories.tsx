@@ -1,4 +1,4 @@
-import { SpamDailyChart, type SpamDay } from "@remit/ui";
+import { SpamChartKey, SpamDailyChart, type SpamDay } from "@remit/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -37,3 +37,19 @@ type Story = StoryObj<typeof meta>;
 
 /** Thirty days of spam, moved under warned. */
 export const Spam: Story = {};
+
+/** One key for both charts: each verdict in the colour of either chart. */
+export const Key: Story = {
+	render: () => (
+		<ul className="space-y-1 text-xs text-muted-foreground">
+			<li className="flex items-center gap-1.5">
+				<SpamChartKey verdict="moved" />
+				Moved
+			</li>
+			<li className="flex items-center gap-1.5">
+				<SpamChartKey verdict="warned" />
+				Warned
+			</li>
+		</ul>
+	),
+};

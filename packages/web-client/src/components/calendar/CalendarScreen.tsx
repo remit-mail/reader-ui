@@ -1,9 +1,5 @@
 import type { RemitImapCalendarSchedulingSend } from "@remit/api-http-client/types.gen.ts";
 import {
-	Button,
-	CalendarCancellationsSent,
-	type CalendarFailure,
-	CalendarFailureBlock,
 	CalendarInvitationsNotSent,
 	type CalendarSlotPick,
 	CalendarView,
@@ -15,52 +11,71 @@ import {
 	datesFrom,
 	heldRange,
 	isoWeek,
-	NewEventSquare,
 	SidePanel,
 	Tabs,
 	TabsList,
 	TabsTrigger,
+	useCalendarChip,
 	weekStart,
 } from "@remit/ui";
 import { LoaderCircle, Plus } from "@remit/ui/icons";
-import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
+import {
+	type ReactNode,
+	useCallback,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import {
 	calendarInstanceId,
 	deviceTimeZone,
 	useAgendaFreeTime,
+	useCalendars,
 	useCalendarTaskWrites,
 	useSendsFollowUp,
 } from "../../hooks/calendar";
+import { holdsTyped } from "../../hooks/calendar/draft-session";
+import { useCalendarRefresh } from "../../hooks/calendar/useCalendarRefresh";
 import { useDraftSession } from "../../hooks/calendar/useDraftSession";
 import { useCalendarData } from "../../hooks/useCalendarData";
 import { useHoldUpdates } from "../../hooks/useHoldUpdates";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
-import {
-	readCalendarDensity,
-	writeCalendarDensity,
-} from "../../lib/calendar-density";
 import { calendarEventReportHref } from "../../lib/calendar-report";
 import {
 	isoDate,
 	shownCalendarView,
 	stepCalendarDate,
 } from "../../lib/calendar-route";
+import {
+	CALENDAR_DENSITY_KEY,
+	readDensity,
+	writeDensity,
+} from "../../lib/density";
 import { searchFromRange } from "../../lib/new-event-range";
 import {
 	useCalendarAddress,
 	useCalendarNavigation,
 	useEditingEvent,
+	useHoldDraft,
 	useIsWritingEvent,
 	useOpenCalendarEvent,
 	useOpenCalendarTask,
 	useOpenPanel,
 	useSetOpenPanel,
 } from "../../routing";
-import { TopBarAction } from "../layout/TopBarAction";
+import { usePageAction } from "../layout/page-action";
+import { useErrorBanners } from "../ui/error-banner-context";
+import {
+	AddCalendarButton,
+	AddCalendarLine,
+	AddCalendarPanel,
+} from "./AddCalendar";
 import { CalendarLoadFailed } from "./CalendarLoadFailed";
 import { CalendarNavPane } from "./CalendarNavPane";
 import { CalendarQuickCreate } from "./CalendarQuickCreate";
 import { CalendarSessionContext } from "./CalendarSession";
+import { DiscardDraftPrompt } from "./DiscardDraftPrompt";
 import { useEventMoves } from "./EventMoves";
 import { PendingSuggestions } from "./PendingSuggestions";
 
@@ -74,6 +89,23 @@ const FAILED_TITLE = {
 	agenda: "Couldn't load these days",
 } as const;
 
+/** Focuses a saved event as soon as the calendar draws it. */
+function SavedEventFocus({
+	calendarObjectId,
+	onFocused,
+}: {
+	calendarObjectId: string;
+	onFocused: () => void;
+}) {
+	const chip = useCalendarChip(calendarObjectId);
+	useEffect(() => {
+		if (!chip) return;
+		chip.focus();
+		onFocused();
+	}, [chip, onFocused]);
+	return null;
+}
+
 export interface CalendarScreenProps {
 	isPhone: boolean;
 	/** What the route below the view has open: an event, the editor. */
@@ -85,6 +117,7 @@ export interface CalendarScreenProps {
  * with the grid taking the whole width the panes leave.
  */
 export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
+	useCalendarRefresh({ staysCurrent: true });
 	const { view, date, calendarIds } = useCalendarAddress();
 	const {
 		events: storedEvents,
@@ -95,13 +128,14 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 		error,
 		retry,
 		instanceOf,
+		freeIds,
 		tasks,
 		storedTasks,
-	} = useCalendarData({ view, date, calendarIds });
+	} = useCalendarData({ view, date, calendarIds, staysCurrent: true });
 	const listed = view === "agenda";
 	const freeTime = useAgendaFreeTime(date, storedEvents, listed);
 	const { updateTask } = useCalendarTaskWrites();
-	const [taskFailure, setTaskFailure] = useState<CalendarFailure | undefined>();
+	const { errors, pushError } = useErrorBanners();
 	const toggleTask = useCallback(
 		function toggle(calendarTaskId: string) {
 			const task = storedTasks.find(
@@ -109,18 +143,22 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 			);
 			if (!task)
 				throw new Error(`task ${calendarTaskId} is drawn but was not read`);
-			setTaskFailure(undefined);
 			void updateTask(task, { completed: !task.completed }).then((outcome) => {
 				if (outcome.kind === "written") return;
-				const text = `Couldn't save "${task.summary}": ${outcome.message}`;
-				setTaskFailure({
-					text,
-					reportHref: calendarEventReportHref(text),
-					onRetry: () => toggle(calendarTaskId),
+				const why = outcome.conflict
+					? "it changed while you were looking at it."
+					: outcome.message;
+				pushError({
+					title: "Couldn't save this task",
+					detail: `${task.summary}: ${why}`,
+					reportDetail: why,
+					target: calendarTaskId,
+					onRetry: outcome.conflict ? retry : () => toggle(calendarTaskId),
+					retryLabel: outcome.conflict ? "Reload the week" : undefined,
 				});
 			});
 		},
-		[storedTasks, updateTask],
+		[storedTasks, updateTask, pushError, retry],
 	);
 	const [sends, setSends] = useState<RemitImapCalendarSchedulingSend[]>([]);
 	const trackSends = useCallback(
@@ -128,9 +166,6 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 		[],
 	);
 	const followUp = useSendsFollowUp(sends);
-	const cancelled = sends
-		.filter((send) => send.method === "Cancel")
-		.map((send) => send.email);
 	const moves = useEventMoves(
 		storedEvents,
 		calendars,
@@ -155,9 +190,11 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 	const openedEvent = editingEvent ? undefined : routedEvent;
 	const openedTask = useOpenCalendarTask();
 	const isWriting = useIsWritingEvent();
-	const [density, setDensity] = useState(readCalendarDensity);
+	const [density, setDensity] = useState(() =>
+		readDensity(CALENDAR_DENSITY_KEY),
+	);
 	const changeDensity = useCallback((next: Density) => {
-		writeCalendarDensity(next);
+		writeDensity(CALENDAR_DENSITY_KEY, next);
 		setDensity(next);
 	}, []);
 
@@ -170,13 +207,16 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 	);
 
 	const hasDetail = isWriting;
-	// Desktop has the mini month and the calendars in the sidebar, and New event
-	// in the top bar. Without that room they are a slide-over and a button that
-	// floats.
+	// Desktop has the mini month and the calendars in the sidebar. Without that
+	// room they are a sheet.
 	const isDesktop = useIsDesktop();
 	const navOpen = useOpenPanel() === "nav" && !isDesktop;
 	const setOpenPanel = useSetOpenPanel();
-	const closeNav = () => setOpenPanel(undefined);
+	const [added, setAdded] = useState("");
+	const closeNav = () => {
+		setAdded("");
+		setOpenPanel(undefined);
+	};
 	const {
 		session,
 		dispatch,
@@ -185,6 +225,8 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 		requestClose,
 		carriedFocus,
 		focusSaved,
+		savedEvent,
+		savedFocused,
 	} = useDraftSession({
 		layers: {
 			eventPopup: openedEvent !== undefined || openedTask !== undefined,
@@ -194,8 +236,14 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 		isPhone,
 		closeToView,
 		closeNav,
-		drawnEvents: events,
 	});
+	const titleRef = useRef<HTMLInputElement>(null);
+	const focusTitle = useCallback(() => titleRef.current?.focus(), []);
+	const holdsDraft = holdsTyped(session);
+	const { waiting, proceed, stay } = useHoldDraft(holdsDraft, isPhone);
+	useEffect(() => {
+		if (waiting && session.mode === "idle") proceed();
+	}, [waiting, proceed, session.mode]);
 	useHoldUpdates(isWriting || session.mode !== "idle");
 	const moreOptions = useCallback(
 		(focusedLabel: string) => {
@@ -225,10 +273,14 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 						range: session.draft.range,
 						title: session.draft.title,
 						unsaved: session.mode === "quick" && session.status === "failed",
+						inForm: session.mode === "sidebar",
 					},
 		[session],
 	);
 	const shown = shownCalendarView(view, isPhone);
+	// The month still draws the event being edited, so its draft would be a second block.
+	const hidesDraft =
+		listed || (shown === "month" && editingEvent !== undefined);
 	const pickRange = useCallback(
 		(range: CalendarSlotPick) =>
 			takeGesture({ type: "range", range: isPhone ? heldRange(range) : range }),
@@ -240,7 +292,6 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 				openedEvent.recurrenceId ?? "",
 			)
 		: "";
-	const newEventRef = useRef<HTMLButtonElement>(null);
 	const newEvent = useCallback(() => {
 		const now = new Date();
 		const today = isoDate(now);
@@ -249,7 +300,7 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 		setOrigin(
 			document.activeElement instanceof HTMLElement
 				? document.activeElement
-				: newEventRef.current,
+				: null,
 		);
 		if (openedEvent) closeToView();
 		dispatch({
@@ -257,32 +308,83 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 			range: clickRange(day, now.getHours() * 60),
 		});
 	}, [shown, date, openedEvent, closeToView, setOrigin, dispatch]);
+	usePageAction(
+		useMemo(
+			() => ({
+				label: "New event",
+				icon: Plus,
+				onClick: holdsDraft ? focusTitle : newEvent,
+				onReselect: holdsDraft ? focusTitle : undefined,
+			}),
+			[holdsDraft, focusTitle, newEvent],
+		),
+	);
 	const weekNumber =
 		shown === "week" || shown === "day"
 			? isoWeek(shown === "week" ? weekStart(date) : date)
 			: undefined;
 
+	const list = useCalendars();
+	const missedGuests = followUp.missed.map((send) => send.email);
+	// One notice at a time, and the app's banner goes first. The one that can't be
+	// closed comes last, so it holds nothing back.
+	const notice =
+		errors.length > 0 ? null : moves.banner ? (
+			moves.banner
+		) : followUp.missed.length > 0 ? (
+			<div className="p-2">
+				<CalendarInvitationsNotSent
+					missed={missedGuests}
+					onRetry={() => void followUp.retry()}
+					reportHref={calendarEventReportHref(
+						`Invitations not sent to ${missedGuests.join(", ")}`,
+					)}
+					onDismiss={() =>
+						setSends((current) =>
+							current.filter((send) => !followUp.missed.includes(send)),
+						)
+					}
+				/>
+			</div>
+		) : followUp.checkError !== null ? (
+			<div className="p-2">
+				<CalendarLoadFailed
+					title={`Couldn't check whether the messages to ${followUp.unchecked.join(", ")} went out`}
+					error={followUp.checkError}
+					onRetry={followUp.recheck}
+					compact
+				/>
+			</div>
+		) : null;
+
 	const readError = error ?? freeTime.error;
-	const body = readError ? (
-		<CalendarLoadFailed
-			title={FAILED_TITLE[view]}
-			error={readError}
-			onRetry={() => {
-				retry();
-				freeTime.refetch();
-			}}
-		/>
-	) : isLoading || freeTime.isLoading ? (
-		<div
-			role="status"
-			aria-label="Loading the calendar"
-			className="flex h-full items-center justify-center"
-		>
-			<LoaderCircle className="size-6 animate-spin text-muted-foreground" />
-		</div>
-	) : (
-		<CalendarViewContent />
-	);
+	const body =
+		list.error !== null && !list.isListed ? (
+			<CalendarLoadFailed
+				title="Couldn't load your calendars"
+				error={list.error}
+				onRetry={list.retry}
+			/>
+		) : readError ? (
+			<CalendarLoadFailed
+				title={FAILED_TITLE[view]}
+				error={readError}
+				onRetry={() => {
+					retry();
+					freeTime.refetch();
+				}}
+			/>
+		) : isLoading || freeTime.isLoading ? (
+			<div
+				role="status"
+				aria-label="Loading the calendar"
+				className="flex h-full items-center justify-center"
+			>
+				<LoaderCircle className="size-6 animate-spin text-muted-foreground" />
+			</div>
+		) : (
+			<CalendarViewContent />
+		);
 
 	return (
 		<CalendarSessionContext.Provider value={sessionValue}>
@@ -296,8 +398,11 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 				events={events}
 				tasks={tasks}
 				free={freeTime.free}
-				draft={listed ? undefined : draft}
+				booked={freeTime.booked}
+				freeIds={freeIds}
+				draft={hidesDraft ? undefined : draft}
 				colorByCalendarId={colorByCalendarId}
+				calendars={calendars}
 				selectedId={openedTask ?? selectedEventId}
 				canMove={moves.canMove}
 				onMoveEvent={moves.onMoveEvent}
@@ -317,6 +422,12 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 				onChangeView={goToView}
 				dayHref={dayHref}
 			>
+				{savedEvent !== "" && (
+					<SavedEventFocus
+						calendarObjectId={savedEvent}
+						onFocused={savedFocused}
+					/>
+				)}
 				<CalendarViewToolbar
 					weekNumber={weekNumber}
 					onPrev={() => goToDate(stepCalendarDate(date, shown, -1))}
@@ -332,26 +443,22 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 								}
 					}
 					trailing={
-						!isPhone && (shown === "week" || shown === "day") ? (
-							<Tabs value={density} onValueChange={changeDensity}>
-								<TabsList aria-label="Calendar density">
-									<TabsTrigger value="comfortable">Detail</TabsTrigger>
-									<TabsTrigger value="compact">Glance</TabsTrigger>
-								</TabsList>
-							</Tabs>
-						) : undefined
+						<>
+							{!isDesktop && <AddCalendarButton isPhone={isPhone} />}
+							{!isPhone && (shown === "week" || shown === "day") && (
+								<Tabs value={density} onValueChange={changeDensity}>
+									<TabsList aria-label="Calendar density">
+										<TabsTrigger value="comfortable">Detail</TabsTrigger>
+										<TabsTrigger value="compact">Glance</TabsTrigger>
+									</TabsList>
+								</Tabs>
+							)}
+						</>
 					}
 				/>
 				<div className="relative flex min-h-0 flex-1">
 					{!(isPhone && hasDetail) && (
 						<>
-							{!isDesktop && session.mode === "idle" && (
-								<NewEventSquare
-									onNewEvent={newEvent}
-									newEventRef={newEventRef}
-									className="fixed right-4 bottom-[calc(var(--app-tab-bar,0px)+1rem)] z-30 size-14 rounded-full"
-								/>
-							)}
 							{!isWriting && (
 								<PendingSuggestions onChangeFirst={changeSuggestionFirst} />
 							)}
@@ -359,42 +466,8 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 								data-calendar-body=""
 								className="flex min-h-0 min-w-0 flex-1 flex-col"
 							>
-								{moves.banner}
-								{cancelled.length > 0 && (
-									<div className="p-2">
-										<CalendarCancellationsSent
-											guests={cancelled}
-											onDismiss={() => setSends([])}
-										/>
-									</div>
-								)}
-								{taskFailure && (
-									<div className="p-2">
-										<CalendarFailureBlock failure={taskFailure} />
-									</div>
-								)}
-								{followUp.checkError !== null && (
-									<div className="p-2">
-										<CalendarLoadFailed
-											title={`Couldn't check whether the messages to ${followUp.unchecked.join(", ")} went out`}
-											error={followUp.checkError}
-											onRetry={followUp.recheck}
-											compact
-										/>
-									</div>
-								)}
-								{followUp.missed.length > 0 && (
-									<div className="p-2">
-										<CalendarInvitationsNotSent
-											missed={followUp.missed}
-											onRetry={() => void followUp.retry()}
-											reportHref={calendarEventReportHref(
-												`Invitations not sent to ${followUp.missed.join(", ")}`,
-											)}
-											onDismiss={() => setSends([])}
-										/>
-									</div>
-								)}
+								{notice}
+								{isPhone && <AddCalendarLine />}
 								{body}
 							</div>
 						</>
@@ -406,6 +479,7 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 							dispatch={dispatch}
 							onMoreOptions={moreOptions}
 							onSaved={focusSaved}
+							titleRef={titleRef}
 							touch={isPhone}
 						/>
 					)}
@@ -424,20 +498,28 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 				</div>
 			</CalendarView>
 			{moves.prompt}
-			<TopBarAction>
-				<Button ref={newEventRef} onClick={newEvent}>
-					<Plus />
-					New event
-				</Button>
-			</TopBarAction>
+			<DiscardDraftPrompt
+				isOpen={waiting}
+				onDiscard={() => dispatch({ type: "cancel" })}
+				onKeep={stay}
+			/>
 			<SidePanel
 				open={navOpen}
 				onClose={closeNav}
 				title="Calendars"
 				phone="sheet"
 			>
-				<CalendarNavPane />
+				<CalendarNavPane reveal={added} />
 			</SidePanel>
+			<AddCalendarPanel
+				isBusyElsewhere={
+					isWriting ||
+					session.mode !== "idle" ||
+					openedEvent !== undefined ||
+					openedTask !== undefined
+				}
+				onAdded={setAdded}
+			/>
 		</CalendarSessionContext.Provider>
 	);
 }

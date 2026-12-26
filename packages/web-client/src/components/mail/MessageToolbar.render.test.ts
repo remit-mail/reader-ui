@@ -3,7 +3,7 @@
  * tenet (`doc/rules/ux.md`). The toolbar's action buttons must stay pressable
  * even with no thread open — they no-op and explain rather than greying out.
  *
- * Asserted against the shared `MailActionToolbar` (remit-ui), which the live
+ * Asserted against the shared `MailActionToolbar` (@remit/ui), which the live
  * `MessageToolbar` composes. Uses `react-dom/server` so no jsdom is needed.
  */
 
@@ -14,7 +14,7 @@ import React, { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { MessageToolbar } from "./MessageToolbar";
 
-// The node test loader transpiles remit-ui's `.tsx` (resolved through
+// The node test loader transpiles @remit/ui's `.tsx` (resolved through
 // node_modules) with the classic JSX runtime, which references a global
 // `React`. Vite/Storybook use the automatic runtime, so this shim only exists
 // for the SSR test harness.

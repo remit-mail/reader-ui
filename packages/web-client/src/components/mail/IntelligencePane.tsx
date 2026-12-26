@@ -1,7 +1,4 @@
-import {
-	threadDetailOperationsListThreadMessagesOptions,
-	userSettingsOperationsGetUserSettingsOptions,
-} from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import { userSettingsOperationsGetUserSettingsOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type {
 	RemitImapMessageSpamVerdict,
 	RemitImapThreadMessageResponse,
@@ -10,6 +7,11 @@ import {
 	Button,
 	CATEGORY_PRESENTATION,
 	categoryLabels,
+	cn,
+	Empty,
+	EmptyDescription,
+	EmptyHeader,
+	EmptyMedia,
 	IntelligencePanel,
 	type IntelligenceQuickActions,
 	SidePanel,
@@ -19,12 +21,16 @@ import {
 	type ThreadCategory,
 } from "@remit/ui";
 import { Sparkles } from "@remit/ui/icons";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
 import { useJunkMailbox } from "../../hooks/useArchiveMailbox";
 import { useFilterList } from "../../hooks/useFilters";
 import { useIntelligenceCalendar } from "../../hooks/useIntelligenceCalendar";
 import { useIntelligenceData } from "../../hooks/useIntelligenceData";
+import {
+	useOnConversation,
+	useWaitingFiling,
+} from "../../hooks/useOnConversation";
 import { useReportSpam } from "../../hooks/useReportSpam";
 import { useUpdateAddressFlags } from "../../hooks/useUpdateAddressFlags";
 import { isRescueCandidate } from "../../lib/rescue-candidates";
@@ -161,28 +167,29 @@ function ReclassifyDialog({
 		>
 			<div className="flex flex-col gap-1">
 				{CATEGORY_OVERRIDES.map((cat) => (
-					<button
+					<Button
+						variant="ghost"
 						key={cat}
-						type="button"
 						onClick={() => onSelect(cat)}
-						className={`flex min-h-11 items-center justify-between rounded-md px-3 text-left text-dense transition-colors hover:bg-muted ${
-							cat === current ? "font-semibold text-primary" : "text-foreground"
-						}`}
+						className={cn(
+							"h-11 justify-between px-3",
+							cat === current ? "font-semibold text-primary" : "font-normal",
+						)}
 					>
 						{categoryLabels[cat]}
 						{cat === current && (
 							<span className="text-xs text-faint">current</span>
 						)}
-					</button>
+					</Button>
 				))}
 				{hasOverride && (
-					<button
-						type="button"
+					<Button
+						variant="ghost"
 						onClick={onClear}
-						className="mt-1 flex min-h-11 items-center rounded-md border-t border-border px-3 text-left text-dense text-foreground transition-colors hover:bg-muted"
+						className="mt-1 h-auto min-h-11 justify-start px-3 text-left font-normal whitespace-normal"
 					>
 						Remove override — classify automatically again
-					</button>
+					</Button>
 				)}
 			</div>
 			<Button variant="secondary" className="self-start" onClick={onCancel}>
@@ -275,7 +282,6 @@ function WiredPanel({
 }: WiredPanelProps) {
 	const { data: threadData, address, addressId } = useIntelligenceData(thread);
 	const { junkMailboxId } = useJunkMailbox(accountId);
-	const queryClient = useQueryClient();
 	const calendar = useIntelligenceCalendar(
 		thread,
 		onReplyWithText,
@@ -289,6 +295,8 @@ function WiredPanel({
 		senderEmail,
 	});
 
+	const onConversation = useOnConversation();
+	const waiting = useWaitingFiling(thread.threadId);
 	const { reportSpam, notSpam, moveOutOfSpam, isReporting, isRestoring } =
 		useReportSpam({
 			mailboxId: thread.mailboxId,
@@ -310,26 +318,24 @@ function WiredPanel({
 			notSpam([thread.messageId]);
 			return;
 		}
-		void queryClient
-			.ensureQueryData(
-				threadDetailOperationsListThreadMessagesOptions({
-					path: { threadId: thread.threadId },
-				}),
-			)
-			.then(({ items }) => {
+		void onConversation(
+			thread,
+			"notSpam",
+			"Couldn't move this conversation out of Spam",
+			(messages) => {
 				const ids = new Set([thread.messageId]);
-				for (const message of items) {
+				for (const message of messages) {
 					if (message.mailboxId === junkMailboxId) ids.add(message.messageId);
 				}
 				moveOutOfSpam([...ids]);
-			});
+			},
+		);
 	}, [
 		notSpam,
 		moveOutOfSpam,
-		queryClient,
+		onConversation,
 		spamAction,
-		thread.messageId,
-		thread.threadId,
+		thread,
 		junkMailboxId,
 	]);
 
@@ -391,7 +397,7 @@ function WiredPanel({
 				onTabChange={calendar.onTabChange}
 				actions={actions}
 				reportSpamPending={isReporting}
-				notSpamPending={isRestoring}
+				notSpamPending={isRestoring || waiting !== undefined}
 				spamCheck={
 					<SpamCheckSection
 						thread={thread}
@@ -423,12 +429,16 @@ export const IntelligencePane = ({
 }: IntelligencePaneProps) => {
 	if (!thread) {
 		return (
-			<div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
-				<Sparkles className="size-8 text-faint" />
-				<p className="mt-3 text-sm text-muted-foreground">
-					Sender trust and authenticity will appear here.
-				</p>
-			</div>
+			<Empty>
+				<EmptyHeader>
+					<EmptyMedia variant="icon">
+						<Sparkles />
+					</EmptyMedia>
+					<EmptyDescription>
+						Sender trust and authenticity will appear here.
+					</EmptyDescription>
+				</EmptyHeader>
+			</Empty>
 		);
 	}
 

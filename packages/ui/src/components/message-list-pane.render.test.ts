@@ -2,74 +2,11 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
-import type { ThreadSection } from "./app-shell-types.js";
 import { MessageListPane } from "./message-list-pane.js";
 
-const sections: ThreadSection[] = [
-	{
-		id: "today",
-		label: "Today",
-		threads: [
-			{
-				id: "t1",
-				accountId: "a1",
-				fromName: "Alex Rivera",
-				fromEmail: "alex@example.com",
-				subject: "Q3 planning notes",
-				snippet: "Here are the notes from today's planning session.",
-				timeLabel: "9:42",
-			},
-			{
-				id: "t2",
-				accountId: "a1",
-				fromName: "Acme Billing",
-				fromEmail: "billing@acme.com",
-				subject: "Your invoice is ready",
-				snippet: "Invoice #1042 is available to view.",
-				timeLabel: "8:15",
-			},
-		],
-	},
-];
-
-const baseProps = {
-	listTitle: "Inbox",
-	sections,
-	flatList: true,
-	onSelectThread: () => undefined,
-};
+const baseProps = { selectionBar: null, listBody: null };
 
 describe("MessageListPane", () => {
-	it("shows the pull-to-refresh affordance on the narrow touch list", () => {
-		const html = renderToString(
-			createElement(MessageListPane, {
-				...baseProps,
-				isDesktop: false,
-				listState: "ready",
-			}),
-		);
-		assert.match(html, /Pull to refresh/);
-	});
-
-	it("honors the listBody slot on the touch path so mobile rows stay real anchors", () => {
-		const html = renderToString(
-			createElement(MessageListPane, {
-				...baseProps,
-				isDesktop: false,
-				listState: "ready",
-				listBody: createElement(
-					"a",
-					{ href: "/mail/inbox/thr-t1/t1" },
-					"Q3 planning notes",
-				),
-			}),
-		);
-		// The consumer's anchor row is rendered on the mobile/touch path…
-		assert.match(html, /href="\/mail\/inbox\/thr-t1\/t1"/);
-		// …and the built-in TouchListBody mock fallback is NOT substituted.
-		assert.doesNotMatch(html, /Pull to refresh/);
-	});
-
 	it("surfaces the specific error message and a report path in the error state", () => {
 		const html = renderToString(
 			createElement(MessageListPane, {
@@ -115,20 +52,5 @@ describe("MessageListPane", () => {
 		);
 		assert.match(html, /No messages in this mailbox/);
 		assert.doesNotMatch(html, /Every message in this folder was checked\./);
-	});
-
-	it("ticks the rows the consumer says are selected, and nothing else", () => {
-		const html = renderToString(
-			createElement(MessageListPane, {
-				...baseProps,
-				isDesktop: true,
-				selection: {
-					selectedIds: new Set(["t1"]),
-					onToggle: () => undefined,
-				},
-			}),
-		);
-		assert.match(html, /aria-label="Deselect message"/);
-		assert.match(html, /aria-label="Select message"/);
 	});
 });

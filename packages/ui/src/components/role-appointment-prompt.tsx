@@ -1,18 +1,24 @@
 import { useEffect, useRef } from "react";
 import { LoaderCircle } from "../icons.js";
 import type { FolderTreeNode } from "../lib/folder-tree.js";
+import { DESKTOP_MEDIA_QUERY } from "../lib/layout-breakpoints.js";
+import { useMatchMedia } from "../lib/use-match-media.js";
 import { FailureAlert } from "./failure-alert.js";
 import {
 	FolderTreePicker,
 	type FolderTreePickerProps,
 } from "./folder-tree-picker.js";
+import { NoticePlace } from "./notice-place.js";
 import { SidePanel } from "./side-panel.js";
 import { Button } from "./ui/button.js";
 
 /** Why the action was refused. Never re-derived from live state while open. */
 export type PromptReason = "none" | "stale" | "unconfirmed";
 
-/** What the confirm completes. Decides the verb and the count in every label. */
+/**
+ * The action that was refused. The confirm completes a delete. For Empty Trash it
+ * only sets the folder, because nobody has seen yet how many messages that erases.
+ */
 export type PromptAction =
 	| { kind: "delete"; count: number }
 	| { kind: "emptyTrash" };
@@ -41,8 +47,6 @@ export interface RoleAppointmentPromptCopyContext {
 	trashRoleLabel?: string;
 	/** `stale`: the folder that vanished from the mail server. */
 	staleFolderLabel?: string;
-	/** The chosen folder's message count, so the confirm re-words with it. */
-	selectedCount?: number;
 }
 
 const plural = (count: number): string =>
@@ -51,19 +55,10 @@ const plural = (count: number): string =>
 const quantified = (count: number): string =>
 	`${count.toLocaleString()} ${plural(count)}`;
 
-/**
- * What the confirm completes. Empty Trash names a count only where the user is
- * confirming a guess — that is the framing whose confirm expunges, and the
- * count moves with the row they picked.
- */
-const actionSuffix = (
-	action: PromptAction,
-	selectedCount: number | undefined,
-): string => {
-	if (action.kind === "delete") return `delete ${quantified(action.count)}`;
-	if (selectedCount === undefined) return "empty it";
-	return `empty ${quantified(selectedCount)}`;
-};
+const confirmLabelFor = (action: PromptAction): string =>
+	action.kind === "delete"
+		? `Set as Trash and delete ${quantified(action.count)}`
+		: "Set as Trash";
 
 /** "Nothing changed", in the tense of the verb that was refused. */
 const nothingHappened = (action: PromptAction): string =>
@@ -85,16 +80,15 @@ export const roleAppointmentPromptCopy = (
 		trashFolderLabel,
 		trashRoleLabel = "Trash",
 		staleFolderLabel,
-		selectedCount,
 	} = context;
 	const stopped = nothingHappened(action);
 
 	if (reason === "none") {
 		return {
 			title: "No folder is set as Trash",
-			description: `${stopped} reader files deleted mail in the folder you set as Trash, and this account has none.`,
+			description: `${stopped} Remit files deleted mail in the folder you set as Trash, and this account has none.`,
 			pickerPrompt: "Which folder does this account use for deleted mail?",
-			confirmLabel: `Set as Trash and ${actionSuffix(action, undefined)}`,
+			confirmLabel: confirmLabelFor(action),
 			cancelLabel: "Cancel",
 		};
 	}
@@ -105,8 +99,8 @@ export const roleAppointmentPromptCopy = (
 			description: staleFolderLabel
 				? `${stopped} You set ${staleFolderLabel} as this account's Trash and it is no longer on the mail server — another mail app may have renamed or removed it.`
 				: `${stopped} The folder you set as this account's Trash is no longer on the mail server — another mail app may have renamed or removed it.`,
-			pickerPrompt: "Which folder should reader use instead?",
-			confirmLabel: `Set as Trash and ${actionSuffix(action, undefined)}`,
+			pickerPrompt: "Which folder should Remit use instead?",
+			confirmLabel: confirmLabelFor(action),
 			cancelLabel: "Cancel",
 		};
 	}
@@ -118,12 +112,12 @@ export const roleAppointmentPromptCopy = (
 	return {
 		title: "Confirm this account's Trash folder",
 		description: trashFolderLabel
-			? `${stopped} reader files this account's deleted mail in ${trashFolderLabel} as ${trashRoleLabel} because of its name — you never chose it, and the mail server doesn't mark it as Trash. ${irreversible}`
-			: `${stopped} reader files this account's deleted mail in a folder it matched by name — you never chose it, and the mail server doesn't mark it as Trash. ${irreversible}`,
+			? `${stopped} Remit files this account's deleted mail in ${trashFolderLabel} as ${trashRoleLabel} because of its name — you never chose it, and the mail server doesn't mark it as Trash. ${irreversible}`
+			: `${stopped} Remit files this account's deleted mail in a folder it matched by name — you never chose it, and the mail server doesn't mark it as Trash. ${irreversible}`,
 		pickerPrompt: trashFolderLabel
 			? `Confirm ${trashFolderLabel}, or pick the folder this account really uses.`
 			: "Pick the folder this account really uses for deleted mail.",
-		confirmLabel: `Set as Trash and ${actionSuffix(action, selectedCount)}`,
+		confirmLabel: confirmLabelFor(action),
 		cancelLabel: "Cancel",
 	};
 };
@@ -139,20 +133,14 @@ const pendingCopy = (
 	folderLabel: string,
 	inPlace: boolean,
 ): PendingCopy => {
-	if (phase.kind === "appointing") {
+	if (phase.kind === "appointing" || action.kind === "emptyTrash") {
 		return { headline: "Setting the Trash folder…", status: folderLabel };
 	}
-	if (action.kind === "delete") {
-		return {
-			headline: `Deleting ${quantified(action.count)}…`,
-			status: inPlace
-				? `Erasing them from ${folderLabel}. This can't be undone.`
-				: `Moving them to ${folderLabel}`,
-		};
-	}
 	return {
-		headline: `Emptying ${folderLabel}…`,
-		status: "This can't be undone.",
+		headline: `Deleting ${quantified(action.count)}…`,
+		status: inPlace
+			? `Erasing them from ${folderLabel}. This can't be undone.`
+			: `Moving them to ${folderLabel}`,
 	};
 };
 
@@ -231,6 +219,8 @@ export const RoleAppointmentPrompt = ({
 	onCancel,
 }: RoleAppointmentPromptProps) => {
 	const pendingRef = useRef<HTMLDivElement>(null);
+	const questionRef = useRef<HTMLParagraphElement>(null);
+	const desktop = useMatchMedia(DESKTOP_MEDIA_QUERY);
 	const pending = phase.kind === "appointing" || phase.kind === "acting";
 
 	// Escape must not unmount a panel whose write has already left. The panel
@@ -246,10 +236,8 @@ export const RoleAppointmentPrompt = ({
 		trashFolderLabel,
 		trashRoleLabel,
 		staleFolderLabel,
-		selectedCount: selected?.messageCount,
 	});
 	const inPlace = deletesInPlace(reason, action, guessedMailboxId, selectedId);
-	const expunges = action.kind === "emptyTrash" || inPlace;
 
 	if (!open) return null;
 
@@ -285,6 +273,8 @@ export const RoleAppointmentPrompt = ({
 			onClose={onCancel}
 			title={copy.title}
 			description={copy.description}
+			// In the filter, a phone would bring up its keyboard.
+			initialFocus={desktop ? undefined : questionRef}
 			fill
 		>
 			<div className="flex flex-col gap-3 px-6 pb-3">
@@ -292,10 +282,12 @@ export const RoleAppointmentPrompt = ({
 				{phase.kind === "appoint-failed" && (
 					<FailureAlert title={phase.message} />
 				)}
-				<p className="text-sm">{copy.pickerPrompt}</p>
+				<p ref={questionRef} tabIndex={-1} className="text-sm outline-none">
+					{copy.pickerPrompt}
+				</p>
 			</div>
-			{/* The picker's filter comes first, so the focus starts there and never
-			    on a confirm that erases mail. */}
+			{/* The picker's filter comes first, so the desktop's focus starts there and
+			    never on a confirm that erases mail. */}
 			<div className="flex min-h-0 flex-1 overflow-hidden px-3">
 				<FolderTreePicker
 					folders={folders}
@@ -315,13 +307,14 @@ export const RoleAppointmentPrompt = ({
 					}}
 				/>
 			</div>
-			<div className="flex flex-wrap gap-2 px-6 py-4">
+			<NoticePlace />
+			<div className="flex flex-wrap gap-2 px-6 py-4 [&_button]:min-h-11 desktop:[&_button]:min-h-0">
 				<Button variant="secondary" onClick={onCancel}>
 					{copy.cancelLabel}
 				</Button>
 				{selected && (
 					<Button
-						variant={expunges ? "destructive" : "default"}
+						variant={inPlace ? "destructive" : "default"}
 						onClick={() => onConfirm(selected.id)}
 					>
 						<span className="truncate">{copy.confirmLabel}</span>

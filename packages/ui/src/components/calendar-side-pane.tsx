@@ -1,6 +1,4 @@
-import type { ReactNode, Ref } from "react";
-import { Plus } from "../icons.js";
-import { cn } from "../lib/cn.js";
+import type { ReactNode } from "react";
 
 export interface CalendarSidePaneProps {
 	/** The mini month. */
@@ -22,33 +20,5 @@ export function CalendarSidePane({ month, calendars }: CalendarSidePaneProps) {
 				{calendars}
 			</section>
 		</section>
-	);
-}
-
-export interface NewEventSquareProps {
-	onNewEvent: () => void;
-	newEventRef?: Ref<HTMLButtonElement>;
-	className?: string;
-}
-
-/** New event where one pane fills the screen: it floats over the calendar. */
-export function NewEventSquare({
-	onNewEvent,
-	newEventRef,
-	className,
-}: NewEventSquareProps) {
-	return (
-		<button
-			ref={newEventRef}
-			type="button"
-			aria-label="New event"
-			onClick={onNewEvent}
-			className={cn(
-				"flex size-12 items-center justify-center rounded-2xl border border-input bg-popover text-primary shadow-md outline-none hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring",
-				className,
-			)}
-		>
-			<Plus className="size-6" aria-hidden="true" />
-		</button>
 	);
 }

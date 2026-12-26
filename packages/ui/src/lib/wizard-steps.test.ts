@@ -14,7 +14,6 @@ import {
 	crossFolderDestinationReason,
 	crossFolderRuleReason,
 	ESCALATED_MATCH_HINT,
-	ESCALATED_REVIEW_WARNING,
 	escalatedMatchLabel,
 	escalatedRuleReason,
 	type MatchCount,
@@ -29,7 +28,7 @@ import {
 	runCopy,
 	SAMPLE_EMPTY_COPY,
 	type StepId,
-	stepBlockedReason,
+	stepBlockedReason as stepBlockedReasonFor,
 	stepIndex,
 	stepLabel,
 	stepsFor,
@@ -49,6 +48,13 @@ const SCOPES: (RuleScope | undefined)[] = [
 	"standing",
 	"until",
 ];
+
+const stepBlockedReason = (
+	step: StepId,
+	draft: WizardDraft,
+	count: MatchCount,
+	verb: Verb = "organize",
+) => stepBlockedReasonFor(step, draft, count, verb);
 
 const clause = (
 	field: RuleClause["field"],
@@ -375,7 +381,11 @@ describe("stepBlockedReason", () => {
 	it("holds the commit until the server's count has settled", () => {
 		assert.equal(
 			stepBlockedReason("review", draft(), { status: "loading" }),
-			ruleBlockedCopy.counting,
+			"Counting matches. You can save when the count is done.",
+		);
+		assert.equal(
+			stepBlockedReason("review", draft(), { status: "loading" }, "delete"),
+			"Counting matches. You can delete when the count is done.",
 		);
 		assert.equal(
 			stepBlockedReason("review", draft(), {
@@ -383,7 +393,7 @@ describe("stepBlockedReason", () => {
 				count: 4,
 				stale: true,
 			}),
-			ruleBlockedCopy.recounting,
+			"Recounting matches. You can save when the count is done.",
 		);
 		assert.equal(
 			stepBlockedReason("review", draft(), { status: "ready", count: 4 }),
@@ -408,7 +418,7 @@ describe("stepBlockedReason", () => {
 				count: 0,
 				stale: true,
 			}),
-			ruleBlockedCopy.recounting,
+			"Recounting matches. You can save when the count is done.",
 		);
 	});
 
@@ -524,7 +534,6 @@ describe("runCopy", () => {
 			"backApplyStartFailed",
 			"backApplyRestartFailed",
 			"statusUnknown",
-			"filterSaved",
 			"runStopped",
 			"commitFailed",
 		];
@@ -550,6 +559,19 @@ describe("runCopy", () => {
 		assert.doesNotMatch(once.detail, /rule/);
 	});
 
+	it("offers another try when a pass failed without naming a message", () => {
+		const failed = runCopy({
+			state: "backApplyFailed",
+			verb: "move",
+			scope: "once",
+			matched: 12,
+			applied: 4,
+			failed: 0,
+		});
+		assert.equal(failed.detail, "4 moved before the run stopped.");
+		assert.equal(failed.retryLabel, "Try again");
+	});
+
 	it("separates a run that stopped from a pass the server rejected", () => {
 		// The bulk endpoints accept every id in a call that returns, so the only
 		// failure the chunked runner can observe is a call that threw or was
@@ -570,15 +592,93 @@ describe("runCopy", () => {
 		assert.match(outcome("backApplyFailed", "once").detail, /rejected/);
 	});
 
-	it("ends a one-off run on its own count and a saved rule on the rule", () => {
-		assert.equal(outcome("backApplyComplete", "once").title, "Moved 10");
-		assert.equal(
-			outcome("backApplyComplete", "standing").title,
-			"Rule saved and applied",
-		);
+	it("says a run left mail alone that was not where it was expected", () => {
+		const { title, detail, tone } = outcome("backApplyComplete", "once");
+		assert.equal(title, "Moved 10");
+		assert.match(detail, /10 of 12 moved\. The rest was .* left it alone/);
+		assert.equal(tone, "warning");
+	});
+
+	it("says the rule is saved when only the mail in other folders broke off", () => {
+		const stopped = outcome("runStopped", "standing");
+		assert.equal(stopped.title, "Rule saved — some mail stayed put");
 		assert.match(
-			outcome("backApplyComplete", "standing").detail,
-			/New mail follows the rule as it arrives/,
+			stopped.detail,
+			/10 of 12 moved\. The rest stayed where it was/,
+		);
+		assert.match(stopped.detail, /keeps working on new mail/);
+		assert.doesNotMatch(stopped.detail, /Nothing has changed/);
+		assert.equal(stopped.retryLabel, "Retry 2");
+	});
+
+	it("says how many may be left past a pass, and offers to go on", () => {
+		const pass = (scope: RuleScope) =>
+			runCopy({
+				state: "backApplyComplete",
+				verb: "organize",
+				scope,
+				matched: 500,
+				applied: 500,
+				failed: 0,
+				remaining: 320,
+			});
+		// The server counts what is left before the rule reads it.
+		assert.equal(pass("standing").title, "Rule saved — more mail may match");
+		assert.equal(pass("once").title, "Organized 500");
+		assert.match(
+			pass("once").detail,
+			/^500 organized\. Up to 320 more may match\./,
+		);
+		assert.equal(pass("once").retryLabel, "Continue");
+		assert.equal(outcome("backApplyComplete", "once").retryLabel, undefined);
+	});
+
+	it("speaks of a rest only where mail was left", () => {
+		const { title, detail } = runCopy({
+			state: "backApplyComplete",
+			verb: "organize",
+			scope: "standing",
+			matched: 5,
+			applied: 5,
+			failed: 0,
+			failureReason: "A delete of 9 messages is still running.",
+		});
+		assert.equal(title, "Rule saved — some mail stayed put");
+		assert.doesNotMatch(detail, /the rest/);
+	});
+
+	it("gives the server's reason for a pass that it refused to start", () => {
+		const refusal = "Another move is still running.";
+		for (const state of [
+			"backApplyStartFailed",
+			"backApplyRestartFailed",
+		] as const) {
+			const { detail } = runCopy({
+				state,
+				verb: "move",
+				scope: "standing",
+				matched: 1284,
+				applied: 1200,
+				failed: 84,
+				refusal,
+			});
+			assert.ok(detail.includes(refusal), detail);
+			assert.doesNotMatch(detail, /Check your connection/);
+		}
+	});
+
+	it("says how much a try after a lost answer can cover", () => {
+		const { detail } = runCopy({
+			state: "commitFailed",
+			verb: "delete",
+			matched: 3412,
+			applied: 0,
+			failed: 0,
+			unconfirmed: true,
+		});
+		assert.match(
+			detail,
+			/Try again does only what is left of these 3,412 messages\./,
 		);
 	});
 
@@ -593,7 +693,7 @@ describe("runCopy", () => {
 		// #552: the retry is a second pass over the same mail, so a retry that
 		// failed leaves the first pass's ending exactly where it was.
 		const once = outcome("backApplyRestartFailed", "once");
-		assert.equal(once.title, "The retry didn't start");
+		assert.equal(once.title, "Couldn't go on with the rest");
 		assert.match(once.detail, /10 of 12 moved/);
 		assert.match(once.detail, /rejected 2/);
 		assert.match(once.detail, /Check your connection/);
@@ -628,19 +728,174 @@ describe("runCopy", () => {
 		assert.equal(standing.retryLabel, "Check again");
 	});
 
-	it("says a filter saved with nothing to back-apply is still live", () => {
-		const saved = outcome("filterSaved", "standing");
-		assert.equal(saved.title, "Filter saved");
-		assert.match(saved.detail, /New mail follows it as it arrives/);
-		assert.equal(saved.retryLabel, undefined);
-	});
-
 	it("says nothing changed when the create itself failed", () => {
 		const failed = outcome("commitFailed", "standing");
 		assert.equal(failed.title, "Couldn't save the rule");
 		assert.equal(failed.tone, "danger");
 		assert.equal(failed.retryLabel, "Try again");
 		assert.equal(outcome("commitFailed", "once").title, "Couldn't start move");
+	});
+
+	it("claims nothing about a call that may have worked", () => {
+		const unsure = (over: Partial<Parameters<typeof runCopy>[0]>) =>
+			runCopy({
+				state: "commitFailed",
+				verb: "delete",
+				matched: 2,
+				applied: 0,
+				failed: 0,
+				unconfirmed: true,
+				...over,
+			});
+		assert.match(unsure({}).detail, /some mail may be deleted already/);
+		assert.match(
+			unsure({ matched: 1, verb: "move" }).detail,
+			/the email may be moved already/,
+		);
+		assert.match(
+			unsure({ scope: "standing" }).detail,
+			/looks for the rule first/,
+		);
+		for (const state of [
+			"commitFailed",
+			"backApplyStartFailed",
+			"backApplyRestartFailed",
+		] as const) {
+			const { title, detail, retryLabel } = unsure({
+				state,
+				scope: "standing",
+				failed: 2,
+			});
+			assert.doesNotMatch(
+				`${title} ${detail}`,
+				/Nothing has changed|Couldn't|never started|still where they were/,
+			);
+			assert.ok(retryLabel);
+		}
+	});
+
+	it("doesn't call mail left alone that a first try may have erased", () => {
+		const again = (applied: number, wasInTrash?: boolean) =>
+			runCopy({
+				state: "backApplyComplete",
+				verb: "delete",
+				matched: 2,
+				applied,
+				failed: 2 - applied,
+				unconfirmed: true,
+				wasInTrash,
+			});
+		assert.equal(again(0).title, "This mail is no longer there");
+		assert.match(again(1).detail, /^1 of 2 deleted\. The rest is no longer/);
+		assert.equal(again(0).retryLabel, undefined);
+		assert.equal(again(0, true).title, "This mail is no longer in Trash");
+		assert.match(again(1, true).detail, /The rest is no longer in Trash\./);
+	});
+
+	it("says why a finished delete left mail behind, and what to do about it", () => {
+		const left = (applied: number) =>
+			runCopy({
+				state: "backApplyComplete",
+				verb: "delete",
+				matched: 3,
+				applied,
+				failed: 3 - applied,
+			});
+		assert.equal(left(1).title, "Deleted 1");
+		assert.match(left(1).detail, /^1 of 3 deleted\. The rest was moved or/);
+		assert.equal(left(0).title, "Nothing was deleted");
+		assert.match(left(0).detail, /^The mail was moved .* folder it is in now/);
+	});
+
+	it("gives the server's reason and still offers to try again", () => {
+		const refusal = "This account is read only.";
+		const refused = (state: RunState) =>
+			runCopy({
+				state,
+				verb: "delete",
+				matched: 3,
+				applied: 1,
+				failed: 2,
+				refusal,
+			});
+		assert.equal(
+			refused("commitFailed").detail,
+			`Nothing has changed. ${refusal}`,
+		);
+		assert.equal(refused("commitFailed").retryLabel, "Try again");
+		assert.equal(
+			refused("runStopped").detail,
+			`1 of 3 deleted. The rest stayed where it was. ${refusal}`,
+		);
+		assert.equal(refused("runStopped").failureListLabel, "Not deleted");
+	});
+
+	it("says why ticked mail in other folders wasn't moved, during the rule's pass and after it", () => {
+		const refusal = "That folder is read only.";
+		const rule = (state: RunState) =>
+			runCopy({
+				state,
+				verb: "organize",
+				scope: "standing",
+				matched: 2,
+				applied: 1,
+				failed: 1,
+				refusal,
+			});
+		assert.match(
+			rule("backApplyRunning").leftAlone ?? "",
+			/wasn't moved\. That folder is read only\. You can try again here/,
+		);
+		assert.match(
+			rule("runStopped").detail,
+			/The rest stayed where it was\. That folder is read only\. The rule/,
+		);
+		assert.equal(rule("runStopped").leftAlone, undefined);
+	});
+
+	it("keeps refused mail apart from the rest that may have moved", () => {
+		const { title, detail, failureListLabel } = runCopy({
+			state: "runStopped",
+			verb: "organize",
+			scope: "standing",
+			matched: 2,
+			applied: 0,
+			failed: 0,
+			refusal: "That folder is read only.",
+			unconfirmed: true,
+		});
+		assert.equal(title, "Rule saved — Remit isn't sure about the rest");
+		assert.equal(failureListLabel, "Not organized");
+		assert.match(
+			detail,
+			/The mail below wasn't moved\. That folder is read only\. The rest may have moved too\. The rule/,
+		);
+	});
+
+	it("doesn't list mail as not moved that may have moved", () => {
+		const { failureListLabel } = runCopy({
+			state: "runStopped",
+			verb: "organize",
+			scope: "standing",
+			matched: 2,
+			applied: 1,
+			failed: 1,
+			unconfirmed: true,
+		});
+		assert.equal(failureListLabel, "Not confirmed");
+	});
+
+	it("says that a retry also goes on with the rest", () => {
+		const { retryLabel } = runCopy({
+			state: "backApplyFailed",
+			verb: "organize",
+			scope: "standing",
+			matched: 500,
+			applied: 499,
+			failed: 1,
+			remaining: 320,
+		});
+		assert.equal(retryLabel, "Retry 1 and continue");
 	});
 
 	// #522: a commit that resolved no destination fails the same way every time
@@ -666,6 +921,25 @@ describe("runCopy", () => {
 		assert.equal(blocked.dismissLabel, "Close");
 		assert.equal(blocked.tone, "danger");
 		assert.match(blocked.title, /^Couldn't start/);
+	});
+
+	it("says why ticked mail in other folders was not sent, and retries only the pass", () => {
+		const failureReason = "A delete of 9 messages is still running.";
+		const copy = runCopy({
+			state: "backApplyFailed",
+			verb: "organize",
+			scope: "standing",
+			matched: 5,
+			applied: 3,
+			failed: 2,
+			failureReason,
+		});
+		assert.equal(
+			copy.leftAlone,
+			`Mail you ticked in other folders was left alone. ${failureReason} Then tick that mail again to move it.`,
+		);
+		assert.doesNotMatch(copy.detail, /other folders/);
+		assert.equal(copy.retryLabel, "Retry 2");
 	});
 
 	it("shows progress only while a pass over existing mail is under way or finished", () => {
@@ -709,7 +983,6 @@ describe("runCopy", () => {
 			"backApplyComplete",
 			"backApplyFailed",
 			"backApplyStartFailed",
-			"filterSaved",
 		] as RunState[]) {
 			assert.equal(outcome(state, "standing").screenTitle, "Done", state);
 		}
@@ -727,7 +1000,6 @@ describe("sample and door vocabulary", () => {
 			'Every message matching "npm"',
 		);
 		assert.match(ESCALATED_MATCH_HINT, /nothing to widen/);
-		assert.match(ESCALATED_REVIEW_WARNING, /by the time it runs/);
 	});
 
 	it("withholds the properties door where there is no single account", () => {
@@ -741,6 +1013,7 @@ describe("sample and door vocabulary", () => {
 
 	it("names each door and what it does", () => {
 		assert.equal(matchDoorLabel("selected", 3), "These 3 messages");
+		assert.equal(matchDoorLabel("selected", 1), "This message");
 		assert.equal(matchDoorLabel("properties", 3), "Its properties");
 		assert.match(matchDoorHint("selected"), /ticked in the list/);
 		assert.match(matchDoorHint("properties"), /No reading involved/);

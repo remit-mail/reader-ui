@@ -17,6 +17,7 @@ import {
 import {
 	makeAccount,
 	makeConfig,
+	makeMailbox,
 	makeSidebar,
 	makeUserSettings,
 } from "../test-support/fixtures";
@@ -24,6 +25,9 @@ import { mockFetch } from "../test-support/http";
 import { noopTelemetry } from "./telemetry";
 
 const { createShellQueryClient } = await import("../shell/query-client");
+const { ErrorBannerProvider } = await import(
+	"../components/ui/ErrorBannerProvider"
+);
 const { __resetStaleAccountSyncGuard, POLL_CONCURRENCY } = await import(
 	"../hooks/useStaleAccountSync"
 );
@@ -97,7 +101,11 @@ for (const [first, second] of [
 				createElement(
 					QueryClientProvider,
 					{ client: queryClient },
-					createElement(RouterProvider, { router }),
+					createElement(
+						ErrorBannerProvider,
+						null,
+						createElement(RouterProvider, { router }),
+					),
 				),
 			),
 		);
@@ -128,3 +136,71 @@ for (const [first, second] of [
 		assert.equal(http.to("/config").length, 1);
 	});
 }
+
+for (const [path, asked] of [
+	["/mail/inbox", ["/threads?muted=false&order=desc"]],
+	["/mail/inbox?q=invoice", []],
+] as const) {
+	test(`${path} asks for ${asked.length ? "its rows" : "nothing but its search"} before it draws`, async (t) => {
+		const http = mockFetch(({ path }) =>
+			path === "/config" ? makeConfig([]) : { items: [] },
+		);
+		t.after(() => http.restore());
+		const router = createAppRouter(
+			createShellQueryClient(false),
+			noopTelemetry,
+			createMemoryHistory({ initialEntries: [path] }),
+		);
+
+		await router.load();
+
+		assert.deepEqual(
+			http.to("/threads").map(({ url }) => url.slice(url.indexOf("/threads"))),
+			asked,
+		);
+	});
+}
+
+test("a folder opened while the inbox's list hangs gets the sidebar", async (t) => {
+	const http = mockFetch(({ path, url }) => {
+		if (path === "/config")
+			return makeConfig([
+				makeAccount({ accountId: "acc-1", lastSyncAt: Date.now() }),
+			]);
+		if (path === "/settings") return makeUserSettings();
+		if (path === "/sidebar")
+			return makeSidebar([
+				makeMailbox({ mailboxId: "work", fullPath: "Work", unseenCount: 5 }),
+			]);
+		if (path.endsWith("/sync/status"))
+			return { accountId: "acc-1", syncPhase: "complete", mailboxes: [] };
+		if (path === "/threads" && !url.includes("results=false"))
+			return new Promise(() => {});
+		return { items: [] };
+	});
+	const queryClient = createShellQueryClient(false);
+	const router = createAppRouter(
+		queryClient,
+		noopTelemetry,
+		createMemoryHistory({ initialEntries: ["/mail/inbox"] }),
+	);
+	const dom = createDomHarness({ queryClient, viewportWidth: 1600 });
+	t.after(() => {
+		dom.close();
+		http.restore();
+	});
+	await router.load();
+	dom.renderApp(createElement(RouterProvider, { router }));
+	await dom.waitFor(() => dom.query(`[aria-label="${MAIL.control}"]`) !== null);
+	assert.equal(http.to("/sidebar").length, 0, "the list is open");
+
+	await act(() =>
+		router.navigate({
+			to: "/mail/$mailboxId",
+			params: { mailboxId: "work" },
+		}),
+	);
+
+	const row = () => dom.query('a[href$="/mail/work"]')?.textContent;
+	await dom.waitFor(() => row() === "Work5");
+});

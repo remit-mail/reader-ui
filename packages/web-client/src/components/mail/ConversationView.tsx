@@ -1,23 +1,42 @@
-import { threadDetailOperationsListThreadMessagesOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import {
 	Empty,
 	EmptyHeader,
 	EmptyTitle,
 	FailureAlert,
+	MessageListOffline,
 	MobileReadingPane,
+	type NeighbourMail,
 	Skeleton,
 } from "@remit/ui";
-import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+	type ReactNode,
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
 import { useKeyboardNavigation } from "../../hooks/useKeyboardNavigation";
 import { useMailboxAccount } from "../../hooks/useMailboxAccount";
 import { useMarkAsRead } from "../../hooks/useMarkAsRead";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
+import { useThreadConversation } from "../../hooks/useThreadRow";
 import { useToggleStar } from "../../hooks/useToggleStar";
-import { type ReplyMode, useOpenReply, useReplySurface } from "../../routing";
+import { whyItFailed } from "../../lib/error-classifier";
+import {
+	keepOpenedFolders,
+	startOpenedFolders,
+} from "../../lib/opened-folders";
+import {
+	type ReplyMode,
+	useOpenReply,
+	useOpenThreadPath,
+	useReplySurface,
+} from "../../routing";
 import { ConversationCompose } from "../compose/ConversationCompose";
+import { LoadMore } from "./LoadMore";
 import { MessageCard } from "./MessageCard";
+import { type EmailDrawer, OpenEmailBar } from "./OpenEmailBar";
 import { SpamBannerSlot } from "./SpamBannerSlot";
 
 interface ConversationViewProps {
@@ -41,28 +60,21 @@ interface ConversationViewProps {
 	 */
 	onOpenIntelligence?: () => void;
 	/**
-	 * Mobile callers pass `onBack` to render a sticky Back button at the
-	 * bottom of the conversation. Desktop callers omit it — the message
-	 * list is always visible in the resizable side pane.
+	 * Back to the list, from the phone's bar. Desktop callers omit it: the list
+	 * stays beside the conversation.
 	 */
 	onBack?: () => void;
 	/**
-	 * Mobile only: swipe-left handler to open the next message in the list the
-	 * thread was opened from. Omitted at the end of the list so the gesture
-	 * no-ops gracefully.
+	 * Mobile only: the mail a swipe opens, in the list the thread was opened
+	 * from. Omitted at either end of it.
 	 */
-	onSwipeNext?: () => void;
-	/**
-	 * Mobile only: swipe-right handler to open the previous message in the list.
-	 * Omitted at the start of the list.
-	 */
-	onSwipePrevious?: () => void;
-	/** Whether the intelligence drawer is currently open (drives the ⓘ button pressed state). */
-	mobileIntelligenceOpen?: boolean;
+	next?: NeighbourMail;
+	previous?: NeighbourMail;
+	/** What a swipe past the last mail says, while the list may hold more. */
+	pastLast?: string;
 	/**
 	 * The message list is on screen beside this conversation, so it — not this
-	 * pane — owns j/k, the arrows and Enter (`shortcut-tree`: those sit at
-	 * `detail` only where no list is visible). Both used to act on the same
+	 * pane — owns j/k, the arrows and Enter. Both used to act on the same
 	 * press, moving two cursors at once (#723). Answering the conversation is
 	 * unaffected: r, R and f are the open thread's at every width.
 	 */
@@ -85,45 +97,62 @@ export const ConversationView = ({
 	spamRow,
 	onOpenIntelligence,
 	onBack,
-	onSwipeNext,
-	onSwipePrevious,
-	mobileIntelligenceOpen,
+	next,
+	previous,
+	pastLast,
 	listOnScreen = false,
 }: ConversationViewProps) => {
 	const isDesktop = useIsDesktop();
 	const { accountId: mailboxAccountId } = useMailboxAccount(mailboxId);
-	const {
-		data: messagesResponse,
-		isLoading,
-		isError,
-		error,
-		refetch,
-	} = useQuery({
-		// The API reads a conversation oldest first (#81) and no `order` is asked
-		// for: which turn came first is the thread's own fact, and which end of it
-		// the pane puts at the top is the pane's.
-		...threadDetailOperationsListThreadMessagesOptions({
-			path: { threadId },
-		}),
-	});
-
-	const messages = useMemo(
-		() => messagesResponse?.items ?? [],
-		[messagesResponse?.items],
-	);
-	const latestMessage = messages[messages.length - 1];
-
 	// Newest first, under the reply that answers it. The turn a reader came for
 	// is the last one, and reading it should not cost a scroll past everything
 	// that led to it.
-	const orderedMessages = useMemo(() => [...messages].reverse(), [messages]);
+	const {
+		threads: messages,
+		isLoading,
+		isOffline,
+		isFetching,
+		isError,
+		error,
+		refetch,
+		fetchNextPage,
+		hasNextPage,
+		isFetchingNextPage,
+		isFetchNextPageError,
+	} = useThreadConversation(threadId);
+	const latestMessage = messages.at(0);
+
+	// The older mail follows by itself, below what is on screen, so that an action
+	// on the conversation and the number of its mails cover all of it.
+	useEffect(() => {
+		if (hasNextPage && !isFetching && !isFetchNextPageError) fetchNextPage();
+	}, [hasNextPage, isFetching, isFetchNextPageError, fetchNextPage]);
+
 	const messageRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+
+	// A move names the folder a message was in when the person opened it. The row they
+	// opened says so first: the conversation can already know better.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: a row that changes later isn't what they opened.
+	useEffect(() => {
+		startOpenedFolders(spamRow);
+		return () => startOpenedFolders();
+	}, [threadId]);
+	useEffect(() => {
+		if (!isFetching) keepOpenedFolders(messages);
+	}, [messages, isFetching]);
 
 	// Track which messages are expanded
 	// By default, the latest message is expanded
 	const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
 	const [currentThreadId, setCurrentThreadId] = useState<string | null>(null);
+	// The newest email as the conversation opened, for an address that names none.
+	const [newestId, setNewestId] = useState<string>();
 	const [focusedIndex, setFocusedIndex] = useState(0);
+	const [rawIds, setRawIds] = useState<ReadonlySet<string>>(new Set());
+	const [drawer, setDrawer] = useState<EmailDrawer>({
+		open: false,
+		shows: "more",
+	});
 
 	// Reset and expand the latest message when thread changes or messages load.
 	// Also expand the selected message (the row the user clicked in the list)
@@ -131,28 +160,32 @@ export const ConversationView = ({
 	useEffect(() => {
 		if (messages.length > 0 && threadId !== currentThreadId) {
 			setCurrentThreadId(threadId);
-			const initialExpanded = new Set([
-				messages[messages.length - 1].threadMessageId,
-			]);
-			if (selectedMessageId) {
-				const selected = messages.find(
-					(m) => m.messageId === selectedMessageId,
-				);
-				if (selected) initialExpanded.add(selected.threadMessageId);
-			}
-			setExpandedIds(initialExpanded);
+			setNewestId(messages[0].messageId);
+			// The selected message can still be on its way with the older mail.
+			setExpandedIds(
+				new Set(
+					[messages[0].messageId, selectedMessageId].filter(
+						(id) => id !== undefined,
+					),
+				),
+			);
 			setFocusedIndex(0);
+			setRawIds(new Set());
 		}
 	}, [threadId, messages, currentThreadId, selectedMessageId]);
 
-	const toggleExpanded = useCallback((threadMessageId: string) => {
+	const toggleExpanded = useCallback((messageId: string) => {
 		setExpandedIds((prev) => {
 			const next = new Set(prev);
-			if (next.has(threadMessageId)) {
-				next.delete(threadMessageId);
-			} else {
-				next.add(threadMessageId);
-			}
+			if (!next.delete(messageId)) next.add(messageId);
+			return next;
+		});
+	}, []);
+
+	const toggleRaw = useCallback((messageId: string) => {
+		setRawIds((prev) => {
+			const next = new Set(prev);
+			if (!next.delete(messageId)) next.add(messageId);
 			return next;
 		});
 	}, []);
@@ -161,35 +194,35 @@ export const ConversationView = ({
 	// the index they move is over the displayed order, not the fetched one.
 	const scrollToMessage = useCallback(
 		(index: number) => {
-			const message = orderedMessages[index];
+			const message = messages[index];
 			if (!message) return;
 			const element = messageRefs.current.get(message.threadMessageId);
 			element?.scrollIntoView({ behavior: "smooth", block: "nearest" });
 		},
-		[orderedMessages],
+		[messages],
 	);
 
 	// Keyboard navigation handlers
 	const focusNext = useCallback(() => {
-		if (orderedMessages.length === 0) return;
-		const nextIndex = Math.min(focusedIndex + 1, orderedMessages.length - 1);
+		if (messages.length === 0) return;
+		const nextIndex = Math.min(focusedIndex + 1, messages.length - 1);
 		setFocusedIndex(nextIndex);
 		scrollToMessage(nextIndex);
-	}, [orderedMessages.length, focusedIndex, scrollToMessage]);
+	}, [messages.length, focusedIndex, scrollToMessage]);
 
 	const focusPrevious = useCallback(() => {
-		if (orderedMessages.length === 0) return;
+		if (messages.length === 0) return;
 		const prevIndex = Math.max(focusedIndex - 1, 0);
 		setFocusedIndex(prevIndex);
 		scrollToMessage(prevIndex);
-	}, [orderedMessages.length, focusedIndex, scrollToMessage]);
+	}, [messages.length, focusedIndex, scrollToMessage]);
 
 	const toggleFocusedMessage = useCallback(() => {
-		const message = orderedMessages[focusedIndex];
+		const message = messages[focusedIndex];
 		if (message) {
-			toggleExpanded(message.threadMessageId);
+			toggleExpanded(message.messageId);
 		}
-	}, [orderedMessages, focusedIndex, toggleExpanded]);
+	}, [messages, focusedIndex, toggleExpanded]);
 
 	useMarkAsRead({
 		messages,
@@ -334,8 +367,96 @@ export const ConversationView = ({
 		],
 	});
 
+	const displaySubject =
+		subject ||
+		messages.at(-1)?.subject ||
+		(messages.length > 0 ? "(No subject)" : "");
+
+	// The email the phone's bar acts on: the one the address names, or the newest
+	// when it names none. It stays that email for as long as the conversation is
+	// open. When it is gone there is no bar, because another email's would sit under
+	// the same thumb. `selectedMessageId` can't say which it is,
+	// because it falls back to the list's row. While the conversation is on its way,
+	// the row stands in when it is the email the address names, so a first tap
+	// works. A reply has its own bar, and a conversation that failed has nothing to
+	// act on.
+	const named = useOpenThreadPath()?.messageId;
+	const isComing = isLoading || hasNextPage;
+	const emailOnScreen = () => {
+		const actsOn = named ?? (threadId === currentThreadId && newestId);
+		const email = messages.find(({ messageId }) => messageId === actsOn);
+		if (email || !isComing) return email;
+		return named && spamRow?.messageId === named ? spamRow : undefined;
+	};
+	const barEmail = reply || isError ? undefined : emailOnScreen();
+	// The drawer stays with the email it was opened for. It closes when that is gone,
+	// and when another conversation opens.
+	const drawerEmail = messages.find(
+		({ messageId }) => messageId === drawer.about?.messageId,
+	);
+	const isDrawersThread = drawer.about?.threadId === threadId;
+	if (drawer.open && !(isDrawersThread && (drawerEmail || isComing)))
+		setDrawer({ ...drawer, open: false });
+	// One open email that the bar also acts on needs no line saying so.
+	const openMessages = messages.filter(({ messageId }) =>
+		expandedIds.has(messageId),
+	);
+	const saysWhich =
+		barEmail !== undefined &&
+		threadId === currentThreadId &&
+		messages.length > 1 &&
+		!(openMessages.length === 1 && openMessages[0] === barEmail);
+
+	// The phone's top line holds the way back, so it stands over every state: a
+	// conversation that is on its way, failed or empty can still be left.
+	const back = onBack ?? (() => undefined);
+	const onPhone = (body: ReactNode) => (
+		<MobileReadingPane
+			id={threadId}
+			subject={displaySubject}
+			onBack={back}
+			bar={
+				barEmail && (
+					<OpenEmailBar
+						email={barEmail}
+						about={
+							drawerEmail ?? ((isDrawersThread && drawer.about) || barEmail)
+						}
+						saysWhich={saysWhich}
+						drawer={drawer}
+						onDrawerChange={setDrawer}
+						onBack={back}
+						onReply={replyWith}
+						onToggleStar={({ messageId, hasStars }) =>
+							toggleStar(messageId, hasStars)
+						}
+						rawIds={rawIds}
+						onToggleRaw={toggleRaw}
+						onDetails={
+							barEmail.messageId === spamRow?.messageId
+								? onOpenIntelligence
+								: undefined
+						}
+					/>
+				)
+			}
+			next={next}
+			previous={previous}
+			pastLast={pastLast}
+			swipes={reply === undefined}
+		>
+			{body}
+		</MobileReadingPane>
+	);
+
 	if (isLoading) {
-		return <LoadingSkeleton />;
+		const loading = <LoadingSkeleton />;
+		return isDesktop ? loading : onPhone(loading);
+	}
+
+	if (isOffline) {
+		const offline = <MessageListOffline />;
+		return isDesktop ? offline : onPhone(offline);
 	}
 
 	// A reply addressed over a conversation that never arrived says why the
@@ -343,7 +464,7 @@ export const ConversationView = ({
 	// otherwise pressing Reply on a failed thread changes the address and nothing
 	// on screen, which is the shape of a broken button.
 	if (isError) {
-		return (
+		const failed = (
 			<div className="p-4">
 				<FailureAlert
 					className="max-w-3xl"
@@ -352,11 +473,12 @@ export const ConversationView = ({
 							? "Couldn't load this conversation, so there is nothing to answer"
 							: "Couldn't load this conversation"
 					}
-					error={error}
+					error={whyItFailed(error)}
 					onRetry={() => refetch()}
 				/>
 			</div>
 		);
+		return isDesktop ? failed : onPhone(failed);
 	}
 
 	// An address naming a reply over a conversation with nothing in it says so.
@@ -364,7 +486,7 @@ export const ConversationView = ({
 	// the reader between opening it and answering it, and a composer that simply
 	// failed to appear reads as a broken button.
 	if (messages.length === 0) {
-		return (
+		const empty = (
 			<div className="h-full p-4">
 				{reply ? (
 					<FailureAlert
@@ -380,20 +502,18 @@ export const ConversationView = ({
 				)}
 			</div>
 		);
+		return isDesktop ? empty : onPhone(empty);
 	}
 
-	const displaySubject = subject || messages[0]?.subject || "(No subject)";
 	const messageCount = messages.length;
 
 	// Message list wrapper — no extra x-padding; each MessageCard handles
-	// its own px-5 inset (matches the AppShell ReadingPane geometry). On mobile
-	// each expanded card owns a per-message action bar. Its reply verbs are
-	// wired whatever the account's SMTP state: compose is where an account that
-	// cannot send says so. A card's verb answers that card's message, which is
-	// the turn the address then names.
+	// its own px-5 inset. On mobile the pane's bar acts on one email, and each
+	// open email of a longer conversation has a More of its own, which opens the
+	// bar's drawer for it.
 	const renderMessages = (mobile: boolean) => (
 		<div data-testid="conversation-messages">
-			{orderedMessages.map((message, index) => (
+			{messages.map((message, index) => (
 				<div
 					key={message.threadMessageId}
 					ref={(el) => {
@@ -402,29 +522,38 @@ export const ConversationView = ({
 				>
 					<MessageCard
 						threadMessage={message}
-						isExpanded={expandedIds.has(message.threadMessageId)}
+						isExpanded={expandedIds.has(message.messageId)}
 						isFocused={index === focusedIndex}
-						onToggle={() => toggleExpanded(message.threadMessageId)}
+						onToggle={() => toggleExpanded(message.messageId)}
 						onToggleStar={() => toggleStar(message.messageId, message.hasStars)}
 						isStarPending={
 							isStarPending && pendingMessageId === message.messageId
 						}
 						accountId={mailboxAccountId}
+						showRaw={rawIds.has(message.messageId)}
+						onToggleRaw={() => toggleRaw(message.messageId)}
 						mobile={mobile}
-						onReply={
-							mobile ? () => replyWith("reply", message.messageId) : undefined
-						}
-						onReplyAll={
-							mobile
-								? () => replyWith("reply-all", message.messageId)
+						// The bar holds the drawer.
+						onMore={
+							barEmail && messageCount > 1
+								? () =>
+										setDrawer({
+											open: true,
+											shows: "more",
+											about: message,
+										})
 								: undefined
-						}
-						onForward={
-							mobile ? () => replyWith("forward", message.messageId) : undefined
 						}
 					/>
 				</div>
 			))}
+			{hasNextPage && (
+				<LoadMore
+					isLoading={isFetchingNextPage || !isFetchNextPageError}
+					hasFailed={isFetchNextPageError}
+					onLoadMore={fetchNextPage}
+				/>
+			)}
 		</div>
 	);
 
@@ -451,34 +580,23 @@ export const ConversationView = ({
 		</div>
 	);
 
-	// Subject block: matches the AppShell ReadingPane reference exactly —
-	// px-5 pt-5 pb-3, text-lg leading-snug, 2xs count. Subject scrolls
-	// with the thread body; no subject in the toolbar chrome.
+	// The subject scrolls with the thread body; the toolbar has none.
 	const header = (
 		<header className="px-5 pt-3 pb-3">
 			<h1 className="max-w-2xl text-lg font-semibold leading-snug text-foreground">
 				{displaySubject}
 			</h1>
 			<p className="mt-1 text-xs text-faint">
-				{messageCount} {messageCount === 1 ? "message" : "messages"}
+				{messageCount}
+				{hasNextPage && "+"} {messageCount === 1 ? "message" : "messages"}
 			</p>
 		</header>
 	);
 
-	// Mobile: the kit MobileReadingPane owns the chrome — a top app bar with
-	// back, the email subject and the intelligence toggle (the host owns the
-	// drawer). Each expanded card owns its per-message action bar; there is no
-	// thread-level reply footer. The phishing warning leads the scroll content.
-	if (!isDesktop) {
-		return (
-			<MobileReadingPane
-				thread={{ subject: displaySubject, messages: [] }}
-				onBack={onBack ?? (() => undefined)}
-				intelligenceOpen={mobileIntelligenceOpen}
-				onToggleIntelligence={onOpenIntelligence}
-				onSwipeNext={onSwipeNext}
-				onSwipePrevious={onSwipePrevious}
-			>
+	// The phishing warning leads the scroll content.
+	if (!isDesktop)
+		return onPhone(
+			<>
 				{spamRow && (
 					<SpamBannerSlot
 						row={spamRow}
@@ -487,9 +605,8 @@ export const ConversationView = ({
 				)}
 				{compose}
 				{renderMessages(true)}
-			</MobileReadingPane>
+			</>,
 		);
-	}
 
 	return (
 		<article className="h-full flex flex-col">

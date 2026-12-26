@@ -12,11 +12,11 @@ Which list, which thread, which message, which surface. A path matches one thing
 
 ## R3. Fragment: the open panel, nothing else
 
-No identity, no payload, no selection, no focus target. A closed literal union: `intelligence`, `nav` or `shortcuts`.
+No identity, no payload, no selection, no focus target. A closed literal union: `intelligence`, `nav`, `shortcuts` or `add-calendar`.
 
 The fragment names one panel, because every panel lies over the page and the second would cover the first. Anything else in the fragment opens nothing.
 
-Panels are written by `replace`: a panel over the current view is not a place, so Back belongs to the message the reader came from. A navigation drops the fragment, since going somewhere dismisses what lay over the page left behind. The search mirror keeps it, because a query does not leave the view.
+Panels are written by `replace`: a panel over the current view is not a place, so Back belongs to the message the reader came from. On Android, Back closes an open sheet first, through the browser's own close request, and adds nothing to the history. The form that adds a calendar fills a phone's screen like a page, so there Back closes it and shows the calendar. A navigation drops the fragment, from the page left behind as well, so Back does not reopen what going somewhere dismissed. The search mirror keeps it, because a query does not leave the view.
 
 How wide a pane is and whether the sidebar is folded are device preferences. They live in local storage and never in the address.
 
@@ -32,7 +32,7 @@ Anything mutually exclusive is a path segment, because sibling routes cannot bot
 
 A modal carrying a transient selection never goes in the fragment: `#confirm-delete` reloads into "Move 12 messages to Trash" with an empty selection. Test: if the overlay's own copy is computed from in-memory data, it is not URL state at any tier.
 
-Qualifies for the fragment: the message details, the folder or calendar sheet and the shortcuts sheet, which the union names, and the filter sheet's open/closed state (its values are query) once something reads it — a name in the union with no renderer behind it is a panel that opens nothing. Does not qualify: the bulk-delete confirm, the move picker, row action menus, the selection wizard's selection, the self-update overlay, the fatal-error and quarantine dialogs, the delete-account, folder and label confirms, and the compose discard confirm.
+Qualifies for the fragment: the message details, the folder or calendar sheet, the shortcuts sheet and the form that adds a calendar, which the union names, and the filter sheet's open/closed state (its values are query) once something reads it — a name in the union with no renderer behind it is a panel that opens nothing. The form opens empty on a cold load. What is typed in it never reaches the address, because a calendar's address is its password. Does not qualify: the bulk-delete confirm, the move picker, row action menus, the selection wizard's selection, the self-update overlay, the fatal-error and quarantine dialogs, the delete-account, folder and label confirms, and the compose discard confirm.
 
 ## R7. One schema
 
@@ -70,7 +70,7 @@ Each list is a layout route whose component renders `MailShell`: the list, and `
 
 `compose` is a sibling of the thread route, so navigating there unmatches the thread in the same transition. No clearing code, no ordering, and a composer over an open thread is unrepresentable.
 
-`compose/<outboxMessageId>` writes a draft and `outbox/draft/<outboxMessageId>` reads an outbox message: two surfaces over one entity are two addresses, and "Edit as draft" is the move from one to the other. The draft is an optional segment of the compose route rather than a child of it, because the first autosave adopts the id it just created while the reader is still typing — a child route would unmount the composer mid-sentence, where a param arriving is only a rewritten address. Every list carries the segment for that reason, not just the two a draft can be opened from.
+`compose/<outboxMessageId>` writes a draft and `outbox/draft/<outboxMessageId>` reads an outbox message: two surfaces over one entity are two addresses, and "Edit as draft" is the move from one to the other. The draft is an optional segment of the compose route rather than a child of it, because the first autosave adopts the id it just created while the reader is still typing, and a change of From gives a saved draft another one — a child route would unmount the composer mid-sentence, where a param arriving is only a rewritten address. Every list carries the segment for that reason, not just the two a draft can be opened from.
 
 `$mode` sits under the message, so a reply cannot exist without a source and the thread stays matched behind it. That is what "the reply at the head of the conversation" is. The mode is validated as a path param rather than written as three literal routes, because the three differ in what the composer opens on and not in what the address mounts. Its draft is an optional segment for the same reason compose's is, and it makes the reply survive a reload: the writing comes back on the draft it was writing to instead of starting a second one beside it.
 

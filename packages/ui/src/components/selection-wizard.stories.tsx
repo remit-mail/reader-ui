@@ -56,9 +56,16 @@ interface WizardEntry {
 	restriction?: SelectionRestriction;
 	runState?: RunState;
 	runFailureReason?: string;
+	/** What the server said when it refused a call. */
+	runRefusal?: string;
+	/** The call that failed may have worked. */
+	runUnconfirmed?: boolean;
+	runWasInTrash?: boolean;
 	failedBeyondNamed?: number;
 	/** Messages a finished delete was refused for. */
 	leftAlone?: number;
+	/** Messages past the pass that may still match. */
+	remaining?: number;
 	bodyTextClause?: boolean;
 	sampleEmpty?: boolean;
 	sampleLoading?: boolean;
@@ -170,7 +177,7 @@ function WizardDriver({
 	const [nudged, setNudged] = useState(false);
 	const [clauseSeq, setClauseSeq] = useState(0);
 	const [runState, setRunState] = useState<RunState>(
-		entry.runState ?? "backApplyComplete",
+		entry.runState ?? "backApplyRunning",
 	);
 	const [step, setStep] = useState<StepId>(
 		entry.startAt ?? (fromSearch ? "properties" : "match"),
@@ -228,7 +235,7 @@ function WizardDriver({
 				? ruleRestriction
 				: undefined;
 	const blockedReason =
-		stepRestriction ?? stepBlockedReason(current, draft, count);
+		stepRestriction ?? stepBlockedReason(current, draft, count, entry.verb);
 
 	const sample = {
 		messages:
@@ -241,10 +248,10 @@ function WizardDriver({
 		runState === "backApplyFailed" || runState === "runStopped"
 			? covered.slice(0, 2)
 			: [];
+	const matched = entry.escalatedTotal ?? covered.length;
+	const failed = entry.failedBeyondNamed ?? entry.leftAlone ?? failures.length;
 	const applied =
-		runState === "backApplyRunning"
-			? 0
-			: covered.length - failures.length - (entry.leftAlone ?? 0);
+		runState === "backApplyRunning" ? 0 : Math.max(0, matched - failed);
 
 	const advance = () => {
 		if (blockedReason) {
@@ -387,12 +394,15 @@ function WizardDriver({
 				state: runState,
 				verb: entry.verb,
 				scope,
-				matched: covered.length,
+				matched,
 				applied,
 				failures,
-				failedCount:
-					entry.failedBeyondNamed ?? entry.leftAlone ?? failures.length,
+				failedCount: failed,
 				failureReason: entry.runFailureReason,
+				refusal: entry.runRefusal,
+				unconfirmed: entry.runUnconfirmed,
+				wasInTrash: entry.runWasInTrash,
+				remaining: entry.remaining,
 				onRetry: () =>
 					setRunState(
 						runState === "commitFailed" ? "saving" : "backApplyRunning",
@@ -442,7 +452,7 @@ const meta: Meta = {
 	globals: { viewport: { value: "mobileShort" } },
 	decorators: [
 		(Story) => (
-			<div className="relative h-dvh w-full overflow-hidden bg-card">
+			<div className="flex h-dvh flex-col bg-background font-sans text-foreground">
 				<Story />
 			</div>
 		),
@@ -457,14 +467,17 @@ const shows =
 	async ({ canvasElement }: { canvasElement: HTMLElement }) => {
 		const canvas = within(canvasElement);
 		for (const text of present) {
-			const [match] = await canvas.findAllByText(
+			// A phone keeps the step list, which repeats the question, out of view.
+			const matches = await canvas.findAllByText(
 				typeof text === "string"
 					? (_, element) =>
 							element?.textContent === text &&
 							![...element.children].some((child) => child.textContent === text)
 					: text,
 			);
-			await expect(match).toBeVisible();
+			await expect(
+				matches.find((match) => match.checkVisibility()) ?? null,
+			).toBeVisible();
 		}
 		for (const text of absent) {
 			await expect(canvas.queryAllByText(text)).toHaveLength(0);
@@ -636,24 +649,21 @@ export const DeleteReviewProperties: Story = {
 	),
 };
 
-export const DeleteDone: Story = {
-	name: "Delete — done",
-	play: shows(["Deleted 3", /Every message the match reached was deleted/]),
-	render: () => (
-		<Flow preselected={3} openAt={{ verb: "delete", startAt: "run" }} />
-	),
-};
-
 export const DeleteLeftSomeAlone: Story = {
 	name: "Delete — some mail left alone",
 	play: shows([
 		"Deleted 2",
-		/2 of 3 deleted\. Remit left the rest where they are\./,
+		/2 of 3 deleted\. The rest was moved or changed in the meantime/,
 	]),
 	render: () => (
 		<Flow
 			preselected={3}
-			openAt={{ verb: "delete", startAt: "run", leftAlone: 1 }}
+			openAt={{
+				verb: "delete",
+				startAt: "run",
+				runState: "backApplyComplete",
+				leftAlone: 1,
+			}}
 		/>
 	),
 };
@@ -980,22 +990,6 @@ export const RunBackApplyInFlight: Story = {
 	),
 };
 
-export const RunBackApplyDone: Story = {
-	name: "Run — back-apply done",
-	play: shows(["Rule saved and applied"]),
-	render: () => (
-		<Flow
-			preselected={3}
-			openAt={{
-				verb: "organize",
-				startAt: "run",
-				scope: "standing",
-				runState: "backApplyComplete",
-			}}
-		/>
-	),
-};
-
 export const RunBackApplyFailed: Story = {
 	name: "Run — back-apply failed",
 	play: shows([
@@ -1033,7 +1027,7 @@ export const RunBackApplyStartFailed: Story = {
 
 export const RunBackApplyRestartFailed: Story = {
 	name: "Run — back-apply restart failed",
-	play: shows(["Rule saved — the retry didn't start"]),
+	play: shows(["Rule saved — couldn't go on with the rest"]),
 	render: () => (
 		<Flow
 			preselected={3}
@@ -1066,22 +1060,6 @@ export const RunStatusUnknown: Story = {
 	),
 };
 
-export const RunFilterSaved: Story = {
-	name: "Run — filter saved",
-	play: shows(["Filter saved"]),
-	render: () => (
-		<Flow
-			preselected={3}
-			openAt={{
-				verb: "organize",
-				startAt: "run",
-				scope: "standing",
-				runState: "filterSaved",
-			}}
-		/>
-	),
-};
-
 export const RunCommitFailed: Story = {
 	name: "Run — commit failed",
 	play: shows(["Couldn't save the rule", "Nothing has changed.", "Try again"]),
@@ -1093,6 +1071,159 @@ export const RunCommitFailed: Story = {
 				startAt: "run",
 				scope: "standing",
 				runState: "commitFailed",
+			}}
+		/>
+	),
+};
+
+/** No answer came, so the rule may be on the server. */
+export const RunRuleUnconfirmed: Story = {
+	name: "Run — rule may be saved",
+	play: shows(
+		["Remit isn't sure the rule is saved", /looks for the rule first/],
+		[/Nothing has changed/],
+	),
+	render: () => (
+		<Flow
+			preselected={3}
+			openAt={{
+				verb: "organize",
+				startAt: "run",
+				scope: "standing",
+				runState: "commitFailed",
+				runUnconfirmed: true,
+			}}
+		/>
+	),
+};
+
+export const RunRuleRefused: Story = {
+	name: "Run — the server refused the rule",
+	play: shows([
+		"Couldn't save the rule",
+		"Nothing has changed. This account can't hold more filters.",
+		"Try again",
+	]),
+	render: () => (
+		<Flow
+			preselected={3}
+			openAt={{
+				verb: "organize",
+				startAt: "run",
+				scope: "standing",
+				runState: "commitFailed",
+				runRefusal: "This account can't hold more filters.",
+			}}
+		/>
+	),
+};
+
+export const RunDeleteUnconfirmed: Story = {
+	name: "Run — mail may be deleted",
+	play: shows(
+		[
+			"Remit isn't sure this worked",
+			/some mail may be deleted already\. Try again does only what is left of these 3 messages\./,
+		],
+		[/Nothing has changed/],
+	),
+	render: () => (
+		<Flow
+			preselected={3}
+			openAt={{
+				verb: "delete",
+				startAt: "run",
+				scope: "once",
+				runState: "commitFailed",
+				runUnconfirmed: true,
+			}}
+		/>
+	),
+};
+
+export const RunDeleteAgainFindsNothing: Story = {
+	name: "Run — mail is gone on the second try",
+	play: shows(
+		[
+			"This mail is no longer in Trash",
+			/first try may have deleted it already/,
+		],
+		[/Deleted 0/, /left the rest alone/],
+	),
+	render: () => (
+		<Flow
+			preselected={3}
+			openAt={{
+				verb: "delete",
+				startAt: "run",
+				scope: "once",
+				runState: "backApplyComplete",
+				runUnconfirmed: true,
+				runWasInTrash: true,
+				leftAlone: 3,
+			}}
+		/>
+	),
+};
+
+export const RunDeleteRefused: Story = {
+	name: "Run — the server refused the delete",
+	play: shows([
+		"Couldn't start delete",
+		"Nothing has changed. This account is read only.",
+		"Try again",
+	]),
+	render: () => (
+		<Flow
+			preselected={3}
+			openAt={{
+				verb: "delete",
+				startAt: "run",
+				scope: "once",
+				runState: "commitFailed",
+				runRefusal: "This account is read only.",
+			}}
+		/>
+	),
+};
+
+/** The rule's pass goes on. The move of the ticked mail outside the inbox got no answer. */
+export const RunRulePassGoesOnMoveUnconfirmed: Story = {
+	name: "Run — rule's pass goes on, move not confirmed",
+	play: shows([
+		"Rule saved. Moving the mail already in your mailbox…",
+		/^Remit isn't sure about the mail you ticked in other folders\./,
+	]),
+	render: () => (
+		<Flow
+			preselected={3}
+			openAt={{
+				verb: "organize",
+				startAt: "run",
+				scope: "standing",
+				runState: "backApplyRunning",
+				runUnconfirmed: true,
+			}}
+		/>
+	),
+};
+
+/** The rule's pass goes on. The server refused the move of the ticked mail outside the inbox. */
+export const RunRulePassGoesOnMoveRefused: Story = {
+	name: "Run — rule's pass goes on, move refused",
+	play: shows([
+		"Rule saved. Moving the mail already in your mailbox…",
+		/^Mail you ticked in other folders wasn't moved\. That folder is read only\./,
+	]),
+	render: () => (
+		<Flow
+			preselected={3}
+			openAt={{
+				verb: "organize",
+				startAt: "run",
+				scope: "standing",
+				runState: "backApplyRunning",
+				runRefusal: "That folder is read only.",
 			}}
 		/>
 	),
@@ -1140,17 +1271,123 @@ export const RunAnotherIsGoing: Story = {
 	),
 };
 
-export const RunOnceDone: Story = {
-	name: "Run — one-off done",
-	play: shows(["Organized 3"]),
+/** The rule's pass can run again. The mail in other folders waits for the other run. */
+export const RunBackApplyFailedAndMoveRefused: Story = {
+	name: "Run — back-apply failed, other folders refused",
+	play: shows([
+		"Rule saved — some mail stayed put",
+		/^Mail you ticked in other folders was left alone\. A delete of 1,284 messages in Inbox is still running/,
+		"Retry 2",
+	]),
 	render: () => (
 		<Flow
 			preselected={3}
 			openAt={{
 				verb: "organize",
 				startAt: "run",
-				scope: "once",
+				scope: "standing",
+				runState: "backApplyFailed",
+				runFailureReason:
+					"A delete of 1,284 messages in Inbox is still running — stop it first.",
+			}}
+		/>
+	),
+};
+
+/** The inbox is done. Only the mail in other folders waits, so there is no rest. */
+export const RunInboxDoneAndMoveRefused: Story = {
+	name: "Run — inbox done, other folders refused",
+	play: shows(
+		[
+			"Rule saved — some mail stayed put",
+			/^3 organized\./,
+			/^Mail you ticked in other folders was left alone\. A delete of 1 message in Inbox/,
+		],
+		[/the rest/],
+	),
+	render: () => (
+		<Flow
+			preselected={3}
+			openAt={{
+				verb: "organize",
+				startAt: "run",
+				scope: "standing",
 				runState: "backApplyComplete",
+				runFailureReason:
+					"A delete of 1 message in Inbox is still running — stop it first.",
+			}}
+		/>
+	),
+};
+
+/** The rule is saved, and the move of the mail in other folders broke off. */
+export const RunRuleSavedMoveBrokeOff: Story = {
+	name: "Run — rule saved, move broke off",
+	play: shows(
+		[
+			"Rule saved — some mail stayed put",
+			/keeps working on new mail/,
+			/^Retry/,
+		],
+		[/Nothing has changed/, /Couldn't save/, /Not organized/],
+	),
+	render: () => (
+		<Flow
+			preselected={3}
+			openAt={{
+				verb: "organize",
+				startAt: "run",
+				scope: "standing",
+				runState: "runStopped",
+			}}
+		/>
+	),
+};
+
+/** The ticked mail in other folders was refused, and the inbox pass got no answer. */
+export const RunRuleSavedRefusedAndUnsure: Story = {
+	name: "Run — rule saved, move refused, pass not confirmed",
+	play: shows(
+		[
+			"Rule saved — Remit isn't sure about the rest",
+			/The mail below wasn't moved\. That folder is read only\. The rest may have moved too\./,
+			"Not organized",
+			/^Retry/,
+		],
+		["Not confirmed", /stayed where it was/],
+	),
+	render: () => (
+		<Flow
+			preselected={3}
+			openAt={{
+				verb: "organize",
+				startAt: "run",
+				scope: "standing",
+				runState: "runStopped",
+				runRefusal: "That folder is read only.",
+				runUnconfirmed: true,
+			}}
+		/>
+	),
+};
+
+/** The mail server takes a match in passes. This one ended with more to go. */
+export const RunMoreMayMatch: Story = {
+	name: "Run — more may match",
+	play: shows([
+		"Rule saved — more mail may match",
+		/Up to 320 more may match/,
+		"Continue",
+	]),
+	render: () => (
+		<Flow
+			preselected={3}
+			openAt={{
+				verb: "organize",
+				startAt: "run",
+				scope: "standing",
+				runState: "backApplyComplete",
+				remaining: 320,
 			}}
 		/>
 	),
@@ -1318,7 +1555,10 @@ export const EscalatedApplyTo: Story = {
 
 export const EscalatedReview: Story = {
 	name: "Select all matching — review",
-	play: shows(['Delete all 1,284 messages matching "npm".']),
+	play: shows([
+		'Delete all 1,284 messages matching "npm".',
+		"This covers messages not shown in the list.",
+	]),
 	render: () => (
 		<Flow
 			messages={SELECTION_SEARCH_SAMPLE}
@@ -1367,7 +1607,7 @@ export const EscalatedMoveFolder: Story = {
 
 export const EscalatedRunning: Story = {
 	name: "Select all matching — running",
-	play: shows(["Deleting 12 messages…", "Stop the run"]),
+	play: shows(["Deleting 1,284 messages…", "Stop the run"]),
 	render: () => (
 		<Flow
 			messages={SELECTION_SEARCH_SAMPLE}
@@ -1382,7 +1622,12 @@ export const EscalatedRunning: Story = {
 
 export const EscalatedStopped: Story = {
 	name: "Select all matching — stopped part-way",
-	play: shows(["Stopped after 10", /10 of 12 deleted/]),
+	play: shows([
+		"Stopped after 1,043",
+		/1,043 of 1,284 deleted/,
+		"and 239 more",
+		"Retry 241",
+	]),
 	render: () => (
 		<Flow
 			messages={SELECTION_SEARCH_SAMPLE}
@@ -1390,6 +1635,7 @@ export const EscalatedStopped: Story = {
 			openAt={{
 				...escalatedEntry("delete", "run"),
 				runState: "runStopped",
+				failedBeyondNamed: 241,
 			}}
 		/>
 	),

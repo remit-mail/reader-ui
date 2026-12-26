@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import type { RemitImapFilterResponse } from "@remit/api-http-client/types.gen.ts";
 import type { RuleClause } from "@remit/ui";
 import {
 	buildCreateFilterInput,
 	buildOrganizeInput,
 	buildWizardDraft,
-	hasCommittableAction,
+	isSameRule,
 	NO_ACTION,
 	type OrganizeDraft,
 	organizeScopeFor,
@@ -15,41 +16,6 @@ const baseDraft = (overrides: Partial<OrganizeDraft> = {}): OrganizeDraft => ({
 	matchOperator: "And",
 	literalClauses: [],
 	...overrides,
-});
-
-describe("hasCommittableAction", () => {
-	it("is false when neither a move nor a label is chosen — a keep-in-place draft has nothing to commit", () => {
-		assert.equal(hasCommittableAction(baseDraft()), false);
-	});
-
-	it("is false for the None sentinel on both actions", () => {
-		assert.equal(
-			hasCommittableAction(
-				baseDraft({ moveMailboxId: NO_ACTION, labelId: NO_ACTION }),
-			),
-			false,
-		);
-	});
-
-	it("is true once a real destination mailbox is chosen", () => {
-		assert.equal(
-			hasCommittableAction(baseDraft({ moveMailboxId: "mbx-1" })),
-			true,
-		);
-	});
-
-	it("is true once a real label is chosen, with no move target (issue #26)", () => {
-		assert.equal(hasCommittableAction(baseDraft({ labelId: "lbl-1" })), true);
-	});
-
-	it("is true when both a move and a label are chosen", () => {
-		assert.equal(
-			hasCommittableAction(
-				baseDraft({ moveMailboxId: "mbx-1", labelId: "lbl-1" }),
-			),
-			true,
-		);
-	});
 });
 
 describe("buildOrganizeInput", () => {
@@ -205,5 +171,57 @@ describe("buildWizardDraft", () => {
 		assert.deepEqual(draft.literalClauses, [
 			{ field: "Subject", value: "receipt" },
 		]);
+	});
+});
+
+describe("isSameRule", () => {
+	const sent = buildCreateFilterInput(
+		baseDraft({
+			literalClauses: [
+				{ field: "FromDomain", value: "@Example.com" },
+				{ field: "HasWords", value: "team  lunch" },
+			],
+			moveMailboxId: "receipts",
+			expiresAt: "2026-12-31T23:59:59+01:00",
+		}),
+		"temporary",
+		"Lunch",
+	);
+	const saved = {
+		...sent,
+		state: "Active",
+		literalClauses: [
+			{ field: "FromDomain", value: "example.com" },
+			{ field: "HasWords", value: "team lunch" },
+		],
+		expiresAt: "2026-12-31T22:59:59.000Z",
+	} as RemitImapFilterResponse;
+
+	it("knows a rule in the form the server keeps it in", () => {
+		assert.equal(isSameRule(saved, sent), true);
+	});
+
+	it("takes no other rule for it", () => {
+		for (const other of [
+			{ state: "Disabled" },
+			{ name: "Dinner" },
+			{ scope: "Standing" },
+			{ expiresAt: "2027-01-31T22:59:59.000Z" },
+			{ matchOperator: "Or" },
+			{ actionMailboxId: "archive" },
+			{ literalClauses: saved.literalClauses.slice(1) },
+			{
+				literalClauses: [
+					{ field: "FromDomain", value: "ample.com" },
+					saved.literalClauses[1],
+				],
+			},
+			{ literalClauses: [...saved.literalClauses].reverse() },
+		] as Partial<RemitImapFilterResponse>[])
+			assert.equal(
+				isSameRule({ ...saved, ...other }, sent),
+				false,
+				JSON.stringify(other),
+			);
 	});
 });

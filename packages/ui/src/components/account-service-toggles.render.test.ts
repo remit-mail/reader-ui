@@ -1,8 +1,8 @@
 /**
  * The service switches on account settings (#1179). What is pinned here is the
  * contract the ADR binds: an IMAP account gets no switches at all, a service the
- * grant never covered names the sign-in round trip before it is pressed, and a
- * press asks the host rather than flipping anything itself.
+ * provider doesn't share yet has a button instead, and a press asks the host
+ * rather than flipping anything itself.
  */
 import "@remit/test-dom";
 import assert from "node:assert/strict";
@@ -80,28 +80,32 @@ describe("AccountServiceToggles", () => {
 		assert.equal(html.match(/aria-checked="false"/g)?.length, 1);
 	});
 
-	it("renders nothing for an IMAP account, which syncs mail alone", () => {
+	it("renders nothing for an IMAP account, which has mail alone", () => {
 		assert.equal(render({ offered: ["Mail"], enabled: ["Mail"] }), "");
 	});
 
-	it("names the sign-in round trip on a service the grant never covered", () => {
-		assert.match(
-			render({ enabled: ["Mail"], consented: ["Mail"] }),
-			/Turning this on means signing in with Microsoft again\./,
-		);
+	it("gives a service the provider doesn't share a button and no switch", () => {
+		const html = render({ enabled: ["Mail"], consented: ["Mail"] });
+		assert.match(html, /Add Microsoft Calendar/);
+		assert.equal(html.match(/role="switch"/g)?.length, 1);
 	});
 
-	it("says nothing about signing in for a service the grant covers", () => {
-		assert.doesNotMatch(
-			render({ enabled: ["Mail"] }),
-			/signing in with Microsoft again/,
-		);
+	it("keeps the switch of a service that is off but shared", () => {
+		const html = render({ enabled: ["Mail"] });
+		assert.doesNotMatch(html, /Add Microsoft/);
+		assert.match(html, /Your events are kept, but they don&#x27;t show\./);
 	});
 
-	it("says nothing about signing in for a service already on", () => {
+	it("keeps the switch of a service that is on, whatever is shared", () => {
+		assert.doesNotMatch(render({ consented: ["Mail"] }), /Add Microsoft/);
+	});
+
+	it("shows what a person can do with a calendar only while it is on", () => {
+		const calendarActions = "Choose calendars";
+		assert.match(render({ calendarActions }), /Choose calendars/);
 		assert.doesNotMatch(
-			render({ consented: ["Mail"] }),
-			/signing in with Microsoft again/,
+			render({ calendarActions, enabled: ["Mail"] }),
+			/Choose calendars/,
 		);
 	});
 

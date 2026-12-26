@@ -1,13 +1,30 @@
 import { Dialog } from "@base-ui/react/dialog";
-import { type ReactNode, type RefObject, useRef } from "react";
+import { type ReactNode, type RefObject, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "../lib/cn.js";
 import { DESKTOP_MEDIA_QUERY } from "../lib/layout-breakpoints.js";
 import { type OverlayAnswers, useOverlayScope } from "../lib/overlay-scope.js";
 import { useMatchMedia } from "../lib/use-match-media.js";
-import { tabRing } from "../lib/use-modal-focus.js";
+import { ABOVE_SHEET, NoticePlace } from "./notice-place.js";
 import { RightPanel } from "./shell/RightPanel.js";
 import { Sheet } from "./shell/Sheet.js";
+
+const CONTROLS =
+	'a[href], button, input, select, textarea, iframe, [tabindex], [contenteditable]:not([contenteditable="false"])';
+
+/** The first control inside `container` that Tab would reach. */
+function firstControl(container: HTMLElement): HTMLElement | undefined {
+	return [...container.querySelectorAll<HTMLElement>(CONTROLS)].find(
+		(control) => {
+			if (Number(control.getAttribute("tabindex") ?? 0) < 0) return false;
+			if (control.matches(":disabled")) return false;
+			if (control.closest("[inert], [hidden], [aria-hidden='true']"))
+				return false;
+			const { display, visibility } = getComputedStyle(control);
+			return display !== "none" && visibility !== "hidden";
+		},
+	);
+}
 
 export interface SidePanelProps {
 	open: boolean;
@@ -39,8 +56,65 @@ export interface SidePanelProps {
  * the page waits for. It holds the focus and the keyboard while it is open, so
  * it does not collapse, and only one can be in front.
  */
-export function SidePanel({ open, ...panel }: SidePanelProps) {
+export function SidePanel({ open, phone, ...panel }: SidePanelProps) {
+	const desktop = useMatchMedia(DESKTOP_MEDIA_QUERY);
+	if (phone === "sheet" && !desktop)
+		return <PhoneSheet open={open} {...panel} />;
 	return open ? <OpenPanel {...panel} /> : null;
+}
+
+type PhoneSheetProps = Omit<SidePanelProps, "phone">;
+
+/**
+ * A sheet is in the page from its opening until it has slid out. Each opening
+ * mounts it anew, so it lands on top of whatever else is open by then.
+ */
+function PhoneSheet(panel: PhoneSheetProps) {
+	const [present, setPresent] = useState(panel.open);
+	if (panel.open && !present) setPresent(true);
+	return present ? (
+		<PresentSheet {...panel} onClosed={() => setPresent(false)} />
+	) : null;
+}
+
+function PresentSheet({
+	onClosed,
+	...panel
+}: PhoneSheetProps & { onClosed: () => void }) {
+	const { open, onClose, answers } = panel;
+	// The caller may drop the content as it closes the sheet, which still shows
+	// it while it slides out.
+	const shown = useRef(panel);
+	if (open) shown.current = panel;
+	const { title, description, initialFocus, footer, children } = shown.current;
+	useOverlayScope({
+		id: "side-panel",
+		open,
+		answers: { back: onClose, ...answers },
+	});
+
+	return createPortal(
+		// Shorter while it holds a notice, which sits above it.
+		<div className="pointer-events-none fixed inset-0 z-50 has-[[data-notice-place]:not(:empty)]:**:[[role=dialog]]:max-h-[65%]">
+			<Sheet
+				title={title}
+				open={open}
+				onClose={onClose}
+				onClosed={onClosed}
+				initialFocus={initialFocus}
+				actions={<NoticePlace className={ABOVE_SHEET} />}
+			>
+				<div className="flex flex-col gap-4 px-2">
+					{description && (
+						<p className="text-sm text-muted-foreground">{description}</p>
+					)}
+					{children}
+					{footer && <div className="flex flex-wrap gap-2">{footer}</div>}
+				</div>
+			</Sheet>
+		</div>,
+		document.body,
+	);
 }
 
 function OpenPanel({
@@ -48,14 +122,12 @@ function OpenPanel({
 	title,
 	description,
 	width,
-	phone = "page",
 	fill = false,
 	initialFocus,
 	answers,
 	footer,
 	children,
-}: Omit<SidePanelProps, "open">) {
-	const desktop = useMatchMedia(DESKTOP_MEDIA_QUERY);
+}: Omit<SidePanelProps, "open" | "phone">) {
 	const contentRef = useRef<HTMLDivElement>(null);
 	const panelRef = useRef<HTMLDivElement>(null);
 	useOverlayScope({
@@ -63,22 +135,6 @@ function OpenPanel({
 		open: true,
 		answers: { back: onClose, ...answers },
 	});
-
-	if (phone === "sheet" && !desktop)
-		return createPortal(
-			<div className="fixed inset-0 z-50">
-				<Sheet title={title} onClose={onClose} initialFocus={initialFocus}>
-					<div className="flex flex-col gap-4 px-2 pb-[env(safe-area-inset-bottom,0px)]">
-						{description && (
-							<p className="text-sm text-muted-foreground">{description}</p>
-						)}
-						{children}
-						{footer && <div className="flex flex-wrap gap-2">{footer}</div>}
-					</div>
-				</Sheet>
-			</div>,
-			document.body,
-		);
 
 	return (
 		<Dialog.Root open modal="trap-focus" disablePointerDismissal>
@@ -89,12 +145,13 @@ function OpenPanel({
 					aria-modal="true"
 					initialFocus={() =>
 						initialFocus?.current ??
-						(contentRef.current && tabRing(contentRef.current)[0]) ??
+						(contentRef.current && firstControl(contentRef.current)) ??
 						panelRef.current
 					}
 					className="safe-area-frame fixed inset-0 z-50 flex outline-none max-[28rem]:bg-card"
 				>
-					<div className="@container relative flex-1">
+					{/* Close takes a thumb on a phone, and looks the same. */}
+					<div className="@container relative flex-1 wrap-break-word [&_aside>header>button]:-m-1.5 [&_aside>header>button]:size-11 desktop:[&_aside>header>button]:m-0 desktop:[&_aside>header>button]:size-8">
 						<RightPanel
 							title={title}
 							description={description}
@@ -109,11 +166,16 @@ function OpenPanel({
 									fill ? "-mx-6 -mb-6 min-h-0 overflow-hidden" : "gap-4",
 								)}
 							>
+								{/* First in the page, so a place that the content holds comes before it. */}
+								{fill && <NoticePlace className="order-last" />}
 								{children}
-								{footer && (
+								{footer ? (
 									<div className="sticky -bottom-6 -mx-6 mt-auto -mb-6 flex flex-wrap gap-2 bg-card px-6 py-4">
+										<NoticePlace className="-mx-6 basis-[calc(100%+3rem)]" />
 										{footer}
 									</div>
+								) : (
+									!fill && <NoticePlace inScroller className="bg-card" />
 								)}
 							</div>
 						</RightPanel>

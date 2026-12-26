@@ -1,9 +1,76 @@
 import { calendarOperationsListCalendarsOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
-import type { RemitImapCalendarResponse } from "@remit/api-http-client/types.gen.ts";
+import { calendarOperationsListCalendars } from "@remit/api-http-client/sdk.gen.ts";
+import type {
+	CalendarOperationsListCalendarsResponse,
+	RemitImapCalendarResponse,
+} from "@remit/api-http-client/types.gen.ts";
 import type { CalendarColorId, CalendarDescriptor } from "@remit/ui";
-import { useQuery } from "@tanstack/react-query";
+import {
+	type QueryClient,
+	queryOptions,
+	useQuery,
+} from "@tanstack/react-query";
 import { useMemo } from "react";
 import { toCalendarDescriptor } from "./instance";
+
+/**
+ * Asks again for what is drawn from these calendars. An event is asked for again
+ * only when it is in one of them: an open editor of any other keeps the version
+ * it was opened on.
+ */
+const rereadEvents = async (
+	client: QueryClient,
+	calendarIds: readonly string[],
+): Promise<void> => {
+	const reads = [
+		{ _id: "calendarEventOperationsListCalendarEvents" },
+		{ _id: "calendarFreeBusyOperationsListCalendarFreeBusy" },
+		...calendarIds.map((calendarId) => ({
+			_id: "calendarEventDetailOperationsGetCalendarEvent",
+			query: { calendarId },
+		})),
+	].map((read) => ({ queryKey: [read] }));
+	// A first answer still on its way can be from before the change, and an
+	// invalidation alone would settle for it.
+	await Promise.all(reads.map((read) => client.cancelQueries(read)));
+	await Promise.all(reads.map((read) => client.invalidateQueries(read)));
+};
+
+/**
+ * The listing of the calendars. It is also what tells that a subscribed calendar
+ * has new events, whichever screen asked, so it asks for those itself.
+ */
+export const calendarListOptions = () => {
+	const options = calendarOperationsListCalendarsOptions();
+	return queryOptions({
+		...options,
+		queryFn: async ({ client, signal }) => {
+			const { data } = await calendarOperationsListCalendars({
+				signal,
+				throwOnError: true,
+			});
+			const held =
+				client.getQueryData<CalendarOperationsListCalendarsResponse>(
+					options.queryKey,
+				)?.items ?? [];
+			const changed = data.items.filter(
+				({ calendarId, source, syncSequence }) =>
+					source === "Subscribed" &&
+					held.some(
+						(before) =>
+							before.calendarId === calendarId &&
+							before.syncSequence < syncSequence,
+					),
+			);
+			if (changed.length > 0)
+				void rereadEvents(
+					client,
+					changed.map(({ calendarId }) => calendarId),
+				);
+			return data;
+		},
+	});
+};
 
 export interface CalendarsResult {
 	calendars: CalendarDescriptor[];
@@ -21,15 +88,15 @@ export interface CalendarsResult {
 	 */
 	defaultCalendarId: string;
 	isLoading: boolean;
+	/** The listing has answered, also when that was with no calendars at all. */
+	isListed: boolean;
 	/** Why the listing could not be read; null when it was. */
 	error: unknown;
 	retry: () => void;
 }
 
 export function useCalendars(): CalendarsResult {
-	const { data, isLoading, error, refetch } = useQuery(
-		calendarOperationsListCalendarsOptions(),
-	);
+	const { data, isLoading, error, refetch } = useQuery(calendarListOptions());
 
 	return useMemo(() => {
 		const all = data?.items ?? [];
@@ -52,6 +119,7 @@ export function useCalendars(): CalendarsResult {
 				(items.find((item) => item.source === "Default") ?? items[0])
 					?.calendarId ?? "",
 			isLoading,
+			isListed: data !== undefined,
 			error: error ?? null,
 			retry: () => {
 				void refetch();

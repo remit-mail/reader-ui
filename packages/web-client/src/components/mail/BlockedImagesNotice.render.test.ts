@@ -31,6 +31,7 @@ const render = (
 	renderToString(
 		createElement(BlockedImagesNotice, {
 			blockedImageCount: 3,
+			canLoadOnce: true,
 			canAlwaysTrust: true,
 			isTrustPending: false,
 			isSenderBlocked: false,
@@ -48,7 +49,7 @@ describe("BlockedImagesNotice — never-disable the Always trust button (#943)",
 		const html = render({ isTrustPending: false });
 		const btn = alwaysTrustButton(html);
 		assert.ok(btn, "Always trust button should render");
-		assert.doesNotMatch(btn, /\bdisabled\b/);
+		assert.doesNotMatch(btn, / disabled=""/);
 		assert.match(btn, /Always trust/);
 	});
 
@@ -58,7 +59,7 @@ describe("BlockedImagesNotice — never-disable the Always trust button (#943)",
 		assert.ok(btn, "Always trust button should still render while pending");
 		assert.doesNotMatch(
 			btn,
-			/\bdisabled\b/,
+			/ disabled=""/,
 			"never disable the button — pending must not gray it out (#943)",
 		);
 		assert.match(btn, /aria-busy="true"/);

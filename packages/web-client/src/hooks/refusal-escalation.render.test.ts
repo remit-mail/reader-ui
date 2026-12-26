@@ -14,6 +14,7 @@
 
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
+import { configOperationsGetConfigQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, createElement } from "react";
 import { BulkRunProvider } from "../components/mail/BulkRunProvider";
@@ -23,8 +24,8 @@ import { ErrorBannerProvider } from "../components/ui/ErrorBannerProvider";
 import { __resetFatalError, getCurrentFatalError } from "../lib/fatal-error";
 import { createDomHarness, type DomHarness } from "../test-support/dom";
 import { type HttpMock, mockFetch } from "../test-support/http";
+import { useTrashByAccount } from "./useArchiveMailbox";
 import { useDeleteMessages } from "./useDeleteMessages";
-import { type EmptyTrashState, useEmptyTrash } from "./useEmptyTrash";
 import { useMoveMessages } from "./useMoveMessages";
 import "../lib/client";
 
@@ -36,10 +37,10 @@ const ARCHIVE = "mbx-archive";
 let harness: DomHarness | undefined;
 let http: HttpMock | undefined;
 let deleteMessages: ((messageIds: string[]) => void) | undefined;
+let deleteFrom: ((mailboxIds: string[]) => void) | undefined;
 let moveMessages:
 	| ((messageIds: string[], destinationMailboxId: string) => void)
 	| undefined;
-let trash: EmptyTrashState | undefined;
 
 afterEach(() => {
 	harness?.close();
@@ -48,7 +49,6 @@ afterEach(() => {
 	http = undefined;
 	deleteMessages = undefined;
 	moveMessages = undefined;
-	trash = undefined;
 	__resetFatalError();
 });
 
@@ -96,6 +96,8 @@ const broken = (): Response =>
 	});
 
 const Probe = () => {
+	// A delete needs to know which folder is Trash, as every screen does.
+	useTrashByAccount();
 	const deletion = useDeleteMessages({
 		mailboxId: INBOX,
 	});
@@ -103,10 +105,20 @@ const Probe = () => {
 		deletion.deleteMessages(
 			ids.map((id) => ({ id, mailboxId: INBOX, accountId: ACCOUNT })),
 		);
-	moveMessages = useMoveMessages({
-		mailboxId: INBOX,
-	}).moveMessages;
-	trash = useEmptyTrash({ accountId: ACCOUNT, mailboxId: TRASH });
+	deleteFrom = (mailboxIds) =>
+		deletion.deleteMessages(
+			mailboxIds.map((mailboxId) => ({
+				id: `in-${mailboxId}`,
+				mailboxId,
+				accountId: ACCOUNT,
+			})),
+		);
+	const move = useMoveMessages({ mailboxId: INBOX });
+	moveMessages = (ids, destinationMailboxId) =>
+		move.moveMessages(
+			ids.map((id) => ({ id, mailboxId: INBOX })),
+			destinationMailboxId,
+		);
 	return null;
 };
 
@@ -125,6 +137,17 @@ const settle = async (): Promise<void> => {
 		await harness.flush();
 		await harness.wait(0);
 	}
+};
+
+const STALE_TRASH = {
+	accounts: [
+		{
+			...CONFIG.accounts[0],
+			folderAppointments: [
+				{ role: "Trash", mailboxId: "mbx-picked", source: "Stale" },
+			],
+		},
+	],
 };
 
 const mount = async (respond: (path: string) => unknown): Promise<void> => {
@@ -186,7 +209,7 @@ describe("a delete refused for its folder role", () => {
 		await settle();
 
 		assert.equal(getCurrentFatalError(), null);
-		assert.match(harness?.text() ?? "", /Couldn.t (delete|move)/);
+		assert.match(harness?.text() ?? "", /may not have been (deleted|moved)/);
 	});
 });
 
@@ -217,20 +240,190 @@ describe("a move refused for an unsettled placement", () => {
 		await settle();
 
 		assert.equal(getCurrentFatalError(), null);
-		assert.match(harness?.text() ?? "", /Couldn.t (delete|move)/);
+		assert.match(harness?.text() ?? "", /may not have been (deleted|moved)/);
 	});
 });
 
-describe("an empty Trash refused for its folder role", () => {
-	it("states the refusal in the pane without taking the screen", async () => {
-		await mount(responder("/trash/empty", refusal));
-
+it("says in its own words that a delete or a move got no answer", async () => {
+	for (const [path, send] of [
+		["/messages/delete", () => deleteMessages?.(["msg-1"])],
+		["/messages/move", () => moveMessages?.(["msg-1"], ARCHIVE)],
+	] as const) {
+		await mount(
+			responder(path, () => {
+				throw new TypeError("Failed to fetch");
+			}),
+		);
 		await act(async () => {
-			trash?.emptyTrash();
+			send();
 		});
 		await settle();
+		const text = harness?.text() ?? "";
+		assert.match(text, /This message may not have been (deleted|moved)/);
+		assert.match(text, /Remit got no answer\./);
+		assert.doesNotMatch(text, /Failed to fetch/);
+		assert.ok(harness?.query('[role="status"][data-slot="alert"]'), "amber");
+		harness?.close();
+		http?.restore();
+	}
+});
 
-		assert.equal(trash?.refusal?.reason, "unconfirmed");
-		assert.equal(getCurrentFatalError(), null);
+describe("trying again after a failure", () => {
+	it("never erases mail nobody agreed to erase", async () => {
+		await mount(responder("/messages/delete", broken));
+		await act(async () => {
+			deleteMessages?.(["msg-1"]);
+		});
+		await settle();
+		harness?.click(harness.byText("button", "Try again"));
+		await settle();
+		assert.equal(http?.to("/messages/delete").length, 1);
+		assert.deepEqual(http?.to("/messages/move")[0]?.body, {
+			messageIds: ["msg-1"],
+			destinationMailboxId: TRASH,
+			expectedMailboxId: INBOX,
+		});
+	});
+
+	it("asks for a Trash folder when the chosen one is gone", async () => {
+		let answer = broken;
+		await mount((path) => responder("/messages/delete", answer)(path));
+		await act(async () => {
+			deleteMessages?.(["msg-1"]);
+		});
+		await settle();
+		harness?.queryClient.setQueryData(
+			configOperationsGetConfigQueryKey(),
+			STALE_TRASH as never,
+		);
+		answer = refusal;
+		harness?.click(harness.byText("button", "Try again"));
+		await settle();
+		assert.equal(http?.to("/messages/move").length, 0);
+		assert.deepEqual(http?.to("/messages/delete")[1]?.body, {
+			messageIds: ["msg-1"],
+			permanent: false,
+			expectedMailboxId: INBOX,
+		});
+		assert.match(harness?.text() ?? "", /Confirm this account's Trash folder/);
+	});
+
+	it("offers every folder of a failed delete again", async () => {
+		await mount((path) =>
+			path.includes("/messages/")
+				? broken()
+				: responder("/messages/delete", broken)(path),
+		);
+		await act(async () => {
+			deleteFrom?.([INBOX, ARCHIVE]);
+		});
+		await settle();
+		harness?.click(harness.byText("button", "Try again"));
+		await settle();
+		assert.deepEqual(
+			http
+				?.to("/messages/move")
+				.map(({ body }) => (body as { messageIds: string[] }).messageIds),
+			[[`in-${INBOX}`], [`in-${ARCHIVE}`]],
+		);
+		assert.match(harness?.text() ?? "", /1 more after this one/);
+	});
+
+	it("names all mail a failed delete or move left, not only the first call's", async () => {
+		const many = Array.from({ length: 230 }, (_, index) => `msg-${index}`);
+		for (const [path, send, title] of [
+			["/messages/delete", () => deleteMessages?.(many), "deleted"],
+			["/messages/move", () => moveMessages?.(many, ARCHIVE), "moved"],
+		] as const) {
+			let up = false;
+			await mount((called) =>
+				up && called.endsWith("/messages/move")
+					? { successCount: 100, failureCount: 0 }
+					: responder(path, broken)(called),
+			);
+			await act(async () => {
+				send();
+			});
+			await settle();
+			assert.match(
+				harness?.text() ?? "",
+				new RegExp(`230 messages may not have been ${title}`),
+			);
+			up = true;
+			http?.calls.splice(0);
+			harness?.click(harness.byText("button", "Try again"));
+			await settle();
+			assert.deepEqual(
+				// Trash is known here, so the delete is sent again as a move.
+				http
+					?.to("/messages/move")
+					.flatMap(({ body }) => (body as { messageIds: string[] }).messageIds),
+				many,
+			);
+			assert.doesNotMatch(harness?.text() ?? "", /may not have been/);
+			harness?.close();
+			http?.restore();
+		}
+	});
+
+	it("knows mail a delete already put in Trash, and still names mail that is elsewhere", async () => {
+		for (const [inTrash, left] of [
+			[true, /^(?!.*Couldn't)/s],
+			[false, /Couldn't delete this message yet/],
+		] as const) {
+			await mount((path) => {
+				if (path.endsWith("/messages/move"))
+					return inTrash
+						? { successCount: 1, failureCount: 0 }
+						: { successCount: 0, failureCount: 1 };
+				return responder("/messages/delete", broken)(path);
+			});
+			harness?.queryClient.setQueryData(
+				configOperationsGetConfigQueryKey(),
+				CONFIG as never,
+			);
+			await act(async () => {
+				deleteMessages?.(["msg-1"]);
+			});
+			await settle();
+			assert.equal(http?.to("/messages/move").length, 0);
+			harness?.click(harness.byText("button", "Try again"));
+			await settle();
+			// Sent again as a move: a delete refuses mail that is in Trash already.
+			assert.equal(http?.to("/messages/delete").length, 1);
+			assert.deepEqual(http?.to("/messages/move")[0]?.body, {
+				messageIds: ["msg-1"],
+				destinationMailboxId: TRASH,
+				expectedMailboxId: INBOX,
+			});
+			assert.match(harness?.text() ?? "", left);
+			harness?.close();
+			http?.restore();
+		}
+	});
+
+	it("moves only what is still in the folder it came from", async () => {
+		await mount(responder("/messages/move", broken));
+		await act(async () => {
+			moveMessages?.(["msg-1"], ARCHIVE);
+		});
+		await settle();
+		harness?.click(harness.byText("button", "Try again"));
+		await settle();
+		assert.deepEqual(http?.to("/messages/move")[1]?.body, {
+			messageIds: ["msg-1"],
+			destinationMailboxId: ARCHIVE,
+			expectedMailboxId: INBOX,
+		});
+	});
+
+	it("keeps a failed move of the same mail to each folder", async () => {
+		await mount(responder("/messages/move", broken));
+		await act(async () => {
+			moveMessages?.(["msg-1"], TRASH);
+			moveMessages?.(["msg-1"], ARCHIVE);
+		});
+		await settle();
+		assert.match(harness?.text() ?? "", /1 more after this one/);
 	});
 });

@@ -1,8 +1,8 @@
 /**
  * The onboarding service choice (#1178). Both services on is the caller's
  * default, so what is asserted here is the choice's own contract: a provider
- * that syncs one service renders no choice at all, the empty set is refused
- * rather than submitted, and the re-consent line names the provider.
+ * with one service renders no choice at all, and the empty set is refused rather
+ * than submitted.
  */
 import "@remit/test-dom";
 import assert from "node:assert/strict";
@@ -22,7 +22,6 @@ const bothServices: AccountService[] = ["Mail", "Calendar"];
 const render = (props: Partial<AccountServiceChoiceProps> = {}): string =>
 	renderToString(
 		createElement(AccountServiceChoice, {
-			providerName: "Microsoft",
 			offered: bothServices,
 			selected: bothServices,
 			onChange: () => {},
@@ -36,7 +35,7 @@ describe("AccountServiceChoice", () => {
 		assert.equal(html.match(/aria-checked="true"/g)?.length, 1);
 	});
 
-	it("renders nothing for a provider that only syncs mail", () => {
+	it("renders nothing for a provider that only has mail", () => {
 		assert.equal(render({ offered: ["Mail"], selected: ["Mail"] }), "");
 	});
 
@@ -47,7 +46,7 @@ describe("AccountServiceChoice", () => {
 				selected: [],
 				error: ACCOUNT_SERVICE_EMPTY_MESSAGE,
 			}),
-			/Pick at least one/,
+			/Tick Mail, Calendar or both/,
 		);
 	});
 
@@ -67,7 +66,6 @@ describe("AccountServiceChoice", () => {
 		act(() => {
 			root.render(
 				createElement(AccountServiceChoice, {
-					providerName: "Microsoft",
 					offered: bothServices,
 					selected: bothServices,
 					onChange: (next) => changes.push(next),
@@ -100,7 +98,6 @@ describe("AccountServiceChoice", () => {
 		act(() => {
 			root.render(
 				createElement(AccountServiceChoice, {
-					providerName: "Microsoft",
 					offered: bothServices,
 					selected: ["Calendar"],
 					onChange: (next) => changes.push(next),

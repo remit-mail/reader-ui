@@ -1,15 +1,15 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
 import type { AccountService } from "./account-service-choice.js";
-import { ACCOUNT_NO_SERVICE_TOGGLES_MESSAGE } from "./account-service-status.js";
 import {
 	type AccountServiceIntent,
 	AccountServiceToggles,
 } from "./account-service-toggles.js";
+import { Button } from "./ui/button.js";
 
 /**
- * What an account syncs, on its settings screen (#1179). The switch asks; the
- * host confirms and commits.
+ * What an account is used for, on its settings screen (#1179). The switch asks;
+ * the host confirms and commits.
  */
 const meta: Meta<typeof AccountServiceToggles> = {
 	title: "Playground/Shipped/Settings/Accounts/AccountServiceToggles",
@@ -49,7 +49,7 @@ function Toggles({
 }) {
 	return (
 		<AccountServiceToggles
-			providerName="Microsoft"
+			providerName="Google"
 			offered={offered}
 			enabled={enabled}
 			consented={consented}
@@ -58,7 +58,7 @@ function Toggles({
 	);
 }
 
-/** Both services on: the state an Outlook account arrives in from onboarding. */
+/** Both services on: the state a new account starts in. */
 export const BothOn: Story = {
 	render: () => <Toggles enabled={bothServices} />,
 };
@@ -72,16 +72,57 @@ export const MailOff: Story = {
 };
 
 /**
- * Calendar was never consented to. The row says what turning it on costs before
- * it is pressed, because no saved setting can grant a scope.
+ * The provider doesn't share the calendar yet. That takes a sign-in, so there is
+ * a button and no switch.
  */
 export const CalendarNeedsConsent: Story = {
 	render: () => <Toggles enabled={["Mail"]} consented={["Mail"]} />,
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await expect(
-			canvas.getByText(/signing in with Microsoft again/),
+			canvas.getByRole("button", { name: "Add Google Calendar" }),
 		).toBeVisible();
+		await expect(canvas.queryByRole("switch", { name: "Calendar" })).toBeNull();
+	},
+};
+
+const microsoft = {
+	providerName: "Microsoft",
+	offered: bothServices,
+	notes: { Calendar: "Remit doesn't show Microsoft events yet." },
+	onRequestChange: () => {},
+};
+
+/**
+ * A service that does something else at this provider says so itself: while it
+ * is on, while it is off, and before it is added.
+ */
+export const OwnNote: Story = {
+	render: () => (
+		<div className="space-y-6">
+			<AccountServiceToggles
+				{...microsoft}
+				enabled={bothServices}
+				consented={bothServices}
+			/>
+			<AccountServiceToggles
+				{...microsoft}
+				enabled={["Mail"]}
+				consented={bothServices}
+			/>
+			<AccountServiceToggles
+				{...microsoft}
+				enabled={["Mail"]}
+				consented={["Mail"]}
+			/>
+		</div>
+	),
+	play: async ({ canvasElement }) => {
+		await expect(
+			within(canvasElement).getAllByText(
+				"Remit doesn't show Microsoft events yet.",
+			),
+		).toHaveLength(3);
 	},
 };
 
@@ -93,14 +134,14 @@ export const AsksBeforeItMoves: Story = {
 	render: () => <Toggles enabled={bothServices} />,
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		const mail = canvas.getByRole("switch", { name: "Sync mail" });
+		const mail = canvas.getByRole("switch", { name: "Mail" });
 		await userEvent.click(mail);
 		await expect(mail).toBeChecked();
 	},
 };
 
 /**
- * An IMAP account. It syncs mail and nothing else, so there is nothing to
+ * An IMAP account. It has mail and nothing else, so there is nothing to
  * switch — the border below is the whole render.
  */
 export const ImapAccount: Story = {
@@ -114,9 +155,28 @@ export const ImapAccount: Story = {
 				onRequestChange={() => {}}
 			/>
 			<p className="border-t border-border pt-2 text-xs text-faint">
-				{ACCOUNT_NO_SERVICE_TOGGLES_MESSAGE}
+				This account connects over IMAP, which carries mail and nothing else.
+				There is nothing to switch.
 			</p>
 		</>
+	),
+};
+
+/** What a person can do with a calendar that is on sits under it. */
+export const WithCalendarActions: Story = {
+	render: () => (
+		<AccountServiceToggles
+			providerName="Google"
+			offered={bothServices}
+			enabled={bothServices}
+			consented={bothServices}
+			calendarActions={
+				<Button variant="secondary" className="mt-2">
+					Choose calendars
+				</Button>
+			}
+			onRequestChange={() => {}}
+		/>
 	),
 };
 
@@ -124,7 +184,7 @@ export const ImapAccount: Story = {
 export const Saving: Story = {
 	render: () => (
 		<AccountServiceToggles
-			providerName="Microsoft"
+			providerName="Google"
 			offered={bothServices}
 			enabled={bothServices}
 			consented={bothServices}
@@ -134,8 +194,9 @@ export const Saving: Story = {
 	),
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await expect(
-			canvas.getByRole("switch", { name: "Sync mail" }),
-		).toHaveAttribute("aria-disabled", "true");
+		await expect(canvas.getByRole("switch", { name: "Mail" })).toHaveAttribute(
+			"aria-disabled",
+			"true",
+		);
 	},
 };

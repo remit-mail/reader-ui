@@ -19,21 +19,21 @@ import {
 	configOperationsGetConfigOptions,
 	configOperationsGetConfigQueryKey,
 	configOperationsImportConfigMutation,
-	microsoftOAuthOperationsMicrosoftOAuthStartMutation,
+	oAuthOperationsOauthStartMutation,
 	syncOperationsTriggerSyncMutation,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type {
 	RemitImapAccountResponse,
 	RemitImapConfigImportReport,
 } from "@remit/api-http-client/types.gen.ts";
-import { FailureAlert } from "@remit/ui";
-
+import { changedServers, smtpLoginOf } from "@remit/data-ports/account-servers";
+import { Button, FailureAlert, stepsAround } from "@remit/ui";
 import { Server } from "@remit/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
 import { useHoldUpdates } from "../../hooks/useHoldUpdates";
 import {
-	REDIRECT_STALL_MESSAGE,
+	redirectStallMessage,
 	useRedirectEnded,
 } from "../../hooks/useRedirectEnded";
 import { useReturnFromRedirect } from "../../hooks/useReturnFromRedirect";
@@ -50,12 +50,26 @@ import {
 	WRITE_FAILURE_CODE,
 	writeFailure,
 } from "../../lib/config-import";
+import { whyItFailed } from "../../lib/error-classifier";
 import { invalidateSidebar } from "../../lib/sidebar";
+import {
+	MICROSOFT,
+	mailSignInOf,
+	providerOf,
+	signInProvidersOf,
+	signInTask,
+} from "../../lib/sign-in";
 import {
 	ConnectionTestStep,
 	CredentialsStep,
 	type ServerConfig,
 } from "../onboarding/credential-steps";
+import type { Flow } from "../onboarding/FlowStep";
+import {
+	deriveUseDifferentSmtpCreds,
+	isPasswordRequiredRefusal,
+} from "../settings/account-form-helpers";
+import { ProviderSignInStep } from "../sign-in/ProviderSignInStep";
 import {
 	type ChosenFile,
 	IMPORT_STEPS,
@@ -80,6 +94,19 @@ type Step =
 	| "account-oauth"
 	| "folders";
 
+/** The entry of the step list each screen belongs to. */
+const STEP_INDEX: Record<Step, number> = {
+	file: 0,
+	rejected: 0,
+	review: 1,
+	partial: 1,
+	credentials: 2,
+	"account-password": 2,
+	"account-test": 2,
+	"account-oauth": 2,
+	folders: 3,
+};
+
 const securityOf = (tls: boolean, startTls: boolean): SecurityMode =>
 	tls ? "tls" : startTls ? "starttls" : "none";
 
@@ -90,10 +117,37 @@ const serverOf = (account: RemitImapAccountResponse): ServerConfig => ({
 });
 
 const smtpOf = (account: RemitImapAccountResponse): ServerConfig => ({
-	host: account.smtpEnabled ? account.smtpHost : "",
+	host: account.smtpHost,
 	port: account.smtpPort,
 	security: securityOf(account.smtpTls, account.smtpStartTls),
 });
+
+/**
+ * The login an account sends with, when that is another one. With sending
+ * turned off too: the server asks for its password all the same.
+ */
+const ownSmtpLoginOf = (
+	account: RemitImapAccountResponse,
+): { username: string; host: string; isOff: boolean } | undefined =>
+	account.smtpHost.trim() && deriveUseDifferentSmtpCreds(account)
+		? {
+				username: account.smtpUsername,
+				host: account.smtpHost,
+				isOff: !account.smtpEnabled,
+			}
+		: undefined;
+
+/**
+ * Whether an import left the server and the login for sending as they were. The
+ * server then keeps the password it has for them.
+ */
+const sendsAsBefore = (
+	account: RemitImapAccountResponse,
+	before: RemitImapAccountResponse | undefined,
+): boolean =>
+	before !== undefined &&
+	!changedServers(before, account).smtp &&
+	smtpLoginOf(before) === smtpLoginOf(account);
 
 /**
  * An account the import landed, as the credentials screen reads it.
@@ -110,19 +164,18 @@ const asImportedAccount = (
 	failure: string | undefined,
 	verified: boolean,
 ): ImportedAccount => {
-	const connector =
-		account.authType === "oauthMicrosoft" ? "microsoft" : "imap";
+	const signIn = mailSignInOf(account);
 	const waiting =
 		!verified &&
-		(connector === "microsoft"
-			? account.connectionState === "reauth_required"
+		(signIn
+			? signIn.state === "Ended"
 			: account.connectionState === "credentials_missing");
 	return {
 		accountId: account.accountId,
 		address: account.email,
 		displayName: account.displayName?.trim() || account.email,
-		connector,
-		server: `${account.imapHost}:${account.imapPort}`,
+		provider: signIn?.name,
+		server: account.imapHost && `${account.imapHost}:${account.imapPort}`,
 		state: failure ? "failed" : waiting ? "needed" : "entered",
 		failure,
 	};
@@ -170,6 +223,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 	const [credentials, setCredentials] = useState({
 		username: "",
 		password: "",
+		smtpPassword: "",
 	});
 	const [accountFailures, setAccountFailures] = useState<
 		Record<string, string>
@@ -182,10 +236,16 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 	>(null);
 	const [importedFolders, setImportedFolders] = useState<PendingFolder[]>([]);
 
-	const { data: config } = useQuery({
-		...configOperationsGetConfigOptions(),
-		enabled: needingCredentials.length > 0 || step === "folders",
-	});
+	/** As they were before the import, to tell what it changed. */
+	const [accountsBefore, setAccountsBefore] = useState<
+		RemitImapAccountResponse[] | undefined
+	>(undefined);
+
+	const {
+		data: config,
+		error: configError,
+		refetch: readConfigAgain,
+	} = useQuery(configOperationsGetConfigOptions());
 
 	const accountsById = useMemo(() => {
 		const index = new Map<string, RemitImapAccountResponse>();
@@ -213,6 +273,15 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 	const activeAccount = activeAccountId
 		? accountsById.get(activeAccountId)
 		: undefined;
+	const ownSmtpLogin = activeAccount && ownSmtpLoginOf(activeAccount);
+	const keepsSmtpPassword =
+		activeAccount !== undefined &&
+		ownSmtpLogin !== undefined &&
+		sendsAsBefore(
+			activeAccount,
+			accountsBefore?.find(({ accountId }) => accountId === activeAccountId),
+		);
+	const smtpLogin = keepsSmtpPassword ? undefined : ownSmtpLogin;
 	const activePosition = activeAccountId
 		? needingCredentials.indexOf(activeAccountId) + 1
 		: 0;
@@ -222,15 +291,14 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 	});
 	const updateAccount = useMutation({
 		...accountDetailOperationsUpdateAccountMutation(),
+		networkMode: "always",
 	});
 	const triggerSync = useMutation(syncOperationsTriggerSyncMutation());
 	// No meta: `POST /oauth/microsoft/start` declares no refusal. It answers 5xx
 	// when the tenant secret is missing, which must reach the fatal page rather
 	// than a wizard banner, and a transport failure is soft already — which is
 	// the failure the reconnect screen's own error line renders.
-	const oauthStart = useMutation(
-		microsoftOAuthOperationsMicrosoftOAuthStartMutation(),
-	);
+	const oauthStart = useMutation(oAuthOperationsOauthStartMutation());
 
 	// Microsoft hands the finished sign-in back to whichever window the platform
 	// picks, which need not be this one. Every return to this window re-reads the
@@ -245,7 +313,8 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 
 	const markRedirectStarted = useRedirectEnded((end) => {
 		setReconnectingAccountId(null);
-		if (end === "stalled") setOverviewError(REDIRECT_STALL_MESSAGE);
+		if (end === "stalled")
+			setOverviewError(redirectStallMessage(MICROSOFT.name));
 	});
 
 	const handleChoose = useCallback((picked: File) => {
@@ -254,6 +323,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 		setFile({ name: picked.name, size: picked.size });
 		setReadFailureCopy(undefined);
 		setDocument(undefined);
+		setNeedingCredentials([]);
 		picked
 			.text()
 			.then((text) => readConfigText(picked.name, picked.size, text))
@@ -279,6 +349,9 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 	const runImport = useCallback(
 		(mode: "validate" | "apply") => {
 			if (!document) return;
+			// A retry compares with what was there before the first try.
+			if (mode === "apply")
+				setAccountsBefore((before) => before ?? config?.accounts);
 			importMutation.mutate(
 				{ body: { mode, onExisting: "merge", document } },
 				{
@@ -288,47 +361,67 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 							setStep("rejected");
 							return;
 						}
-						if (writeFailure(answer)) {
-							setStep("partial");
-							return;
-						}
 						if (mode === "validate") {
 							setStep("review");
 							return;
 						}
+						// An import names only the accounts it made itself, so a retry
+						// leaves out the ones the stopped import already made.
+						const needing = [
+							...new Set([
+								...needingCredentials,
+								...answer.accountsNeedingCredentials,
+							]),
+						];
+						setNeedingCredentials(needing);
+						if (writeFailure(answer)) {
+							setStep("partial");
+							return;
+						}
 						setImportedFolders(pendingFolders(answer));
-						queryClient.invalidateQueries({
+						// Not shown until it is read again: it is from before the import.
+						void queryClient.resetQueries({
 							queryKey: configOperationsGetConfigQueryKey(),
 						});
 						void invalidateSidebar(queryClient);
-						if (answer.accountsNeedingCredentials.length > 0) {
-							setNeedingCredentials([...answer.accountsNeedingCredentials]);
+						if (needing.length > 0) {
 							setStep("credentials");
 							return;
 						}
 						setStep("folders");
 					},
 					onError: (cause: unknown) => {
-						setReadFailureCopy({
-							title: "The import could not be sent",
-							explanation:
-								"The request to this instance failed before it produced a report, so nothing was written.",
-							fix: "Check your connection and try again.",
-							raw: errorText(cause, "POST /config/import failed"),
-						});
+						const raw = errorText(cause, "POST /config/import failed");
+						setReadFailureCopy(
+							mode === "validate"
+								? {
+										title: "The import could not be sent",
+										explanation:
+											"The request to this instance failed before it produced a report, so nothing was written.",
+										fix: "Check your connection and try again.",
+										raw,
+									}
+								: {
+										title: "The import ended without a report",
+										explanation:
+											"Some or all of the file may have been written. This page can't tell.",
+										fix: "Check your connection, then import the same file again.",
+										raw,
+									},
+						);
 						setStep("file");
 					},
 				},
 			);
 		},
-		[document, importMutation, queryClient],
+		[config, document, importMutation, needingCredentials, queryClient],
 	);
 
 	const openAccount = useCallback(
 		(account: ImportedAccount) => {
 			setActiveAccountId(account.accountId);
 			setOverviewError(undefined);
-			if (account.connector === "microsoft") {
+			if (account.provider) {
 				setStep("account-oauth");
 				return;
 			}
@@ -336,6 +429,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 			setCredentials({
 				username: stored?.username || account.address,
 				password: "",
+				smtpPassword: "",
 			});
 			setStep("account-password");
 		},
@@ -347,7 +441,11 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 		updateAccount.mutate(
 			{
 				path: { accountId: activeAccountId },
-				body: { password: credentials.password, isActive: true },
+				body: {
+					password: credentials.password,
+					smtpPassword: smtpLogin && credentials.smtpPassword,
+					isActive: true,
+				},
 			},
 			{
 				onSuccess: () => {
@@ -363,26 +461,31 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 					queryClient.invalidateQueries({
 						queryKey: configOperationsGetConfigQueryKey(),
 					});
-					setCredentials({ username: "", password: "" });
+					setCredentials({ username: "", password: "", smtpPassword: "" });
 					setActiveAccountId(null);
 					setStep("credentials");
 				},
 				onError: (cause: unknown) => {
 					setAccountFailures((failures) => ({
 						...failures,
-						[activeAccountId]: errorText(
-							cause,
-							"The password was verified but could not be stored. Try again.",
-						),
+						[activeAccountId]: whyItFailed(cause),
 					}));
-					setActiveAccountId(null);
-					setStep("credentials");
+					// The server has no password for sending to keep.
+					if (keepsSmtpPassword && isPasswordRequiredRefusal(cause))
+						setAccountsBefore((before) =>
+							before?.filter(({ accountId }) => accountId !== activeAccountId),
+						);
+					// Back to the fields, which still hold what was typed.
+					setStep("account-password");
 				},
 			},
 		);
 	}, [
 		activeAccountId,
 		credentials.password,
+		credentials.smtpPassword,
+		keepsSmtpPassword,
+		smtpLogin,
 		queryClient,
 		triggerSync,
 		updateAccount,
@@ -392,7 +495,10 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 		if (!activeAccount) return;
 		setReconnectingAccountId(activeAccount.accountId);
 		oauthStart.mutate(
-			{ body: { email: activeAccount.email } },
+			{
+				path: { provider: MICROSOFT.key },
+				body: { email: activeAccount.email },
+			},
 			{
 				onSuccess: (data) => {
 					markRedirectStarted();
@@ -415,8 +521,8 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 	}, [activeAccount, markRedirectStarted, oauthStart]);
 
 	const handleChangeCredentials = useCallback(
-		(username: string, password: string) =>
-			setCredentials({ username, password }),
+		(username: string, password: string, smtpPassword: string) =>
+			setCredentials({ username, password, smtpPassword }),
 		[],
 	);
 
@@ -445,10 +551,40 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 		setStep("file");
 	}, []);
 
+	const backToAccounts = () => {
+		setActiveAccountId(null);
+		setStep("credentials");
+	};
+
+	const activeStep = STEP_INDEX[step];
+	const applied = report?.applied === true;
+	const applying =
+		importMutation.isPending && importMutation.variables.body.mode === "apply";
+	// Until the server answers, nothing here can say what the import wrote or
+	// whether a password was stored.
+	const writing = applying || updateAccount.isPending;
+	const flow: Flow = {
+		title: "Import a config file",
+		steps: stepsAround(
+			IMPORT_STEPS,
+			activeStep,
+			writing || (applied && activeStep > 1),
+		),
+		activeStep,
+		onStepChange: (index) => {
+			if (index === 0) goToFile();
+			if (index === 2 && !writing) backToAccounts();
+		},
+		onExit: writing
+			? undefined
+			: () => onDone(applied ? "imported" : "abandoned"),
+	};
+
 	switch (step) {
 		case "file":
 			return (
 				<StepChooseFile
+					flow={flow}
 					state={
 						readingFile
 							? "reading"
@@ -470,6 +606,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 		case "rejected":
 			return (
 				<StepFileRejected
+					flow={flow}
 					failure={
 						(report && readFailure(report)) ??
 						readFailureCopy ?? {
@@ -486,13 +623,14 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 		case "review":
 			return (
 				<StepDryRunReport
+					flow={flow}
 					sections={groupReportSections(report?.items ?? [])}
 					fileName={file?.name ?? "the config file"}
 					warnings={[
-						"This preview merges into the configuration already here. Existing accounts keep their server settings. Nothing changes until you apply.",
+						"This preview merges into the configuration already here. Existing accounts get the file's server settings, and an account whose server changes may need its password again. Nothing changes until you apply.",
 						...(report?.warnings ?? []).map((warning) => warning.message),
 					]}
-					applying={importMutation.isPending}
+					applying={applying}
 					onBack={goToFile}
 					onNext={() => runImport("apply")}
 				/>
@@ -503,10 +641,12 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 			const failed = writeFailure(report);
 			return (
 				<StepPartialImport
+					flow={flow}
 					results={sectionResults(report)}
 					message={failed?.message ?? "The import stopped before it finished."}
 					raw={`${failed?.code ?? WRITE_FAILURE_CODE}: ${failed?.message ?? "no message"}`}
 					nothingLanded={!report.applied}
+					applying={applying}
 					onBack={goToFile}
 					onNext={() => runImport("apply")}
 				/>
@@ -516,7 +656,13 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 		case "credentials":
 			return (
 				<StepCredentialsOverview
-					accounts={accounts}
+					flow={flow}
+					accounts={config && accounts}
+					readFailure={
+						configError
+							? { error: configError, onRetry: () => void readConfigAgain() }
+							: undefined
+					}
 					busyAccountId={reconnectingAccountId ?? undefined}
 					error={overviewError}
 					onOpen={openAccount}
@@ -533,13 +679,14 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 			}
 			return (
 				<CredentialsStep
-					steps={IMPORT_STEPS}
-					activeStep={2}
+					flow={flow}
 					title={`Sign in to ${activeAccount.email}`}
 					subtitle={`Account ${activePosition} of ${needingCredentials.length} · ${activeAccount.imapHost}:${activeAccount.imapPort}`}
 					email={activeAccount.email}
 					username={credentials.username}
 					password={credentials.password}
+					smtpLogin={smtpLogin}
+					smtpPassword={credentials.smtpPassword}
 					error={accountFailures[activeAccount.accountId]}
 					continueLabel="Test and continue"
 					notice={
@@ -550,10 +697,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 						</div>
 					}
 					onContinue={() => setStep("account-test")}
-					onBack={() => {
-						setActiveAccountId(null);
-						setStep("credentials");
-					}}
+					onBack={backToAccounts}
 					onChange={handleChangeCredentials}
 				/>
 			);
@@ -564,13 +708,25 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 			}
 			return (
 				<ConnectionTestStep
-					steps={IMPORT_STEPS}
-					activeStep={2}
+					flow={flow}
 					email={activeAccount.email}
 					imapConfig={serverOf(activeAccount)}
 					smtpConfig={smtpOf(activeAccount)}
+					smtpUntested={
+						activeAccount.smtpHost && !activeAccount.smtpEnabled
+							? "Not tested: sending is turned off"
+							: keepsSmtpPassword
+								? "Not tested: its password stays the same"
+								: undefined
+					}
 					username={credentials.username}
 					password={credentials.password}
+					smtpCredentials={
+						smtpLogin && {
+							username: smtpLogin.username,
+							password: credentials.smtpPassword,
+						}
+					}
 					credentialsBackLabel="Back to the password"
 					serversBackLabel="Back to the password"
 					successLabel="Save and continue"
@@ -584,8 +740,21 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 			if (!activeAccount) {
 				return <StepMissingAccount onBack={() => onDone("abandoned")} />;
 			}
+			if (activeAccount.signIn)
+				return (
+					<ProviderSignInStep
+						flow={flow}
+						task={signInTask(
+							providerOf(activeAccount.signIn, signInProvidersOf(config)),
+							activeAccount,
+						)}
+						onBack={backToAccounts}
+						onConnected={backToAccounts}
+					/>
+				);
 			return (
 				<StepAccountReconnectMicrosoft
+					flow={flow}
 					account={asImportedAccount(
 						activeAccount,
 						accountFailures[activeAccount.accountId],
@@ -595,10 +764,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 					total={needingCredentials.length}
 					error={accountFailures[activeAccount.accountId]}
 					busy={reconnectingAccountId === activeAccount.accountId}
-					onBack={() => {
-						setActiveAccountId(null);
-						setStep("credentials");
-					}}
+					onBack={backToAccounts}
 					onNext={startReconnect}
 				/>
 			);
@@ -606,6 +772,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 		case "folders":
 			return (
 				<StepPendingFolders
+					flow={flow}
 					folders={foldersStillPending}
 					onNext={() => onDone("imported")}
 				/>
@@ -623,15 +790,11 @@ function DeadEnd({
 	onBack: () => void;
 }) {
 	return (
-		<div className="mx-auto max-w-lg p-6">
+		<div className="max-w-lg p-6">
 			<FailureAlert title={children} />
-			<button
-				type="button"
-				className="mt-3 text-dense text-primary underline"
-				onClick={onBack}
-			>
+			<Button variant="link" className="mt-3 px-0" onClick={onBack}>
 				{label}
-			</button>
+			</Button>
 		</div>
 	);
 }

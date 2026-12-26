@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { locks } from "node:worker_threads";
-import { indexedDB } from "fake-indexeddb";
+import { IDBKeyRange, indexedDB } from "fake-indexeddb";
 import { wipeDownloads } from "../../src/lib/offline-choice";
 import { OfflineUnavailableError } from "../../src/lib/offline-error";
 import {
 	acceptBound,
 	type Binding,
+	DOWNLOADS_PATH,
 	OFFLINE_FORMAT,
 	type Partition,
 	writeOfflineRecords,
@@ -16,6 +17,7 @@ import { respondReading } from "./reading-store";
 Object.defineProperty(navigator, "locks", { value: locks });
 Object.assign(globalThis, {
 	indexedDB,
+	IDBKeyRange,
 	caches: { keys: async () => [], delete: async () => true },
 	// This browser answered Yes; a session check creates storage only then.
 	localStorage: (() => {
@@ -59,10 +61,11 @@ const bound = (header: string, at = url) =>
 const respond = async (
 	binding: Binding,
 	saveFailed: () => Promise<void> = async () => assert.fail("save failed"),
+	at = url,
 ) => {
 	const saves: Promise<unknown>[] = [];
 	const response = await respondReading(
-		bound(JSON.stringify(binding)),
+		bound(JSON.stringify(binding), at),
 		origin,
 		(work) => saves.push(work),
 		saveFailed,
@@ -165,4 +168,92 @@ test("the page skips its storage check only on a response the worker marked", as
 	const marked = json("a");
 	marked.headers.set("x-remit-binding", "checked");
 	await acceptBound(marked, tenantA);
+});
+
+test("the list of downloads leaves out the text that a stored email keeps offline", async () => {
+	await bind(tenantA);
+	const answers = {
+		"m-1": {
+			message: { messageId: "m-1" },
+			envelope: { subject: "Stored before" },
+			bodyParts: [{ partPath: "1", contentUrl: "/content/m-1/1" }],
+		},
+		"m-2": {
+			message: { messageId: "m-2" },
+			envelope: { subject: "Stored after" },
+			bodyParts: [{ partPath: "1", contentUrl: "/content/m-2/1" }],
+			body: { state: "Ready", partPath: "1", content: "<p>Text</p>" },
+		},
+	};
+	const at = (messageId: string) => `${origin}/api/messages/${messageId}`;
+	for (const [messageId, answer] of Object.entries(answers)) {
+		mock.method(globalThis, "fetch", async () =>
+			json("a", JSON.stringify(answer)),
+		);
+		await (await respond(tenantA, undefined, at(messageId))).saved;
+	}
+
+	mock.method(globalThis, "fetch", async () => {
+		throw new TypeError("Failed to fetch");
+	});
+	const list = await respond(tenantA, undefined, `${origin}${DOWNLOADS_PATH}`);
+	assert.deepEqual(await list.response.json(), [
+		{
+			message: { messageId: "m-1" },
+			envelope: { subject: "Stored before" },
+			bodyParts: [{ partPath: "1", contentUrl: "/content/m-1/1" }],
+		},
+		{
+			message: { messageId: "m-2" },
+			envelope: { subject: "Stored after" },
+			bodyParts: [{ partPath: "1", contentUrl: "/content/m-2/1" }],
+		},
+	]);
+	for (const [messageId, answer] of Object.entries(answers)) {
+		const stored = await respond(tenantA, undefined, at(messageId));
+		assert.equal(await stored.response.text(), JSON.stringify(answer));
+	}
+	await wipeDownloads();
+	mock.restoreAll();
+});
+
+test("a saved text outlives a later description of the same part without it", async () => {
+	await bind(tenantA);
+	const at = `${origin}/api/messages/m-1`;
+	const text = { state: "Ready", partPath: "1", content: "<p>Text</p>" };
+	const description = (contentUrl: string, partPath = "1") => ({
+		bodyParts: [
+			{ partPath, mediaType: "TEXT", mediaSubtype: "HTML", contentUrl },
+		],
+	});
+	const answers = [
+		{ sent: { ...description("/1?sig=a"), body: text }, body: text },
+		{ sent: description("/1?sig=b"), body: text },
+		{
+			sent: {
+				...description("/1?sig=c"),
+				body: { state: "Pending", partPath: "1" },
+			},
+			body: text,
+		},
+		{ sent: description("/2?sig=d", "2"), body: undefined },
+	];
+	for (const { sent, body } of answers) {
+		mock.method(globalThis, "fetch", async () =>
+			json("a", JSON.stringify(sent)),
+		);
+		const online = await respond(tenantA, undefined, at);
+		assert.deepEqual(await online.response.json(), sent);
+		await online.saved;
+		mock.method(globalThis, "fetch", async () => {
+			throw new TypeError("Failed to fetch");
+		});
+		const offline = await respond(tenantA, undefined, at);
+		assert.deepEqual(await offline.response.json(), {
+			bodyParts: sent.bodyParts,
+			...(body && { body }),
+		});
+	}
+	await wipeDownloads();
+	mock.restoreAll();
 });

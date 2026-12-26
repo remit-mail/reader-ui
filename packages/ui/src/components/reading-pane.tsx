@@ -1,26 +1,18 @@
-import { type ReactNode, useState } from "react";
-import { ChevronDown, ChevronRight, ShieldAlert } from "../icons.js";
+import type { ReactNode } from "react";
+import { ChevronDown, ChevronRight } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import { isSelfRowActivation } from "../lib/row-keyboard.js";
-import type { ThreadData, ThreadMessageData } from "./app-shell-types.js";
-import { IntelligenceToggle } from "./intelligence-toggle.js";
-import { MailActionToolbar } from "./mail-action-toolbar.js";
-import { MessageBodyRegion, MessageBodyView } from "./message-body-view.js";
-import { NoThreadSelected } from "./no-thread-selected.js";
+import type { ThreadMessageData } from "./app-shell-types.js";
+import { MessageBodyRegion } from "./message-body-view.js";
 import { SenderAvatar } from "./sender-avatar.js";
-import { Alert, AlertDescription, AlertTitle } from "./ui/alert.js";
-
-/* ------------------------------------------------------------------ */
-/* Pane 3: threaded reading pane                                      */
-/* ------------------------------------------------------------------ */
+import { Button } from "./ui/button.js";
 
 /**
  * One collapsed thread row. Presentational and prop-driven: the kit owns the
  * row rhythm (shared `px-2`/`desktop:px-4` gutter, leading chevron, `md` avatar,
  * fixed-width sender, snippet) and the app injects its interactivity via slots
  * — `onClick` to expand, `isFocused`/`isUnread` for the keyboard ring and
- * unread dot, and a `trailing` slot for the star/attachment/date cluster. With
- * no slots it renders the fixture date label so the kit stories stand alone.
+ * unread dot, and a `trailing` slot for the star/attachment/date cluster.
  *
  * The row is a `role="button"` div rather than a native `<button>` so the
  * `trailing` slot can hold its own interactive controls (the star toggle) —
@@ -38,17 +30,13 @@ export function CollapsedMessage({
 	trailing,
 }: {
 	message: ThreadMessageData;
-	/** Expand handler. Omit for a static (story / SSR) row. */
-	onClick?: () => void;
+	/** Expand handler. */
+	onClick: () => void;
 	/** Keyboard-focus indicator (inset ring), independent of hover. */
 	isFocused?: boolean;
 	/** Bolds the sender and overlays the unread dot on the avatar. */
 	isUnread?: boolean;
-	/**
-	 * Trailing cluster (star button, attachment icon, date). Replaces the kit's
-	 * default fixture date label so the app can inject its real interactive
-	 * controls without the kit importing app/data code.
-	 */
+	/** Trailing cluster (star button, attachment icon, date). */
 	trailing?: ReactNode;
 }) {
 	const content = (
@@ -62,7 +50,7 @@ export function CollapsedMessage({
 			</div>
 			<span
 				className={cn(
-					"w-36 shrink-0 truncate text-dense",
+					"w-36 truncate text-dense",
 					isUnread
 						? "font-semibold text-foreground"
 						: "font-medium text-muted-foreground",
@@ -73,11 +61,7 @@ export function CollapsedMessage({
 			<span className="min-w-0 flex-1 truncate text-xs text-faint">
 				{message.snippet}
 			</span>
-			{trailing ?? (
-				<span className="shrink-0 text-xs text-faint tabular-nums">
-					{message.dateLabel}
-				</span>
-			)}
+			{trailing}
 		</>
 	);
 
@@ -85,10 +69,6 @@ export function CollapsedMessage({
 		"group flex h-12 w-full items-center gap-3 border-b border-border px-2 text-left transition-colors hover:bg-muted desktop:px-4",
 		isFocused && "bg-muted ring-1 ring-inset ring-primary/30",
 	);
-
-	if (!onClick) {
-		return <div className={className}>{content}</div>;
-	}
 
 	return (
 		// biome-ignore lint/a11y/useSemanticElements: a nested <button> (the star in the trailing slot) inside a native <button> is invalid HTML and throws a hydration error (#1232); a role="button" div keeps the whole row keyboard-expandable while letting the star be its own control
@@ -116,12 +96,10 @@ export function CollapsedMessage({
  * `onHeaderClick` to collapse, `isFocused`/`isUnread`, a `senderBadge` after the
  * name, `trailing` for the date, `to` for the recipient line, `indicators` for
  * the star/attachment row, `actionMenu` for the kebab, and `body` for the real
- * message body (loading/error/raw). With no `body` it renders the fixture
- * `MessageBodyView` so the kit stories stand alone.
+ * message body (loading/error/raw).
  */
 export function ExpandedMessage({
 	message,
-	warning,
 	onHeaderClick,
 	isFocused,
 	senderBadge,
@@ -129,13 +107,11 @@ export function ExpandedMessage({
 	to,
 	indicators,
 	actionMenu,
-	actionBar,
 	body,
 }: {
 	message: ThreadMessageData;
-	warning?: string;
-	/** Collapse handler on the sender block. Omit for a static row. */
-	onHeaderClick?: () => void;
+	/** Collapse handler on the sender block. */
+	onHeaderClick: () => void;
 	/**
 	 * Keyboard cursor. Rings the sender row, the way it rings a collapsed row —
 	 * never the message, which would draw an accent line down both sides of the
@@ -144,25 +120,16 @@ export function ExpandedMessage({
 	isFocused?: boolean;
 	/** Rendered after the sender name (e.g. a trusted-sender badge). */
 	senderBadge?: ReactNode;
-	/** Trailing header content (date). Defaults to the fixture date label. */
+	/** Trailing header content (date). */
 	trailing?: ReactNode;
-	/** Recipient line. `undefined` → "to {message.toLabel}"; `null` → hidden. */
+	/** Recipient line. */
 	to?: ReactNode;
 	/** Row under the header (star / attachment / unread dot). */
 	indicators?: ReactNode;
 	/** Per-message action menu (kebab), right-aligned in the header. */
 	actionMenu?: ReactNode;
-	/**
-	 * Per-message action bar (reply / triage), rendered between the header and the
-	 * body. The narrow-width reading view puts the message's verbs here so they
-	 * belong to this message; collapsed rows pass none.
-	 */
-	actionBar?: ReactNode;
-	/**
-	 * The message body. Replaces the kit's fixture `MessageBodyView` so the app
-	 * can inject its real data-driven body (loading / error / raw toggle).
-	 */
-	body?: ReactNode;
+	/** The message body: loading, failed, raw or the email itself. */
+	body: ReactNode;
 }) {
 	const sender = (
 		<>
@@ -171,16 +138,10 @@ export function ExpandedMessage({
 					{message.fromName}
 					{senderBadge}
 				</span>
-				{trailing ?? (
-					<span className="text-xs text-faint">{message.dateLabel}</span>
-				)}
+				{trailing}
 			</div>
 			<div className="text-xs text-faint">{message.fromEmail}</div>
-			{to !== null && (
-				<div className="text-xs text-faint">
-					{to ?? <>to {message.toLabel}</>}
-				</div>
-			)}
+			{to && <div className="text-xs text-faint">{to}</div>}
 		</>
 	);
 
@@ -200,172 +161,31 @@ export function ExpandedMessage({
 				    what a reader aims at to put a message away, so it carries the
 				    collapse itself rather than sitting beside the sender block that
 				    does. */}
-				{onHeaderClick ? (
+				<Button
+					variant="ghost"
+					size="icon-xs"
+					onClick={onHeaderClick}
+					aria-expanded={true}
+					aria-label="Collapse message"
+					className="-mx-1.25 text-faint aria-expanded:not-hover:bg-transparent aria-expanded:not-hover:text-faint"
+				>
+					<ChevronDown className="size-3.5" />
+				</Button>
+				<SenderAvatar name={message.fromName} />
+				<div className="min-w-0 flex-1">
 					<button
 						type="button"
 						onClick={onHeaderClick}
-						aria-expanded={true}
-						aria-label="Collapse message"
-						className="mt-1 shrink-0 text-faint transition-colors hover:text-foreground"
+						className="w-full text-left"
 					>
-						<ChevronDown className="size-3.5" />
+						{sender}
 					</button>
-				) : (
-					<ChevronDown className="mt-1 size-3.5 shrink-0 text-faint" />
-				)}
-				<SenderAvatar name={message.fromName} />
-				<div className="min-w-0 flex-1">
-					{onHeaderClick ? (
-						<button
-							type="button"
-							onClick={onHeaderClick}
-							className="w-full text-left"
-						>
-							{sender}
-						</button>
-					) : (
-						sender
-					)}
 					{indicators}
 				</div>
 				{actionMenu && <div className="shrink-0">{actionMenu}</div>}
 			</div>
 
-			{warning && (
-				<Alert variant="destructive" className="mt-3">
-					<ShieldAlert aria-hidden="true" />
-					<AlertTitle>Caution</AlertTitle>
-					<AlertDescription>
-						{warning}{" "}
-						<button type="button" className="underline underline-offset-3">
-							Why?
-						</button>
-					</AlertDescription>
-				</Alert>
-			)}
-
-			{actionBar && <div className="mt-3 -mx-2 desktop:-mx-4">{actionBar}</div>}
-
-			{/* The body is injected by the app (real sanitize → classify →
-			    sandboxed-iframe pipeline via its MessageBody). With no `body`
-			    slot the kit renders MessageBodyView directly so Storybook shows
-			    exactly what the app renders, not a divergent inline-HTML mock
-			    (#940). `framed` fixtures map to the newsletter treatment (author
-			    colors preserved); the rest render plain. */}
-			<MessageBodyRegion>
-				{body ?? (
-					<MessageBodyView
-						className="mt-3"
-						html={message.bodyHtml}
-						category={message.framed ? "newsletter" : "personal"}
-						allowImages
-					/>
-				)}
-			</MessageBodyRegion>
+			<MessageBodyRegion>{body}</MessageBodyRegion>
 		</div>
-	);
-}
-
-/**
- * Message action toolbar on the shared 40px header height: the reading pane's verbs
- * (reply/reply-all/forward, delete/move/flag) and the intelligence toggle.
- * Everything here acts on the open message; search, compose and the account
- * menu belong to the app and live in the shell's top bar. Built on
- * the shared `MailActionToolbar` so the mail verbs stay pressable with no thread
- * open and explain inline rather than greying out (the never-disable tenet). The
- * intelligence toggle is the exception: it holds its slot and greys out when
- * no message is open (#52).
- */
-function MessageToolbar({
-	hasThread,
-	intelligenceOpen,
-	onToggleIntelligence,
-	canToggleIntelligence = false,
-}: {
-	hasThread: boolean;
-	intelligenceOpen?: boolean;
-	onToggleIntelligence?: () => void;
-	canToggleIntelligence?: boolean;
-}) {
-	const [hint, setHint] = useState<string | null>(null);
-	return (
-		<MailActionToolbar
-			hasThread={hasThread}
-			// This shell documents the layout and has no mail behind its verbs, so
-			// with a thread open a press says that rather than borrowing the line
-			// about opening one.
-			onUnavailable={() =>
-				setHint(
-					hasThread
-						? "Not wired in the layout reference"
-						: "Open a message first",
-				)
-			}
-			unavailableHint={hint}
-		>
-			<IntelligenceToggle
-				open={intelligenceOpen}
-				enabled={canToggleIntelligence}
-				onToggle={onToggleIntelligence}
-			/>
-		</MailActionToolbar>
-	);
-}
-
-export function ReadingPane({
-	thread,
-	intelligenceOpen,
-	onToggleIntelligence,
-	canToggleIntelligence,
-}: {
-	thread?: ThreadData;
-	intelligenceOpen?: boolean;
-	onToggleIntelligence?: () => void;
-	canToggleIntelligence?: boolean;
-}) {
-	return (
-		<article className="flex h-full w-full min-w-0 flex-col bg-background">
-			<MessageToolbar
-				hasThread={Boolean(thread)}
-				intelligenceOpen={intelligenceOpen}
-				onToggleIntelligence={onToggleIntelligence}
-				canToggleIntelligence={canToggleIntelligence}
-			/>
-
-			{!thread ? (
-				<NoThreadSelected />
-			) : (
-				<div className="flex-1 overflow-y-auto">
-					{/* subject lives with the content, Apple Mail-style: once per
-					    thread, scrolls with the message */}
-					<div className="border-b border-border px-5 pt-5 pb-3">
-						<h2 className="max-w-2xl text-lg font-semibold leading-snug text-foreground">
-							{thread.subject}
-						</h2>
-						<p className="mt-1 text-xs text-faint">
-							{thread.messages.length}{" "}
-							{thread.messages.length === 1 ? "message" : "messages"}
-						</p>
-					</div>
-
-					{/* Newest first. A thread arrives in the order it happened; the
-					    turn a reader opened it for is the last one, and reading it
-					    should not cost a scroll past everything that led there. */}
-					{[...thread.messages]
-						.reverse()
-						.map((message) =>
-							message.expanded ? (
-								<ExpandedMessage
-									key={message.id}
-									message={message}
-									warning={thread.warning}
-								/>
-							) : (
-								<CollapsedMessage key={message.id} message={message} />
-							),
-						)}
-				</div>
-			)}
-		</article>
 	);
 }

@@ -1,11 +1,12 @@
 import { messageOperationsDescribeMessageQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapDescribeMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import {
 	type BodyContentKind,
 	type BodyFetchReason,
 	classifyBodyFetchFailure,
+	describedText,
 	pickRenderablePart,
 	type RenderableBodyPart,
 } from "../lib/message-body-source";
@@ -13,6 +14,7 @@ import { fetchOfflineContent, getOfflineRuntime } from "../lib/offline-runtime";
 import { sessionFetch } from "../lib/session";
 import { useTelemetry } from "../lib/telemetry-context";
 import { messageKeys } from "./queries/keys";
+import { useNoConnection } from "./useNoConnection";
 
 export interface MessageBodyContent {
 	kind: BodyContentKind;
@@ -142,8 +144,9 @@ interface UseMessageBodyContentOptions {
 
 /**
  * React-query wrapper that picks the renderable body part for a message and
- * fetches it. Returns `picked = null` (no error) when the message has no
- * renderable text/html part — e.g. an attachment-only message — so the
+ * reads its text: from the cached description when that carries it, else from
+ * the part's `contentUrl`. Returns `picked = null` (no error) when the message
+ * has no renderable text/html part — e.g. an attachment-only message — so the
  * caller can render an empty-state affordance without surfacing an error.
  */
 export const useMessageBodyContent = ({
@@ -172,16 +175,27 @@ export const useMessageBodyContent = ({
 		pendingDescribeRefetchRef.current = false;
 	}
 
+	const describeKey = messageOperationsDescribeMessageQueryKey({
+		path: { messageId: messageId ?? "" },
+	});
+	const described = () =>
+		queryClient.getQueryData<RemitImapDescribeMessageResponse>(describeKey);
+
+	const partKey = [
+		...messageKeys.body(messageId ?? ""),
+		picked?.partPath ?? null,
+	];
+	/** A description can sign the same part's URL anew; its text stays the same. */
+	const loadedText = () =>
+		queryClient
+			.getQueriesData<string>({ queryKey: partKey })
+			.find(([, text]) => text !== undefined)?.[1];
+
 	const query = useQuery({
-		queryKey: messageId
-			? [...messageKeys.body(messageId), picked?.contentUrl ?? null]
-			: ["messages", "body", "noop"],
+		queryKey: [...partKey, picked?.contentUrl ?? null],
 		queryFn: async ({ signal }) => {
 			if (!picked) throw new Error("No renderable body part");
 			if (!messageId) throw new Error("No messageId");
-			const describeKey = messageOperationsDescribeMessageQueryKey({
-				path: { messageId },
-			});
 			const refetchDescribe = () =>
 				queryClient.refetchQueries(
 					{ queryKey: describeKey },
@@ -191,7 +205,10 @@ export const useMessageBodyContent = ({
 			pendingDescribeRefetchRef.current = false;
 			if (retryAfterNotReady) await refetchDescribe();
 			try {
-				return await fetchBodyContent(picked.contentUrl, picked.kind, signal);
+				return (
+					describedText(described(), picked) ??
+					(await fetchBodyContent(picked.contentUrl, picked.kind, signal))
+				);
 			} catch (error) {
 				if (
 					!(error instanceof BodyFetchError) ||
@@ -199,22 +216,22 @@ export const useMessageBodyContent = ({
 				)
 					throw error;
 				await refetchDescribe();
-				const refreshed =
-					queryClient.getQueryData<RemitImapDescribeMessageResponse>(
-						describeKey,
-					);
-				const original = bodyParts?.find(
-					(part) => part.contentUrl === picked.contentUrl,
-				);
-				const renewed = refreshed?.bodyParts.find(
-					(part) => part.partPath === original?.partPath,
+				const renewed = described()?.bodyParts.find(
+					(part) => part.partPath === picked.partPath,
 				);
 				if (!renewed) throw error;
-				return fetchBodyContent(renewed.contentUrl, picked.kind, signal);
+				return (
+					describedText(described(), picked) ??
+					fetchBodyContent(renewed.contentUrl, picked.kind, signal)
+				);
 			}
 		},
+		// There on the first render, and kept when a later description leaves it out.
+		initialData: () => describedText(described(), picked) ?? loadedText(),
 		enabled: enabled && !!messageId && !!picked,
 		networkMode: getOfflineRuntime() ? "always" : "online",
+		// "always" turns it off, and a text that isn't kept would never come.
+		refetchOnReconnect: true,
 		staleTime: 5 * 60 * 1000,
 		gcTime: 30 * 60 * 1000,
 		// A `not-ready` (202) body is still syncing — keep retrying with the
@@ -243,6 +260,7 @@ export const useMessageBodyContent = ({
 	});
 
 	const isLoading = query.isLoading && !!picked;
+	const isOffline = useNoConnection(query);
 
 	// `picked` is null for two different reasons, and a caller that treats them
 	// alike is wrong about one of them: the message has not arrived yet, or it
@@ -266,13 +284,23 @@ export const useMessageBodyContent = ({
 		}
 	}, [query.isSuccess, telemetry]);
 
-	const data: MessageBodyContent | undefined =
-		query.data && picked ? { kind: picked.kind, body: query.data } : undefined;
+	// A newer description can bring a newer text than the query holds.
+	const text = describedText(described(), picked) ?? query.data;
+	const kind = picked?.kind;
+	// The same object until the text changes: the composer builds its quote, and
+	// with it the draft it saves, from this one.
+	const data = useMemo<MessageBodyContent | undefined>(
+		() => (text && kind ? { kind, body: text } : undefined),
+		[text, kind],
+	);
 
 	return {
 		picked,
 		data,
+		/** The text is here, and there is nothing in it. */
+		isEmpty: text === "",
 		isLoading,
+		isOffline,
 		hasNoRenderablePart,
 		isError: query.isError,
 		error: query.error,

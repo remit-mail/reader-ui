@@ -1,3 +1,6 @@
+import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
+import { codedApiErrorBody } from "../../lib/api";
+
 /**
  * Default SMTP defaults applied when auto-filling from IMAP at save time.
  *
@@ -103,3 +106,80 @@ export const accountIsMissingSmtp = (account: {
 }): boolean => {
 	return account.smtpEnabled !== true;
 };
+
+interface ServerFields {
+	imapHost: string;
+	imapPort: number;
+	imapTls: boolean;
+	imapStartTls: boolean;
+	smtpHost?: string;
+	smtpPort?: number;
+	smtpTls?: boolean;
+	smtpStartTls?: boolean;
+}
+
+/**
+ * The servers a person changed since the form opened, each with all its
+ * settings. Port and security say nothing without an SMTP server.
+ */
+export const changedServers = (
+	{
+		imapHost,
+		imapPort,
+		imapTls,
+		imapStartTls,
+		smtpHost,
+		smtpPort,
+		smtpTls,
+		smtpStartTls,
+	}: ServerFields,
+	opened: Partial<ServerFields> = {},
+): Partial<ServerFields> => {
+	const imap = { imapHost, imapPort, imapTls, imapStartTls };
+	const smtp = smtpHost
+		? { smtpHost, smtpPort, smtpTls, smtpStartTls }
+		: { smtpHost };
+	const isChanged = (server: Partial<ServerFields>) =>
+		Object.entries(server).some(
+			([field, value]) => value !== opened[field as keyof ServerFields],
+		);
+	return {
+		...(isChanged(imap) && imap),
+		...(isChanged(smtp) && smtp),
+	};
+};
+
+export const isPasswordRequiredRefusal = (error: unknown): boolean =>
+	codedApiErrorBody(error)?.code === "account_password_required";
+
+/**
+ * Derive the initial state of the "use different SMTP credentials" checkbox
+ * from a persisted account. Returns true when the account stores an SMTP
+ * username distinct from the IMAP username (i.e. the user previously opted
+ * in to separate SMTP credentials).
+ *
+ * The API response intentionally omits the SMTP password, so `smtpUsername`
+ * is the only available signal.
+ */
+export const deriveUseDifferentSmtpCreds = (
+	account: Pick<RemitImapAccountResponse, "username"> & {
+		smtpUsername?: string;
+	},
+): boolean => {
+	const smtpUsername = account.smtpUsername?.trim();
+	if (!smtpUsername) return false;
+	return smtpUsername !== account.username;
+};
+
+/**
+ * The field to open when the server asks for the password. With a login of its
+ * own for sending, that needs its own password too.
+ */
+export const passwordToAskFor = (
+	servers: Partial<ServerFields>,
+	password: string | undefined,
+	hasOwnSmtpLogin: boolean,
+): "password" | "smtpPassword" =>
+	hasOwnSmtpLogin && (password || servers.imapHost === undefined)
+		? "smtpPassword"
+		: "password";

@@ -129,7 +129,7 @@ export const AccountsMissingSyncDate: Story = {
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await expect(await canvas.findByText(/never synced/)).toBeVisible();
+		await expect(await canvas.findByText(/not checked yet/)).toBeVisible();
 	},
 };
 
@@ -197,16 +197,18 @@ export const AccountsLoading: Story = {
 export const AccountsOauthSuccess: Story = {
 	name: "Accounts — OAuth success",
 	args: { url: "/settings/accounts?connected=acc-personal" },
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
-		await expect(await canvas.findByText(/^Connected /)).toBeVisible();
+	play: async () => {
+		const canvas = within(document.body);
+		await expect(
+			await canvas.findByRole("heading", { name: /^Connected / }),
+		).toBeVisible();
 		await expect(canvas.getByText(/Access granted/)).toBeVisible();
 		await userEvent.click(
 			canvas.getByRole("button", { name: /Go to inbox|Continue/ }),
 		);
-		await expect(
-			await canvas.findByText("Account connected successfully."),
-		).toBeVisible();
+		await waitFor(() =>
+			expect(canvas.queryByText(/Access granted/)).toBeNull(),
+		);
 	},
 };
 
@@ -222,20 +224,18 @@ export const AccountsOauthError: Story = {
 };
 
 export const AccountsDeleteConfirm: Story = {
-	name: "Accounts — delete confirm",
+	name: "Accounts — remove an account",
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await canvas.findByText("Work");
-		const remove = canvas.getAllByRole("button", { name: "Delete account" })[1];
+		const remove = canvas.getAllByRole("button", { name: "Remove account" })[1];
 		if (remove) await userEvent.click(remove);
 		const dialog = within(
-			await page.findByRole("dialog", { name: "Delete account" }),
+			await page.findByRole("dialog", { name: "Remove this account?" }),
 		);
-		await expect(dialog.getByText("Are you sure?")).toBeVisible();
+		await expect(dialog.getByText("Its mail goes from Remit.")).toBeVisible();
 		await expect(dialog.getByText("alice@northwind.example")).toBeVisible();
-		await expect(
-			dialog.getByRole("button", { name: "Delete account" }),
-		).toBeEnabled();
+		await expect(dialog.getByRole("button", { name: "Remove" })).toBeEnabled();
 	},
 };
 
@@ -295,6 +295,210 @@ export const AccountEditPhone: Story = {
 		await expect(
 			within(panel).getByLabelText("Display name (optional)"),
 		).toBeVisible();
+	},
+};
+
+const refusedWith = (code: string, message: string, from = world) => ({
+	msw: {
+		handlers: [
+			http.patch("/api/accounts/:accountId", () =>
+				HttpResponse.json({ code, message }, { status: 400 }),
+			),
+			...mailHandlers(from),
+		],
+	},
+});
+
+const changeServerAndSave = async (canvasElement: HTMLElement) => {
+	const panel = within(await openEditPanel(canvasElement, 0));
+	const [server] = panel.getAllByLabelText("Server");
+	if (!server) throw new Error("no server field");
+	await userEvent.clear(server);
+	await userEvent.type(server, "mail.northwind.example");
+	await userEvent.click(panel.getByRole("button", { name: "Save Account" }));
+	return panel;
+};
+
+export const AccountEditAsksForPassword: Story = {
+	name: "Accounts — edit, the password is needed",
+	globals: desktop,
+	parameters: refusedWith(
+		"account_password_required",
+		"Enter the password of this account to use another server. Nothing was saved.",
+	),
+	play: async ({ canvasElement }) => {
+		const panel = await changeServerAndSave(canvasElement);
+		await expect(
+			await panel.findByText(
+				"Enter the password of this account to use another server. Nothing was saved.",
+			),
+		).toBeVisible();
+		await expect(panel.getByLabelText("Password")).toHaveFocus();
+	},
+};
+
+export const AccountEditAsksForPasswordPhone: Story = {
+	...AccountEditAsksForPassword,
+	name: "Accounts — edit, the password is needed, phone",
+	globals: phone,
+};
+
+export const AccountEditSmtpLoginOff: Story = {
+	name: "Accounts — edit, sending without its own login",
+	globals: desktop,
+	parameters: refusedWith(
+		"account_password_required",
+		"Enter the password of alice@northwind.example for smtp.northwind.example. Nothing was saved.",
+		mailWorld({
+			accounts: [
+				makeAccount({
+					accountId: "acc-work",
+					email: "alice@northwind.example",
+					username: "alice@northwind.example",
+					displayName: "Work",
+					smtpHost: "smtp.northwind.example",
+					smtpUsername: "sender@northwind.example",
+					lastSyncAt: NOW,
+				}),
+			],
+		}),
+	),
+	play: async ({ canvasElement }) => {
+		const panel = within(await openEditPanel(canvasElement, 0));
+		await expect(panel.getByLabelText("SMTP Password")).toBeInTheDocument();
+		await userEvent.click(
+			panel.getByText("Use different credentials for SMTP"),
+		);
+		await expect(
+			panel.getByText(/Saving removes the SMTP username and password/),
+		).toBeVisible();
+		await userEvent.click(panel.getByRole("button", { name: "Save Account" }));
+		await expect(
+			await panel.findByText(/Enter the password of alice@northwind.example/),
+		).toBeVisible();
+		await expect(panel.getByLabelText("Password")).toHaveFocus();
+		await expect(panel.queryByLabelText("SMTP Password")).toBeNull();
+	},
+};
+
+export const AccountEditSmtpLoginOffPhone: Story = {
+	...AccountEditSmtpLoginOff,
+	name: "Accounts — edit, sending without its own login, phone",
+	globals: phone,
+};
+
+export const AccountEditConnectionLost: Story = {
+	name: "Accounts — edit, connection lost",
+	globals: desktop,
+	parameters: {
+		msw: {
+			handlers: [
+				http.patch("/api/accounts/:accountId", () => HttpResponse.error()),
+				...mailHandlers(world),
+			],
+		},
+	},
+	play: async ({ canvasElement }) => {
+		const panel = await changeServerAndSave(canvasElement);
+		await expect(
+			await panel.findByText(/Check your internet connection and try again/),
+		).toBeVisible();
+	},
+};
+
+export const AccountEditConnectionLostPhone: Story = {
+	...AccountEditConnectionLost,
+	name: "Accounts — edit, connection lost, phone",
+	globals: phone,
+};
+
+export const AccountEditRefused: Story = {
+	name: "Accounts — edit, not saved",
+	globals: desktop,
+	parameters: refusedWith("invalid_request", "This server can't be used."),
+	play: async ({ canvasElement }) => {
+		const panel = await changeServerAndSave(canvasElement);
+		await expect(await panel.findByText("Nothing was saved.")).toBeVisible();
+		await expect(panel.getByText("This server can't be used.")).toBeVisible();
+	},
+};
+
+export const AccountEditRefusedPhone: Story = {
+	...AccountEditRefused,
+	name: "Accounts — edit, not saved, phone",
+	globals: phone,
+};
+
+const waitingAccount = () =>
+	makeAccount({
+		accountId: "acc-personal",
+		email: "alice.tan@gmail.example",
+		displayName: "Personal",
+		lastSyncAt: NOW,
+		connectionState: "credentials_missing",
+	});
+
+const waiting = {
+	msw: { handlers: mailHandlers(mailWorld({ accounts: [waitingAccount()] })) },
+};
+
+export const AccountWaitsForPassword: Story = {
+	name: "Accounts — waits for its password",
+	globals: desktop,
+	parameters: waiting,
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(
+			await canvas.findByText("This account needs its password."),
+		).toBeVisible();
+		await expect(
+			canvas.getByRole("button", { name: "Enter password" }),
+		).toBeVisible();
+	},
+};
+
+export const AccountWaitsForPasswordPhone: Story = {
+	...AccountWaitsForPassword,
+	name: "Accounts — waits for its password, phone",
+	globals: phone,
+};
+
+/** Changed by the story that enters its password, so no other story shows it. */
+const enteredAccount = waitingAccount();
+
+export const AccountPasswordEntered: Story = {
+	name: "Accounts — gets its password, phone",
+	globals: phone,
+	beforeEach: () => {
+		enteredAccount.connectionState = "credentials_missing";
+	},
+	parameters: {
+		msw: {
+			handlers: [
+				http.patch("/api/accounts/:accountId", () => {
+					enteredAccount.connectionState = "not_authenticated";
+					return HttpResponse.json(enteredAccount);
+				}),
+				...mailHandlers(mailWorld({ accounts: [enteredAccount] })),
+			],
+		},
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(
+			await canvas.findByRole("button", { name: "Enter password" }),
+		);
+		const panel = within(
+			await page.findByRole("dialog", { name: "Edit Account" }),
+		);
+		const password = panel.getByLabelText("Password");
+		await waitFor(() => expect(password).toHaveFocus());
+		await userEvent.type(password, "new-app-password");
+		await userEvent.click(panel.getByRole("button", { name: "Save Account" }));
+		await waitFor(() =>
+			expect(canvas.queryByText("This account needs its password.")).toBeNull(),
+		);
+		await expect(canvas.getByText("Personal")).toBeVisible();
 	},
 };
 
@@ -385,7 +589,7 @@ export const AccountsUnreadable: Story = {
 	},
 };
 
-export const StopSyncingWithUndo: Story = {
+export const StopSyncing: Story = {
 	globals: desktop,
 	parameters: {
 		msw: {
@@ -398,7 +602,8 @@ export const StopSyncingWithUndo: Story = {
 							syncedServices: ["Mail", "Calendar"],
 							grantedScopes: [
 								"https://outlook.office.com/IMAP.AccessAsUser.All",
-								"Calendars.ReadWrite",
+								"https://outlook.office.com/SMTP.Send",
+								"https://graph.microsoft.com/Calendars.Read",
 							],
 						}),
 					],
@@ -407,19 +612,12 @@ export const StopSyncingWithUndo: Story = {
 		},
 	},
 	play: async () => {
-		await userEvent.click(
-			await page.findByRole("switch", { name: "Sync mail" }),
-		);
-		await expect(
-			await page.findByRole("button", { name: "Undo" }),
-		).toBeVisible();
+		const mail = await page.findByRole("switch", { name: "Mail" });
+		await userEvent.click(mail);
+		await waitFor(() => expect(mail).not.toBeChecked());
 		await expect(
 			page.queryByText("Stop syncing mail for this account?"),
 		).toBeNull();
-		await userEvent.click(page.getByRole("button", { name: "Undo" }));
-		await waitFor(() =>
-			expect(page.getByRole("switch", { name: "Sync mail" })).toBeChecked(),
-		);
 	},
 };
 

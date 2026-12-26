@@ -5,7 +5,6 @@ import {
 import {
 	mailboxDetailOperationsDeleteMailbox,
 	mailboxDetailOperationsGetMailbox,
-	messageBulkOperationsMoveMessages,
 	syncOperationsTriggerSync,
 	threadOperationsListThreads,
 } from "@remit/api-http-client/sdk.gen.ts";
@@ -25,6 +24,7 @@ import {
 	mailboxSyncStamp,
 } from "../lib/fresh-mailbox-count";
 import { listPages } from "../lib/list-pages";
+import { sendMove } from "../lib/move-call";
 import { holdUpdates } from "../lib/pwa-update";
 import { invalidateSidebar } from "../lib/sidebar";
 
@@ -299,9 +299,10 @@ export function useDeleteFolder({
 				if (batch.length === 0) break;
 
 				const movedBatch = await attempt(
-					messageBulkOperationsMoveMessages({
-						body: { messageIds: batch, destinationMailboxId },
-						throwOnError: true,
+					sendMove({
+						messageIds: batch,
+						destinationMailboxId,
+						expectedMailboxId: mailboxId,
 					}),
 				);
 				if (signal.aborted) return;

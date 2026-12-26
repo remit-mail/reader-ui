@@ -1,8 +1,15 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import {
+	useCallback,
+	useEffect,
+	useId,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from "react";
 import { Search, X } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import { isEditableTarget } from "../lib/keymap-dispatch.js";
-import { resolveAgainstOverlays } from "../lib/overlay-scope.js";
+import { overlayIsOpen } from "../lib/overlay-scope.js";
 import {
 	type ChipFocusTarget,
 	focusAfterRemoval,
@@ -11,6 +18,7 @@ import {
 } from "./search-chip-keys.js";
 import { SearchChipRow, type SearchChipTone } from "./search-token-chip.js";
 import { SuggestCombobox, type Suggestion } from "./suggest-combobox.js";
+import { Button } from "./ui/button.js";
 import { ComboboxChipsInput } from "./ui/combobox.js";
 
 /**
@@ -32,6 +40,10 @@ export interface SearchChip {
  */
 export interface SearchCaretRequest {
 	cursor: number;
+	/** Take the focus too, which a request otherwise never does. */
+	focus?: boolean;
+	/** The owner drops the request, so no later field repeats it. */
+	onHandled: () => void;
 }
 
 /**
@@ -51,7 +63,7 @@ export interface SearchFieldSuggest {
 	onCaretChange: (cursor: number) => void;
 	/** Focus left or entered the field; an unfocused field offers nothing. */
 	onFocusChange?: (focused: boolean) => void;
-	/** Where to put the caret after the host applied a suggestion. */
+	/** Where to put the caret after the host opened the field or applied a suggestion. */
 	caret?: SearchCaretRequest;
 }
 
@@ -66,17 +78,8 @@ export interface SearchChipInputProps {
 	/** The free text alongside the chips. */
 	value: string;
 	onChange: (value: string) => void;
-	/**
-	 * Full clear (X button): the consumer resets the query AND any open thread
-	 * so the view returns to the plain list with nothing pre-opened (#538).
-	 */
+	/** The X or Escape: the host empties the query. */
 	onClear: () => void;
-	/**
-	 * Query-only clear (Esc key): resets just the query and leaves any open
-	 * thread untouched — one keypress, one effect (#489). Falls back to
-	 * `onClear` when omitted.
-	 */
-	onClearQuery?: () => void;
 	placeholder?: string;
 	/**
 	 * Bind the global "/" shortcut that focuses the field from anywhere on the
@@ -89,18 +92,6 @@ export interface SearchChipInputProps {
 	 * so there is exactly one X (Esc still clears the query).
 	 */
 	showClearButton?: boolean;
-	/**
-	 * `sm` (default) is the compact field used in list headers and the mobile
-	 * takeover. `lg` is the taller, rounder field the global top bar wants.
-	 */
-	size?: "sm" | "lg";
-	/**
-	 * DOM id of the text input. Defaults to a generated, per-instance id — a
-	 * fixed default would collide wherever two fields are mounted at once, and
-	 * the enclosing <label for> would then aim at the wrong one. Pass this only
-	 * when something outside needs to address the field by a stable id.
-	 */
-	inputId?: string;
 	/**
 	 * Completions for what is being typed. Omit for a field that offers none;
 	 * see {@link SearchFieldSuggest} for what the field and the host each own.
@@ -158,12 +149,9 @@ export const SearchChipInput = ({
 	value,
 	onChange,
 	onClear,
-	onClearQuery,
 	placeholder = "Search mail...",
 	globalFocusKey = true,
 	showClearButton = true,
-	size = "sm",
-	inputId,
 	suggest,
 	submitOnEnter = false,
 	className,
@@ -172,12 +160,10 @@ export const SearchChipInput = ({
 	// matching id in tree order. A shared default would therefore aim every
 	// mounted field's label at whichever one rendered first — the desktop layout
 	// mounts two at once. A generated id per instance makes that unrepresentable.
-	const generatedId = useId();
-	const resolvedInputId = inputId ?? generatedId;
+	const inputId = useId();
 	const inputRef = useRef<HTMLInputElement>(null);
 	const fieldRef = useRef<HTMLLabelElement>(null);
 	const chipRefs = useRef<(HTMLButtonElement | null)[]>([]);
-	const clearQuery = onClearQuery ?? onClear;
 	/** Which chip holds focus; null means the text input does. */
 	const [focusedChip, setFocusedChip] = useState<ChipFocusTarget>(null);
 	/** Where focus must be moved after the next render, if anywhere. */
@@ -207,23 +193,24 @@ export const SearchChipInput = ({
 		chipRefs.current[target]?.focus();
 	});
 
-	/** The caret request already honoured; a new object is a new request. */
-	const appliedCaret = useRef<SearchCaretRequest | undefined>(undefined);
-	useEffect(() => {
-		const request = suggest?.caret;
-		if (!request || request === appliedCaret.current) return;
-		appliedCaret.current = request;
-		const input = inputRef.current;
-		// Only while the field holds focus — applying a suggestion never takes the
-		// caret away from wherever the user has since gone.
-		if (!input || input.ownerDocument.activeElement !== input) return;
-		input.setSelectionRange(request.cursor, request.cursor);
-		suggest?.onCaretChange(request.cursor);
-	});
-
 	const reportCaret = (input: HTMLInputElement) => {
 		suggest?.onCaretChange(input.selectionStart ?? input.value.length);
 	};
+
+	// A layout effect, so a host that opens the field with `flushSync` focuses it
+	// within the tap itself, which is what brings up a phone's keyboard.
+	useLayoutEffect(() => {
+		const request = suggest?.caret;
+		const input = inputRef.current;
+		if (!request || !input) return;
+		request.onHandled();
+		if (request.focus) input.focus();
+		// Only while the field holds focus — applying a suggestion never takes the
+		// caret away from wherever the user has since gone.
+		if (input.ownerDocument.activeElement !== input) return;
+		input.setSelectionRange(request.cursor, request.cursor);
+		reportCaret(input);
+	});
 
 	const moveFocus = useCallback((target: ChipFocusTarget) => {
 		setFocusedChip(target);
@@ -276,7 +263,7 @@ export const SearchChipInput = ({
 					moveFocus(action.index);
 					return;
 				case "clearQuery":
-					clearQuery();
+					onClear();
 					return;
 				case "blur":
 					input.blur();
@@ -285,7 +272,7 @@ export const SearchChipInput = ({
 					return;
 			}
 		},
-		[chips.length, value, clearQuery, moveFocus, submitOnEnter],
+		[chips.length, value, onClear, moveFocus, submitOnEnter],
 	);
 
 	const handleChipKeyDown = useCallback(
@@ -324,10 +311,9 @@ export const SearchChipInput = ({
 				return;
 			}
 			if (isEditableTarget(event.target)) return;
-			// The field is behind whatever is on top of it: an open overlay either
-			// answers the key or contains it, and focusing a field under a modal is
-			// neither (#959).
-			if (resolveAgainstOverlays("focusSearch")) return;
+			// The field is behind whatever is on top of it, and a field under a
+			// modal must not take the focus (#959).
+			if (overlayIsOpen()) return;
 			event.preventDefault();
 			inputRef.current?.focus();
 		};
@@ -337,7 +323,7 @@ export const SearchChipInput = ({
 
 	const inputProps = {
 		ref: inputRef,
-		id: resolvedInputId,
+		id: inputId,
 		name: "q",
 		"data-own-update-guard": "",
 		type: "text",
@@ -373,22 +359,16 @@ export const SearchChipInput = ({
 		// into it.
 		<label
 			ref={fieldRef}
-			htmlFor={resolvedInputId}
+			htmlFor={inputId}
 			className={cn(
 				"flex w-full items-center gap-1.5 text-dense",
 				"bg-muted/50 border border-transparent",
 				"focus-within:bg-background focus-within:border-border focus-within:ring-2 focus-within:ring-ring",
-				"transition-colors",
-				size === "lg" ? "rounded-xl px-4 py-2" : "rounded-md px-2.5 py-1",
+				"rounded-md px-2.5 py-1 transition-colors",
 				className,
 			)}
 		>
-			<Search
-				className={cn(
-					"shrink-0 text-muted-foreground pointer-events-none",
-					size === "lg" ? "size-5" : "size-4",
-				)}
-			/>
+			<Search className="size-4 shrink-0 text-muted-foreground pointer-events-none" />
 			{/* Chips wrap onto further lines rather than stacking or clipping, and
 			    the text input is a sibling of the grid, not a cell inside it. */}
 			<div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
@@ -442,19 +422,15 @@ export const SearchChipInput = ({
 			</div>
 			{/* The X clears typed text; chips leave by their own remove buttons. */}
 			{value && showClearButton && (
-				<button
-					type="button"
+				<Button
+					variant="ghost"
+					size="icon-xs"
 					onClick={handleClear}
-					className="shrink-0 rounded-md p-0.5 hover:bg-muted transition-colors"
+					className="text-muted-foreground"
 					aria-label="Clear search"
 				>
-					<X
-						className={cn(
-							"text-muted-foreground",
-							size === "lg" ? "size-5" : "size-4",
-						)}
-					/>
-				</button>
+					<X className="size-4 text-muted-foreground" />
+				</Button>
 			)}
 			{/* A removal that says nothing is the most common failure of this
 			    pattern, so every one is announced. */}

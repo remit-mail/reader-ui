@@ -1,4 +1,11 @@
 import {
+	type MouseEvent,
+	type SyntheticEvent,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from "react";
+import {
 	Combobox,
 	ComboboxContent,
 	ComboboxEmpty,
@@ -30,22 +37,45 @@ export function TimeZoneCombobox({
 	disabled,
 	className,
 }: TimeZoneComboboxProps) {
+	const label = nameOf?.(value) ?? value;
+	// A pick puts the zone in the field with the caret behind it.
+	const input = useRef<HTMLInputElement>(null);
+	const [picks, setPicks] = useState(0);
+	useLayoutEffect(() => {
+		if (picks > 0) input.current?.select();
+	}, [picks]);
+	const selectZone = ({ currentTarget }: SyntheticEvent<HTMLInputElement>) => {
+		if (currentTarget.value === label) currentTarget.select();
+	};
+	// The browser would put the caret behind the zone, where a typed city finds
+	// nothing.
+	const pressZone = (event: MouseEvent<HTMLInputElement>) => {
+		if (event.currentTarget.value !== label) return;
+		event.preventDefault();
+		event.currentTarget.focus();
+		selectZone(event);
+	};
 	return (
 		<Combobox
 			items={zones}
 			value={value}
 			onValueChange={(zone: string | null) => {
-				if (zone !== null) onChange(zone);
+				if (zone === null) return;
+				onChange(zone);
+				setPicks((count) => count + 1);
 			}}
 			itemToStringLabel={nameOf}
 			disabled={disabled}
 		>
 			<ComboboxInput
+				ref={input}
 				id={id}
 				aria-label={ariaLabel}
 				placeholder="Search a city or region"
 				disabled={disabled}
 				className={className}
+				onFocus={selectZone}
+				onMouseDown={pressZone}
 			/>
 			<ComboboxContent>
 				<ComboboxEmpty>

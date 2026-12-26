@@ -1,13 +1,24 @@
-import { addDays, format } from "date-fns";
+import { addDays, format, subMilliseconds } from "date-fns";
 import {
 	type CSSProperties,
+	createContext,
 	type MouseEvent,
 	type ReactNode,
+	useCallback,
+	useContext,
 	useEffect,
 	useMemo,
+	useState,
+	useSyncExternalStore,
 } from "react";
 import { Globe, Mail, Menu, Repeat, TriangleAlert } from "../icons.js";
-import type { FreeStretch } from "../lib/agenda-time.js";
+import {
+	clashesWith,
+	type FreeStretch,
+	formatSpan,
+	nextStart,
+	takesTime,
+} from "../lib/agenda-time.js";
 import {
 	type CalendarDraft,
 	type CalendarEntry,
@@ -20,17 +31,22 @@ import { calendarLocale } from "../lib/calendar-locale.js";
 import {
 	AGENDA_DAYS,
 	calendarRangeTitle,
+	dateLabel,
+	daysLabel,
 	weekStart,
 } from "../lib/calendar-range.js";
+import { clickRange } from "../lib/calendar-slot-pick.js";
 import { cn } from "../lib/cn.js";
 import type { Density } from "./app-shell-types.js";
 import type {
 	CalendarColorId,
+	CalendarDescriptor,
 	CalendarEventData,
 	CalendarSlotPick,
 	CalendarTaskData,
 	CalendarViewId,
 } from "./calendar-types.js";
+import { Badge } from "./reui/badge.js";
 import {
 	EventCalendar,
 	type EventCalendarRenderEventProps,
@@ -53,6 +69,7 @@ import {
 	EventCalendarTitle,
 	EventCalendarViewSwitcher,
 } from "./reui/event-calendar/event-calendar-nav.js";
+import { useNow } from "./reui/event-calendar/event-calendar-time-grid.js";
 import { Button } from "./ui/button.js";
 import { Checkbox } from "./ui/checkbox.js";
 import { TooltipProvider } from "./ui/tooltip.js";
@@ -63,6 +80,14 @@ const VIEWS: CalendarViewId[] = ["day", "week", "month", "year", "agenda"];
 const FIRST_HOUR = 8;
 
 const isoDay = (instant: Date): string => format(instant, "yyyy-MM-dd");
+
+const clock = (instant: Date): string => format(instant, "HH:mm");
+
+const datedClock = (instant: Date): string =>
+	`${dateLabel(isoDay(instant), { day: "numeric", month: "short" })}, ${clock(instant)}`;
+
+const agendaDate = (day: Date): string =>
+	dateLabel(isoDay(day), { day: "numeric", month: "short", year: "numeric" });
 
 const i18nFor = (view: CalendarViewId): EventCalendarI18nOverrides => ({
 	labels: {
@@ -78,10 +103,25 @@ const i18nFor = (view: CalendarViewId): EventCalendarI18nOverrides => ({
 		eventTime: "HH:mm",
 		dayAria: "EEEE d MMMM yyyy",
 		monthCellAriaLabel: "EEEE d MMMM yyyy",
+		moreDayHeader: (day) =>
+			dateLabel(isoDay(day), {
+				weekday: "long",
+				day: "numeric",
+				month: "long",
+			}),
+		agendaDayHeader: agendaDate,
 	},
 	functions: {
 		formatTitle: (shown, { date }) =>
 			calendarRangeTitle(shown as CalendarViewId, isoDay(date)),
+		formatDayRange: ({ start, end }) =>
+			daysLabel(isoDay(start), isoDay(subMilliseconds(end, 1))),
+		formatEventTime: (start, end, allDay) => {
+			if (allDay) return "All day";
+			const last = end > start ? subMilliseconds(end, 1) : start;
+			const write = isoDay(start) === isoDay(last) ? clock : datedClock;
+			return `${write(start)} - ${write(end)}`;
+		},
 	},
 });
 
@@ -114,14 +154,67 @@ const COMPACT_CLASS_NAMES = {
 
 const CHIP = '[data-slot="event-calendar-event"]';
 
-/** The block that draws an event or a task, by its id or its series' id. */
-export const calendarChip = (id: string): HTMLElement | null =>
-	document.querySelector<HTMLElement>(
-		`${CHIP}:has([data-event-id^="${CSS.escape(id)}"], [data-task-id="${CSS.escape(id)}"])`,
-	);
+/** The blocks on screen under the ids they draw, reported by each block. */
+const createChips = () => {
+	const drawn = new Map<string, HTMLElement[]>();
+	const listeners = new Set<() => void>();
+	const change = (id: string, chips: HTMLElement[]) => {
+		if (chips.length === 0) drawn.delete(id);
+		else drawn.set(id, chips);
+		for (const listener of listeners) listener();
+	};
+	const drawnAs = (id: string) => drawn.get(id) ?? [];
+	return {
+		draw: (id: string, chip: HTMLElement) => {
+			change(id, [...drawnAs(id), chip]);
+			return () =>
+				change(
+					id,
+					drawnAs(id).filter((other) => other !== chip),
+				);
+		},
+		first: (id: string): HTMLElement | null => {
+			for (const [drawnId, chips] of drawn)
+				if (drawnId.startsWith(id)) return chips[0];
+			return null;
+		},
+		subscribe: (listener: () => void) => {
+			listeners.add(listener);
+			return () => {
+				listeners.delete(listener);
+			};
+		},
+	};
+};
 
-/** Selects the block that draws the event being written. */
-export const DRAFT_CHIP = `${CHIP}:has([data-draft-block])`;
+const ChipsContext = createContext<ReturnType<typeof createChips> | null>(null);
+
+const useChips = () => {
+	const chips = useContext(ChipsContext);
+	if (!chips) throw new Error("a calendar block outside a CalendarView");
+	return chips;
+};
+
+/**
+ * The block that draws an event, a task, or a series by its events' common id,
+ * from its mount to its unmount.
+ */
+export const useCalendarChip = (id: string): HTMLElement | null => {
+	const chips = useChips();
+	return useSyncExternalStore(chips.subscribe, () => chips.first(id));
+};
+
+/** The ref with which a block's content reports the block. */
+const useChipRef = (id: string) => {
+	const chips = useChips();
+	return useCallback(
+		(content: HTMLElement | null) => {
+			const chip = content?.closest<HTMLElement>(CHIP);
+			return chip ? chips.draw(id, chip) : undefined;
+		},
+		[chips, id],
+	);
+};
 
 const MARK = "size-2.5 shrink-0 opacity-70";
 
@@ -134,6 +227,7 @@ function EntryContent({
 	const { timeZone, i18n, locale } = useEventCalendarSettings();
 	const { compactEventMinutes } = useEventCalendarViewConfig();
 	const { event, start, end, allDay } = occurrence;
+	const chipRef = useChipRef(event.id);
 	const entry = event.data;
 	if (!entry) throw new Error(`${event.id} is drawn without its entry`);
 	const inTimeGrid = view === "day" || view === "week";
@@ -155,7 +249,11 @@ function EntryContent({
 	const extra = view === "month" && "@max-[6rem]:hidden";
 
 	return (
-		<span className="contents" {...entryAttributes(entry, event.id)}>
+		<span
+			ref={chipRef}
+			className="contents"
+			{...entryAttributes(entry, event.id)}
+		>
 			{!task && !timedBlock && (
 				<span
 					aria-hidden
@@ -164,6 +262,9 @@ function EntryContent({
 						extra,
 					)}
 				/>
+			)}
+			{inTimeGrid && entry.kind === "draft" && entry.inForm && (
+				<span className="shrink-0 font-semibold text-primary">Draft</span>
 			)}
 			<span
 				className={cn(
@@ -178,11 +279,14 @@ function EntryContent({
 					className={cn(
 						"truncate font-medium",
 						stacked && "@max-[10rem]:shrink-0",
-						view === "month" && "@max-[6rem]:text-clip",
 						task?.completed && "line-through opacity-60",
 					)}
 				>
-					{task ? task.title || "(No title)" : event.title}
+					{task
+						? task.title || "(No title)"
+						: entry.kind === "draft"
+							? entry.title
+							: event.title}
 				</span>
 				{data && data.recurrenceRule !== "" && (
 					<Repeat aria-hidden="true" className={cn(MARK, extra)} />
@@ -250,21 +354,49 @@ const entryAttributes = (entry: CalendarEntry, id: string) => {
 	}
 };
 
-/** One agenda row: when, the calendar's dot, what and where. */
+const AGENDA_TIME =
+	"w-28 shrink-0 truncate text-muted-foreground tabular-nums sm:w-40";
+const AGENDA_FREE_DOT =
+	"size-2 shrink-0 rounded-full border border-dashed border-muted-foreground";
+
+const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
+
+/** The minutes booked over every calendar, by date. */
+type BookedDays = ReadonlyMap<string, number>;
+
+const NOTHING_BOOKED: BookedDays = new Map();
+const NONE_FREE: ReadonlySet<string> = new Set();
+
+interface AgendaContentProps
+	extends EventCalendarRenderEventProps<CalendarEntry> {
+	now: Date;
+	/** When the next event starts. */
+	next: number;
+	calendarName: string;
+	clashes: boolean;
+}
+
+/** One agenda row: when, the calendar's dot, what, whose and where. */
 function AgendaContent({
 	occurrence,
 	segment,
-}: EventCalendarRenderEventProps<CalendarEntry>) {
+	now,
+	next,
+	calendarName,
+	clashes,
+}: AgendaContentProps) {
 	const { timeZone, i18n } = useEventCalendarSettings();
 	const { event, start, end, allDay } = occurrence;
+	const chipRef = useChipRef(event.id);
 	const entry = event.data;
 	if (!entry) throw new Error(`${event.id} is drawn without its entry`);
 	const from = toZoned(start, timeZone);
 	const to = toZoned(end, timeZone);
 	const dayStart = zonedStartOfDay(segment.day, timeZone);
+	const dayEnd = addDays(toZoned(dayStart, timeZone), 1);
 	const startsBefore = from < dayStart;
-	const endsAfter = to > addDays(dayStart, 1);
-	const clock = (instant: Date) => format(instant, i18n.formats.eventTime);
+	const endsAfter = to > dayEnd;
 	const time =
 		allDay || (startsBefore && endsAfter)
 			? i18n.labels.allDay
@@ -273,48 +405,154 @@ function AgendaContent({
 				: startsBefore
 					? i18n.labels.timeUntil(clock(to))
 					: i18n.functions.formatEventTime(from, to, false);
-	const free = entry.kind === "free";
+	const data = entry.kind === "event" ? entry.event : undefined;
+	const timed = data !== undefined && takesTime(data);
+	const isNow =
+		timed && start <= now && now < end && dayStart <= now && now < dayEnd;
+	const isNext = timed && start.getTime() === next && !startsBefore;
+	const wait = next - now.getTime();
+	const details = [calendarName, data?.location].filter(Boolean).join(" · ");
 
 	return (
-		<span className="contents" {...entryAttributes(entry, event.id)}>
-			<span className="w-28 shrink-0 truncate text-muted-foreground tabular-nums sm:w-40">
-				{time}
-			</span>
+		<span
+			ref={chipRef}
+			className="contents"
+			{...entryAttributes(entry, event.id)}
+		>
+			<span className={AGENDA_TIME}>{time}</span>
 			<span
 				aria-hidden
-				className={cn(
-					"size-2 shrink-0 rounded-full",
-					free
-						? "border border-dashed border-muted-foreground"
-						: "bg-(--ec-event-color)",
-				)}
+				className={
+					data
+						? "size-2 shrink-0 rounded-full bg-(--ec-event-color)"
+						: AGENDA_FREE_DOT
+				}
 			/>
-			<span className={cn("truncate text-sm", free && "text-muted-foreground")}>
-				{event.title}
-			</span>
-			{entry.kind === "event" && (
-				<>
-					{entry.event.recurrenceRule !== "" && (
+			<span className="flex min-w-0 flex-col gap-x-3 sm:flex-row sm:items-center">
+				<span className="flex min-w-0 items-center gap-2">
+					<span
+						className={cn("truncate text-sm", !data && "text-muted-foreground")}
+					>
+						{event.title}
+					</span>
+					{data && data.recurrenceRule !== "" && (
 						<Repeat aria-hidden="true" className={MARK} />
 					)}
-					{entry.event.threadId !== "" && (
+					{data && data.threadId !== "" && (
 						<Mail aria-hidden="true" className={MARK} />
 					)}
-					<span className="truncate text-muted-foreground">
-						{entry.event.location}
-					</span>
-				</>
-			)}
+					{data?.zoneCertainty === "ambiguous" && (
+						<Globe aria-hidden="true" className={cn(MARK, "text-warning")} />
+					)}
+				</span>
+				<span className="flex min-w-0 items-center gap-2">
+					{isNow && <Badge variant="primary-light">Now</Badge>}
+					{isNext && (
+						<Badge variant="outline">
+							{wait < DAY
+								? `Next in ${formatSpan(Math.ceil(wait / MINUTE))}`
+								: "Next"}
+						</Badge>
+					)}
+					{clashes && <Badge variant="warning-light">Clash</Badge>}
+					<span className="truncate text-muted-foreground">{details}</span>
+				</span>
+			</span>
 		</span>
 	);
+}
+
+/** An agenda day's bar: the day, the hours booked on it and its date. */
+function AgendaDayHeader({
+	day,
+	isToday,
+	bookedByDate,
+}: {
+	day: Date;
+	isToday: boolean;
+	bookedByDate: BookedDays;
+}) {
+	const { timeZone, locale } = useEventCalendarSettings();
+	const zoned = toZoned(day, timeZone);
+	const booked = bookedByDate.get(isoDay(zoned)) ?? 0;
+	return (
+		<>
+			<span className={cn("font-semibold", isToday && "text-primary")}>
+				{format(zoned, "EEEE", { locale })}
+			</span>
+			<span className="grow truncate text-muted-foreground">
+				{booked > 0 && `${formatSpan(booked)} booked`}
+			</span>
+			<span className="shrink-0 font-medium text-muted-foreground tabular-nums">
+				{agendaDate(zoned)}
+			</span>
+		</>
+	);
+}
+
+const AGENDA_EMPTY_ROW =
+	"flex w-full items-center gap-3 border-b px-4 py-2.5 text-start text-sm text-muted-foreground";
+
+/**
+ * A run of days without entries. Those with nothing booked are one row that
+ * starts an event on the first; one booked in a calendar not shown says so.
+ */
+function AgendaEmptyDays({
+	days,
+	bookedByDate,
+	onPick,
+}: {
+	days: Date[];
+	bookedByDate: BookedDays;
+	onPick?: (range: CalendarSlotPick) => void;
+}) {
+	const { timeZone } = useEventCalendarSettings();
+	const runs: { dates: string[]; booked: number }[] = [];
+	for (const day of days) {
+		const date = isoDay(toZoned(day, timeZone));
+		const booked = bookedByDate.get(date) ?? 0;
+		const last = runs.at(-1);
+		if (booked === 0 && last?.booked === 0) last.dates.push(date);
+		else runs.push({ dates: [date], booked });
+	}
+	return runs.map(({ dates, booked }) => {
+		const when = daysLabel(dates[0], dates[dates.length - 1]);
+		return booked > 0 ? (
+			<div key={dates[0]} className={AGENDA_EMPTY_ROW}>
+				<span className={AGENDA_TIME}>{when}</span>
+				<span
+					aria-hidden
+					className="size-2 shrink-0 rounded-full bg-muted-foreground"
+				/>
+				<span className="truncate">
+					{formatSpan(booked)} booked, not shown here
+				</span>
+			</div>
+		) : (
+			<button
+				key={dates[0]}
+				type="button"
+				className={cn(
+					AGENDA_EMPTY_ROW,
+					"transition-colors outline-none hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset",
+				)}
+				onClick={() => onPick?.(clickRange(dates[0], 10 * 60))}
+			>
+				<span className={AGENDA_TIME}>{when}</span>
+				<span aria-hidden className={AGENDA_FREE_DOT} />
+				<span className="truncate">
+					{dates.length === 1
+						? "Nothing booked"
+						: `${dates.length} days with nothing booked`}
+				</span>
+			</button>
+		);
+	});
 }
 
 const renderEntry = (props: EventCalendarRenderEventProps<CalendarEntry>) => (
 	<EntryContent {...props} />
 );
-const renderAgendaEntry = (
-	props: EventCalendarRenderEventProps<CalendarEntry>,
-) => <AgendaContent {...props} />;
 
 const isModifiedClick = (click: MouseEvent): boolean =>
 	click.metaKey || click.ctrlKey || click.shiftKey || click.altKey;
@@ -368,8 +606,14 @@ export interface CalendarViewProps {
 	events: readonly CalendarEventData[];
 	tasks?: readonly CalendarTaskData[];
 	free?: readonly FreeStretch[];
+	/** What the agenda calls booked, whether or not its calendar is shown. */
+	booked?: BookedDays;
+	/** The events that leave their time free, which clash with nothing. */
+	freeIds?: ReadonlySet<string>;
 	draft?: CalendarDraft;
 	colorByCalendarId: Readonly<Record<string, CalendarColorId>>;
+	/** Names each event's calendar in the agenda. */
+	calendars?: readonly CalendarDescriptor[];
 	/** The open event or task. */
 	selectedId?: string;
 	canMove?: (eventId: string) => boolean;
@@ -402,8 +646,11 @@ export function CalendarView({
 	events,
 	tasks,
 	free,
+	booked = NOTHING_BOOKED,
+	freeIds = NONE_FREE,
 	draft,
 	colorByCalendarId,
+	calendars = [],
 	selectedId = "",
 	canMove,
 	onMoveEvent,
@@ -418,6 +665,7 @@ export function CalendarView({
 	children,
 	className,
 }: CalendarViewProps) {
+	const [chips] = useState(createChips);
 	const entries = useMemo(
 		() =>
 			calendarEntries({
@@ -455,6 +703,11 @@ export function CalendarView({
 			: FIRST_HOUR;
 	}, [view, date, timeZone]);
 
+	const now = useNow();
+	// Next is only known when the list runs from now or earlier.
+	const next =
+		anchor <= now ? nextStart(events, now) : Number.POSITIVE_INFINITY;
+
 	/* A finger that lifted an event or a range drags it: the browser would
 	   otherwise take the same movement for a scroll and cancel the drag. */
 	useEffect(() => {
@@ -467,97 +720,130 @@ export function CalendarView({
 	}, []);
 
 	return (
-		<EventCalendar<CalendarEntry>
-			className={className}
-			style={
-				{
-					"--calendar-zone": `"${zoneName(timeZone, anchor)}"`,
-				} as CSSProperties
-			}
-			view={view}
-			views={views}
-			date={anchor}
-			timeZone={timeZone}
-			locale={calendarLocale}
-			weekStartsOn={1}
-			fixedWeeks={false}
-			slotDuration={60}
-			agendaDayCount={AGENDA_DAYS}
-			scrollToHour={scrollToHour}
-			enableShortcuts={false}
-			i18n={i18n}
-			events={entries}
-			selection={selection}
-			classNames={density === "compact" ? COMPACT_CLASS_NAMES : CLASS_NAMES}
-			renderEvent={renderEntry}
-			renderAgendaEvent={renderAgendaEntry}
-			renderDayHeader={
-				onOpenDay &&
-				(({ day, view: shown }) =>
-					shown === "week" ? (
-						<DayLink day={day} onOpen={onOpenDay} href={dayHref}>
-							{format(toZoned(day, timeZone), "EEE d", {
-								locale: calendarLocale,
-							})}
-						</DayLink>
-					) : null)
-			}
-			renderMonthCell={
-				onOpenDay &&
-				(({ day, defaultContent }) => (
-					<>
-						{defaultContent}
-						<DayLink
-							day={day}
-							onOpen={onOpenDay}
-							href={dayHref}
-							className="absolute right-1 bottom-1 size-6 rounded-full"
+		<ChipsContext value={chips}>
+			<EventCalendar<CalendarEntry>
+				className={className}
+				style={
+					{
+						"--calendar-zone": `"${zoneName(timeZone, anchor)}"`,
+					} as CSSProperties
+				}
+				view={view}
+				views={views}
+				date={anchor}
+				timeZone={timeZone}
+				locale={calendarLocale}
+				weekStartsOn={1}
+				fixedWeeks={false}
+				slotDuration={60}
+				agendaDayCount={AGENDA_DAYS}
+				scrollToHour={scrollToHour}
+				enableShortcuts={false}
+				i18n={i18n}
+				events={entries}
+				selection={selection}
+				classNames={density === "compact" ? COMPACT_CLASS_NAMES : CLASS_NAMES}
+				renderEvent={renderEntry}
+				renderAgendaEvent={(props) => {
+					const entry = props.occurrence.event.data;
+					const event = entry?.kind === "event" ? entry.event : undefined;
+					return (
+						<AgendaContent
+							{...props}
+							now={now}
+							next={next}
+							calendarName={
+								calendars.find(({ id }) => id === event?.calendarId)?.name ?? ""
+							}
+							clashes={
+								event !== undefined &&
+								takesTime(event) &&
+								!freeIds.has(event.id) &&
+								clashesWith(event, events, {
+									ignoreIds: [event.id, ...freeIds],
+								}).length > 0
+							}
 						/>
-					</>
-				))
-			}
-			renderEventControl={({ occurrence: { event } }) =>
-				event.data?.kind === "task" && (
-					<TaskCheck
-						task={event.data.task}
-						onToggle={() => onToggleTask?.(event.id)}
+					);
+				}}
+				renderAgendaDayHeader={({ day, isToday }) => (
+					<AgendaDayHeader day={day} isToday={isToday} bookedByDate={booked} />
+				)}
+				renderAgendaEmptyDays={({ days }) => (
+					<AgendaEmptyDays
+						days={days}
+						bookedByDate={booked}
+						onPick={onPickRange}
 					/>
-				)
-			}
-			onEventClick={({ event }) => {
-				const entry = event.data;
-				if (entry?.kind === "event") onSelectEvent(event.id);
-				if (entry?.kind === "free") onPickRange?.(entry.range);
-				if (entry?.kind === "task") onSelectTask?.(event.id);
-			}}
-			canDropEvent={(update) =>
-				update.allDay === (update.event.allDay ?? false)
-			}
-			onEventUpdate={({ event, start, end, allDay }) => {
-				const range = slotPickOf(start, end, allDay, timeZone);
-				if (event.id === DRAFT_ID) onPickRange?.(range);
-				else onMoveEvent?.(event.id, range);
-				return true;
-			}}
-			interactions={onPickRange ? undefined : NO_SLOTS}
-			onSlotClick={({ date: start, end, allDay }) =>
-				onClickSlot?.(
-					slotPickOf(
-						start,
-						end ?? addDays(toZoned(start, timeZone), 1),
-						allDay,
-						timeZone,
-					),
-				)
-			}
-			onSelectSlot={({ start, end, allDay }) =>
-				onPickRange?.(slotPickOf(start, end, allDay, timeZone))
-			}
-			onDayClick={(day) => onOpenDay?.(isoDay(toZoned(day, timeZone)))}
-			onViewChange={(next) => onChangeView?.(next as CalendarViewId)}
-		>
-			{children ?? <EventCalendarContent />}
-		</EventCalendar>
+				)}
+				renderDayHeader={
+					onOpenDay &&
+					(({ day, view: shown }) =>
+						shown === "week" ? (
+							<DayLink day={day} onOpen={onOpenDay} href={dayHref}>
+								{format(toZoned(day, timeZone), "EEE d", {
+									locale: calendarLocale,
+								})}
+							</DayLink>
+						) : null)
+				}
+				renderMonthCell={
+					onOpenDay &&
+					(({ day, defaultContent }) => (
+						<>
+							{defaultContent}
+							<DayLink
+								day={day}
+								onOpen={onOpenDay}
+								href={dayHref}
+								className="absolute right-1 bottom-1 size-6 rounded-full"
+							/>
+						</>
+					))
+				}
+				renderEventControl={({ occurrence: { event } }) =>
+					event.data?.kind === "task" && (
+						<TaskCheck
+							task={event.data.task}
+							onToggle={() => onToggleTask?.(event.id)}
+						/>
+					)
+				}
+				onEventClick={({ event }) => {
+					const entry = event.data;
+					if (entry?.kind === "event") onSelectEvent(event.id);
+					if (entry?.kind === "free") onPickRange?.(entry.range);
+					if (entry?.kind === "task") onSelectTask?.(event.id);
+				}}
+				canDropEvent={(update) =>
+					update.allDay === (update.event.allDay ?? false)
+				}
+				onEventUpdate={({ event, start, end, allDay }) => {
+					const range = slotPickOf(start, end, allDay, timeZone);
+					if (event.id === DRAFT_ID) onPickRange?.(range);
+					else onMoveEvent?.(event.id, range);
+					return true;
+				}}
+				interactions={onPickRange ? undefined : NO_SLOTS}
+				onSlotClick={({ date: start, end, allDay }) =>
+					onClickSlot?.(
+						slotPickOf(
+							start,
+							end ?? addDays(toZoned(start, timeZone), 1),
+							allDay,
+							timeZone,
+						),
+					)
+				}
+				onSelectSlot={({ start, end, allDay }) =>
+					onPickRange?.(slotPickOf(start, end, allDay, timeZone))
+				}
+				onDayClick={(day) => onOpenDay?.(isoDay(toZoned(day, timeZone)))}
+				onViewChange={(next) => onChangeView?.(next as CalendarViewId)}
+			>
+				{children ?? <EventCalendarContent />}
+			</EventCalendar>
+		</ChipsContext>
 	);
 }
 

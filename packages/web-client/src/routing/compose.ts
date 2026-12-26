@@ -165,10 +165,12 @@ export function useEditDraft(): (outboxMessageId: string) => void {
  * draft arriving under it is neither another step of history nor a move away
  * from whatever they have open over the composer.
  */
-export function useAdoptComposeDraft(): (outboxMessageId: string) => void {
+export function useAdoptComposeDraft(): (
+	outboxMessageId: string | undefined,
+) => void {
 	const openCompose = useComposeNavigate();
 	return useCallback(
-		(outboxMessageId: string) =>
+		(outboxMessageId: string | undefined) =>
 			openCompose(outboxMessageId, { replace: true, keepPanel: true }),
 		[openCompose],
 	);

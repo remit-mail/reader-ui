@@ -1,8 +1,10 @@
 /**
  * OnboardingWizard — full account setup flow.
  *
- * Steps: Welcome → Connector → Address → Servers → Credentials → Test → Sync → Inbox
- *        Microsoft path: Connector → MicrosoftEmail → redirect → MicrosoftGranted → Inbox
+ * Steps on Fabric's Wizard: Welcome → Connector → Address → Servers → Credentials → Test → Sync → Inbox
+ *        Provider path: Connector → SignIn → redirect → calendar or inbox
+ *        Microsoft's own path, while the server's provider list doesn't hold it:
+ *        Connector → MicrosoftEmail → redirect → MicrosoftGranted → Inbox
  *
  * Entry points:
  *  - First-run (zero accounts): full-screen wizard via /onboarding route
@@ -12,7 +14,7 @@
  *  - POST /accounts — CREATE. Exists.
  *  - POST /accounts/test-connection — Exists.
  *  - GET /accounts/{accountId}/sync/status — Exists (#431 syncPhase).
- *  - POST /accounts/oauth/microsoft/start — Exists (#473).
+ *  - POST /accounts/oauth/{provider}/start — Exists for Microsoft (#473).
  *  - GET /autodiscovery?email=… — NOT YET IMPLEMENTED (TypeSpec-first, future).
  *    Client-side autodiscovery (provider table + Mozilla autoconfig) used instead.
  */
@@ -21,7 +23,6 @@ import {
 	accountOperationsCreateAccountMutation,
 	configOperationsGetConfigOptions,
 	configOperationsGetConfigQueryKey,
-	microsoftOAuthOperationsMicrosoftOAuthStartMutation,
 	syncOperationsGetSyncStatusOptions,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
@@ -45,14 +46,15 @@ import {
 	InputGroup,
 	InputGroupAddon,
 	InputGroupInput,
-	isSelectTarget,
 	Kbd,
 	ServerFields,
 	securityToApi,
-	WizardShell,
+	stepsAround,
+	type WizardStep,
 } from "@remit/ui";
 import {
 	AtSign,
+	CalendarDays,
 	FileBraces,
 	Inbox,
 	Info,
@@ -61,36 +63,51 @@ import {
 	Server,
 } from "@remit/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useHoldUpdates } from "../../hooks/useHoldUpdates";
 import {
-	REDIRECT_STALL_MESSAGE,
-	useRedirectEnded,
-} from "../../hooks/useRedirectEnded.js";
+	type ReactNode,
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
+import { useHoldUpdates } from "../../hooks/useHoldUpdates";
 // useRef is kept for the hasCreatedRef guard — not for DOM refs
 import {
 	type DiscoveryResult,
 	discoverSettings,
 	getAppPasswordUrl,
 	getDiscoveryStatusMessage,
+	getEmailDomain,
 } from "../../lib/autodiscovery.js";
 import { getPresetById, presetIdForEmail } from "../../lib/provider-presets.js";
 import { invalidateSidebar } from "../../lib/sidebar";
+import {
+	MICROSOFT,
+	type SignInProvider,
+	type SignInTask,
+	signInProvidersOf,
+	withMicrosoft,
+} from "../../lib/sign-in";
 import { ProviderSelect } from "../ProviderSelect";
 import { computeSmtpAutoFill } from "../settings/account-form-helpers.js";
+import { ProviderSignInStep } from "../sign-in/ProviderSignInStep";
+import { accountKindOf, lookOf } from "../sign-in/provider-looks";
+import { useProviderSignIn } from "../sign-in/useProviderSignIn";
 import {
 	ConnectionTestStep,
 	CredentialsStep,
 	type ServerConfig,
 } from "./credential-steps.js";
+import { type Flow, FlowStep, useStepKeys } from "./FlowStep.js";
 
 /* ------------------------------------------------------------------ */
 /* Wizard step definitions                                            */
 /* ------------------------------------------------------------------ */
 
-type WizardStep =
+type StepId =
 	| "welcome"
 	| "connector"
+	| "sign-in"
 	| "microsoft-email"
 	| "microsoft-granted"
 	| "address"
@@ -99,27 +116,43 @@ type WizardStep =
 	| "test"
 	| "sync";
 
-const STEP_LABELS = [
-	"Connector",
-	"Address",
-	"Servers",
-	"Credentials",
-	"Test",
-	"Sync",
-];
-
-// Maps WizardStep to zero-based index in the rail (welcome hides rail)
-const STEP_INDEX: Record<WizardStep, number> = {
-	welcome: 0,
-	connector: 0,
-	"microsoft-email": 0,
-	"microsoft-granted": 5,
-	address: 1,
-	servers: 2,
-	credentials: 3,
-	test: 4,
-	sync: 5,
+const STEPS: Record<StepId, WizardStep> = {
+	welcome: { title: "Welcome", description: "What Remit does." },
+	connector: { title: "Connector", description: "Choose a sign-in method." },
+	"sign-in": { title: "Sign-in", description: "" },
+	"microsoft-email": {
+		title: "Microsoft sign-in",
+		description: "Choose what Microsoft shares.",
+	},
+	"microsoft-granted": {
+		title: "Access",
+		description: "See what Microsoft granted.",
+	},
+	address: { title: "Address", description: "The account's email address." },
+	servers: { title: "Servers", description: "Where the mail lives." },
+	credentials: { title: "Credentials", description: "Sign in to the servers." },
+	test: { title: "Test", description: "Check that the servers answer." },
+	sync: { title: "Sync", description: "Bring in the newest mail." },
 };
+
+/** "imap", or the key of a provider. */
+type ConnectorChoice = string;
+const IMAP: ConnectorChoice = "imap";
+
+const IMAP_PATH: readonly StepId[] = [
+	"connector",
+	"address",
+	"servers",
+	"credentials",
+	"test",
+	"sync",
+];
+const PROVIDER_PATH: readonly StepId[] = ["connector", "sign-in"];
+const MICROSOFT_PATH: readonly StepId[] = [
+	"connector",
+	"microsoft-email",
+	"microsoft-granted",
+];
 
 /* ------------------------------------------------------------------ */
 /* State shapes                                                        */
@@ -156,34 +189,28 @@ const DEFAULT_SMTP: ServerConfig = {
  * the wizard is about to ask for, and the file is the shorter road.
  */
 export function StepWelcome({
+	flow,
 	onStart,
 	onImportConfig,
 }: {
+	flow: Flow;
 	onStart: () => void;
 	onImportConfig?: () => void;
 }) {
-	// Keyboard: Enter advances
-	useEffect(() => {
-		const handler = (e: KeyboardEvent) => {
-			if (e.key === "Enter") onStart();
-		};
-		window.addEventListener("keydown", handler);
-		return () => window.removeEventListener("keydown", handler);
-	}, [onStart]);
+	useStepKeys({ onEnter: onStart });
 
 	return (
-		<WizardShell
-			steps={STEP_LABELS}
-			activeStep={0}
-			hideSteps
+		<FlowStep
+			flow={flow}
 			title="Welcome to Remit"
 			subtitle={
 				onImportConfig
 					? "Set up your first account, or bring the settings from another Reader."
 					: "One inbox for all your mail, with context about every message."
 			}
-			footer={
+			actions={
 				<>
+					<Button onClick={onStart}>Add your first account</Button>
 					{onImportConfig ? (
 						<Button variant="secondary" onClick={onImportConfig}>
 							<FileBraces />
@@ -194,11 +221,10 @@ export function StepWelcome({
 							<Kbd>Enter</Kbd> to continue
 						</span>
 					)}
-					<Button onClick={onStart}>Add your first account</Button>
 				</>
 			}
 		>
-			<div className="flex flex-col items-start py-5">
+			<div className="flex flex-col items-start">
 				<span className="flex size-14 items-center justify-center rounded-md tint [--c:var(--fabric-primary)]">
 					<Mail className="size-7 text-primary" />
 				</span>
@@ -215,238 +241,191 @@ export function StepWelcome({
 					</p>
 				)}
 			</div>
-		</WizardShell>
+		</FlowStep>
 	);
 }
 
-type ConnectorChoice = "imap" | "microsoft";
+interface ConnectorOption {
+	key: ConnectorChoice;
+	name: string;
+	description: string;
+	icon: ReactNode;
+}
+
+/** Without a provider in the server's list the choice reads as it always did. */
+const CONNECTORS: ConnectorOption[] = [
+	{
+		key: IMAP,
+		name: "IMAP / SMTP",
+		description: "Any mail provider — Fastmail, iCloud, your own server.",
+		icon: <Server className="size-5" />,
+	},
+	{
+		key: MICROSOFT.key,
+		name: "Outlook / Microsoft 365",
+		description:
+			"Sign in with Microsoft. Works with Outlook.com and work accounts.",
+		icon: <Inbox className="size-5" />,
+	},
+];
+
+/** A mail account that a provider signs in for isn't "another" one. */
+const otherMailExamples = (providers: SignInProvider[]): string =>
+	["gmail", "icloud", "fastmail"]
+		.flatMap((id) => getPresetById(id) ?? [])
+		.filter(
+			(preset) =>
+				!providers.some(
+					({ key, services }) =>
+						key === preset.signInProvider && services.includes("Mail"),
+				),
+		)
+		.map(({ label }) => label)
+		.join(", ");
+
+const accountsToAdd = (providers: SignInProvider[]): ConnectorOption[] => [
+	...withMicrosoft(providers).map((provider) => ({
+		key: provider.key,
+		...accountKindOf(provider),
+		icon: provider.services.includes("Mail") ? (
+			<Inbox className="size-5" />
+		) : (
+			<CalendarDays className="size-5" />
+		),
+	})),
+	{
+		key: IMAP,
+		name: "Another mail account",
+		description: `Such as ${otherMailExamples(providers)} or your own.`,
+		icon: <Mail className="size-5" />,
+	},
+];
 
 function StepConnector({
+	flow,
+	providers,
+	selected,
+	onSelect,
 	onContinue,
-	onMicrosoft,
 	onBack,
 	showBack,
 }: {
+	flow: Flow;
+	/** The server's list. */
+	providers: SignInProvider[];
+	selected: ConnectorChoice;
+	onSelect: (choice: ConnectorChoice) => void;
 	onContinue: () => void;
-	onMicrosoft: () => void;
 	onBack: () => void;
 	showBack: boolean;
 }) {
-	const [selected, setSelected] = useState<ConnectorChoice>("imap");
-
-	// Keyboard: Enter advances, Esc goes back
-	useEffect(() => {
-		const handler = (e: KeyboardEvent) => {
-			if (e.key === "Enter") {
-				if (selected === "microsoft") onMicrosoft();
-				else onContinue();
-			}
-			if (e.key === "Escape") onBack();
-		};
-		window.addEventListener("keydown", handler);
-		return () => window.removeEventListener("keydown", handler);
-	}, [onContinue, onMicrosoft, onBack, selected]);
-
-	const handleContinue = () => {
-		if (selected === "microsoft") onMicrosoft();
-		else onContinue();
-	};
+	useStepKeys({ onEnter: onContinue, onEscape: onBack });
+	const listed = providers.length > 0;
+	const options = listed ? accountsToAdd(providers) : CONNECTORS;
 
 	return (
-		<WizardShell
-			steps={STEP_LABELS}
-			activeStep={STEP_INDEX.connector}
-			title="How does this account connect?"
-			subtitle="Choose a sign-in method. IMAP works with any provider."
-			footer={
+		<FlowStep
+			flow={flow}
+			title={
+				listed
+					? "Which account do you want to add?"
+					: "How does this account connect?"
+			}
+			subtitle={
+				listed
+					? "Choose where your mail or calendar is."
+					: "Choose a sign-in method. IMAP works with any provider."
+			}
+			actions={
 				<>
-					{showBack ? (
-						<Button variant="ghost" onClick={onBack}>
+					{showBack && (
+						<Button variant="secondary" onClick={onBack}>
 							Back
 						</Button>
-					) : (
-						<span />
 					)}
-					<Button onClick={handleContinue}>
-						{selected === "microsoft"
-							? "Continue with Microsoft"
-							: "Continue with IMAP"}
+					<Button onClick={onContinue}>
+						{listed
+							? "Continue"
+							: selected === IMAP
+								? "Continue with IMAP"
+								: "Continue with Microsoft"}
 					</Button>
 				</>
 			}
 		>
 			<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-				<ConnectorTile
-					name="IMAP / SMTP"
-					description="Any mail provider — Fastmail, iCloud, your own server."
-					icon={<Server className="size-5" />}
-					selected={selected === "imap"}
-					onSelect={() => setSelected("imap")}
-				/>
-				<ConnectorTile
-					name="Outlook / Microsoft 365"
-					description="Sign in with Microsoft. Works with Outlook.com and work accounts."
-					icon={<Inbox className="size-5" />}
-					selected={selected === "microsoft"}
-					onSelect={() => setSelected("microsoft")}
-				/>
+				{options.map(({ key, ...option }) => (
+					<ConnectorTile
+						key={key}
+						{...option}
+						selected={selected === key}
+						onSelect={() => onSelect(key)}
+					/>
+				))}
 			</div>
-		</WizardShell>
+		</FlowStep>
 	);
 }
 
-const MICROSOFT_SERVICES: AccountService[] = ["Mail", "Calendar"];
+/** False once the step was left, for what comes back after that. */
+const useStepIsMounted = () => {
+	const mounted = useRef(true);
+	useEffect(() => {
+		mounted.current = true;
+		return () => {
+			mounted.current = false;
+		};
+	}, []);
+	return mounted;
+};
 
 export interface StepMicrosoftEmailProps {
+	flow: Flow;
 	refusal?: MicrosoftRefusal;
 	onBack: () => void;
 	onConnected: (accountId: string) => void;
 }
 
 export function StepMicrosoftEmail({
+	flow,
 	refusal,
 	onBack,
 	onConnected,
 }: StepMicrosoftEmailProps) {
 	const [email, setEmail] = useState(refusal?.email ?? "");
 	const [services, setServices] = useState<AccountService[]>(
-		refusal?.services ?? MICROSOFT_SERVICES,
+		refusal?.services ?? MICROSOFT.services,
 	);
 	const [servicesRefused, setServicesRefused] = useState(false);
-	const [error, setError] = useState<string | null>(refusal?.message ?? null);
-	const [awaitingReturn, setAwaitingReturn] = useState(false);
-	const [preparing, setPreparing] = useState(false);
-	// The account read is in flight across a step the user can leave — Escape and
-	// Back both unmount it — and it ends in a redirect that would take the whole
-	// window with it.
-	const stepIsMounted = useRef(true);
-	useEffect(() => {
-		stepIsMounted.current = true;
-		return () => {
-			stepIsMounted.current = false;
-		};
-	}, []);
-	// The accounts this instance held when the redirect started. What comes back
-	// is recognised as new against it, so it has to be a real list — against an
-	// empty stand-in every account already here reads as the one just connected.
-	const accountIdsBeforeRedirect = useRef<ReadonlySet<string>>(new Set());
-
-	const { refetch: refetchConfig } = useQuery(
-		configOperationsGetConfigOptions(),
-	);
-
-	// Microsoft's answer comes back to whichever window the platform picks, and
-	// on iOS that is often the browser rather than the app launched from the
-	// home screen. So this window decides on the account list rather than on
-	// having been the one that got the redirect: an account that was not there
-	// before carries the wizard forward.
-	//
-	// Every return leg is a chance to find that account, not a verdict on the
-	// sign-in — a user who comes back mid-flow to read a password has not failed
-	// anything, so nothing here concludes and the check stays armed until an
-	// account appears or the user leaves the step.
-	const markRedirectStarted = useRedirectEnded((end) => {
-		setPreparing(false);
-		// A redirect that never took the window says nothing about the account, so
-		// there is nothing to read the config for — only a failure to state.
-		if (end === "stalled") {
-			setAwaitingReturn(false);
-			setError(REDIRECT_STALL_MESSAGE);
-			return;
-		}
-		void refetchConfig().then(({ data, isError }) => {
-			if (!stepIsMounted.current) return;
-			if (isError || !data) {
-				setError(
-					"Couldn't check whether the sign-in finished. Open Settings › Accounts to see whether the account is connected.",
-				);
-				return;
-			}
-			setError(null);
-			const connected = data.accounts.find(
-				(account) => !accountIdsBeforeRedirect.current.has(account.accountId),
-			);
-			if (connected) onConnected(connected.accountId);
-		});
+	const { error, redirecting, awaitingReturn, start } = useProviderSignIn({
+		provider: MICROSOFT,
+		initialError: refusal?.message,
+		isDone: (_account, isNew) => isNew,
+		onConnected,
 	});
-
-	const startMutation = useMutation({
-		...microsoftOAuthOperationsMicrosoftOAuthStartMutation(),
-		onSuccess: (data) => {
-			// A step the user left while this was in flight does not get to take the
-			// window with it. `assign` is not synchronous either — the page is still
-			// here while the browser fetches Microsoft's — so the control stays busy
-			// until this window has been away and come back.
-			if (!stepIsMounted.current) return;
-			markRedirectStarted();
-			setAwaitingReturn(true);
-			window.location.assign(data.authorizationUrl);
-		},
-		onError: (err) => {
-			setPreparing(false);
-			setError(err instanceof Error ? err.message : "Failed to start sign-in");
-		},
-	});
-
-	// The account list is read first and the redirect goes from what it says, so
-	// the window that comes back has something to recognise a new account
-	// against. A list that cannot be read stops the flow here, where it can be
-	// retried, rather than at the return leg where nothing can be concluded.
-	const redirecting = preparing || startMutation.isPending;
 
 	const handleSubmit = () => {
-		if (redirecting) return;
 		if (services.length === 0) {
 			setServicesRefused(true);
 			return;
 		}
-		setError(null);
-		setPreparing(true);
-		void refetchConfig().then(({ data, isError }) => {
-			if (!stepIsMounted.current) return;
-			if (isError || !data) {
-				setPreparing(false);
-				setError(
-					"Couldn't read this instance's accounts, so sign-in can't be tracked. Check your connection and try again.",
-				);
-				return;
-			}
-			accountIdsBeforeRedirect.current = new Set(
-				data.accounts.map((account) => account.accountId),
-			);
-			startMutation.mutate({
-				body: { email: email.trim() || undefined, services },
-			});
-		});
+		start({ email: email.trim() || undefined, services });
 	};
 
-	// Keyboard: Enter submits, Esc goes back. The listener reads the submit
-	// through a ref rather than closing over it, so Enter sends the address the
-	// field holds now instead of whatever it held when the listener went on.
-	const submitRef = useRef(handleSubmit);
-	submitRef.current = handleSubmit;
-	useEffect(() => {
-		const handler = (e: KeyboardEvent) => {
-			if (e.key === "Enter") submitRef.current();
-			if (e.key === "Escape") onBack();
-		};
-		window.addEventListener("keydown", handler);
-		return () => window.removeEventListener("keydown", handler);
-	}, [onBack]);
+	useStepKeys({ onEnter: handleSubmit, onEscape: onBack });
 
 	return (
-		<WizardShell
-			steps={STEP_LABELS}
-			activeStep={STEP_INDEX.connector}
+		<FlowStep
+			flow={flow}
 			title={
 				refusal?.reconnect && refusal.email
 					? `Reconnect ${refusal.email}`
-					: "Sign in with Microsoft"
+					: "Microsoft sign-in"
 			}
-			subtitle="Microsoft is asked for the mail and calendar access you pick here."
-			footer={
+			subtitle="Choose what you want to use in Remit."
+			actions={
 				<>
-					<Button variant="ghost" onClick={onBack}>
+					<Button variant="secondary" onClick={onBack}>
 						Back
 					</Button>
 					<Button onClick={handleSubmit} disabled={redirecting}>
@@ -462,9 +441,9 @@ export function StepMicrosoftEmail({
 		>
 			<FieldGroup>
 				<AccountServiceChoice
-					providerName="Microsoft"
-					offered={MICROSOFT_SERVICES}
+					offered={MICROSOFT.services}
 					selected={services}
+					notes={lookOf(MICROSOFT.key).notes}
 					onChange={(next) => {
 						setServices(next);
 						if (next.length > 0) setServicesRefused(false);
@@ -505,17 +484,19 @@ export function StepMicrosoftEmail({
 				)}
 				{error && <FailureAlert title={error} />}
 			</FieldGroup>
-		</WizardShell>
+		</FlowStep>
 	);
 }
 
 export interface StepMicrosoftGrantedProps {
+	flow: Flow;
 	accountId: string;
 	onSignInAgain: () => void;
 	onContinue: (accountId: string, syncsMail: boolean) => void;
 }
 
 export function StepMicrosoftGranted({
+	flow,
 	accountId,
 	onSignInAgain,
 	onContinue,
@@ -532,76 +513,63 @@ export function StepMicrosoftGranted({
 
 	if (isError) {
 		return (
-			<WizardShell
-				steps={STEP_LABELS}
-				activeStep={STEP_INDEX["microsoft-granted"]}
+			<FlowStep
+				flow={flow}
 				title="Couldn't read the new account"
 				subtitle="Microsoft finished, but this instance did not answer."
-				footer={
-					<>
-						<span />
-						<Button onClick={() => void refetch()} disabled={isFetching}>
-							Retry
-						</Button>
-					</>
+				actions={
+					<Button onClick={() => void refetch()} disabled={isFetching}>
+						Retry
+					</Button>
 				}
 			>
 				<FailureAlert
 					title="Couldn't load the account Microsoft just connected."
 					error="Check your connection and retry, or open Settings › Accounts to see it."
 				/>
-			</WizardShell>
+			</FlowStep>
 		);
 	}
 
 	if (!config || (!account && isFetching)) {
 		return (
-			<WizardShell
-				steps={STEP_LABELS}
-				activeStep={STEP_INDEX["microsoft-granted"]}
+			<FlowStep
+				flow={flow}
 				title="Reading the new account"
 				subtitle="Checking what Microsoft granted."
-				footer={
-					<>
-						<span className="text-xs text-faint">Loading…</span>
-						<span />
-					</>
-				}
+				actions={<span className="text-xs text-faint">Loading…</span>}
 			>
 				<div className="flex items-center gap-2 py-4 text-dense text-muted-foreground">
 					<LoaderCircle className="size-4 animate-spin text-primary" />
 					Loading the account…
 				</div>
-			</WizardShell>
+			</FlowStep>
 		);
 	}
 
 	if (!account) {
 		return (
-			<WizardShell
-				steps={STEP_LABELS}
-				activeStep={STEP_INDEX["microsoft-granted"]}
+			<FlowStep
+				flow={flow}
 				title="The account is not here"
 				subtitle="Microsoft sent the sign-in back, but no account was kept."
-				footer={
-					<>
-						<span />
-						<Button onClick={onSignInAgain}>Sign in again</Button>
-					</>
-				}
+				actions={<Button onClick={onSignInAgain}>Sign in again</Button>}
 			>
 				<FailureAlert
 					title="This instance holds no account from that sign-in."
 					error="Sign in with Microsoft again to connect it."
 				/>
-			</WizardShell>
+			</FlowStep>
 		);
 	}
 
-	return <AccountGranted account={account} onContinue={onContinue} />;
+	return (
+		<AccountGranted flow={flow} account={account} onContinue={onContinue} />
+	);
 }
 
 export interface AccountGrantedProps {
+	flow: Flow;
 	account: Pick<
 		RemitImapAccountResponse,
 		"accountId" | "email" | "syncedServices" | "grantedScopes"
@@ -609,28 +577,24 @@ export interface AccountGrantedProps {
 	onContinue: (accountId: string, syncsMail: boolean) => void;
 }
 
-export function AccountGranted({ account, onContinue }: AccountGrantedProps) {
+export function AccountGranted({
+	flow,
+	account,
+	onContinue,
+}: AccountGrantedProps) {
+	const finish = () =>
+		onContinue(account.accountId, account.syncedServices.includes("Mail"));
 	return (
-		<WizardShell
-			steps={STEP_LABELS}
-			activeStep={STEP_INDEX["microsoft-granted"]}
+		<FlowStep
+			flow={{ ...flow, onExit: finish }}
 			title={`Connected ${account.email}`}
 			subtitle="Microsoft granted access to what you picked."
-			footer={
+			actions={
 				<>
+					<Button onClick={finish}>Continue</Button>
 					<span className="text-xs text-faint">
 						Change this later in Settings › Accounts
 					</span>
-					<Button
-						onClick={() =>
-							onContinue(
-								account.accountId,
-								account.syncedServices.includes("Mail"),
-							)
-						}
-					>
-						Continue
-					</Button>
 				</>
 			}
 		>
@@ -641,7 +605,10 @@ export function AccountGranted({ account, onContinue }: AccountGrantedProps) {
 							<CheckRow
 								key={row.id}
 								label={row.label}
-								detail="Access granted — syncing"
+								detail={
+									lookOf(MICROSOFT.key).notes?.[row.id] ??
+									"Access granted — syncing"
+								}
 								state="ok"
 							/>
 						) : (
@@ -664,16 +631,18 @@ export function AccountGranted({ account, onContinue }: AccountGrantedProps) {
 					</code>
 				</div>
 			</div>
-		</WizardShell>
+		</FlowStep>
 	);
 }
 
 function StepAddress({
+	flow,
 	initialEmail,
 	initialDisplayName,
 	onContinue,
 	onBack,
 }: {
+	flow: Flow;
 	initialEmail: string;
 	initialDisplayName: string;
 	onContinue: (
@@ -688,10 +657,13 @@ function StepAddress({
 	const [discovering, setDiscovering] = useState(false);
 	const [statusMsg, setStatusMsg] = useState("");
 	const [error, setError] = useState<string | null>(null);
+	// Leaving the step abandons the lookup, which would otherwise bring the
+	// wizard and the discarded address back.
+	const stepIsMounted = useStepIsMounted();
 
 	const handleSubmit = useCallback(async () => {
 		const trimmed = email.trim();
-		if (!trimmed.includes("@") || !trimmed.includes(".")) {
+		if (!getEmailDomain(trimmed)) {
 			setError("Enter a valid email address.");
 			return;
 		}
@@ -703,31 +675,26 @@ function StepAddress({
 			// Short budget — browser autoconfig fetches are CORS-blocked and
 			// fall through to the heuristic; see discoverSettings docs.
 			const result = await discoverSettings(trimmed);
+			if (!stepIsMounted.current) return;
 			onContinue(trimmed, displayName.trim(), result);
 		} finally {
 			setDiscovering(false);
 		}
-	}, [email, displayName, onContinue]);
+	}, [email, displayName, onContinue, stepIsMounted]);
 
-	// Keyboard: Enter submits, Esc goes back
-	useEffect(() => {
-		const handler = (e: KeyboardEvent) => {
-			if (e.key === "Enter" && !discovering) void handleSubmit();
-			if (e.key === "Escape") onBack();
-		};
-		window.addEventListener("keydown", handler);
-		return () => window.removeEventListener("keydown", handler);
-	}, [handleSubmit, discovering, onBack]);
+	useStepKeys({
+		onEnter: () => !discovering && void handleSubmit(),
+		onEscape: onBack,
+	});
 
 	return (
-		<WizardShell
-			steps={STEP_LABELS}
-			activeStep={STEP_INDEX.address}
+		<FlowStep
+			flow={flow}
 			title="What's the email address?"
 			subtitle="We'll detect the server settings for you."
-			footer={
+			actions={
 				<>
-					<Button variant="ghost" onClick={onBack}>
+					<Button variant="secondary" onClick={onBack}>
 						Back
 					</Button>
 					<Button disabled={discovering} onClick={() => void handleSubmit()}>
@@ -779,11 +746,12 @@ function StepAddress({
 				)}
 				{error && !discovering && <FailureAlert title={error} />}
 			</FieldGroup>
-		</WizardShell>
+		</FlowStep>
 	);
 }
 
 export function StepServers({
+	flow,
 	email,
 	imapConfig,
 	smtpConfig,
@@ -792,6 +760,7 @@ export function StepServers({
 	onBack,
 	onChange,
 }: {
+	flow: Flow;
 	email: string;
 	imapConfig: ServerConfig;
 	smtpConfig: ServerConfig;
@@ -846,15 +815,7 @@ export function StepServers({
 		onContinue();
 	}, [isValid, onContinue]);
 
-	// Keyboard: Enter advances, Esc goes back. On a select Enter opens or picks.
-	useEffect(() => {
-		const handler = (e: KeyboardEvent) => {
-			if (e.key === "Enter" && !isSelectTarget(e.target)) handleContinue();
-			if (e.key === "Escape") onBack();
-		};
-		window.addEventListener("keydown", handler);
-		return () => window.removeEventListener("keydown", handler);
-	}, [handleContinue, onBack]);
+	useStepKeys({ onEnter: handleContinue, onEscape: onBack });
 
 	const domain = email.split("@")[1] ?? "your domain";
 	const subtitle = preset
@@ -872,14 +833,13 @@ export function StepServers({
 	const appPasswordUrl = preset?.passwordHelp.url ?? getAppPasswordUrl(email);
 
 	return (
-		<WizardShell
-			steps={STEP_LABELS}
-			activeStep={STEP_INDEX.servers}
+		<FlowStep
+			flow={flow}
 			title="Confirm server settings"
 			subtitle={subtitle}
-			footer={
+			actions={
 				<>
-					<Button variant="ghost" onClick={onBack}>
+					<Button variant="secondary" onClick={onBack}>
 						Back
 					</Button>
 					<Button onClick={handleContinue}>Continue</Button>
@@ -900,13 +860,13 @@ export function StepServers({
 							{locked ? (
 								<>
 									Server settings are pre-filled for {preset.label} and locked.{" "}
-									<button
-										type="button"
-										className="text-primary underline"
+									<Button
+										variant="link"
+										className="h-auto p-0 underline"
 										onClick={() => setAdvanced(true)}
 									>
 										Advanced
-									</button>{" "}
+									</Button>{" "}
 									lets you edit them by hand.
 								</>
 							) : (
@@ -967,11 +927,12 @@ export function StepServers({
 					</p>
 				)}
 			</div>
-		</WizardShell>
+		</FlowStep>
 	);
 }
 
 function StepSync({
+	flow,
 	email,
 	displayName,
 	imapConfig,
@@ -980,6 +941,7 @@ function StepSync({
 	password,
 	onGoToInbox,
 }: {
+	flow: Flow;
 	email: string;
 	displayName: string;
 	imapConfig: ServerConfig;
@@ -1129,59 +1091,56 @@ function StepSync({
 
 	if (createError) {
 		return (
-			<WizardShell
-				steps={STEP_LABELS}
-				activeStep={STEP_INDEX.sync}
+			<FlowStep
+				flow={flow}
 				title="Couldn't create account"
 				subtitle="Something went wrong saving your account."
-				footer={
-					<>
-						<span />
-						<Button
-							onClick={() => {
-								hasCreatedRef.current = false;
-								setCreateError(null);
-								createMutation.mutate({
-									body: {
-										email,
-										displayName: displayName || undefined,
-										username: username !== email ? username : undefined,
-										password,
-										imapHost: imapConfig.host,
-										imapPort: imapConfig.port,
-										imapTls: imapTls.tls,
-										imapStartTls: imapTls.startTls,
-										smtpHost: smtpConfig.host || undefined,
-										smtpPort: smtpConfig.port || undefined,
-										smtpTls: smtpTls.tls,
-										smtpStartTls: smtpTls.startTls,
-									},
-								});
-							}}
-						>
-							Retry
-						</Button>
-					</>
+				actions={
+					<Button
+						onClick={() => {
+							hasCreatedRef.current = false;
+							setCreateError(null);
+							createMutation.mutate({
+								body: {
+									email,
+									displayName: displayName || undefined,
+									username: username !== email ? username : undefined,
+									password,
+									imapHost: imapConfig.host,
+									imapPort: imapConfig.port,
+									imapTls: imapTls.tls,
+									imapStartTls: imapTls.startTls,
+									smtpHost: smtpConfig.host || undefined,
+									smtpPort: smtpConfig.port || undefined,
+									smtpTls: smtpTls.tls,
+									smtpStartTls: smtpTls.startTls,
+								},
+							});
+						}}
+					>
+						Retry
+					</Button>
 				}
 			>
 				<code className="block rounded-md bg-muted px-2.5 py-2 text-xs text-muted-foreground">
 					{createError}
 				</code>
-			</WizardShell>
+			</FlowStep>
 		);
 	}
 
 	return (
-		<WizardShell
-			steps={STEP_LABELS}
-			activeStep={STEP_INDEX.sync}
+		<FlowStep
+			flow={{
+				...flow,
+				// The server may be creating the account, so there is no way out
+				// until it answers.
+				onExit: accountId ? () => onGoToInbox(accountId) : undefined,
+			}}
 			title={`Syncing ${email}`}
 			subtitle="Newest mail first — you can start reading right away."
-			footer={
+			actions={
 				<>
-					<span className="text-xs text-faint">
-						Sync continues in the background
-					</span>
 					{canGoToInbox ? (
 						<Button onClick={() => accountId && onGoToInbox(accountId)}>
 							Go to inbox
@@ -1192,6 +1151,9 @@ function StepSync({
 							Creating account…
 						</Button>
 					)}
+					<span className="text-xs text-faint">
+						Sync continues in the background
+					</span>
 				</>
 			}
 		>
@@ -1260,9 +1222,9 @@ function StepSync({
 						<div className="mt-2 space-y-2">
 							<p className="text-xs text-destructive">
 								Sync stalled. The account is still active —{" "}
-								<button
-									type="button"
-									className="underline"
+								<Button
+									variant="link"
+									className="h-auto p-0 text-xs text-current underline"
 									onClick={() => {
 										queryClient.invalidateQueries({
 											queryKey: syncOperationsGetSyncStatusOptions({
@@ -1272,7 +1234,7 @@ function StepSync({
 									}}
 								>
 									retry
-								</button>
+								</Button>
 							</p>
 							{syncLastError && (
 								<code className="block rounded-md bg-muted px-2.5 py-2 text-xs text-muted-foreground">
@@ -1283,7 +1245,7 @@ function StepSync({
 					)}
 				</div>
 			)}
-		</WizardShell>
+		</FlowStep>
 	);
 }
 
@@ -1296,7 +1258,7 @@ export interface OnboardingWizardProps {
 	skipWelcome?: boolean;
 	/** Called when the reader opens the inbox. */
 	onComplete: (accountId: string) => void;
-	/** Called when the user cancels (Esc from connector picker) */
+	/** Leaves without adding an account. Absent on first run, where Exit goes back to the welcome step. */
 	onCancel?: () => void;
 	/**
 	 * Offered on the welcome step only, beside adding the first account. Absent
@@ -1304,6 +1266,10 @@ export interface OnboardingWizardProps {
 	 * has one — importing a configuration is a first-run move, not an add.
 	 */
 	onImportConfig?: () => void;
+	/** Opens on a provider's sign-in that has to be done again. */
+	signInTask?: SignInTask;
+	/** A provider's sign-in ended well in another window. */
+	onSignedIn: (accountId: string) => void;
 	microsoftReturn?: MicrosoftReturn;
 }
 
@@ -1321,11 +1287,25 @@ export type MicrosoftReturn =
 
 const initialStep = (
 	skipWelcome: boolean,
+	signInTask: SignInTask | undefined,
 	microsoftReturn: MicrosoftReturn | undefined,
-): WizardStep => {
+): StepId => {
+	if (signInTask) return "sign-in";
 	if (microsoftReturn?.kind === "connected") return "microsoft-granted";
 	if (microsoftReturn?.kind === "refused") return "microsoft-email";
 	return skipWelcome ? "connector" : "welcome";
+};
+
+const EMPTY_STATE: WizardState = {
+	email: "",
+	displayName: "",
+	imapConfig: DEFAULT_IMAP,
+	smtpConfig: DEFAULT_SMTP,
+	username: "",
+	password: "",
+	discoveryResult: null,
+	discovered: false,
+	createdAccountId: null,
 };
 
 export function OnboardingWizard({
@@ -1333,11 +1313,23 @@ export function OnboardingWizard({
 	onComplete,
 	onCancel,
 	onImportConfig,
+	signInTask,
+	onSignedIn,
 	microsoftReturn,
 }: OnboardingWizardProps) {
 	useHoldUpdates();
-	const [step, setStep] = useState<WizardStep>(
-		initialStep(skipWelcome, microsoftReturn),
+	const { data: config } = useQuery(configOperationsGetConfigOptions());
+	const providers = signInProvidersOf(config);
+	const [step, setStep] = useState<StepId>(
+		initialStep(skipWelcome, signInTask, microsoftReturn),
+	);
+	const [picked, setPicked] = useState<ConnectorChoice | undefined>(
+		signInTask?.provider.key ?? (microsoftReturn && MICROSOFT.key),
+	);
+	const connector = picked ?? providers[0]?.key ?? IMAP;
+	const [task, setTask] = useState(signInTask);
+	const provider = [...providers, ...(task ? [task.provider] : [])].find(
+		({ key }) => key === connector,
 	);
 	const [microsoftRefusal, setMicrosoftRefusal] = useState<
 		MicrosoftRefusal | undefined
@@ -1345,27 +1337,22 @@ export function OnboardingWizard({
 	const [microsoftAccountId, setMicrosoftAccountId] = useState<string | null>(
 		microsoftReturn?.kind === "connected" ? microsoftReturn.accountId : null,
 	);
-	const [state, setState] = useState<WizardState>({
-		email: "",
-		displayName: "",
-		imapConfig: DEFAULT_IMAP,
-		smtpConfig: DEFAULT_SMTP,
-		username: "",
-		password: "",
-		discoveryResult: null,
-		discovered: false,
-		createdAccountId: null,
-	});
+	const [state, setState] = useState<WizardState>(EMPTY_STATE);
 
 	// Welcome → Connector
 	const handleWelcomeStart = useCallback(() => setStep("connector"), []);
 
-	// Connector → Address (IMAP path) or microsoft-email (Microsoft path), or cancel
-	const handleConnectorContinue = useCallback(() => setStep("address"), []);
-	const handleConnectorMicrosoft = useCallback(
-		() => setStep("microsoft-email"),
-		[],
-	);
+	// Connector → Address (IMAP path) or a provider's sign-in, or cancel
+	const connectorPath = provider
+		? PROVIDER_PATH
+		: connector === IMAP
+			? IMAP_PATH
+			: MICROSOFT_PATH;
+	const handleConnectorContinue = () => {
+		setPicked(connector);
+		setTask(provider && { provider, services: provider.services });
+		setStep(connectorPath[1]);
+	};
 	const handleConnectorBack = useCallback(() => {
 		if (skipWelcome) {
 			onCancel?.();
@@ -1433,13 +1420,55 @@ export function OnboardingWizard({
 	// Sync continues in the inbox.
 	const handleGoToInbox = onComplete;
 
+	const path: readonly StepId[] = skipWelcome
+		? connectorPath
+		: ["welcome", ...connectorPath];
+	const activeStep = path.indexOf(step);
+
+	const goTo = (next: StepId) => {
+		setMicrosoftRefusal(undefined);
+		setTask((now) => now && { ...now, wrong: undefined });
+		setStep(next);
+	};
+
+	const leave = () => {
+		if (skipWelcome) {
+			onCancel?.();
+			return;
+		}
+		setState(EMPTY_STATE);
+		setPicked(undefined);
+		goTo("welcome");
+	};
+
+	const stepOf = (id: StepId): WizardStep => {
+		if (id === "sign-in" && provider)
+			return { title: provider.name, description: "" };
+		if (id === "connector" && providers.length > 0)
+			return {
+				title: "Account",
+				description: "Choose where your mail or calendar is.",
+			};
+		return STEPS[id];
+	};
+
+	const flow: Flow = {
+		title: skipWelcome ? "Add an account" : "Set up Remit",
+		steps: stepsAround(
+			path.map(stepOf),
+			activeStep,
+			step === "sync" || step === "microsoft-granted",
+		),
+		activeStep,
+		onStepChange: (index) => goTo(path[index]),
+		onExit: step === "welcome" ? undefined : leave,
+	};
+
 	const microsoftSignIn = (
 		<StepMicrosoftEmail
+			flow={flow}
 			refusal={microsoftRefusal}
-			onBack={() => {
-				setMicrosoftRefusal(undefined);
-				setStep("connector");
-			}}
+			onBack={() => goTo("connector")}
 			onConnected={(accountId) => {
 				setMicrosoftAccountId(accountId);
 				setStep("microsoft-granted");
@@ -1451,6 +1480,7 @@ export function OnboardingWizard({
 		case "welcome":
 			return (
 				<StepWelcome
+					flow={flow}
 					onStart={handleWelcomeStart}
 					onImportConfig={onImportConfig}
 				/>
@@ -1459,12 +1489,25 @@ export function OnboardingWizard({
 		case "connector":
 			return (
 				<StepConnector
+					flow={flow}
+					providers={providers}
+					selected={connector}
+					onSelect={setPicked}
 					onContinue={handleConnectorContinue}
-					onMicrosoft={handleConnectorMicrosoft}
 					onBack={handleConnectorBack}
 					showBack={!skipWelcome}
 				/>
 			);
+
+		case "sign-in":
+			return task ? (
+				<ProviderSignInStep
+					flow={flow}
+					task={task}
+					onBack={() => goTo("connector")}
+					onConnected={onSignedIn}
+				/>
+			) : null;
 
 		case "microsoft-email":
 			return microsoftSignIn;
@@ -1473,6 +1516,7 @@ export function OnboardingWizard({
 			if (microsoftAccountId === null) return microsoftSignIn;
 			return (
 				<StepMicrosoftGranted
+					flow={flow}
 					accountId={microsoftAccountId}
 					onSignInAgain={() => setStep("microsoft-email")}
 					onContinue={(accountId, syncsMail) => {
@@ -1485,6 +1529,7 @@ export function OnboardingWizard({
 		case "address":
 			return (
 				<StepAddress
+					flow={flow}
 					initialEmail={state.email}
 					initialDisplayName={state.displayName}
 					onContinue={handleAddressContinue}
@@ -1495,6 +1540,7 @@ export function OnboardingWizard({
 		case "servers":
 			return (
 				<StepServers
+					flow={flow}
 					email={state.email}
 					imapConfig={state.imapConfig}
 					smtpConfig={state.smtpConfig}
@@ -1508,8 +1554,7 @@ export function OnboardingWizard({
 		case "credentials":
 			return (
 				<CredentialsStep
-					steps={STEP_LABELS}
-					activeStep={STEP_INDEX.credentials}
+					flow={flow}
 					title={`Sign in to ${state.email.split("@")[1] || "your mail server"}`}
 					subtitle="Many providers require an app password instead of your normal one."
 					email={state.email}
@@ -1524,8 +1569,7 @@ export function OnboardingWizard({
 		case "test":
 			return (
 				<ConnectionTestStep
-					steps={STEP_LABELS}
-					activeStep={STEP_INDEX.test}
+					flow={flow}
 					email={state.email}
 					imapConfig={state.imapConfig}
 					smtpConfig={state.smtpConfig}
@@ -1540,6 +1584,7 @@ export function OnboardingWizard({
 		case "sync":
 			return (
 				<StepSync
+					flow={flow}
 					email={state.email}
 					displayName={state.displayName}
 					imapConfig={state.imapConfig}

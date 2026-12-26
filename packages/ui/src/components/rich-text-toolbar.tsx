@@ -17,6 +17,8 @@ import {
 } from "lexical";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bold, Italic, Link, Quote, Redo2, Undo2 } from "../icons.js";
+import { cn } from "../lib/cn.js";
+import { Button } from "./ui/button.js";
 import { Input } from "./ui/input.js";
 
 const ToolbarButton = ({
@@ -30,8 +32,8 @@ const ToolbarButton = ({
 	children: React.ReactNode;
 	title: string;
 }) => (
-	<button
-		type="button"
+	<Button
+		variant="ghost"
 		onMouseDown={(e) => {
 			e.preventDefault();
 			onClick();
@@ -39,14 +41,13 @@ const ToolbarButton = ({
 		title={title}
 		aria-label={title}
 		aria-pressed={isActive}
-		className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md transition-colors ${
-			isActive
-				? "text-foreground tint [--c:var(--fabric-accent)]"
-				: "text-muted-foreground hover:text-foreground hover:bg-muted"
-		}`}
+		className={cn(
+			"size-11 min-w-7 shrink",
+			isActive ? "tint [--c:var(--fabric-accent)]" : "text-muted-foreground",
+		)}
 	>
 		{children}
-	</button>
+	</Button>
 );
 
 interface ToolbarState {
@@ -88,13 +89,15 @@ export const RichTextToolbar = ({ trailing }: RichTextToolbarProps) => {
 		const anchor = selection.anchor.getNode();
 		const link = $findMatchingParent(anchor, $isLinkNode);
 		const quote = $findMatchingParent(anchor, $isQuoteNode);
-		setState((previous) => ({
-			...previous,
+		// React can run an updater after Lexical has stopped reading, so the nodes
+		// are read here.
+		const read = {
 			bold: selection.hasFormat("bold"),
 			italic: selection.hasFormat("italic"),
 			quote: quote !== null,
 			link: $isLinkNode(link) ? link.getURL() : null,
-		}));
+		};
+		setState((previous) => ({ ...previous, ...read }));
 	}, []);
 
 	useEffect(
@@ -160,9 +163,9 @@ export const RichTextToolbar = ({ trailing }: RichTextToolbarProps) => {
 		// would carry the toolbar off the top of the compose window with them.
 		<div className="sticky top-0 z-10 border-b border-border bg-background">
 			<div className="flex items-center gap-2 px-3 py-1">
-				{/* `min-w-0`, without which a flex child refuses to shrink below its
-				    content and pushes the trailing control off the edge instead of
-				    scrolling. */}
+				{/* The buttons narrow on a phone so that none is cut. Past their
+				    minimum the cluster scrolls, which takes `min-w-0`: without it the
+				    trailing control is pushed off the edge. */}
 				<div
 					data-testid="compose-format-cluster"
 					className="flex min-w-0 items-center gap-0.5 overflow-x-auto"
@@ -241,21 +244,23 @@ export const RichTextToolbar = ({ trailing }: RichTextToolbarProps) => {
 							}
 						}}
 					/>
-					<button
-						type="button"
-						className="text-xs text-primary hover:underline"
+					<Button
+						variant="link"
+						size="xs"
+						className="px-0"
 						onClick={() => applyLink(linkDraft)}
 					>
 						Apply
-					</button>
+					</Button>
 					{state.link !== null && (
-						<button
-							type="button"
-							className="text-xs text-muted-foreground hover:text-foreground"
+						<Button
+							variant="ghost"
+							size="xs"
+							className="text-muted-foreground"
 							onClick={() => applyLink("")}
 						>
 							Remove
-						</button>
+						</Button>
 					)}
 				</div>
 			)}

@@ -8,13 +8,16 @@ export interface PushErrorInput {
 	severity?: PageBannerSeverity;
 	title: string;
 	detail?: string;
+	/** What the public report says in place of a detail that names mail or a folder. */
+	reportDetail?: string;
 	action?: PageBannerAction;
 	onRetry?: () => void;
+	retryLabel?: string;
+	/** What the retry acts on. Failures that read the same on two of them stay two. */
+	target?: string;
 	/** The error whose detail and stack belong to this banner. */
 	error?: unknown;
 }
-
-const MAX_BANNERS = 5;
 
 /**
  * Build the banner input for a mutation failure: the error's own message when
@@ -71,47 +74,42 @@ export const isMessageNotFoundError = (error: unknown): boolean => {
 	return detail.startsWith("Message not found");
 };
 
-const sameInput = (
-	entry: PageBannerEntry,
-	input: PushErrorInput,
-	severity: PageBannerSeverity,
-): boolean =>
-	entry.severity === severity &&
-	entry.title === input.title &&
-	entry.detail === input.detail;
+export interface BannerEntry extends PageBannerEntry {
+	target?: string;
+}
 
+const isSame = (one: BannerEntry, other: BannerEntry): boolean =>
+	one.severity === other.severity &&
+	one.title === other.title &&
+	one.detail === other.detail &&
+	one.target === other.target;
+
+/** The same banner twice is one banner. */
 export const appendBanner = (
-	current: PageBannerEntry[],
-	entry: PageBannerEntry,
-): PageBannerEntry[] => {
-	const filtered = current.filter(
-		(existing) =>
-			!sameInput(
-				existing,
-				{ title: entry.title, detail: entry.detail, severity: entry.severity },
-				entry.severity,
-			),
-	);
-	const next = [...filtered, entry];
-	if (next.length <= MAX_BANNERS) return next;
-	return next.slice(next.length - MAX_BANNERS);
-};
+	current: BannerEntry[],
+	entry: BannerEntry,
+): BannerEntry[] => [
+	...current.filter((existing) => !isSame(existing, entry)),
+	entry,
+];
 
 export const dismissBanner = (
-	current: PageBannerEntry[],
+	current: BannerEntry[],
 	id: string,
-): PageBannerEntry[] => current.filter((entry) => entry.id !== id);
+): BannerEntry[] => current.filter((entry) => entry.id !== id);
 
 export const buildEntry = (
 	input: PushErrorInput,
 	id: string,
 	reportHref: string | undefined,
-): PageBannerEntry => ({
+): BannerEntry => ({
 	id,
 	severity: input.severity ?? "error",
 	title: input.title,
 	detail: input.detail,
 	action: input.action,
 	onRetry: input.onRetry,
+	retryLabel: input.retryLabel,
+	target: input.target,
 	reportHref,
 });

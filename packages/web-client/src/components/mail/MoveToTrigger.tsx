@@ -8,6 +8,7 @@ import {
 	PopoverContent,
 	PopoverTrigger,
 	SidePanel,
+	Spinner,
 	useOverlayScope,
 } from "@remit/ui";
 import { FolderInput } from "@remit/ui/icons";
@@ -24,12 +25,8 @@ interface MoveToTriggerProps {
 	currentMailboxId: string;
 	onMove: (destinationMailboxId: string) => void;
 	disabled?: boolean;
-	/**
-	 * When set, replaces the default `Move to folder` label with a hint and
-	 * disables the trigger. Used by the bulk-action toolbar to surface the
-	 * cross-account selection guard inline.
-	 */
-	disabledHint?: string;
+	/** A folder was picked and the move waits, so its icon turns. */
+	pending?: boolean;
 	/**
 	 * Render style for the trigger. `icon-only` renders a 44px icon button
 	 * (mobile selection top bar / per-message overflow), `compact` renders
@@ -49,7 +46,7 @@ interface MoveToTriggerProps {
 }
 
 const TRIGGER_BASE =
-	"inline-flex items-center justify-center transition-colors";
+	"inline-flex items-center justify-center transition-colors disabled:pointer-events-none disabled:opacity-50";
 
 const ICON_TRIGGER = cn(
 	TRIGGER_BASE,
@@ -66,7 +63,7 @@ export const MoveToTrigger = ({
 	currentMailboxId,
 	onMove,
 	disabled = false,
-	disabledHint,
+	pending = false,
 	variant = "icon-only",
 	label,
 	defaultOpen = false,
@@ -123,19 +120,15 @@ export const MoveToTrigger = ({
 		answers: { back: close },
 	});
 
-	const isTriggerDisabled = disabled || !!disabledHint;
-
+	const Icon = pending ? Spinner : FolderInput;
 	const triggerProps: ComponentProps<"button"> = {
 		type: "button",
 		"aria-label": triggerLabel,
-		disabled: isTriggerDisabled,
-		title: disabledHint,
+		disabled,
 		className: variant === "icon-only" ? ICON_TRIGGER : COMPACT_TRIGGER,
 		children: (
 			<>
-				<FolderInput
-					className={variant === "icon-only" ? "size-5" : "size-4"}
-				/>
+				<Icon className={variant === "icon-only" ? "size-5" : "size-4"} />
 				{variant === "compact" && (
 					<span className="hidden sm:inline">Move</span>
 				)}

@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { afterEach, it } from "node:test";
+import { configOperationsGetConfigOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type {
 	RemitImapAccountResponse,
+	RemitImapConfigDescriptionResponse,
 	RemitImapDescribeMessageResponse,
 } from "@remit/api-http-client/types.gen.ts";
 import { QueryClient } from "@tanstack/react-query";
@@ -13,7 +15,7 @@ import {
 	createRouter,
 	RouterContextProvider,
 } from "@tanstack/react-router";
-import { createElement } from "react";
+import { type ComponentProps, createElement } from "react";
 import { __resetFatalError } from "../../lib/fatal-error";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { type HttpMock, httpError, mockFetch } from "../../test-support/http";
@@ -25,6 +27,7 @@ const OUTBOX_MESSAGE_ID = "ob-1";
 const account = {
 	accountId: "acc-1",
 	email: "me@example.com",
+	signaturePlainText: "Me\nExample Street 1",
 	smtpEnabled: true,
 } as unknown as RemitImapAccountResponse;
 
@@ -82,6 +85,41 @@ const testRouter = (): AnyRouter =>
 		history: createMemoryHistory({ initialEntries: ["/mail/mbx-1"] }),
 	}) as unknown as AnyRouter;
 
+const mount = async (
+	compose: Pick<ComponentProps<typeof ComposeForm>, "mode" | "outboxMessageId">,
+	onClose = () => {},
+): Promise<DomHarness> => {
+	const queryClient = new QueryClient({
+		defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+	});
+
+	queryClient.setQueryData(configOperationsGetConfigOptions().queryKey, {
+		accounts: [account],
+	} as unknown as RemitImapConfigDescriptionResponse);
+	const mounted = createDomHarness({ queryClient });
+	harness = mounted;
+	mounted.renderApp(
+		createElement(RouterContextProvider, {
+			router: testRouter(),
+			// biome-ignore lint/correctness/noChildrenProp: RouterContextProvider types `children` as a required prop, which createElement's rest-argument form does not satisfy
+			children: createElement(
+				ComposeProvider,
+				null,
+				createElement(ComposeForm, {
+					...compose,
+					account,
+					sourceMessage,
+					onDraftCreated: () => {},
+					onClose,
+				}),
+			),
+		}),
+	);
+	await mounted.flush();
+	await mounted.wait(50);
+	return mounted;
+};
+
 it("banners a refused draft discard instead of closing as if it worked", async () => {
 	http = mockFetch(async (call) => {
 		if (call.path.endsWith("/config")) return { accounts: [account] };
@@ -90,36 +128,11 @@ it("banners a refused draft discard instead of closing as if it worked", async (
 		}
 		return outboxEntry;
 	});
-
-	const queryClient = new QueryClient({
-		defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+	const harness = await mount({
+		mode: "forward",
+		outboxMessageId: OUTBOX_MESSAGE_ID,
 	});
-
-	harness = createDomHarness({ queryClient });
-	harness.renderApp(
-		createElement(RouterContextProvider, {
-			router: testRouter(),
-			// biome-ignore lint/correctness/noChildrenProp: RouterContextProvider types `children` as a required prop, which createElement's rest-argument form does not satisfy
-			children: createElement(
-				ComposeProvider,
-				null,
-				createElement(ComposeForm, {
-					mode: "forward",
-					account,
-					sourceMessage,
-					outboxMessageId: OUTBOX_MESSAGE_ID,
-					onDraftCreated: () => {},
-					onClose: () => {},
-				}),
-			),
-		}),
-	);
-	await harness.flush();
-	await harness.wait(50);
-
-	const discard = harness.query('[aria-label="Discard"]');
-	if (!discard) throw new Error("the discard button is not mounted");
-	harness.click(discard);
+	harness.click(harness.byLabel("Discard"));
 	await harness.flush();
 	await harness.wait(100);
 
@@ -129,4 +142,23 @@ it("banners a refused draft discard instead of closing as if it worked", async (
 	assert.equal(alerts.length, 1, "one banner reports the failure");
 	assert.match(alerts[0]?.textContent ?? "", /Couldn.t discard draft/);
 	assert.match(alerts[0]?.textContent ?? "", /the draft is already gone/);
+});
+
+it("discards a reply that nobody wrote in without saving it or asking", async () => {
+	http = mockFetch(async (call) => {
+		if (call.path.endsWith("/config")) return { accounts: [account] };
+		return httpError(500);
+	});
+	let closed = 0;
+	const harness = await mount({ mode: "reply" }, () => {
+		closed += 1;
+	});
+	await harness.waitFor(
+		() => /Example Street 1/.test(harness.text()),
+		"the signature in the editor",
+		10_000,
+	);
+	harness.click(harness.byLabel("Discard"));
+	await harness.waitFor(() => closed === 1, "the reply to close");
+	assert.ok(!http.calls.some(({ method }) => method !== "GET"));
 });

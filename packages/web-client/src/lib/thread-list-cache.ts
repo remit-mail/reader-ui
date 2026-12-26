@@ -5,7 +5,12 @@ import {
 	unifiedThreadOperationsListAllThreadsQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
-import type { QueryClient } from "@tanstack/react-query";
+import {
+	matchQuery,
+	type QueryClient,
+	type QueryFilters,
+} from "@tanstack/react-query";
+import { inboxUnreadQueryKey } from "./sidebar.js";
 import { patchThreadListCache, type ThreadListCache } from "./thread-cache.js";
 
 export interface SnapshotEntry<T> {
@@ -15,12 +20,6 @@ export interface SnapshotEntry<T> {
 
 export type ThreadListSnapshotEntry = SnapshotEntry<ThreadListCache>;
 
-/** A cached page of one thread's messages, as the thread-detail endpoint serves it. */
-export interface ThreadMessagesData {
-	items: RemitImapThreadMessageResponse[];
-	[key: string]: unknown;
-}
-
 /**
  * The rollback state an optimistic thread mutation captures in `onMutate`.
  *
@@ -29,16 +28,15 @@ export interface ThreadMessagesData {
  * (#868).
  */
 export interface ThreadMutationContext {
-	threadMessagesPrefix: readonly unknown[];
 	listPrefixes: ReadonlyArray<readonly unknown[]>;
-	previousThreadMessages: SnapshotEntry<ThreadMessagesData>[];
 	previousThreadsList: ThreadListSnapshotEntry[];
 }
 
 /**
  * Every cached thread listing the given mailboxes feed, as query-key prefixes:
  * each mailbox's list and search caches, plus the unified cross-account listing
- * that backs the unified inbox and the Flagged view.
+ * that backs the unified inbox and the Flagged view. With a `threadId` that
+ * conversation too, which is cached in the same pages.
  *
  * A thread-list mutation (mark read, star, delete, move) has to reach all of
  * them. When a hook hand-copies a subset, a view reading from a listing it
@@ -51,6 +49,7 @@ export interface ThreadMutationContext {
  */
 export const threadListCacheKeys = (
 	mailboxIds: Iterable<string>,
+	threadId?: string,
 ): ReadonlyArray<readonly unknown[]> => {
 	const keys: Array<readonly unknown[]> = [];
 	for (const mailboxId of new Set(mailboxIds)) {
@@ -58,6 +57,10 @@ export const threadListCacheKeys = (
 		keys.push(threadOperationsSearchThreadsQueryKey({ path: { mailboxId } }));
 	}
 	keys.push(unifiedThreadOperationsListAllThreadsQueryKey());
+	if (threadId)
+		keys.push(
+			threadDetailOperationsListThreadMessagesQueryKey({ path: { threadId } }),
+		);
 	return keys;
 };
 
@@ -85,12 +88,24 @@ export const EVERY_THREAD_LISTING: ReadonlyArray<readonly unknown[]> = [
 	OPEN_THREAD,
 ];
 
+/**
+ * The listings under a prefix. The unified inbox's unread count is cached under
+ * the same operation, but it holds no rows and `invalidateInboxUnread` asks for
+ * it, so refreshing it here as well would ask for it twice.
+ */
+const listingsUnder = (queryKey: readonly unknown[]): QueryFilters => {
+	const inboxUnread = { queryKey: inboxUnreadQueryKey() };
+	return { queryKey, predicate: (query) => !matchQuery(inboxUnread, query) };
+};
+
 export const cancelThreadListQueries = (
 	queryClient: QueryClient,
 	prefixes: ReadonlyArray<readonly unknown[]>,
 ): Promise<unknown> =>
 	Promise.all(
-		prefixes.map((queryKey) => queryClient.cancelQueries({ queryKey })),
+		prefixes.map((queryKey) =>
+			queryClient.cancelQueries(listingsUnder(queryKey)),
+		),
 	);
 
 export const snapshotThreadListQueries = (
@@ -99,7 +114,7 @@ export const snapshotThreadListQueries = (
 ): ThreadListSnapshotEntry[] =>
 	prefixes
 		.flatMap((queryKey) =>
-			queryClient.getQueriesData<ThreadListCache>({ queryKey }),
+			queryClient.getQueriesData<ThreadListCache>(listingsUnder(queryKey)),
 		)
 		.filter(
 			(entry): entry is [readonly unknown[], ThreadListCache] =>
@@ -121,7 +136,7 @@ export const patchThreadListQueries = (
 ): void => {
 	const updater = (old: unknown) => patchThreadListCache(old, patchItems);
 	for (const queryKey of prefixes) {
-		queryClient.setQueriesData({ queryKey }, updater);
+		queryClient.setQueriesData(listingsUnder(queryKey), updater);
 	}
 };
 
@@ -134,11 +149,14 @@ export const restoreThreadListQueries = (
 	}
 };
 
+/** Asks once for each listing, also for one that several prefixes cover. */
 export const invalidateThreadListQueries = (
 	queryClient: QueryClient,
 	prefixes: ReadonlyArray<readonly unknown[]>,
-): void => {
-	for (const queryKey of prefixes) {
-		queryClient.invalidateQueries({ queryKey });
-	}
+): Promise<unknown> => {
+	const listings = prefixes.map(listingsUnder);
+	return queryClient.invalidateQueries({
+		predicate: (query) =>
+			listings.some((listing) => matchQuery(listing, query)),
+	});
 };

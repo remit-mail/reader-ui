@@ -5,14 +5,7 @@ import type {
 	RemitImapRescanResult,
 	RemitImapThreadMessageResponse,
 } from "@remit/api-http-client/types.gen.ts";
-import {
-	CHECK_AGAIN_FAILURE_SENTENCES,
-	type CheckAgainFailure,
-	CheckAgainPanel,
-	type CheckAgainPanelProps,
-	type CheckAgainSummary,
-	type ThreadRowData,
-} from "@remit/ui";
+import { CheckAgainPanel, type ThreadRowData, usePagePlace } from "@remit/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import {
 	createContext,
@@ -23,23 +16,25 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { createPortal } from "react-dom";
 import { ApiError } from "../../lib/api";
 import {
-	applyRescanResult,
-	type BatchOutcome,
+	type CheckAgainFailure,
 	type CheckAgainTarget,
-	EMPTY_SUMMARY,
+	checkAgainFailureBanner,
+	failuresOf,
 	type RescanBatch,
 	refusedBatch,
 	rescanBatches,
 } from "../../lib/check-again";
+import { formatNumber } from "../../lib/format";
 import { invalidateSidebar } from "../../lib/sidebar";
-import { spamReportHref, spamRowMark } from "../../lib/spam";
 import {
 	invalidateThreadListQueries,
 	threadListCacheKeys,
 } from "../../lib/thread-list-cache";
 import { useErrorBanners } from "../ui/error-banner-context";
+import { buildMutationErrorBanner } from "../ui/error-banners";
 
 export type CheckAgainRequest = CheckAgainTarget;
 
@@ -66,16 +61,8 @@ const CheckAgainContext = createContext<CheckAgainContextValue | undefined>(
 export const useCheckAgain = (): CheckAgainContextValue | undefined =>
 	useContext(CheckAgainContext);
 
-type PanelRun =
-	| { state: "Running"; checked: number; total: number }
-	| { state: "Done"; total: number; summary: CheckAgainSummary }
-	| {
-			state: "PartialFailure";
-			checked: number;
-			total: number;
-			failures: CheckAgainFailure[];
-			retry: CheckAgainTarget[];
-	  };
+const idsOf = (targets: readonly CheckAgainTarget[]): string =>
+	targets.map(({ messageId }) => messageId).join(",");
 
 const sendBatch = async (
 	batch: RescanBatch,
@@ -107,7 +94,9 @@ const sendBatch = async (
 export function CheckAgainProvider({ children }: { children: ReactNode }) {
 	const queryClient = useQueryClient();
 	const { pushError } = useErrorBanners();
-	const [panel, setPanel] = useState<PanelRun | undefined>(undefined);
+	const [panel, setPanel] = useState<
+		{ checked: number; total: number } | undefined
+	>(undefined);
 	const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(new Set());
 	const [failures, setFailures] = useState<
 		ReadonlyMap<string, RemitImapRescanFailureCode>
@@ -140,17 +129,20 @@ export function CheckAgainProvider({ children }: { children: ReactNode }) {
 	const run = useCallback(
 		async (targets: CheckAgainTarget[], showPanel: boolean) => {
 			const total = targets.length;
-			let outcome: BatchOutcome = {
-				summary: EMPTY_SUMMARY,
-				failures: [],
-			};
+			const failed: CheckAgainFailure[] = [];
 			let checked = 0;
-			if (showPanel) setPanel({ state: "Running", checked, total });
-			for (const batch of rescanBatches(targets)) {
+			let crash: { error: unknown; unchecked: CheckAgainTarget[] } | undefined;
+			if (showPanel) setPanel({ checked, total });
+			const batches = rescanBatches(targets);
+			for (const [index, batch] of batches.entries()) {
 				if (stopRef.current) break;
 				setPendingIds(new Set(batch.targets.map((t) => t.messageId)));
-				const result = await sendBatch(batch);
-				outcome = applyRescanResult(outcome, batch, result);
+				const result = await sendBatch(batch).catch((error: unknown) => {
+					const unchecked = batches.slice(index).flatMap((b) => b.targets);
+					crash = { error, unchecked };
+				});
+				if (!result) break;
+				failed.push(...failuresOf(batch, result));
 				checked += batch.targets.length;
 				setFailures((current) => {
 					const next = new Map(current);
@@ -162,42 +154,38 @@ export function CheckAgainProvider({ children }: { children: ReactNode }) {
 					}
 					return next;
 				});
-				if (showPanel) setPanel({ state: "Running", checked, total });
+				if (showPanel) setPanel({ checked, total });
 			}
 			setPendingIds(new Set());
 			settle(targets);
-			if (stopRef.current) {
-				setPanel(undefined);
-				return;
+			setPanel(undefined);
+			if (failed.length > 0) {
+				const retryable = failed
+					.filter((failure) => failure.retryable)
+					.map(({ target }) => target);
+				pushError({
+					...checkAgainFailureBanner(failed, total),
+					target: idsOf(failed.map(({ target }) => target)),
+					onRetry:
+						retryable.length > 0
+							? () => startRef.current?.(retryable, showPanel)
+							: undefined,
+				});
 			}
-			if (!showPanel) {
-				for (const failure of outcome.failures) {
-					const retryTarget = failure.retryable
-						? targets.find((target) => target.messageId === failure.messageId)
-						: undefined;
-					pushError({
-						title: "Couldn't check this message again",
-						detail: `${failure.subject}: ${CHECK_AGAIN_FAILURE_SENTENCES[failure.code]}`,
-						onRetry:
-							retryTarget && (() => startRef.current?.([retryTarget], false)),
-					});
-				}
-				return;
+			if (crash) {
+				const { error, unchecked } = crash;
+				pushError({
+					...buildMutationErrorBanner(
+						total === 1
+							? "Couldn't check this message again"
+							: `Couldn't check ${formatNumber(unchecked.length)} of ${formatNumber(total)} messages again`,
+						"The check didn't finish.",
+						error,
+					),
+					target: idsOf(unchecked),
+					onRetry: () => startRef.current?.(unchecked, showPanel),
+				});
 			}
-			if (outcome.failures.length === 0) {
-				setPanel({ state: "Done", total, summary: outcome.summary });
-				return;
-			}
-			const retryIds = new Set(
-				outcome.failures.filter((f) => f.retryable).map((f) => f.messageId),
-			);
-			setPanel({
-				state: "PartialFailure",
-				checked,
-				total,
-				failures: outcome.failures,
-				retry: targets.filter((target) => retryIds.has(target.messageId)),
-			});
 		},
 		[pushError, settle],
 	);
@@ -207,22 +195,19 @@ export function CheckAgainProvider({ children }: { children: ReactNode }) {
 			if (targets.length === 0) return;
 			if (runningRef.current) {
 				pushError({
-					severity: "info",
+					severity: "warning",
 					title: "Check again is already running",
 					detail: "Wait for the run in progress to finish, or stop it.",
+					target: idsOf(targets),
+					onRetry: () => startRef.current?.(targets, showPanel),
 				});
 				return;
 			}
 			runningRef.current = true;
 			stopRef.current = false;
-			void run(targets, showPanel)
-				.catch(() => {
-					setPendingIds(new Set());
-					setPanel(undefined);
-				})
-				.finally(() => {
-					runningRef.current = false;
-				});
+			void run(targets, showPanel).finally(() => {
+				runningRef.current = false;
+			});
 		},
 		[run, pushError],
 	);
@@ -241,59 +226,42 @@ export function CheckAgainProvider({ children }: { children: ReactNode }) {
 		[checkAgain, pendingIds, failures],
 	);
 
-	const panelProps = ((): CheckAgainPanelProps | undefined => {
-		if (!panel) return undefined;
-		if (panel.state === "Running") {
-			return {
-				...panel,
-				onStop: () => {
-					stopRef.current = true;
-				},
-			};
-		}
-		if (panel.state === "Done") {
-			return { ...panel, onDone: () => setPanel(undefined) };
-		}
-		return {
-			state: "PartialFailure",
-			checked: panel.checked,
-			total: panel.total,
-			failures: panel.failures,
-			reportIssueHref: spamReportHref(
-				"Check again left messages unchecked",
-				panel.failures
-					.map((failure) => `${failure.messageId}: ${failure.code}`)
-					.join(", "),
-			),
-			onRetry: () => start(panel.retry, true),
-			onClose: () => setPanel(undefined),
-		};
-	})();
+	const page = usePagePlace();
+	const shown = panel && (
+		<CheckAgainPanel
+			{...panel}
+			onStop={() => {
+				stopRef.current = true;
+			}}
+		/>
+	);
 
 	return (
 		<CheckAgainContext.Provider value={value}>
 			{children}
-			{panelProps && (
-				<div className="pointer-events-none fixed inset-x-3 bottom-3 z-40 flex justify-center">
-					<div className="pointer-events-auto w-full max-w-md">
-						<CheckAgainPanel {...panelProps} />
+			{shown &&
+				(page ? (
+					createPortal(
+						<div className="order-last px-2 pb-2">{shown}</div>,
+						page,
+					)
+				) : (
+					<div className="pointer-events-none fixed inset-x-3 bottom-3 z-40 flex justify-center">
+						<div className="pointer-events-auto w-full max-w-md">{shown}</div>
 					</div>
-				</div>
-			)}
+				))}
 		</CheckAgainContext.Provider>
 	);
 }
 
 export const checkAgainRequestOfThread = (
 	thread: RemitImapThreadMessageResponse,
-	junkMailboxIds: ReadonlySet<string>,
 ): CheckAgainRequest => ({
 	messageId: thread.messageId,
 	accountId: thread.accountId,
 	mailboxId: thread.mailboxId,
 	threadId: thread.threadId,
 	subject: thread.subject ?? "(No subject)",
-	before: spamRowMark(thread, junkMailboxIds),
 });
 
 export const checkAgainRequestOfRow = (
@@ -306,6 +274,5 @@ export const checkAgainRequestOfRow = (
 				mailboxId: row.mailboxId,
 				threadId: row.threadId,
 				subject: row.subject,
-				before: row.spam,
 			}
 		: undefined;

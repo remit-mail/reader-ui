@@ -1,6 +1,7 @@
 import type {
 	RemitImapAccountResponse,
 	RemitImapAddressResponse,
+	RemitImapBodyPartResponse,
 	RemitImapCalendarEventInstance,
 	RemitImapCalendarEventResponse,
 	RemitImapCalendarResponse,
@@ -14,6 +15,7 @@ import type {
 	RemitImapOutboxMessageResponse,
 	RemitImapOutboxMessageStatus,
 	RemitImapQuarantineResponse,
+	RemitImapSignInProvider,
 	RemitImapSyncWarningResponse,
 	RemitImapSystemUpdateResponse,
 	RemitImapThreadMessageResponse,
@@ -22,6 +24,7 @@ import type {
 } from "@remit/api-http-client/types.gen.ts";
 import {
 	makeAccount,
+	makeLabel,
 	makeMailbox,
 	makeThreadMessage,
 	makeUserSettings,
@@ -29,6 +32,8 @@ import {
 
 export interface MailWorld {
 	accounts: RemitImapAccountResponse[];
+	/** The providers a person can sign in with, besides Microsoft's own button. */
+	signInProviders: RemitImapSignInProvider[];
 	mailboxes: RemitImapMailboxResponse[];
 	labels: RemitImapLabelResponse[];
 	threads: RemitImapThreadMessageResponse[];
@@ -40,11 +45,15 @@ export interface MailWorld {
 	addresses: RemitImapAddressResponse[];
 	systemUpdate: RemitImapSystemUpdateResponse;
 	bodies: Record<string, string>;
+	/** The files and pictures that a mail has beside its text. */
+	files: Record<string, RemitImapBodyPartResponse[]>;
 	calendars: RemitImapCalendarResponse[];
 	calendarEvents: RemitImapCalendarEventInstance[];
 	calendarResources: RemitImapCalendarEventResponse[];
 	calendarTasks: RemitImapCalendarTaskResponse[];
 	calendarSuggestions: RemitImapCalendarSuggestionResponse[];
+	/** What the feed of any calendar added in the story holds. */
+	feedEvents: RemitImapCalendarEventInstance[];
 	userSettings: RemitImapUserSettingsResponse;
 	classifierStats: RemitImapClassifierStats;
 }
@@ -114,6 +123,62 @@ const accounts = [
 	accountWithFolders(WORK, "alice.tan@acme.example", "Work"),
 ];
 
+const OWN_FOLDERS = [
+	"Allotment",
+	"Bank",
+	"Bikes",
+	"Choir",
+	"Family",
+	"Family/Birthdays",
+	"Family/School",
+	"Garden club",
+	"House",
+	"House/Energy",
+	"House/Repairs",
+	"Insurance",
+	"Newsletters",
+	"Receipts",
+	"Subscriptions",
+	"Tax",
+	"Tax/2025",
+	"Tax/2026",
+	"Travel",
+];
+
+/** Two accounts of 25 folders each, and 13 labels: more than a phone shows at once. */
+export const fullNav = (): Pick<MailWorld, "mailboxes" | "labels"> => ({
+	mailboxes: accounts.flatMap(({ accountId }) => [
+		...foldersOf(accountId),
+		...OWN_FOLDERS.map((fullPath) =>
+			makeMailbox({
+				accountId,
+				mailboxId: `mbx-${accountId}-${fullPath.toLowerCase().replaceAll(/\W/g, "-")}`,
+				fullPath,
+			}),
+		),
+	]),
+	labels: [
+		"To do",
+		"Waiting",
+		"Bills",
+		"Orders",
+		"Tickets",
+		"Read later",
+		"School",
+		"Health",
+		"Volunteering",
+		"Recipes",
+		"Contracts",
+		"Photos",
+		"Neighbourhood",
+	].map((name) =>
+		makeLabel({
+			labelId: `label-${name.toLowerCase().replace(" ", "-")}`,
+			name,
+		}),
+	),
+});
+
 export interface ThreadSeed {
 	id: string;
 	inThread?: string;
@@ -154,7 +219,7 @@ const inboxThreads: RemitImapThreadMessageResponse[] = [
 	threadRow({
 		id: "q3-planning",
 		accountId: WORK,
-		fromName: "Ada Lovelace",
+		fromName: "Ada Fennimore",
 		fromEmail: "ada@acme.example",
 		subject: "Q3 planning",
 		snippet: "Can we move the review to Thursday? I have the numbers ready.",
@@ -177,7 +242,7 @@ const inboxThreads: RemitImapThreadMessageResponse[] = [
 	threadRow({
 		id: "dinner",
 		accountId: PERSONAL,
-		fromName: "Grace Hopper",
+		fromName: "Grace Tollmere",
 		fromEmail: "grace@example.org",
 		subject: "Dinner on Saturday?",
 		snippet: "We are thinking the new place on the corner, around seven.",
@@ -232,8 +297,8 @@ const inboxThreads: RemitImapThreadMessageResponse[] = [
 		accountId: WORK,
 		fromName: "Chat",
 		fromEmail: "notifications@chat.example",
-		subject: "Linus mentioned you in #design",
-		snippet: "Linus: can you take a look at the new header?",
+		subject: "Jonas mentioned you in #design",
+		snippet: "Jonas: can you take a look at the new header?",
 		category: "social",
 		ago: DAY + 5 * HOUR,
 	}),
@@ -252,7 +317,7 @@ const inboxThreads: RemitImapThreadMessageResponse[] = [
 		id: "talk-outline",
 		accountId: PERSONAL,
 		role: "Archive",
-		fromName: "Ken Thompson",
+		fromName: "Ken Harrowby",
 		fromEmail: "ken@example.org",
 		subject: "Conference talk outline",
 		snippet: "Here is the rough structure for the keynote.",
@@ -286,6 +351,8 @@ interface OutboxSeed {
 	body: string;
 	status: RemitImapOutboxMessageStatus;
 	ago: number;
+	/** When it went out, for a message that did. */
+	sentAgo?: number;
 	lastError?: string;
 }
 
@@ -306,7 +373,7 @@ export const outboxMessage = (
 		textBody: seed.body,
 		status: seed.status,
 		lastError: seed.lastError,
-		sentAt: seed.status === "sent" ? NOW - seed.ago : undefined,
+		sentAt: seed.sentAgo === undefined ? undefined : NOW - seed.sentAgo,
 		createdAt: NOW - seed.ago,
 		updatedAt: NOW - seed.ago,
 		attachments: [],
@@ -361,6 +428,7 @@ export const outboxInEveryStatus: RemitImapOutboxMessageResponse[] = [
 		body: "Paid, thanks.",
 		status: "sent",
 		ago: 16 * MINUTE,
+		sentAgo: 16 * MINUTE,
 	}),
 	outboxMessage({
 		id: "unfiled",
@@ -370,12 +438,24 @@ export const outboxInEveryStatus: RemitImapOutboxMessageResponse[] = [
 		body: "Signed and attached.",
 		status: "unfiled",
 		ago: 22 * MINUTE,
+		sentAgo: 22 * MINUTE,
 		lastError: "Sent, but not filed: this account has no Sent folder",
+	}),
+	outboxMessage({
+		id: "unconfirmed",
+		accountId: PERSONAL,
+		to: "amara@example.org",
+		subject: "Moving date",
+		body: "The first of the month works for us.",
+		status: "unfiled",
+		ago: 28 * MINUTE,
+		lastError:
+			"Sending stopped before the result was stored, so this message may already have been delivered. Check with the recipient before sending it again.",
 	}),
 	outboxMessage({
 		id: "failed",
 		accountId: WORK,
-		to: "linus@example.org",
+		to: "jonas@example.org",
 		subject: "Design review notes",
 		body: "Notes from today.",
 		status: "failed",
@@ -435,6 +515,7 @@ export const senderAddress = (
 
 export const mailWorld = (overrides: Partial<MailWorld> = {}): MailWorld => ({
 	accounts,
+	signInProviders: [],
 	mailboxes: (overrides.accounts ?? accounts).flatMap((account) =>
 		foldersOf(account.accountId),
 	),
@@ -452,11 +533,13 @@ export const mailWorld = (overrides: Partial<MailWorld> = {}): MailWorld => ({
 		run: null,
 	},
 	bodies: {},
+	files: {},
 	calendars: [],
 	calendarEvents: [],
 	calendarResources: [],
 	calendarTasks: [],
 	calendarSuggestions: [],
+	feedEvents: [],
 	userSettings: makeUserSettings(),
 	classifierStats: {
 		since: new Date(NOW - 29 * DAY).toISOString(),

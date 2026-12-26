@@ -5,6 +5,7 @@ import {
 import type { RemitImapOrganizeJobResponse } from "@remit/api-http-client/types.gen.ts";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
+import { mayHaveHappened } from "../lib/error-classifier";
 import {
 	buildOrganizeInput,
 	buildRunFilterInput,
@@ -20,6 +21,8 @@ export interface OrganizeJobProgress {
 	matchedCount: number;
 	appliedCount: number;
 	failedCount: number;
+	/** How many messages past the pass may still match. The server caps a pass. */
+	remainingCount: number;
 	errorMessage: string;
 }
 
@@ -33,20 +36,30 @@ export interface OrganizeJobProgress {
 export interface OrganizeJobFailure {
 	kind: "startFailed" | "restartFailed" | "statusUnreadable";
 	error: unknown;
+	/** The pass may have started: this create got no answer, or one before it. */
+	unconfirmed: boolean;
 }
 
 const organizeJobFailure = (
 	createError: unknown,
 	statusError: unknown,
 	passAlreadyRun: boolean,
+	unconfirmed: boolean,
 ): OrganizeJobFailure | undefined => {
 	if (createError) {
 		return {
 			kind: passAlreadyRun ? "restartFailed" : "startFailed",
 			error: createError,
+			unconfirmed,
 		};
 	}
-	if (statusError) return { kind: "statusUnreadable", error: statusError };
+	// Reading the status changes nothing, so a failed read leaves nothing unsure.
+	if (statusError)
+		return {
+			kind: "statusUnreadable",
+			error: statusError,
+			unconfirmed: false,
+		};
 	return undefined;
 };
 
@@ -61,9 +74,17 @@ const organizeJobFailure = (
 export const useOrganizeJob = (accountId: string | undefined) => {
 	const [organizeJobId, setOrganizeJobId] = useState<string | undefined>();
 
+	const [unconfirmed, setUnconfirmed] = useState(false);
+
 	const createMutation = useMutation({
 		...organizeOperationsCreateOrganizeJobMutation(),
-		onSuccess: (data) => setOrganizeJobId(data.organizeJobId),
+		// A refusal says nothing about an earlier create that got no answer.
+		onError: (error) =>
+			setUnconfirmed((held) => held || mayHaveHappened(error)),
+		onSuccess: (data) => {
+			setUnconfirmed(false);
+			setOrganizeJobId(data.organizeJobId);
+		},
 	});
 	const { mutate: createJob } = createMutation;
 
@@ -78,16 +99,18 @@ export const useOrganizeJob = (accountId: string | undefined) => {
 		refetchInterval: (query) => {
 			const state = query.state.data?.state;
 			if (isTerminalJobState(state)) return false;
-			return nextPollDelayMs(query.state.dataUpdateCount);
+			return nextPollDelayMs(
+				query.state.dataUpdateCount + query.state.errorUpdateCount,
+			);
 		},
 	});
 
 	const start = useCallback(
-		(draft: OrganizeDraft) => {
+		(draft: OrganizeDraft, startPosition?: string) => {
 			if (!accountId) return;
 			createJob({
 				path: { accountId },
-				body: buildOrganizeInput(draft),
+				body: { ...buildOrganizeInput(draft), startPosition },
 			});
 		},
 		[accountId, createJob],
@@ -95,11 +118,11 @@ export const useOrganizeJob = (accountId: string | undefined) => {
 
 	/** Run a saved filter over the inbox, the same pass its create queued. */
 	const startForFilter = useCallback(
-		(filterId: string) => {
+		(filterId: string, startPosition?: string) => {
 			if (!accountId) return;
 			createJob({
 				path: { accountId },
-				body: buildRunFilterInput(filterId),
+				body: { ...buildRunFilterInput(filterId), startPosition },
 			});
 		},
 		[accountId, createJob],
@@ -119,12 +142,19 @@ export const useOrganizeJob = (accountId: string | undefined) => {
 	const job = createMutation.isPending ? undefined : lastPass;
 	const state = job?.state ?? createMutation.data?.state;
 	const isDone = isTerminalJobState(job?.state);
+	// A pass that did all it reached goes on where it ended. One that fell short, or
+	// that never started, runs again from where it began, so no mail is skipped.
+	const resumeFrom =
+		!createMutation.error && job?.state === "Complete" && job.failedCount === 0
+			? job.nextPosition || undefined
+			: createMutation.variables?.body.startPosition;
 
 	const progress: OrganizeJobProgress = {
 		state,
 		matchedCount: job?.matchedCount ?? 0,
 		appliedCount: job?.appliedCount ?? 0,
 		failedCount: job?.failedCount ?? 0,
+		remainingCount: job?.remainingCount ?? 0,
 		errorMessage: job?.errorMessage ?? "",
 	};
 
@@ -134,6 +164,10 @@ export const useOrganizeJob = (accountId: string | undefined) => {
 		watch: setOrganizeJobId,
 		refreshStatus,
 		progress,
+		/** Where the next pass over the same match starts. */
+		resumeFrom,
+		/** The last pass went on where an earlier one ended. */
+		isContinued: createMutation.variables?.body.startPosition !== undefined,
 		isStarting: createMutation.isPending,
 		isRunning: !!organizeJobId && !isDone,
 		isDone,
@@ -141,6 +175,7 @@ export const useOrganizeJob = (accountId: string | undefined) => {
 			createMutation.error,
 			jobQuery.error,
 			!!lastPass,
+			unconfirmed,
 		),
 	};
 };

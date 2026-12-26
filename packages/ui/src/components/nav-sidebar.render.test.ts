@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import type { NavAccount, NavLinkComponent } from "./app-shell-types.js";
-import { NAV_FOLDER_OPEN_KEY, NavSidebar, readOpen } from "./nav-sidebar.js";
+import { NavSidebar, readOpen } from "./nav-sidebar.js";
 
 const accounts: NavAccount[] = [
 	{
@@ -72,18 +72,15 @@ describe("NavSidebar", () => {
 	});
 
 	it("carries no Settings entry — it lives in the top bar, by the avatar", () => {
-		for (const variant of [undefined, "drawer" as const]) {
-			const html = renderToString(
-				createElement(NavSidebar, {
-					accounts,
-					selectedNavId: "personal-inbox",
-					onSelectNav: () => undefined,
-					variant,
-				}),
-			);
-			assert.doesNotMatch(html, /Settings/);
-			assert.doesNotMatch(html, /lucide-settings/);
-		}
+		const html = renderToString(
+			createElement(NavSidebar, {
+				accounts,
+				selectedNavId: "personal-inbox",
+				onSelectNav: () => undefined,
+			}),
+		);
+		assert.doesNotMatch(html, /Settings/);
+		assert.doesNotMatch(html, /lucide-settings/);
 	});
 
 	it("renders navigation entries as anchors via linkComponent", () => {
@@ -123,7 +120,7 @@ describe("NavSidebar", () => {
 				onSelectNav: () => undefined,
 			}),
 		);
-		assert.match(html, /No accounts configured/);
+		assert.match(html, /No mail accounts configured/);
 	});
 
 	it("shows a per-account loading placeholder", () => {
@@ -266,7 +263,7 @@ describe("NavSidebar with mail sync off", () => {
 describe("NavSidebar collapse persistence", () => {
 	it("honours the supplied fallback with no storage available", () => {
 		// No localStorage on globalThis → return fallback verbatim.
-		assert.equal(readOpen(NAV_FOLDER_OPEN_KEY, "acct-1", false), false);
-		assert.equal(readOpen(NAV_FOLDER_OPEN_KEY, "acct-1", true), true);
+		assert.equal(readOpen("remit.nav.test.", "acct-1", false), false);
+		assert.equal(readOpen("remit.nav.test.", "acct-1", true), true);
 	});
 });

@@ -3,7 +3,6 @@ import type { CidResolver } from "./cid-resolver.js";
 import { generateLayoutClampCSS } from "./email-layout-clamp.js";
 
 export type { CidResolver } from "./cid-resolver.js";
-export { buildCidResolver } from "./cid-resolver.js";
 export { generateLayoutClampCSS } from "./email-layout-clamp.js";
 
 export interface SanitizeOptions {
@@ -41,7 +40,10 @@ export interface SanitizedEmail {
 	html: string;
 	hasAuthorBackground: boolean;
 	hasAuthorSpacing: boolean;
-	blockedExternalImageCount?: number;
+	/** Distinct remote images this mail names and blocking kept out. */
+	blockedExternalImageCount: number;
+	/** Whether allowing images shows at least one of them. */
+	canLoadBlockedImages: boolean;
 }
 
 /**
@@ -379,24 +381,23 @@ export const sanitizeStyleElementCss = (
 
 export const createEmailSanitizer = (options: SanitizeOptions = {}) => {
 	const blockedExternalImages = new Set<string>();
-	const resolveImage = options.resolveExternalImage
-		? (src: string): string | undefined => {
-				if (
-					!src.trim() ||
-					src.startsWith("#") ||
-					/^(?:cid|blob|data):/i.test(src)
-				)
-					return undefined;
-				if (!URL.canParse(src, document.baseURI)) return undefined;
-				const target = new URL(src, document.baseURI);
-				if (!/^https?:$/.test(target.protocol)) return undefined;
-				if (!options.allowExternalImages) {
-					blockedExternalImages.add(target.href);
-					return undefined;
-				}
-				return options.resolveExternalImage!(target.href) ?? PLACEHOLDER_IMAGE;
-			}
-		: undefined;
+	let canLoadBlockedImages = false;
+	const resolveImage = (src: string, inCss = false): string | undefined => {
+		if (!src.trim() || src.startsWith("#") || /^(?:cid|blob|data):/i.test(src))
+			return undefined;
+		if (!URL.canParse(src, document.baseURI)) return undefined;
+		const target = new URL(src, document.baseURI);
+		if (!/^https?:$/.test(target.protocol)) return undefined;
+		if (!options.allowExternalImages) {
+			blockedExternalImages.add(target.href);
+			// CSS images need a resolver; without one the permitted pass strips them.
+			if (!inCss || options.resolveExternalImage) canLoadBlockedImages = true;
+			return undefined;
+		}
+		if (!options.resolveExternalImage) return undefined;
+		return options.resolveExternalImage(target.href) ?? PLACEHOLDER_IMAGE;
+	};
+	const resolveCssImage = (src: string) => resolveImage(src, true);
 	const purify = DOMPurify();
 
 	const config = {
@@ -411,15 +412,16 @@ export const createEmailSanitizer = (options: SanitizeOptions = {}) => {
 		if (node.hasAttribute("style"))
 			node.setAttribute(
 				"style",
-				sanitizeInlineStyle(node.getAttribute("style") || "", resolveImage),
+				sanitizeInlineStyle(node.getAttribute("style") || "", resolveCssImage),
 			);
 
 		// Rewrite every sanitized image candidate before it can reach the frame.
-		// CSS uses the same permission and resolver as image attributes.
-		if (options.resolveExternalImage) {
+		// CSS uses the same permission and resolver as image attributes. Only
+		// permitted images without a resolver keep their own addresses.
+		if (!options.allowExternalImages || options.resolveExternalImage) {
 			const resolve = (src: string): string => {
 				if (src.startsWith("#") || /^(?:cid|blob|data):/i.test(src)) return src;
-				const resolved = resolveImage?.(src);
+				const resolved = resolveImage(src);
 				return options.allowExternalImages
 					? (resolved ?? PLACEHOLDER_IMAGE)
 					: src;
@@ -470,10 +472,8 @@ export const createEmailSanitizer = (options: SanitizeOptions = {}) => {
 		// `<video poster>`, and every one of them fetches without a click —
 		// a `<source>` outranks the `<img>` it wraps, and a bare `srcset`
 		// wins on any 2x screen. Blocking a sender's images has to close all
-		// of them, so these are stripped rather than parked in
-		// `data-blocked-src`: there is no per-candidate "load once" to
-		// restore them with. Turning `allowExternalImages` on re-sanitizes
-		// the original HTML, which is how the images come back.
+		// of them. Turning `allowExternalImages` on re-sanitizes the original
+		// HTML, which is how the images come back.
 		if (!options.allowExternalImages) {
 			if (node.tagName === "IMG") {
 				node.removeAttribute("srcset");
@@ -513,8 +513,6 @@ export const createEmailSanitizer = (options: SanitizeOptions = {}) => {
 			}
 
 			if (!options.allowExternalImages) {
-				// Store original src for "load images" feature
-				node.setAttribute("data-blocked-src", src);
 				node.setAttribute("src", PLACEHOLDER_IMAGE);
 				node.setAttribute("alt", "[Blocked image]");
 				node.classList.add("blocked-image");
@@ -544,12 +542,13 @@ export const createEmailSanitizer = (options: SanitizeOptions = {}) => {
 	purify.addHook("uponSanitizeElement", (node, data) => {
 		if (data.tagName === "style") {
 			const css = node.textContent || "";
-			node.textContent = sanitizeStyleElementCss(css, resolveImage);
+			node.textContent = sanitizeStyleElementCss(css, resolveCssImage);
 		}
 	});
 
 	return (html: string): SanitizedEmail => {
 		blockedExternalImages.clear();
+		canLoadBlockedImages = false;
 		// Detect BEFORE sanitization: DOMPurify keeps `style=` / `bgcolor=` /
 		// author `<style>` content for us (we deliberately preserve them in
 		// #375), but running the detector on the raw input is simpler and
@@ -568,9 +567,8 @@ export const createEmailSanitizer = (options: SanitizeOptions = {}) => {
 			html: `<style>${layoutCss}</style>${sanitized}`,
 			hasAuthorBackground,
 			hasAuthorSpacing,
-			...(options.resolveExternalImage
-				? { blockedExternalImageCount: blockedExternalImages.size }
-				: {}),
+			blockedExternalImageCount: blockedExternalImages.size,
+			canLoadBlockedImages,
 		};
 	};
 };

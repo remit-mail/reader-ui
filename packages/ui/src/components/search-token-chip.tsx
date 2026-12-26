@@ -1,6 +1,7 @@
 import { forwardRef } from "react";
 import { X } from "../icons.js";
 import { cn } from "../lib/cn.js";
+import { Button } from "./ui/button.js";
 
 /**
  * What the chip represents. A `scope` chip is the view the user is already in
@@ -12,8 +13,6 @@ export type SearchChipTone = "filter" | "scope";
 export interface SearchTokenChipProps {
 	label: string;
 	onRemove: () => void;
-	tone?: SearchChipTone;
-	className?: string;
 }
 
 const toneClass: Record<SearchChipTone, string> = {
@@ -29,36 +28,29 @@ const toneClass: Record<SearchChipTone, string> = {
  * For chips inside the search field — where they are focusable and the
  * keyboard can remove them — use `SearchChipRow` instead.
  */
-export const SearchTokenChip = ({
-	label,
-	onRemove,
-	tone = "filter",
-	className,
-}: SearchTokenChipProps) => (
+export const SearchTokenChip = ({ label, onRemove }: SearchTokenChipProps) => (
 	<span
 		className={cn(
 			"inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs",
-			toneClass[tone],
-			className,
+			toneClass.filter,
 		)}
 	>
 		<span>{label}</span>
-		<button
-			type="button"
+		<Button
+			variant="ghost"
+			size="icon-xs"
 			onClick={onRemove}
-			className="shrink-0 rounded-full p-0.5 hover:bg-muted-foreground/20 transition-colors"
+			className="size-4 rounded-full hover:bg-muted-foreground/20"
 			aria-label={`Remove filter: ${label}`}
 		>
 			<X className="size-3" />
-		</button>
+		</Button>
 	</span>
 );
 
 export interface SearchChipRowProps {
 	label: string;
 	onRemove: () => void;
-	/** Opens the chip's own editor, where the host offers one. */
-	onActivate?: () => void;
 	tone?: SearchChipTone;
 	/** True for the one chip in the roving tab order (see `SearchChipInput`). */
 	focused?: boolean;
@@ -82,7 +74,6 @@ export const SearchChipRow = forwardRef<HTMLButtonElement, SearchChipRowProps>(
 		{
 			label,
 			onRemove,
-			onActivate,
 			tone = "filter",
 			focused = false,
 			onKeyDown,
@@ -112,19 +103,15 @@ export const SearchChipRow = forwardRef<HTMLButtonElement, SearchChipRowProps>(
 				// Roving tabindex: exactly one chip (or the text input) is in the tab
 				// order at a time, so the whole field is one Tab stop.
 				tabIndex={focused ? 0 : -1}
-				onClick={onActivate}
 				onFocus={onFocusLabel}
 				onKeyDown={onKeyDown}
-				className={cn(
-					"block min-w-0 max-w-full truncate rounded-full outline-none",
-					onActivate ? "cursor-pointer" : "cursor-default",
-				)}
+				className="block min-w-0 max-w-full cursor-default truncate rounded-full outline-none"
 			>
 				{label}
 			</button>
-			{/* biome-ignore lint/a11y/useSemanticElements: see the row */}
-			<button
-				type="button"
+			<Button
+				variant="ghost"
+				size="icon-xs"
 				role="gridcell"
 				tabIndex={-1}
 				onClick={onRemove}
@@ -133,11 +120,11 @@ export const SearchChipRow = forwardRef<HTMLButtonElement, SearchChipRowProps>(
 				// read Enter/Space as "activate the chip" and preventDefault them,
 				// swallowing the button's own click. Its native activation is the
 				// remove action already.
-				className="block shrink-0 rounded-full p-0.5 transition-colors hover:bg-muted-foreground/20"
+				className="size-4 rounded-full hover:bg-muted-foreground/20"
 				aria-label={`Remove filter: ${label}`}
 			>
 				<X className="size-3" />
-			</button>
+			</Button>
 		</span>
 	),
 );

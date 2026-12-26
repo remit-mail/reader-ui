@@ -20,7 +20,7 @@
  *
  * Cancellation is an `AbortSignal` the caller owns, handed to every call the run
  * makes (#113). Aborting ends the request in flight rather than waiting for it,
- * so at most the batch already on the wire is at stake instead of a whole page;
+ * so at most the batch already on the wire is at stake;
  * the run then stops before the next request leaves. A rejection raised while
  * the signal is aborted is that abort, so it reports `cancelled` rather than an
  * error — the user asked for it.
@@ -31,28 +31,33 @@
  * an error banner for a run they ended themselves is the wrong answer.
  *
  * Pure, framework-agnostic, and independently testable — no React, no fetch.
- * `BulkRunProvider` supplies SDK batch dispatch; `useEscalatedActions`
- * supplies predicate paging and its React state.
+ * `BulkRunProvider` supplies SDK batch dispatch.
  */
+
+import { mayHaveHappened } from "./error-classifier";
 
 export const BULK_ACTION_CHUNK_SIZE = 100;
 
 /**
- * What a bulk run applies to every batch it reaches (#114). Delete, move and
- * mark-read differ only in the bulk call they issue and the caches that call
+ * What a bulk run applies to every batch it reaches (#114). Delete, move,
+ * mark-read and label differ only in the bulk call they issue and the caches that call
  * invalidates; the paging, chunking, progress and cancellation are the same.
  */
 export type EscalatedAction =
 	| {
 			kind: "delete";
 			/**
-			 * The Trash a predicate run was confirmed to erase from. A run over
-			 * targets says it per row instead (`BulkActionTarget.permanent`).
+			 * The account of plain ids whose delete failed but may have worked. A target
+			 * says it per row instead (`BulkActionTarget.isRetry`).
 			 */
-			erasedFrom?: string;
+			retriedIn?: string;
 	  }
-	| { kind: "move"; destinationMailboxId: string }
-	| { kind: "markRead"; isRead?: boolean };
+	| {
+			kind: "move";
+			destinationMailboxId: string;
+	  }
+	| { kind: "markRead" }
+	| { kind: "label"; labelId: string };
 
 /**
  * The mailboxes whose cached listings a bulk run affects: the mailbox it ran
@@ -105,12 +110,25 @@ export interface BulkActionTarget {
 	mailboxId: string;
 	accountId: string;
 	/**
-	 * Set once the user has confirmed a permanent delete: true erases a row that
-	 * was in Trash, false moves any other row there. Either way the server leaves
-	 * the row alone if it is not in `mailboxId` any more.
+	 * Set once the user has confirmed a permanent delete, by a swipe, and for every
+	 * message of a selected search: true erases a row that was in Trash, false moves any
+	 * other row. Either way the server leaves the row alone if it is not in `mailboxId`
+	 * any more.
 	 */
 	permanent?: boolean;
+	/** An earlier delete or move of this row failed, but may have moved it after all. */
+	isRetry?: true;
 }
+
+/**
+ * A row of a failed delete or move, to be sent again. It names the folder the row
+ * was in, and erases only what the user agreed to erase.
+ */
+export const asRetry = (target: BulkActionTarget): BulkActionTarget => ({
+	...target,
+	permanent: target.permanent ?? false,
+	isRetry: true,
+});
 
 /**
  * The body of one delete call. Every row in a batch shares its folder and
@@ -118,7 +136,8 @@ export interface BulkActionTarget {
  */
 export const deleteBody = (
 	messageIds: string[],
-	row?: Pick<BulkActionTarget, "mailboxId" | "permanent">,
+	row?: Pick<BulkActionTarget, "permanent"> &
+		Partial<Pick<BulkActionTarget, "mailboxId">>,
 ) =>
 	row?.permanent === undefined
 		? { messageIds }
@@ -141,7 +160,7 @@ export const deleteBody = (
  *
  * Once a permanent delete is confirmed, `permanent` and the folder are
  * properties of the batch too, so a row to erase and a row to move to Trash
- * never share one.
+ * never share one. `perFolder` splits by folder without that, for a move.
  *
  * Plain ids are already scoped to one account.
  *
@@ -150,13 +169,14 @@ export const deleteBody = (
 export const chunkTargets = (
 	targets: readonly (string | BulkActionTarget)[],
 	size = BULK_ACTION_CHUNK_SIZE,
+	perFolder = false,
 ): string[][] => {
 	const batches = new Map<string | undefined, string[]>();
 	for (const target of targets) {
 		const batch =
 			typeof target === "string"
 				? undefined
-				: target.permanent === undefined
+				: target.permanent === undefined && !perFolder
 					? target.accountId
 					: `${target.accountId}|${target.permanent}|${target.mailboxId}`;
 		const id = typeof target === "string" ? target : target.id;
@@ -184,8 +204,7 @@ export type ApplyBatch = (
 export interface BulkActionProgress {
 	/** Ids the action has been applied to so far. */
 	done: number;
-	/** The total the run was started against (may be an estimate for the
-	 *  predicate case — see `runPredicateAction`). */
+	/** How many the run was started with. */
 	total: number;
 }
 
@@ -194,9 +213,7 @@ export interface BulkActionOutcome {
 	done: number;
 	/**
 	 * Ids the run did not reach, so the action was never applied to them: on
-	 * cancellation or a thrown error, the chunks the bounded run never attempted
-	 * (see `runChunkedAction`). Empty in the predicate case, which re-resolves on
-	 * every run rather than handing back a remainder (see `runPredicateAction`).
+	 * cancellation or a thrown error, the chunks the run never attempted.
 	 * An aborted batch is counted here too: aborting the request does not
 	 * un-send what the server already accepted, so its ids are "may not have
 	 * landed" rather than "did not", and every action here is idempotent.
@@ -217,11 +234,12 @@ export interface BulkActionOutcome {
 	/** Set when a batch call threw — an infrastructure failure, not a
 	 *  per-item failure. The run stops at the point it was raised. */
 	error?: unknown;
+	/** The batch that threw may have been applied all the same. */
+	unconfirmed?: boolean;
 }
 
 /**
- * Bounded case: the full id list is known upfront (a materialized selection,
- * or a "select all loaded" that grew past 100 rows). Chunked synchronously, so
+ * Runs the action over a list of messages. Chunked synchronously, so
  * on cancellation or a thrown error every chunk not yet attempted — including
  * the one in flight when an error was thrown — is folded into `failedIds`. The
  * caller always gets back exactly the ids the action never reached, ready to
@@ -238,8 +256,9 @@ export const runChunkedAction = async (
 	applyBatch: ApplyBatch,
 	onProgress: (progress: BulkActionProgress) => void,
 	signal: AbortSignal,
+	perFolder = false,
 ): Promise<BulkActionOutcome> => {
-	const chunks = chunkTargets(targets);
+	const chunks = chunkTargets(targets, BULK_ACTION_CHUNK_SIZE, perFolder);
 	const total = targets.length;
 	let done = 0;
 	let refused = 0;
@@ -262,6 +281,7 @@ export const runChunkedAction = async (
 				refused,
 				cancelled: false,
 				error: attempted.error,
+				unconfirmed: mayHaveHappened(attempted.error),
 			};
 		}
 		refused += attempted.value?.failureCount ?? 0;
@@ -277,14 +297,15 @@ export const runChunkedAction = async (
  *
  * A selection is not always assembled by a surface that owns a progress bar —
  * a reading pane or a menu hands a raw id list to `useDeleteMessages`,
- * `useMoveMessages`, `useToggleReadFor` and `useApplyLabel`, and select-all over
+ * `useMoveMessages` and `useToggleReadFor`, and select-all over
  * a 200-row search would send all 200 in one call, which the endpoint rejects
  * outright. Splitting the send inside those hooks puts the cap where the call is
  * made, so every caller is covered by construction rather than by remembering.
  *
  * Each chunk is a full mutation of its own, so it keeps that hook's optimistic
- * patch, rollback and error banner. The run stops at the first rejected chunk
- * and reports nothing itself: the hook that owns the call has already raised it.
+ * patch and rollback. The run stops at the first rejected chunk and reports
+ * nothing itself. It hands back what it didn't reach, for a hook whose error
+ * names all of it.
  *
  * Targets retain their account for the shared runner's account splitting.
  * Plain ids are for selections already scoped to one account.
@@ -295,114 +316,9 @@ export const runChunkedAction = async (
  */
 export const runChunkedMutation = async (
 	ids: readonly (string | BulkActionTarget)[],
-	send: (chunk: string[]) => Promise<unknown>,
-): Promise<void> => {
-	await runChunkedAction(
-		ids,
-		async (chunk) => {
-			await send(chunk);
-			return { successCount: chunk.length, failureCount: 0 };
-		},
-		() => {},
-		NEVER_ABORTED,
-	);
-};
-
-export interface FetchIdsPageResult {
-	ids: string[];
-	continuationToken?: string;
-}
-
-/** Fetches one page of matching message ids for the active predicate. */
-export type FetchIdsPage = (
-	continuationToken: string | undefined,
-	signal: AbortSignal,
-) => Promise<FetchIdsPageResult>;
-
-/**
- * Escalated case: the selection is a predicate (D2), not a materialized list.
- * Each page is fetched immediately before the chunk it feeds is acted on — a
- * page IS a chunk, sized to the same 100-id cap the write side enforces — so
- * ids are never held in memory beyond the batch in flight.
- *
- * Cancelling or a thrown error simply stops paging: nothing is added to
- * `failedIds` for the unreached remainder, because those ids were never
- * fetched — there is nothing to hand back. A predicate resolves fresh on
- * every run (D2), so resuming is re-invoking this same function with the same
- * predicate. Aborting also ends the page or batch on the wire, so the run gives
- * up at most the one request rather than the whole page it was mid-way through.
- */
-export const runPredicateAction = async (
-	fetchIdsPage: FetchIdsPage,
-	total: number,
-	applyBatch: ApplyBatch,
-	onProgress: (progress: BulkActionProgress) => void,
-	signal: AbortSignal,
-): Promise<BulkActionOutcome> => {
-	let done = 0;
-	let refused = 0;
-	const failedIds: string[] = [];
-	let token: string | undefined;
-
-	do {
-		if (signal.aborted) {
-			return { done, failedIds, refused, cancelled: true };
-		}
-
-		const fetched = await attempt(fetchIdsPage(token, signal));
-		if (!fetched.ok) {
-			if (signal.aborted) return { done, failedIds, refused, cancelled: true };
-			return {
-				done,
-				failedIds,
-				refused,
-				cancelled: false,
-				error: fetched.error,
-			};
-		}
-		const page = fetched.value;
-
-		if (page.ids.length > 0) {
-			const attempted = await attempt(applyBatch(page.ids, signal));
-			if (!attempted.ok) {
-				if (signal.aborted)
-					return { done, failedIds, refused, cancelled: true };
-				return {
-					done,
-					failedIds,
-					refused,
-					cancelled: false,
-					error: attempted.error,
-				};
-			}
-			refused += attempted.value?.failureCount ?? 0;
-			done += page.ids.length;
-			onProgress({ done, total });
-		}
-
-		token = page.continuationToken;
-	} while (token);
-
-	return { done, failedIds, refused, cancelled: false };
-};
-
-/**
- * Corrects a progress reading so its `total` can never read as less than
- * `done` (#109). `runPredicateAction`'s `total` is the count the server gave
- * before the run resolved the same predicate a second, independent time; if
- * more matches arrived in between, `done` can overtake it mid-run and a raw
- * "Deleting 1,340 of 1,284" would follow. Widening the denominator to match
- * keeps the bar's ratio sane (never past 100%) without claiming the original
- * count was exact — the honest fix is admitting the reading grew, not taking a
- * second count to reconcile it (the result set is live; a count taken any
- * later is no less stale than the first).
- */
-export const honestProgress = (
-	progress: BulkActionProgress,
-): BulkActionProgress => ({
-	done: progress.done,
-	total: Math.max(progress.total, progress.done),
-});
+	send: (chunk: string[]) => Promise<BatchResult>,
+): Promise<BulkActionOutcome> =>
+	runChunkedAction(ids, send, () => {}, NEVER_ABORTED);
 
 export interface BulkRunOutcome {
 	done: number;
@@ -417,11 +333,13 @@ export interface BulkRunOutcome {
 	refused: number;
 	cancelled: boolean;
 	error?: unknown;
+	/** The batch that threw may have been applied all the same. */
+	unconfirmed?: boolean;
 }
 
 /**
  * What asking for a run got: the run itself, or the reason there is none. One
- * run at a time is the design — a second one would page a second predicate
+ * run at a time is the design — a second one would page
  * behind the same bar and the same Stop — so a commit pressed while one is
  * going is answered with what is going rather than with a run that replaces it.
  */

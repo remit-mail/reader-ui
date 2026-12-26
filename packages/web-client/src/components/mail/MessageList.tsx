@@ -1,13 +1,9 @@
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import {
-	Alert,
-	AlertAction,
-	AlertDescription,
 	Button,
 	cn,
 	type Density,
 	deriveIsMultiSelectMode,
-	formatErrorMessage,
 	ListResultHeader,
 	type MessageListFilter,
 	MessageListLoadingMore,
@@ -19,11 +15,17 @@ import {
 	useSelection,
 	type Verb,
 } from "@remit/ui";
-import { CircleCheck, X } from "@remit/ui/icons";
 import { useBlocker } from "@tanstack/react-router";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { RefObject } from "react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+	useCallback,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { useJunkMailbox } from "../../hooks/useArchiveMailbox";
 import type { OnDeleteMessages } from "../../hooks/useDeleteMessages";
 import { useDeleteOutcome } from "../../hooks/useDeleteOutcome";
@@ -33,8 +35,9 @@ import {
 } from "../../hooks/useEscalatedActions";
 import { useFollowFocusOpen } from "../../hooks/useFollowFocusOpen";
 import { useJunkMailboxIds } from "../../hooks/useJunkMailboxIds";
-import { useToggleReadFor } from "../../hooks/useMarkAsRead";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
+import type { useMoveMessages } from "../../hooks/useMoveMessages";
+import { useRowSwipes } from "../../hooks/useRowSwipes";
 import { useSidebar } from "../../hooks/useSidebar";
 import {
 	buildBugReportContext,
@@ -42,12 +45,15 @@ import {
 } from "../../lib/bug-report";
 import {
 	type BulkActionKind,
-	bulkActionCompletionText,
 	bulkActionProgressLabel,
 	runEndingBanner,
+	runRefusedBanner,
 } from "../../lib/bulk-action-copy";
 import type { BulkRunOutcome } from "../../lib/bulk-actions";
+import { LIST_DENSITY_KEY, readDensity, writeDensity } from "../../lib/density";
+import { whyItFailed } from "../../lib/error-classifier";
 import {
+	countingLabel,
 	describeSearchScope,
 	escalatedStatusLabel,
 	escalationActionLabel,
@@ -69,11 +75,11 @@ import { useErrorBanners } from "../ui/error-banner-context";
 import { checkAgainRequestOfThread, useCheckAgain } from "./CheckAgainProvider";
 import { DeleteConfirmDialog } from "./DeleteConfirmDialog";
 import { LabelApplyTrigger } from "./LabelApplyTrigger";
+import { MessageListItem } from "./MessageListItem";
 import {
 	type EscalatedSelection,
 	SelectionWizardHost,
 } from "./SelectionWizardHost";
-import { SwipeableMessageRow } from "./SwipeableMessageRow";
 
 /**
  * The list operations the global keyboard layer drives. The list publishes an
@@ -110,15 +116,20 @@ interface MessageListProps {
 	mailboxId: string;
 	threads: RemitImapThreadMessageResponse[];
 	selectedMessageId?: string;
+	/** The row to come back to when the list takes the open mail's place. */
+	returnTo?: RefObject<string | undefined>;
 	isLoading: boolean;
+	/** The rows answer the search before the one in the field. */
+	stale?: boolean;
+	/** No connection, so nothing is known about the list. */
+	isOffline?: boolean;
 	isError?: boolean;
 	error?: unknown;
 	onRetry?: () => void;
 	searchQuery?: string;
 	/**
-	 * The active search predicate (undefined when not searching). Re-issued
-	 * with fresh continuation tokens to page past what's loaded — the
-	 * escalated select-all flow (issue #92) — since `searchQuery` above is
+	 * The active search predicate (undefined when not searching). Read again from
+	 * its first page to select the whole search (issue #92), since `searchQuery` above is
 	 * only the display string.
 	 */
 	searchPredicate?: EscalationSearchQuery;
@@ -128,12 +139,15 @@ interface MessageListProps {
 	 * asked for, which renders the header without a number.
 	 */
 	resultCount?: ResultCount;
-	onDeleteMessages?: OnDeleteMessages;
+	onDeleteMessages: OnDeleteMessages;
+	onMoveMessages: ReturnType<typeof useMoveMessages>["moveMessages"];
 	isDeleting?: boolean;
 	isMoving?: boolean;
 	onLoadMore?: () => void;
 	hasMore?: boolean;
 	isLoadingMore?: boolean;
+	/** The next page failed. The rows already loaded stand. */
+	loadMoreFailed?: boolean;
 	/**
 	 * Owning account for the current mailbox view. Required for the Move
 	 * action — when missing or when the selection spans multiple accounts
@@ -145,10 +159,6 @@ interface MessageListProps {
 	 * The parent route owns the title; the list pane renders it.
 	 */
 	listTitle: string;
-	/**
-	 * Optional subtitle (e.g. "3 unread") shown alongside the title.
-	 */
-	listMeta?: string;
 	/**
 	 * What narrows the list, when anything does. The empty state needs it to say
 	 * it is filtered and how much of the collection the request reached; without
@@ -187,27 +197,11 @@ interface MessageListProps {
 	 * keyboard dispatcher can drive navigation and selection. Cleared on unmount.
 	 */
 	commandsRef?: RefObject<MessageListCommands | null>;
-	/**
-	 * Suppress the pane's built-in title header — the shared `MailListHeader` above
-	 * the list owns it (the inbox renders inside `MailViewChrome`).
-	 */
-	hideHeader?: boolean;
 }
 
 const COMFORTABLE_ITEM_HEIGHT = 72;
 const COMPACT_ITEM_HEIGHT = 32;
 const OVERSCAN_COUNT = 5;
-const DENSITY_STORAGE_KEY = "remit:list-density";
-
-const readStoredDensity = (): Density => {
-	try {
-		const stored = localStorage.getItem(DENSITY_STORAGE_KEY);
-		if (stored === "compact" || stored === "comfortable") return stored;
-	} catch {
-		// localStorage unavailable (SSR, privacy mode) — fall through
-	}
-	return "comfortable";
-};
 
 /**
  * Why Move is withheld from a selection, in the toolbar's own words. Rows from
@@ -230,7 +224,10 @@ export const MessageList = ({
 	mailboxId,
 	threads,
 	selectedMessageId,
+	returnTo,
 	isLoading,
+	stale = false,
+	isOffline = false,
 	isError = false,
 	error,
 	onRetry,
@@ -238,20 +235,20 @@ export const MessageList = ({
 	searchPredicate,
 	resultCount = { kind: "unknown" },
 	onDeleteMessages,
+	onMoveMessages,
 	isDeleting = false,
 	isMoving = false,
 	onLoadMore,
 	hasMore = false,
 	isLoadingMore = false,
+	loadMoreFailed = false,
 	accountId,
 	listTitle,
-	listMeta,
 	listFilter,
 	listSearchText,
 	listScopeLabel,
 	onTriageContextChange,
 	commandsRef,
-	hideHeader = false,
 }: MessageListProps) => {
 	const parentRef = useRef<HTMLDivElement>(null);
 	const openThread = useOpenThread();
@@ -294,22 +291,20 @@ export const MessageList = ({
 	}, []);
 
 	// Density toggle: comfortable (default) or compact (mutt mode).
-	// Persisted to localStorage so the choice survives reloads.
-	const [density, setDensity] = useState<Density>(readStoredDensity);
+	// Settings, Appearance sets the same choice. A phone is always comfortable.
+	const [storedDensity, setDensity] = useState(() =>
+		readDensity(LIST_DENSITY_KEY),
+	);
+	const density = isDesktop ? storedDensity : "comfortable";
 	const toggleDensity = useCallback(() => {
 		setDensity((prev) => {
 			const next: Density = prev === "comfortable" ? "compact" : "comfortable";
-			try {
-				localStorage.setItem(DENSITY_STORAGE_KEY, next);
-			} catch {
-				// ignore
-			}
+			writeDensity(LIST_DENSITY_KEY, next);
 			return next;
 		});
 	}, []);
 
 	// Swipe-to-read toggle hook
-	const { toggleReadFor } = useToggleReadFor({ mailboxId });
 
 	// The Junk quick action moves the selection to the account's appointed Junk
 	// mailbox — the message-flags API has no `$Junk` field, so "junk" is a move.
@@ -330,27 +325,6 @@ export const MessageList = ({
 		guessedMailboxId,
 	} = useDeleteOutcome(deleteScope);
 
-	// Selection state
-	const {
-		selectedIds,
-		selectedCount,
-		hasSelection,
-		isSelected: isChecked,
-		toggle: toggleCheck,
-		select,
-		clearSelection,
-		selectRange,
-		setAnchor,
-		selectAll,
-		toggleAll,
-		intersectWith,
-	} = useSelection();
-
-	// The selection count is the only source of truth for whether the list is
-	// in multi-select mode (#115). A separate flag needs an effect to reconcile
-	// it back to the count, and across that render the two disagree.
-	const isMultiSelectMode = deriveIsMultiSelectMode(selectedCount, isDesktop);
-
 	// The one delete that does not walk the wizard: the Delete key with nothing
 	// ticked, which acts on the row under the cursor. The ids are snapshotted at
 	// request time so a cursor move behind the dialog cannot retarget it. Every
@@ -360,9 +334,7 @@ export const MessageList = ({
 
 	// Search-scoped escalated selection + chunked bulk actions (issues #92, #212):
 	// available on both surfaces, and only while search has more matches than
-	// are loaded. `orderedIds` below feeds `allLoadedSelected`; declared after
-	// this hook so its callback deps stay simple — see the
-	// `orderedIds`/`handleRowSelect` block.
+	// are loaded.
 	// How a run ended, for the user who is no longer looking at any screen that
 	// could show it. Closing the wizard mid-run is a movement the screen invites,
 	// and leaving the mailbox on top of that is one nothing prevents — the run
@@ -379,7 +351,7 @@ export const MessageList = ({
 		[pushError, deleteOutcome],
 	);
 
-	const escalationEnabled = isSearching && !!searchPredicate;
+	const escalationEnabled = isSearching && !!searchPredicate && !!accountId;
 	const predicateKey = `${mailboxId}|${JSON.stringify(searchPredicate ?? {})}`;
 	const escalation = useEscalatedActions({
 		mailboxId,
@@ -390,23 +362,65 @@ export const MessageList = ({
 		reportEnding: reportRunOutcome,
 	});
 
-	// The one way selection mode ends (#115): cancel, a completed delete or
-	// move, a plain click that collapses a range, switching mailboxes, the back
-	// gesture. Nothing calls the selection hook's `clearSelection` directly, so
-	// an escalated selection can never survive the exit as a stale phase.
-	const escalationPhaseKind = escalation.phase.kind;
-	const clearEscalation = escalation.clear;
-	const exitSelection = useCallback(() => {
-		if (escalationPhaseKind === "escalated") clearEscalation();
-		clearSelection();
-	}, [clearSelection, clearEscalation, escalationPhaseKind]);
+	const {
+		phase: escalationPhase,
+		runAction,
+		stop: stopRun,
+		clear: clearEscalation,
+		endsSelection,
+	} = escalation;
 
-	// Transient, manually-dismissed success banner shown in place of the
-	// selection bar once a single-row delete lands on mobile, where the list
-	// stays up and nothing else says it happened (#202). Honest about IMAP's
-	// async catch-up rather than claiming a finality the bulk endpoint's
-	// response doesn't have.
-	const [completionBanner, setCompletionBanner] = useState<string | null>(null);
+	// By content, because the pane hands over another array on every render. The ticks
+	// of a whole search follow it, and the pane renders again when the ticks change.
+	const listed = threads.map((t) => t.messageId).join(" ");
+	const orderedIds = useMemo(() => listed.split(" ").filter(Boolean), [listed]);
+
+	// The listed rows of a whole search, also the ones that load once it is selected.
+	const wholeSearchRows = useMemo(() => {
+		if (escalationPhase.kind !== "escalated") return undefined;
+		const found = new Set(escalationPhase.messages.map(({ id }) => id));
+		return new Set(orderedIds.filter((id) => found.has(id)));
+	}, [escalationPhase, orderedIds]);
+
+	// `exitSelection` is the one way selection mode ends (#115): cancel, a completed
+	// delete or move, a plain click that collapses a range, switching mailboxes, the
+	// back gesture.
+	const {
+		selectedIds,
+		ticks,
+		selectedCount,
+		hasSelection,
+		isSelected: isChecked,
+		toggle: toggleCheck,
+		select,
+		clearSelection: exitSelection,
+		selectRange,
+		setAnchor,
+		selectAll,
+		toggleAll,
+		intersectWith,
+	} = useSelection(endsSelection ? undefined : wholeSearchRows);
+
+	// The selection count is the only source of truth for whether the list is
+	// in multi-select mode (#115). A separate flag needs an effect to reconcile
+	// it back to the count, and across that render the two disagree.
+	const isMultiSelectMode = deriveIsMultiSelectMode(selectedCount, isDesktop);
+
+	// The whole search stays selected only while the ticks stay as they were. A row
+	// that is unticked, Escape and Back end it, and its count. A run goes on, and
+	// a search that was counted during it ends with it. Before the next press, which
+	// would otherwise start from the ticks this one changed.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: a changed tick or the end of a run is what ends it
+	useLayoutEffect(() => {
+		clearEscalation();
+	}, [ticks, endsSelection]);
+
+	// A run that ends the selection takes over the rows as they are ticked on screen,
+	// so they stay ticked until it ends, and Escape can still untick them.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: only the start of a run hands them over
+	useLayoutEffect(() => {
+		if (endsSelection && wholeSearchRows) selectAll([...wholeSearchRows]);
+	}, [endsSelection]);
 
 	// Set when a keyboard command moves the roving cursor. Real DOM focus then
 	// follows the cursor onto the row once the virtualizer has rendered it, so
@@ -443,6 +457,14 @@ export const MessageList = ({
 		estimateSize: () =>
 			density === "compact" ? COMPACT_ITEM_HEIGHT : COMFORTABLE_ITEM_HEIGHT,
 		overscan: OVERSCAN_COUNT,
+		// By message, so mail that arrives never puts another row under the finger.
+		getItemKey: (index) => threads[index].messageId,
+		scrollPaddingEnd: parentRef.current
+			? // `auto`, where no bar covers the list, is no number.
+				Number.parseFloat(
+					getComputedStyle(parentRef.current).scrollPaddingBottom,
+				) || 0
+			: 0,
 	});
 
 	// Index of the open thread (for scroll-into-view of the reading pane target).
@@ -502,12 +524,6 @@ export const MessageList = ({
 		}
 	}, [focusedMessageId, toggleCheck]);
 
-	// Desktop mouse selection semantics (Apple Mail / Gmail model). Called by a
-	// row's onClick with the click modifiers. Returns true when selection
-	// handled the click (caller should preventDefault and skip navigation);
-	// false for a plain click (caller lets the Link navigate).
-	const orderedIds = useMemo(() => threads.map((t) => t.messageId), [threads]);
-
 	// The checked rows as the wizard reads them: the sample it shows under every
 	// screen that names a match, and the senders its properties prefill reads.
 	// Read off the already-loaded thread rows, so no extra round-trip.
@@ -533,15 +549,29 @@ export const MessageList = ({
 	}, [threads, selectedIds, accountId, mailboxId]);
 	const checkAgain = useCheckAgain();
 	const junkMailboxIds = useJunkMailboxIds();
-	const checkAgainSelection = checkAgain
-		? () =>
-				checkAgain.checkAgain(
-					threads
-						.filter((thread) => selectedIds.has(thread.messageId))
-						.map((thread) => checkAgainRequestOfThread(thread, junkMailboxIds)),
-					{ panel: true },
-				)
-		: undefined;
+	// Not over a whole search: each message can take two of the account's model calls
+	// for the day, and new mail needs those too.
+	const checkAgainSelection =
+		checkAgain && escalationPhase.kind !== "escalated"
+			? () =>
+					checkAgain.checkAgain(
+						threads
+							.filter((thread) => selectedIds.has(thread.messageId))
+							.map((thread) => checkAgainRequestOfThread(thread)),
+						{ panel: true },
+					)
+			: undefined;
+	const labelSelection = async (labelId: string) => {
+		const messages = escalatedSelection?.messages ?? [...selectedIds];
+		const started = await runAction({ kind: "label", labelId }, messages);
+		if (started.kind === "refused")
+			pushError(runRefusedBanner("label", messages.length, started));
+	};
+
+	// Desktop mouse selection semantics (Apple Mail / Gmail model). Called by a
+	// row's onClick with the click modifiers. Returns true when selection
+	// handled the click (caller should preventDefault and skip navigation);
+	// false for a plain click (caller lets the Link navigate).
 	const handleRowSelect = useCallback(
 		(messageId: string, modifiers: SelectionModifiers): boolean => {
 			if (modifiers.shiftKey) {
@@ -578,11 +608,11 @@ export const MessageList = ({
 	// delete the dialog still covers.
 	const requestDelete = useCallback(
 		(ids: string[]) => {
-			if (!onDeleteMessages || ids.length === 0) return;
+			if (ids.length === 0) return;
 			focusBeforeConfirmRef.current = focusedMessageId ?? null;
 			setPendingDelete(ids);
 		},
-		[onDeleteMessages, focusedMessageId],
+		[focusedMessageId],
 	);
 
 	// Keyboard shift-arrow range extend: move focus one row in `direction` and
@@ -610,21 +640,22 @@ export const MessageList = ({
 	const extendRangeUp = useCallback(() => extendRange(-1), [extendRange]);
 	const extendRangeDown = useCallback(() => extendRange(1), [extendRange]);
 
-	// Cmd/Ctrl+A: select every currently loaded row.
+	// Cmd/Ctrl+A: select every currently loaded row. A whole search has them, and
+	// more.
 	const handleSelectAll = useCallback(() => {
+		if (escalationPhase.kind !== "idle") return;
 		if (orderedIds.length > 0) {
 			selectAll(orderedIds);
 		}
-	}, [orderedIds, selectAll]);
+	}, [escalationPhase.kind, orderedIds, selectAll]);
 
 	// A keyboard verb, routed by `listVerbRequest` — the same routing the bar
 	// renders from, so a verb the bar withholds is not still reachable by
 	// shortcut. Over a selection every verb opens the wizard (#477 1.4), whatever
 	// the selection is: the ticked rows, a selection spanning accounts — the
 	// wizard is where that restriction is stated, on the step that needs one
-	// account (#477 5.5) — or the predicate the list escalated to, which the
-	// wizard names on its match step and counts on its review screen before
-	// anything is sent (#508).
+	// account (#477 5.5) — or the whole search, which the wizard names on its
+	// match step and counts on its review screen before anything is sent (#508).
 	const requestVerb = useCallback(
 		(verb: Verb): boolean => {
 			const request = listVerbRequest({
@@ -633,7 +664,7 @@ export const MessageList = ({
 				hasSelection,
 				junkMailboxId,
 				currentMailboxId: mailboxId,
-				deletableMessageId: onDeleteMessages ? focusedMessageId : undefined,
+				deletableMessageId: focusedMessageId,
 			});
 			if (request.kind === "openWizard") {
 				startWizard(verb);
@@ -653,7 +684,6 @@ export const MessageList = ({
 		},
 		[
 			pendingDelete,
-			onDeleteMessages,
 			hasSelection,
 			junkMailboxId,
 			mailboxId,
@@ -714,31 +744,46 @@ export const MessageList = ({
 		open: followFocusOpen,
 	});
 
-	// The escalated selection as the wizard walks it (#508): the words the bar
-	// already names the predicate with, the count it was escalated to, and the
-	// chunked runner that re-resolves it.
-	const escalatedSelection: EscalatedSelection | undefined =
-		escalation.phase.kind === "escalated"
-			? {
-					scope: describeSearchScope(searchPredicate ?? {}),
-					total: escalation.phase.total,
-					searchQuery: searchPredicate ?? {},
-					run: (action, claimEnding) =>
-						escalation.runAction(action, undefined, claimEnding),
-					stop: escalation.stop,
-				}
-			: undefined;
+	// The whole search as the wizard walks it (#508): the words the bar already
+	// names it with, the messages it found, and the runner that owns the run. The
+	// server leaves a message alone once it has left this folder: the list does not
+	// drop it from the selection, as it does a ticked row.
+	const escalatedSelection = useMemo<EscalatedSelection | undefined>(
+		() =>
+			escalationPhase.kind === "escalated" && accountId
+				? {
+						scope: describeSearchScope(searchPredicate ?? {}),
+						messages: escalationPhase.messages.map((message) => ({
+							...message,
+							accountId,
+							mailboxId,
+							permanent: false,
+						})),
+						run: runAction,
+						stop: stopRun,
+					}
+				: undefined,
+		[
+			escalationPhase,
+			accountId,
+			mailboxId,
+			searchPredicate,
+			runAction,
+			stopRun,
+		],
+	);
 
 	// Confirm handler: run the actual delete, then clear selection and move
 	// focus to a sensible neighbor (the row after the first deleted one).
 	const handleConfirmDelete = useCallback(
 		(ids: string[]) => {
-			if (ids.length === 0) {
+			const deletedSet = new Set(ids);
+			const deleted = threads.filter((t) => deletedSet.has(t.messageId));
+			if (deleted.length === 0) {
 				setPendingDelete(null);
 				return;
 			}
 
-			const deletedSet = new Set(ids);
 			const firstDeletedIndex = threads.findIndex((t) =>
 				deletedSet.has(t.messageId),
 			);
@@ -760,7 +805,14 @@ export const MessageList = ({
 				}
 			}
 
-			onDeleteMessages?.(ids, deleteExpunges(deleteOutcome));
+			onDeleteMessages(
+				deleted.map(({ messageId, mailboxId, accountId }) => ({
+					id: messageId,
+					mailboxId,
+					accountId,
+				})),
+				deleteExpunges(deleteOutcome),
+			);
 			exitSelection();
 			focusBeforeConfirmRef.current = null;
 			setPendingDelete(null);
@@ -779,15 +831,6 @@ export const MessageList = ({
 				if (isDesktop) {
 					openRow(nextFocus, { replace: true });
 				}
-			}
-
-			// Mobile keeps the list up, so it needs its own signal the delete landed
-			// (#202). On desktop the rows leaving the list beside the reading pane is
-			// signal enough. An erase the server has yet to accept is not announced.
-			if (!isDesktop && !deleteExpunges(deleteOutcome)) {
-				setCompletionBanner(
-					bulkActionCompletionText("delete", ids.length, deleteOutcome),
-				);
 			}
 		},
 		[
@@ -838,21 +881,11 @@ export const MessageList = ({
 		startWizard("organize");
 	}, [escalatedSelection, startFromSearch, startWizard]);
 
-	// Swipe-to-delete single message
-	const handleSwipeDelete = useCallback(
-		(messageId: string) => {
-			onDeleteMessages?.([messageId]);
-		},
-		[onDeleteMessages],
-	);
-
-	// Swipe-to-toggle-read single message
-	const handleSwipeToggleRead = useCallback(
-		(messageId: string, currentIsRead: boolean) => {
-			toggleReadFor([messageId], !currentIsRead);
-		},
-		[toggleReadFor],
-	);
+	const swipesFor = useRowSwipes({
+		reach: "folder",
+		onDeleteMessages,
+		onMoveMessages,
+	});
 
 	// Mobile: a long press enters multi-select mode by starting a selection —
 	// the mode follows from the count, there is no flag to set.
@@ -871,7 +904,7 @@ export const MessageList = ({
 	// run both stop at the next page boundary; an escalated-but-idle selection
 	// drops back to bounded on the way out, same as tapping "Clear selection".
 	const handleSelectionCancel = useCallback(() => {
-		if (escalation.isRunning || escalation.phase.kind === "counting") {
+		if (escalation.progress || escalation.phase.kind === "counting") {
 			escalation.stop();
 			return;
 		}
@@ -879,10 +912,17 @@ export const MessageList = ({
 	}, [escalation, exitSelection]);
 
 	// The escalation notice's "Clear selection" action: drop back to the
-	// bounded (all-loaded) selection without touching selection mode itself.
+	// bounded (all-loaded) selection without touching selection mode itself. The
+	// rows that are ticked on screen become the ticks, which ends the whole search.
 	const handleClearEscalation = useCallback(() => {
-		escalation.clear();
-	}, [escalation]);
+		selectAll([...selectedIds]);
+	}, [selectAll, selectedIds]);
+
+	// The answer to another search starts at its top.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: a new search is what moves it
+	useLayoutEffect(() => {
+		if (parentRef.current) parentRef.current.scrollTop = 0;
+	}, [searchQuery]);
 
 	// Scroll the roving focus cursor into view as it moves (j/k). Falls back to
 	// the open thread when nothing is focused yet.
@@ -903,6 +943,13 @@ export const MessageList = ({
 			virtualizer.scrollToIndex(target, { align: "auto" });
 		}
 	}, [focusIndex, currentIndex, virtualizer, isDesktop, selectedMessageId]);
+
+	useEffect(() => {
+		if (!returnTo?.current) return;
+		const index = threads.findIndex((t) => t.messageId === returnTo.current);
+		returnTo.current = undefined;
+		if (index >= 0) virtualizer.scrollToIndex(index, { align: "center" });
+	}, [returnTo, threads, virtualizer]);
 
 	// Opening a thread (click or Enter, anywhere) seeds the focus cursor onto it
 	// so subsequent j/k continue from the open row — focus and open stay in
@@ -964,7 +1011,7 @@ export const MessageList = ({
 	// rows on an ordinary refresh.
 	// Skipped while an escalated run is active: `selectedIds` there is a stale
 	// loaded-rows snapshot from the moment escalation started (the real
-	// selection is the predicate, D2), not something a background refetch
+	// selection is the whole search, D2), not something a background refetch
 	// reshuffling `threads` should be allowed to narrow out from under a count
 	// or a run in progress — that would silently exit selection mode mid-run.
 	useEffect(() => {
@@ -1004,7 +1051,7 @@ export const MessageList = ({
 		if (!scrollElement || !hasMore || !onLoadMore) return;
 
 		const handleScroll = () => {
-			if (isLoadingMore) return;
+			if (isLoadingMore || loadMoreFailed) return;
 
 			const { scrollTop, scrollHeight, clientHeight } = scrollElement;
 			// Trigger when within 200px of the bottom
@@ -1020,7 +1067,7 @@ export const MessageList = ({
 		handleScroll();
 
 		return () => scrollElement.removeEventListener("scroll", handleScroll);
-	}, [hasMore, isLoadingMore, onLoadMore]);
+	}, [hasMore, isLoadingMore, loadMoreFailed, onLoadMore]);
 
 	// Move real DOM focus onto the roving cursor after a keyboard move. The
 	// virtualizer may not have rendered the row yet on the commit that moved the
@@ -1085,23 +1132,22 @@ export const MessageList = ({
 	// Derive the MessageListPane listState from the loading/error/empty signals.
 	const listState = isLoading
 		? "loading"
-		: isError
-			? "error"
-			: threads.length === 0
-				? "empty"
-				: "ready";
+		: isOffline
+			? "offline"
+			: isError
+				? "error"
+				: threads.length === 0
+					? "empty"
+					: "ready";
 
 	// Fail-loud (ux.md): surface the real failure under the error headline, and
 	// give it a place to go — the same GitHub-issue path the bug-report button
 	// uses, so the report carries app version, console errors and the URL.
-	const errorMessage = isError ? formatErrorMessage(error) : undefined;
+	const errorMessage = isError ? whyItFailed(error) : undefined;
 	const handleReportError = useCallback(() => {
 		const url = buildGitHubIssueUrl(buildBugReportContext());
 		window.open(url, "_blank", "noopener,noreferrer");
 	}, []);
-
-	// Single flat section — the mailbox view doesn't group by date.
-	const sections = [{ id: "inbox", threads: [] }];
 
 	// Tier one of the two-tier select-all (issue #92, following Gmail web):
 	// every loaded row is checked. Computed against actual membership, not a
@@ -1120,7 +1166,7 @@ export const MessageList = ({
 		!isDeleting &&
 		!isMoving &&
 		escalation.phase.kind === "idle" &&
-		!escalation.isRunning;
+		!escalation.progress;
 
 	// The escalation-derived surface state — viewport-independent, fed to both
 	// the mobile sheet and the desktop toolbar so the two never diverge (#212).
@@ -1131,7 +1177,7 @@ export const MessageList = ({
 	// mail that is still being deleted (#112).
 	const selectionCount =
 		escalation.phase.kind === "escalated"
-			? escalation.phase.total
+			? escalation.phase.messages.length
 			: escalation.progress
 				? escalation.progress.total
 				: selectedCount;
@@ -1147,19 +1193,21 @@ export const MessageList = ({
 				escalation.progress?.total ?? selectionCount,
 			)
 		: escalation.phase.kind === "counting"
-			? "Counting matches…"
+			? countingLabel(escalation.phase.found)
 			: escalation.phase.kind === "escalated"
-				? escalatedStatusLabel(searchPredicate ?? {}, escalation.phase.total)
+				? escalatedStatusLabel(searchPredicate ?? {}, selectionCount)
 				: undefined;
 
 	// The select-all-loaded control. The mobile sheet carries it for any bounded
 	// selection; the desktop toolbar only wires it while searching (below), where
 	// escalating past the loaded page is possible.
 	const selectionSelectAll =
-		escalation.phase.kind !== "escalated" && orderedIds.length > 0
+		escalation.phase.kind === "idle"
 			? {
 					checked: allLoadedSelected,
 					indeterminate: selectedCount > 0 && !allLoadedSelected,
+					disabled:
+						listState !== "ready" || listHeaderChrome.searchResults !== null,
 					onChange: () => toggleAll(orderedIds),
 				}
 			: undefined;
@@ -1181,7 +1229,7 @@ export const MessageList = ({
 	// the mailbox mid-run finds the progress there, and has to be able to end it
 	// from the same place (#112).
 	const escalationNotice =
-		escalation.isRunning || escalation.phase.kind === "counting"
+		escalation.progress || escalation.phase.kind === "counting"
 			? {
 					tone: "info" as const,
 					text: "",
@@ -1219,16 +1267,14 @@ export const MessageList = ({
 	// header. With nothing ticked it names the mailbox and carries the header's
 	// own chrome; from the first ticked row the count and the verbs take that
 	// title's place, and the escalation states (issue #212) — the offer,
-	// counting, the escalated predicate, a chunked run's progress — ride on the
+	// counting, the whole search, a chunked run's progress — ride on the
 	// same bar rather than a second one.
 	const activeSelectionBar = (
 		<SelectionTopBar
 			title={listHeaderChrome.title || listTitle}
-			navSlot={listHeaderChrome.navSlot}
 			titleMeta={listHeaderChrome.titleMeta}
-			searchSlot={listHeaderChrome.searchSlot}
 			searchField={listHeaderChrome.searchField}
-			idleSlot={listHeaderChrome.makeFilterSlot}
+			idleSlot={listHeaderChrome.idleSlot}
 			count={selectionCount}
 			onCancel={handleSelectionCancel}
 			onDelete={() => startWizard("delete")}
@@ -1238,11 +1284,8 @@ export const MessageList = ({
 			onMarkRead={() => startWizard("markRead")}
 			onCheckAgain={checkAgainSelection}
 			overflowSlot={
-				accountId && mailboxId && selectedCount > 0 && labels.length > 0 ? (
-					<LabelApplyTrigger
-						mailboxId={mailboxId}
-						messageIds={Array.from(selectedIds)}
-					/>
+				accountId && mailboxId && hasSelection && labels.length > 0 ? (
+					<LabelApplyTrigger onApply={labelSelection} />
 				) : undefined
 			}
 			isBusy={selectionIsBusy}
@@ -1276,14 +1319,23 @@ export const MessageList = ({
 	const virtualBody = (
 		<>
 			{isSearching && searchQuery && (
-				<ListResultHeader query={searchQuery} count={resultCount} />
+				<ListResultHeader
+					query={searchQuery}
+					count={
+						// The server stops counting a text search at 1,000. A search that
+						// was read whole knows better.
+						escalation.phase.kind === "escalated"
+							? { kind: "exact", value: selectionCount }
+							: resultCount
+					}
+				/>
 			)}
 			<div
 				ref={parentRef}
 				role="listbox"
 				aria-multiselectable
 				aria-label={listTitle}
-				className="flex-1 overflow-y-auto px-2"
+				className="flex-1 overflow-y-auto px-2 pb-[var(--app-tab-bar,0px)] scroll-pb-[var(--app-tab-bar,0px)]"
 			>
 				{/* Virtualizer scaffolding — presentational so the listbox sees the
 				    rows as its options rather than these positioning wrappers. */}
@@ -1307,11 +1359,11 @@ export const MessageList = ({
 									// #92) — the number in the bar and the rows underneath
 									// have to agree something is happening, and a row mid
 									// -delete must not be openable.
-									escalation.isRunning && "pointer-events-none opacity-50",
+									escalation.progress && "pointer-events-none opacity-50",
 								)}
 								style={{ transform: `translateY(${virtualRow.start}px)` }}
 							>
-								<SwipeableMessageRow
+								<MessageListItem
 									thread={thread}
 									mailboxId={mailboxId}
 									junkMailboxIds={junkMailboxIds}
@@ -1325,8 +1377,7 @@ export const MessageList = ({
 									isMultiSelectMode={isMultiSelectMode}
 									onLongPress={handleLongPress}
 									isDesktop={isDesktop}
-									onDelete={handleSwipeDelete}
-									onToggleRead={handleSwipeToggleRead}
+									swipesFor={swipesFor}
 									density={density}
 								/>
 							</div>
@@ -1334,52 +1385,35 @@ export const MessageList = ({
 					})}
 				</div>
 				{isLoadingMore && <MessageListLoadingMore />}
+				{loadMoreFailed && !isLoadingMore && (
+					<Button
+						variant="ghost"
+						className="h-11 w-full text-muted-foreground"
+						onClick={onLoadMore}
+					>
+						Couldn't load more mail. Try again
+					</Button>
+				)}
 			</div>
 		</>
 	);
 
 	return (
 		<>
-			{completionBanner && !isDesktop && (
-				<Alert role="status" className="m-2 w-auto *:[svg]:text-success">
-					<CircleCheck aria-hidden="true" />
-					<AlertDescription>{completionBanner}</AlertDescription>
-					<AlertAction>
-						<Button
-							size="icon-sm"
-							variant="ghost"
-							aria-label="Dismiss"
-							onClick={() => setCompletionBanner(null)}
-						>
-							<X />
-						</Button>
-					</AlertAction>
-				</Alert>
-			)}
 			<MessageListPane
-				listTitle={listTitle}
-				listMeta={listMeta}
-				sections={sections}
-				flatList
 				// The results panel is a body, not a list state: it stands in for the
 				// rows and must not fall behind a skeleton while the query re-keys.
 				listState={listHeaderChrome.searchResults ? "ready" : listState}
+				stale={stale && !listHeaderChrome.searchResults}
 				searchQuery={listSearchText}
 				listFilter={listFilter}
 				listScopeLabel={listScopeLabel}
 				errorMessage={errorMessage}
 				onRetry={onRetry}
 				onReportError={handleReportError}
-				density={density}
-				selectedThreadId={selectedMessageId}
-				onSelectThread={(id) => openRow(id)}
 				isDesktop={isDesktop}
-				hideHeader={hideHeader}
 				selectionBar={activeSelectionBar}
-				listBody={
-					listHeaderChrome.searchResults ??
-					(listState === "ready" ? virtualBody : undefined)
-				}
+				listBody={listHeaderChrome.searchResults ?? virtualBody}
 			/>
 			<DeleteConfirmDialog
 				isOpen={pendingDelete !== null}

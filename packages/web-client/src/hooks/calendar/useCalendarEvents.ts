@@ -18,8 +18,9 @@ import type {
 } from "@remit/api-http-client/types.gen.ts";
 import type { CalendarViewId } from "@remit/ui";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo } from "react";
+import { useEffect } from "react";
 import { stepCalendarDate } from "../../lib/calendar-route";
+import { CALENDAR_REFRESH_INTERVAL } from "./useCalendarRefresh";
 import { type CalendarWindow, calendarWindow } from "./window";
 
 /**
@@ -27,17 +28,46 @@ import { type CalendarWindow, calendarWindow } from "./window";
  *
  * Explicit rather than inherited, because prefetching is the whole point: a
  * warmed week that is already stale by the time the reader steps onto it is
- * fetched twice and the step waits anyway. Nothing here goes out of date on a
- * timer — every write invalidates the windows it touched — so this only needs
- * to outlast the reader moving back and forth across a few weeks.
+ * fetched twice and the step waits anyway. A write here invalidates the windows
+ * it touched, and a subscribed calendar that changed all of them, so this is
+ * about changes made on another device.
  */
 export const CALENDAR_WINDOW_STALE_TIME = 5 * 60_000;
+
+/**
+ * How a window is kept. One that `staysCurrent`, which is the calendar's own
+ * screen, asks again by itself while it is visible, and on being looked at again.
+ * After an answer that failed it asks sooner, because what it draws is known to
+ * be old.
+ */
+export const calendarWindowOptions = (staysCurrent: boolean) => ({
+	staleTime: CALENDAR_WINDOW_STALE_TIME,
+	...(staysCurrent && {
+		refetchInterval: ({ state }: { state: { isInvalidated: boolean } }) =>
+			state.isInvalidated
+				? CALENDAR_REFRESH_INTERVAL
+				: CALENDAR_WINDOW_STALE_TIME,
+		refetchOnWindowFocus: true,
+	}),
+});
+
+/**
+ * The error a window has to show. The calendar's own screen keeps drawing what it
+ * read when asking again fails, and the next time it asks makes up for it. Every
+ * other surface answers a question with it, and an old answer is not one.
+ */
+export const calendarWindowError = (
+	{ error, isLoadingError }: { error: unknown; isLoadingError: boolean },
+	staysCurrent: boolean,
+): unknown => (staysCurrent && !isLoadingError ? null : error);
 
 export interface CalendarEventWindowRequest extends CalendarWindow {
 	/** Empty asks about every calendar the account holds. */
 	calendarIds: readonly string[];
 	/** False while the tick list is still being resolved against real calendars. */
 	enabled?: boolean;
+	/** Asked again by itself: see `calendarWindowOptions`. */
+	staysCurrent?: boolean;
 }
 
 export interface CalendarEventWindowResult {
@@ -63,31 +93,23 @@ const requestOptions = ({
 export function useCalendarEventWindow(
 	request: CalendarEventWindowRequest,
 ): CalendarEventWindowResult {
-	const { data, isLoading, error, refetch } = useQuery({
+	const staysCurrent = request.staysCurrent ?? false;
+	const { data, isLoading, isLoadingError, error, refetch } = useQuery({
 		...calendarEventOperationsListCalendarEventsOptions(
 			requestOptions(request),
 		),
-		staleTime: CALENDAR_WINDOW_STALE_TIME,
+		...calendarWindowOptions(staysCurrent),
 		enabled: request.enabled ?? true,
 	});
 
 	return {
 		instances: data?.items ?? [],
 		isLoading,
-		error,
+		error: calendarWindowError({ error, isLoadingError }, staysCurrent),
 		refetch: () => {
 			refetch();
 		},
 	};
-}
-
-export interface CalendarEventWeeksResult {
-	instances: RemitImapCalendarEventInstance[];
-	/** Windows whose answer has not arrived, by their `from`. */
-	pendingWindows: Set<string>;
-	/** The first refusal any of them met. Null when they all succeeded. */
-	error: unknown;
-	refetch: () => void;
 }
 
 /**
@@ -108,47 +130,31 @@ export function useCalendarEventWeeks(
 	windows: readonly CalendarWindow[],
 	calendarIds: readonly string[],
 	enabled: boolean,
-): CalendarEventWeeksResult {
-	const results = useQueries({
+	staysCurrent: boolean,
+): CalendarEventWindowResult {
+	return useQueries({
 		queries: windows.map((window) => ({
 			...calendarEventOperationsListCalendarEventsOptions(
 				requestOptions({ ...window, calendarIds }),
 			),
-			staleTime: CALENDAR_WINDOW_STALE_TIME,
+			...calendarWindowOptions(staysCurrent),
 			enabled,
 		})),
+		// The library keeps `instances` the same array until an answer changes it.
+		combine: (results) => ({
+			instances: results.flatMap((result) => result.data?.items ?? []),
+			isLoading: results.some((result) => result.isPending),
+			error:
+				results
+					.map((result) => calendarWindowError(result, staysCurrent))
+					.find(Boolean) ?? null,
+			refetch: () => {
+				for (const result of results) {
+					if (result.error) result.refetch();
+				}
+			},
+		}),
 	});
-
-	const froms = windows.map((window) => window.from).join("|");
-	const settled = results.map((result) => result.data);
-	const pendingKey = results.map((result) => result.isPending).join("|");
-	const firstError = results.find((result) => result.error)?.error ?? null;
-
-	// biome-ignore lint/correctness/useExhaustiveDependencies: the joined keys stand for the per-window results, which are a new array every render
-	const instances = useMemo(
-		() => settled.flatMap((data) => data?.items ?? []),
-		[froms, pendingKey],
-	);
-
-	// biome-ignore lint/correctness/useExhaustiveDependencies: as above
-	const pendingWindows = useMemo(() => {
-		const pending = new Set<string>();
-		windows.forEach((window, index) => {
-			if (results[index]?.isPending) pending.add(window.from);
-		});
-		return pending;
-	}, [froms, pendingKey]);
-
-	return {
-		instances,
-		pendingWindows,
-		error: firstError,
-		refetch: () => {
-			for (const result of results) {
-				if (result.error) result.refetch();
-			}
-		},
-	};
 }
 
 /**

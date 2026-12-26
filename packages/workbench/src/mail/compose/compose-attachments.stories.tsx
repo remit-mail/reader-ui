@@ -65,6 +65,23 @@ export const Uploading: Story = {
 	},
 };
 
+/** The files of the original, from Forward until each one is on the draft. */
+export const Forwarded: Story = {
+	name: "Forwarded — the files of the original go along",
+	args: {
+		items: [
+			boardPack,
+			{ ...sitePlan, state: { status: "adding" } },
+			{
+				key: "att-3",
+				filename: "minutes.docx",
+				sizeBytes: 88_064,
+				state: { status: "waiting" },
+			},
+		],
+	},
+};
+
 /**
  * A file over the cap is refused by the server before a byte moves, and the
  * row stays until it is removed, carrying the refusal. There is no retry: the

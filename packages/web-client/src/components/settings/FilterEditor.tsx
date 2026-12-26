@@ -3,22 +3,35 @@ import {
 	Button,
 	type ClauseEditState,
 	type ClauseField,
+	Empty,
+	EmptyContent,
+	EmptyDescription,
+	EmptyHeader,
+	EmptyMedia,
+	EmptyTitle,
+	FailureAlert,
 	type FilterRule,
 	FilterRuleEditor,
 	type FolderTreeNode,
 	type LabelOption,
 	type MatchOperator,
+	type PreviewCount,
 	previewCountSummary,
 	type RuleScope,
+	SeverityAlert,
 } from "@remit/ui";
 import { CircleCheck, LoaderCircle } from "@remit/ui/icons";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useCreateMailbox } from "../../hooks/useCreateMailbox";
 import { useHoldUpdates } from "../../hooks/useHoldUpdates";
 import { useCreateLabel } from "../../hooks/useLabels";
-import { useOrganizeJob } from "../../hooks/useOrganizeJob";
+import {
+	type OrganizeJobFailure,
+	useOrganizeJob,
+} from "../../hooks/useOrganizeJob";
 import { useRulePreview } from "../../hooks/useRulePreview";
 import { useUpdateFilter } from "../../hooks/useUpdateFilter";
+import { formatNumber } from "../../lib/format";
 import {
 	buildUpdateFilterInput,
 	filterToRule,
@@ -26,6 +39,7 @@ import {
 	ruleChangesScopeOrExpiry,
 } from "../../lib/organize/filter-edit-model";
 import {
+	isEvaluablePredicate,
 	normalizeClauseValue,
 	rulePredicate,
 	ruleToDraft,
@@ -174,23 +188,51 @@ export function FilterEditor({
 			onClose();
 			return;
 		}
-		setOfferReapply(rulesChanged);
+		// The pass over existing mail can't read "has the words", so there is nothing
+		// to offer.
+		setOfferReapply(rulesChanged && isEvaluablePredicate(rulePredicate(rule)));
 		update.updateFilter(body);
 	};
 
 	const reapply = () => organizeJob.start(ruleToDraft(rule));
 
+	const { progress, failure } = organizeJob;
+	// A count that failed, or that is still on its way, says nothing about the mail
+	// that is there.
+	const nothingToMove =
+		preview.status === "ready" && !preview.stale && preview.count === 0;
+	const finished =
+		(update.isSuccess && (!offerReapply || nothingToMove)) ||
+		(organizeJob.isDone &&
+			progress.state !== "Failed" &&
+			progress.failedCount === 0 &&
+			progress.remainingCount === 0);
+	useEffect(() => {
+		if (finished) onClose();
+	}, [finished, onClose]);
+
 	if (organizeJob.isStarting || organizeJob.isRunning || organizeJob.isDone) {
 		return (
 			<ReapplyProgress
-				progress={organizeJob.progress}
-				isDone={organizeJob.isDone}
+				progress={progress}
+				isDone={organizeJob.isDone && !finished}
+				failure={failure}
+				onContinue={() =>
+					organizeJob.start(ruleToDraft(rule), organizeJob.resumeFrom)
+				}
+				onCheckAgain={organizeJob.refreshStatus}
 				onClose={onClose}
 			/>
 		);
 	}
 
-	if (update.isPending) return <SavingState />;
+	if (failure?.kind === "startFailed") {
+		return (
+			<MoveNotStarted failure={failure} onRetry={reapply} onClose={onClose} />
+		);
+	}
+
+	if (update.isPending || finished) return <SavingState />;
 
 	if (update.isError) {
 		return (
@@ -203,14 +245,8 @@ export function FilterEditor({
 	}
 
 	if (update.isSuccess) {
-		if (!offerReapply) return <FilterUpdated onClose={onClose} />;
 		return (
-			<ReapplyOffer
-				preview={previewCountSummary(preview)}
-				blocked={preview.status !== "ready" || preview.stale === true}
-				onReapply={reapply}
-				onClose={onClose}
-			/>
+			<ReapplyOffer preview={preview} onReapply={reapply} onClose={onClose} />
 		);
 	}
 
@@ -247,52 +283,85 @@ export function FilterEditor({
 
 function SavingState() {
 	return (
-		<div className="flex flex-col items-center gap-3 px-5 py-10 text-center">
-			<LoaderCircle className="size-8 animate-spin text-link" />
-			<p className="text-dense font-medium text-foreground">Saving changes…</p>
-		</div>
-	);
-}
-
-function FilterUpdated({ onClose }: { onClose: () => void }) {
-	return (
-		<div className="flex flex-col items-center gap-3 px-5 py-8 text-center">
-			<CircleCheck className="size-8 text-success" />
-			<p className="text-dense font-medium text-foreground">Filter updated</p>
-			<Button onClick={onClose} className="mt-2">
-				Done
-			</Button>
-		</div>
+		<Empty className="flex-none">
+			<EmptyHeader>
+				<EmptyMedia variant="icon">
+					<LoaderCircle className="animate-spin" />
+				</EmptyMedia>
+				<EmptyTitle>Saving changes…</EmptyTitle>
+			</EmptyHeader>
+		</Empty>
 	);
 }
 
 function ReapplyOffer({
 	preview,
-	blocked,
 	onReapply,
 	onClose,
 }: {
-	preview: string;
-	blocked: boolean;
+	preview: PreviewCount;
 	onReapply: () => void;
 	onClose: () => void;
 }) {
 	return (
-		<div className="flex flex-col items-center gap-3 px-5 py-8 text-center">
-			<CircleCheck className="size-8 text-success" />
-			<p className="text-dense font-medium text-foreground">Rule saved</p>
-			<p className="max-w-xs text-xs text-muted-foreground">
-				New mail follows the rule automatically. {preview} — move the mail
-				already in your mailbox too?
-			</p>
-			<div className="mt-2 flex gap-2">
-				<Button onClick={onReapply} disabled={blocked}>
+		<Empty className="flex-none">
+			<EmptyHeader>
+				<EmptyMedia variant="icon">
+					<CircleCheck className="text-success" />
+				</EmptyMedia>
+				<EmptyTitle>Rule saved</EmptyTitle>
+				<EmptyDescription>
+					New mail follows the rule automatically.{" "}
+					{preview.status === "error"
+						? "Remit couldn't count the mail already in your mailbox, so none of it has moved. Move it too?"
+						: `${previewCountSummary(preview)} — move the mail already in your mailbox too?`}
+				</EmptyDescription>
+			</EmptyHeader>
+			<EmptyContent className="flex-row justify-center">
+				<Button className="min-h-11 desktop:min-h-8" onClick={onReapply}>
 					Move existing mail
 				</Button>
-				<Button variant="ghost" onClick={onClose}>
+				<Button
+					variant="ghost"
+					className="min-h-11 desktop:min-h-8"
+					onClick={onClose}
+				>
 					Not now
 				</Button>
-			</div>
+			</EmptyContent>
+		</Empty>
+	);
+}
+
+/** The rule is saved, and the pass over existing mail was refused or got no answer. */
+function MoveNotStarted({
+	failure: { error, unconfirmed },
+	onRetry,
+	onClose,
+}: {
+	failure: OrganizeJobFailure;
+	onRetry: () => void;
+	onClose: () => void;
+}) {
+	return (
+		<div className="p-6">
+			<SeverityAlert
+				severity={unconfirmed ? "warning" : "error"}
+				title={
+					unconfirmed
+						? "Rule saved — Remit isn't sure the move started"
+						: "Rule saved — the move didn't start"
+				}
+				error={
+					unconfirmed
+						? "New mail follows the rule. The server didn't confirm the move of the mail you already have, so some of it may be moving. Try again does only what is left."
+						: `New mail follows the rule. The mail you already have is where it was. ${formatErrorDetail(error) ?? ""}`
+				}
+				onRetry={onRetry}
+				retryLabel="Try again"
+			>
+				<LeaveButton label="Not now" onClick={onClose} />
+			</SeverityAlert>
 		</div>
 	);
 }
@@ -300,56 +369,124 @@ function ReapplyOffer({
 function ReapplyProgress({
 	progress,
 	isDone,
+	failure,
+	onContinue,
+	onCheckAgain,
 	onClose,
 }: {
 	progress: ReturnType<typeof useOrganizeJob>["progress"];
 	isDone: boolean;
+	/**
+	 * Why the next pass could not be started, with the counts of the one before.
+	 * Or why the app can't read how far this one is.
+	 */
+	failure: OrganizeJobFailure | undefined;
+	onContinue: () => void;
+	onCheckAgain: () => void;
 	onClose: () => void;
 }) {
+	if (!isDone && failure)
+		return (
+			<div className="p-6">
+				<SeverityAlert
+					severity="warning"
+					title="Rule saved — its progress over your existing mail is unknown"
+					error="Remit couldn't read how far the move is. It goes on without this screen, and the rule works on new mail either way. This keeps checking."
+					onRetry={onCheckAgain}
+					retryLabel="Check again"
+				>
+					<LeaveButton label="Close" onClick={onClose} />
+				</SeverityAlert>
+			</div>
+		);
+	if (!isDone)
+		return (
+			<Empty className="flex-none">
+				<EmptyHeader>
+					<EmptyMedia variant="icon">
+						<LoaderCircle className="animate-spin" />
+					</EmptyMedia>
+					<EmptyTitle>Moving existing mail…</EmptyTitle>
+				</EmptyHeader>
+			</Empty>
+		);
 	const failed = progress.state === "Failed";
+	const remaining = progress.remainingCount;
+	const outcome = [
+		`${formatNumber(progress.appliedCount)} of ${formatNumber(progress.matchedCount)} moved`,
+		progress.failedCount > 0 &&
+			` · ${formatNumber(progress.failedCount)} failed`,
+		".",
+		remaining > 0 && ` Up to ${formatNumber(remaining)} more may match.`,
+	]
+		.filter(Boolean)
+		.join("");
+	const ending = (): { title: string; reason?: string; isWarning?: true } => {
+		if (failure?.kind === "restartFailed")
+			return failure.unconfirmed
+				? {
+						title: "Remit isn't sure about the rest",
+						reason: "The server didn't confirm the next pass.",
+						isWarning: true,
+					}
+				: {
+						title: "Couldn't go on with the rest",
+						reason: formatErrorDetail(failure.error),
+					};
+		if (failed)
+			return {
+				title: "Move failed",
+				reason: progress.errorMessage || "Something went wrong.",
+			};
+		if (progress.failedCount > 0)
+			return {
+				title: "Some mail stayed put",
+				reason: progress.errorMessage,
+				isWarning: true,
+			};
+		return { title: "More mail may match", isWarning: true };
+	};
+	const { title, reason, isWarning } = ending();
+	const isRetry = failed || progress.failedCount > 0;
 	return (
-		<div className="flex flex-col items-center gap-3 px-5 py-8 text-center">
-			{!isDone ? (
-				<LoaderCircle className="size-8 animate-spin text-link" />
-			) : failed ? (
-				<span className="text-dense font-semibold text-destructive">
-					Move failed
-				</span>
-			) : (
-				<CircleCheck className="size-8 text-success" />
-			)}
-
-			{!isDone && (
-				<p className="text-dense font-medium text-foreground">
-					Moving existing mail…
-				</p>
-			)}
-
-			{isDone && !failed && (
-				<div className="text-dense text-foreground">
-					<p className="font-medium">Done</p>
-					<p className="mt-1 text-xs text-muted-foreground">
-						{progress.appliedCount} of {progress.matchedCount} moved
-						{progress.failedCount > 0
-							? ` · ${progress.failedCount} failed`
-							: ""}
-						.
-					</p>
-				</div>
-			)}
-
-			{isDone && failed && (
-				<p className="max-w-xs text-xs text-muted-foreground">
-					{progress.errorMessage || "Something went wrong. Please try again."}
-				</p>
-			)}
-
-			{isDone && (
-				<Button onClick={onClose} className="mt-2">
-					Done
+		<div className="p-6">
+			<SeverityAlert
+				severity={isWarning ? "warning" : "error"}
+				title={title}
+				error={[progress.matchedCount > 0 && outcome, reason]
+					.filter(Boolean)
+					.join(" ")}
+			>
+				<Button
+					size="sm"
+					className="min-h-11 desktop:min-h-7"
+					onClick={onContinue}
+				>
+					{isRetry ? "Try again" : "Continue"}
 				</Button>
-			)}
+				<LeaveButton label="Done" onClick={onClose} />
+			</SeverityAlert>
 		</div>
+	);
+}
+
+/** Leaves an alert beside its other button. A ghost button takes the alert's red without a colour of its own. */
+function LeaveButton({
+	label,
+	onClick,
+}: {
+	label: string;
+	onClick: () => void;
+}) {
+	return (
+		<Button
+			size="sm"
+			variant="ghost"
+			className="min-h-11 text-foreground desktop:min-h-7"
+			onClick={onClick}
+		>
+			{label}
+		</Button>
 	);
 }
 
@@ -363,20 +500,18 @@ function SaveError({
 	onClose: () => void;
 }) {
 	return (
-		<div className="flex flex-col items-center gap-3 px-5 py-8 text-center">
-			<p className="text-dense font-medium text-destructive">
-				Couldn't save changes
-			</p>
-			<p className="max-w-xs text-xs text-muted-foreground">
-				{formatErrorDetail(error) ??
-					"The filter save failed without an error message."}
-			</p>
-			<div className="mt-2 flex gap-2">
-				<Button onClick={onRetry}>Try again</Button>
-				<Button variant="ghost" onClick={onClose}>
-					Not now
-				</Button>
-			</div>
+		<div className="p-6">
+			<FailureAlert
+				title="Couldn't save changes"
+				error={
+					formatErrorDetail(error) ??
+					"The filter save failed without an error message."
+				}
+				onRetry={onRetry}
+				retryLabel="Try again"
+			>
+				<LeaveButton label="Not now" onClick={onClose} />
+			</FailureAlert>
 		</div>
 	);
 }

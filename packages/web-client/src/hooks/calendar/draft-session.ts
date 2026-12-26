@@ -3,13 +3,17 @@
  *
  * The quick-create popup, the advanced sidebar and the block on the grid all
  * show this one draft. A new selection moves it rather than opening a second.
- * A click outside the popup removes it, typed or not, with nothing kept (M1).
+ * A press outside the popup removes an untouched draft. A typed one stays until
+ * it is saved or cancelled.
  * Nothing here reaches the API or the address: the screen reads the state and
  * runs the save and the navigations itself.
  */
 import type { CalendarSlotPick, GuestEntry } from "@remit/ui";
+import { v4 as uuidv4 } from "uuid";
 
 export interface SessionDraft {
+	/** The new event's own id: every save of this draft sends the same one. */
+	eventId: string;
 	range: CalendarSlotPick;
 	title: string;
 	location: string;
@@ -24,6 +28,8 @@ export type DraftSession =
 	| {
 			mode: "quick";
 			draft: SessionDraft;
+			/** Something was typed in the popup. */
+			typed: boolean;
 			status: DraftStatus;
 			problem: string;
 	  }
@@ -49,8 +55,10 @@ export type SessionAction =
 	| { type: "gesture"; gesture: SlotGesture; layers: SessionLayers }
 	| { type: "new-event"; range: CalendarSlotPick }
 	| { type: "outside" }
+	| { type: "cancel" }
+	| { type: "typed" }
 	| { type: "escape"; layers: SessionLayers }
-	| { type: "change"; draft: SessionDraft }
+	| { type: "change"; draft: Omit<SessionDraft, "eventId"> }
 	| { type: "save" }
 	| { type: "saved" }
 	| { type: "save-failed"; problem: string }
@@ -63,11 +71,13 @@ export const IDLE: DraftSession = { mode: "idle" };
 const quick = (draft: SessionDraft): DraftSession => ({
 	mode: "quick",
 	draft,
+	typed: false,
 	status: "editing",
 	problem: "",
 });
 
 const blank = (range: CalendarSlotPick): SessionDraft => ({
+	eventId: uuidv4().replaceAll("-", ""),
 	range,
 	title: "",
 	location: "",
@@ -105,6 +115,15 @@ function settleRange(
 	return quick(blank(range));
 }
 
+/** Whether the popup holds something typed. */
+export const holdsTyped = (session: DraftSession): boolean =>
+	session.mode === "quick" && session.typed;
+
+/** A press outside the popup. The sidebar has its own close. */
+function onOutside(session: DraftSession): DraftSession {
+	return holdsTyped(session) || session.mode !== "quick" ? session : IDLE;
+}
+
 function onGesture(
 	session: DraftSession,
 	gesture: SlotGesture,
@@ -114,7 +133,7 @@ function onGesture(
 		return layers.sidebar && session.mode !== "sidebar"
 			? { mode: "sidebar", draft: blank(gesture.range) }
 			: settleRange(session, gesture.range);
-	if (session.mode === "quick") return IDLE;
+	if (session.mode === "quick") return onOutside(session);
 	if (session.mode === "sidebar" || layers.sidebar || layers.eventPopup)
 		return session;
 	return quick(blank(gesture.range));
@@ -130,12 +149,20 @@ export function draftSessionReducer(
 		case "new-event":
 			return quick(blank(action.range));
 		case "outside":
+			return onOutside(session);
+		case "cancel":
 			return session.mode === "quick" ? IDLE : session;
+		case "typed":
+			if (session.mode !== "quick" || session.typed) return session;
+			return { ...session, typed: true };
 		case "escape":
 			return escapeTarget(session, action.layers) === "popup" ? IDLE : session;
 		case "change":
 			if (session.mode === "idle") return session;
-			return { ...session, draft: action.draft };
+			return {
+				...session,
+				draft: { ...action.draft, eventId: session.draft.eventId },
+			};
 		case "save":
 			if (session.mode !== "quick") return session;
 			return { ...session, status: "saving", problem: "" };

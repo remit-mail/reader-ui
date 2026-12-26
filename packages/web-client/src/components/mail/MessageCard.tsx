@@ -6,6 +6,7 @@ import type {
 import type { ThreadMessageData } from "@remit/ui";
 import {
 	AddressList,
+	Button,
 	CollapsedMessage,
 	cn,
 	Empty,
@@ -14,13 +15,14 @@ import {
 	EmptyTitle,
 	ExpandedMessage,
 	FailureAlert,
+	MessageListOffline,
 	Skeleton,
 } from "@remit/ui";
-import { BadgeCheck, Paperclip, Star } from "@remit/ui/icons";
+import { BadgeCheck, EllipsisVertical, Paperclip, Star } from "@remit/ui/icons";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
-import { useJunkMailboxIds } from "../../hooks/useJunkMailboxIds";
+import { useNoConnection } from "../../hooks/useNoConnection";
 import { toDisplayCategory } from "../../lib/display-category";
+import { whyItFailed } from "../../lib/error-classifier";
 import { formatDatePreset } from "../../lib/format";
 import {
 	isMessageGoneFromServerError,
@@ -32,7 +34,6 @@ import { MessageActionMenu } from "./MessageActionMenu";
 import { MessageAttachments } from "./MessageAttachments";
 import { MessageBody } from "./MessageBody";
 import { MessageSettlementAlert } from "./MessageSettlementAlert";
-import { MobileMessageBar } from "./MobileMessageBar";
 import { RawMessageView } from "./RawMessageView";
 
 const TrustedSenderBadge = () => (
@@ -51,15 +52,10 @@ const TrustedSenderBadge = () => (
  */
 const toThreadMessageData = (
 	threadMessage: RemitImapThreadMessageResponse,
-	dateLabel: string,
 ): ThreadMessageData => ({
-	id: threadMessage.messageId,
 	fromName: threadMessage.fromName ?? threadMessage.fromEmail ?? "?",
 	fromEmail: threadMessage.fromEmail ?? "",
-	toLabel: "",
-	dateLabel,
 	snippet: threadMessage.snippet || "",
-	bodyHtml: "",
 });
 
 const StarButton = ({
@@ -73,8 +69,9 @@ const StarButton = ({
 	isStarPending?: boolean;
 	hoverReveal?: boolean;
 }) => (
-	<button
-		type="button"
+	<Button
+		variant="ghost"
+		size="icon-xs"
 		onClick={(e) => {
 			e.stopPropagation();
 			onToggleStar();
@@ -82,19 +79,18 @@ const StarButton = ({
 		disabled={isStarPending}
 		aria-label={isStarred ? "Remove star" : "Add star"}
 		className={cn(
-			"shrink-0 p-0.5 rounded-md transition-colors",
+			"size-4.5 hover:text-warning disabled:pointer-events-auto",
 			isStarred
 				? "text-warning"
 				: cn(
-						"text-faint hover:text-warning",
+						"text-faint",
 						hoverReveal &&
 							"opacity-0 group-hover:opacity-100 focus:opacity-100",
 					),
-			isStarPending && "opacity-50",
 		)}
 	>
 		<Star className={cn("size-3.5", isStarred && "fill-current")} />
-	</button>
+	</Button>
 );
 
 interface MessageCardProps {
@@ -112,16 +108,19 @@ interface MessageCardProps {
 	 * completes.
 	 */
 	accountId?: string;
+	/** The body shows the raw source instead of the email. */
+	showRaw: boolean;
+	onToggleRaw: () => void;
 	/**
-	 * Single-pane mobile reading: the expanded card owns a per-message
-	 * `MobileMessageBar` (reply / star / move / delete / overflow) instead of
-	 * the desktop star indicator + kebab, so nothing is duplicated against the
-	 * shell. Reply verbs are supplied by the conversation.
+	 * One pane fills the screen: the bar at its foot holds the actions, so the
+	 * card shows no star and no menu of its own.
 	 */
 	mobile?: boolean;
-	onReply?: () => void;
-	onReplyAll?: () => void;
-	onForward?: () => void;
+	/**
+	 * Mobile only: opens the bar's drawer for this message. Left out for an email
+	 * that is alone in its conversation, and while the bar isn't there.
+	 */
+	onMore?: () => void;
 }
 
 const CollapsedCard = ({
@@ -138,7 +137,7 @@ const CollapsedCard = ({
 	isStarPending?: boolean;
 }) => {
 	const date = formatDatePreset(threadMessage.sentDate, "datetime");
-	const message = toThreadMessageData(threadMessage, date);
+	const message = toThreadMessageData(threadMessage);
 
 	return (
 		<CollapsedMessage
@@ -177,6 +176,7 @@ const ExpandedCard = ({
 	threadMessage,
 	messageData,
 	isLoading,
+	isOffline,
 	isError,
 	error,
 	onRetry,
@@ -188,13 +188,12 @@ const ExpandedCard = ({
 	showRaw,
 	onToggleRaw,
 	mobile,
-	onReply,
-	onReplyAll,
-	onForward,
+	onMore,
 }: {
 	threadMessage: RemitImapThreadMessageResponse;
 	messageData?: RemitImapDescribeMessageResponse;
 	isLoading: boolean;
+	isOffline: boolean;
 	isError: boolean;
 	error: unknown;
 	onRetry: () => void;
@@ -206,12 +205,9 @@ const ExpandedCard = ({
 	showRaw: boolean;
 	onToggleRaw: () => void;
 	mobile?: boolean;
-	onReply?: () => void;
-	onReplyAll?: () => void;
-	onForward?: () => void;
+	onMore?: () => void;
 }) => {
 	const checkAgain = useCheckAgain();
-	const junkMailboxIds = useJunkMailboxIds();
 	const date = formatDatePreset(threadMessage.sentDate, "long");
 	const isUnread = !threadMessage.isRead;
 	const isTrusted =
@@ -223,7 +219,7 @@ const ExpandedCard = ({
 	const isBlocked =
 		messageData?.envelope.from[0]?.flags?.blocked?.value === true;
 	const fromAddressId = messageData?.envelope.from[0]?.addressId;
-	const message = toThreadMessageData(threadMessage, date);
+	const message = toThreadMessageData(threadMessage);
 
 	const autoMovedNode =
 		threadMessage.autoMoved || threadMessage.spamReport ? (
@@ -279,7 +275,20 @@ const ExpandedCard = ({
 				) : undefined
 			}
 			actionMenu={
-				mobile ? undefined : (
+				mobile ? (
+					onMore && (
+						<Button
+							variant="ghost"
+							size="icon"
+							aria-label={`More for the email from ${message.fromName}`}
+							aria-haspopup="dialog"
+							onClick={onMore}
+							className="-mt-1.5 -mr-1 size-11 text-muted-foreground [&_svg]:size-5"
+						>
+							<EllipsisVertical />
+						</Button>
+					)
+				) : (
 					<MessageActionMenu
 						messageId={threadMessage.messageId}
 						threadId={threadMessage.threadId}
@@ -294,38 +303,13 @@ const ExpandedCard = ({
 							checkAgain
 								? () =>
 										checkAgain.checkAgain(
-											[
-												checkAgainRequestOfThread(
-													threadMessage,
-													junkMailboxIds,
-												),
-											],
+											[checkAgainRequestOfThread(threadMessage)],
 											{ panel: false },
 										)
 								: undefined
 						}
 					/>
 				)
-			}
-			actionBar={
-				mobile ? (
-					<MobileMessageBar
-						messageId={threadMessage.messageId}
-						threadId={threadMessage.threadId}
-						mailboxId={threadMessage.mailboxId}
-						accountId={accountId}
-						isRead={threadMessage.isRead}
-						isStarred={threadMessage.hasStars}
-						onToggleStar={onToggleStar}
-						fromAddressId={fromAddressId}
-						isTrusted={isTrusted}
-						showRaw={showRaw}
-						onToggleRaw={onToggleRaw}
-						onReply={onReply}
-						onReplyAll={onReplyAll}
-						onForward={onForward}
-					/>
-				) : undefined
 			}
 			body={
 				<>
@@ -339,6 +323,10 @@ const ExpandedCard = ({
 							<Skeleton className="h-4" />
 							<Skeleton className="h-4 w-3/4" />
 							<Skeleton className="h-4 w-1/2" />
+						</div>
+					) : isOffline ? (
+						<div className="mt-3">
+							<MessageListOffline />
 						</div>
 					) : isError && isMessageGoneFromServerError(error) ? (
 						<Empty className="mt-3">
@@ -361,7 +349,7 @@ const ExpandedCard = ({
 						<div className="mt-3">
 							<FailureAlert
 								title="Couldn't load this message"
-								error={error}
+								error={whyItFailed(error)}
 								onRetry={onRetry}
 							/>
 						</div>
@@ -401,15 +389,16 @@ export const MessageCard = ({
 	onToggleStar,
 	isStarPending,
 	accountId,
+	showRaw,
+	onToggleRaw,
 	mobile,
-	onReply,
-	onReplyAll,
-	onForward,
+	onMore,
 }: MessageCardProps) => {
-	const [showRaw, setShowRaw] = useState(false);
 	const {
 		data: messageData,
 		isLoading,
+		isPlaceholderData,
+		isPaused,
 		isError,
 		error,
 		refetch,
@@ -418,6 +407,12 @@ export const MessageCard = ({
 			path: { messageId: threadMessage.messageId },
 		}),
 		enabled: isExpanded,
+	});
+	const isOffline = useNoConnection({
+		data: messageData,
+		isPlaceholderData,
+		isPaused,
+		error,
 	});
 
 	if (!isExpanded) {
@@ -437,6 +432,7 @@ export const MessageCard = ({
 			threadMessage={threadMessage}
 			messageData={messageData}
 			isLoading={isLoading}
+			isOffline={isOffline}
 			isError={isError}
 			error={error}
 			onRetry={() => refetch()}
@@ -446,11 +442,9 @@ export const MessageCard = ({
 			isStarPending={isStarPending}
 			accountId={accountId}
 			showRaw={showRaw}
-			onToggleRaw={() => setShowRaw((prev) => !prev)}
+			onToggleRaw={onToggleRaw}
 			mobile={mobile}
-			onReply={onReply}
-			onReplyAll={onReplyAll}
-			onForward={onForward}
+			onMore={onMore}
 		/>
 	);
 };

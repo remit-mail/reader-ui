@@ -1,4 +1,4 @@
-import { useOverlayScope } from "@remit/ui";
+import { Button, ButtonLink, useOverlayScope } from "@remit/ui";
 import { OctagonAlert } from "@remit/ui/icons";
 import { useEffect, useState } from "react";
 import {
@@ -17,7 +17,7 @@ import {
  * Safe route to escape a deterministically-crashing page. It names no list, so
  * it redirects on to the unified inbox.
  */
-const SAFE_ROUTE = "/mail";
+export const SAFE_ROUTE = "/mail";
 
 /** The full-screen boundary for render crashes. Request failures stay inline. */
 export const FatalErrorOverlay = () => {
@@ -44,7 +44,7 @@ const seedFromFatal = (fatal: FatalError): BugReportSeed => ({
 
 /**
  * Presentational screen — exported so it can be rendered directly in tests and
- * by the route-level error boundary without going through the subscription.
+ * by the shell when nothing else is left on the page.
  */
 export const FatalErrorScreen = ({ fatal }: FatalErrorScreenProps) => {
 	// Nothing under it is in a state to act, and there is no dismissal to offer:
@@ -76,40 +76,33 @@ export const FatalErrorScreen = ({ fatal }: FatalErrorScreenProps) => {
 			role="alert"
 			aria-live="assertive"
 			data-testid="fatal-error-overlay"
-			className="fixed inset-0 z-[1000] flex flex-col items-center justify-center gap-6 bg-red-700 p-6 text-center text-white"
+			className="fixed inset-0 z-[1000] flex flex-col items-start gap-6 overflow-y-auto bg-destructive p-6 text-primary-foreground desktop:p-12"
 		>
 			<OctagonAlert className="size-16 shrink-0" aria-hidden="true" />
 			<div className="max-w-lg space-y-3">
-				<h1 className="text-2xl font-bold tracking-tight">Something broke</h1>
-				<p className="text-sm text-red-50">{description}</p>
-				<p className="break-words font-mono text-dense text-red-100">
-					{fatal.message}
-				</p>
-				<p className="font-mono text-xs text-red-200">
-					Reference: {fatal.correlationId}
-				</p>
+				<h1 className="text-2xl font-heading">Something broke</h1>
+				<p className="text-sm">{description}</p>
+				<p className="break-words font-mono text-dense">{fatal.message}</p>
+				<p className="font-mono text-xs">Reference: {fatal.correlationId}</p>
 			</div>
-			<div className="flex flex-wrap items-center justify-center gap-3">
-				<a
-					href={SAFE_ROUTE}
-					className="inline-flex min-h-11 items-center rounded-md bg-white px-5 text-dense font-semibold text-red-700 transition-colors hover:bg-red-50"
-				>
+			<div className="flex flex-wrap gap-3">
+				<ButtonLink variant="secondary" className="h-11 px-5" href={SAFE_ROUTE}>
 					Go to inbox
-				</a>
-				<button
-					type="button"
+				</ButtonLink>
+				<Button
+					variant="ghost"
+					className="h-11 border-current px-5"
 					onClick={handleReportBug}
-					className="inline-flex min-h-11 items-center rounded-md border border-white/70 px-5 text-dense font-semibold text-white transition-colors hover:bg-white/10"
 				>
 					Report a bug
-				</button>
-				<button
-					type="button"
+				</Button>
+				<Button
+					variant="ghost"
+					className="h-11 border-current px-5"
 					onClick={handleCopyDetails}
-					className="inline-flex min-h-11 items-center rounded-md border border-white/70 px-5 text-dense font-semibold text-white transition-colors hover:bg-white/10"
 				>
 					{copied ? "Copied" : "Copy full details"}
-				</button>
+				</Button>
 			</div>
 		</div>
 	);
