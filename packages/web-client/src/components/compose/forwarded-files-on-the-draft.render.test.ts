@@ -22,7 +22,6 @@ import {
 } from "@tanstack/react-router";
 import { act, createElement, useState } from "react";
 import "../../lib/client";
-import { forgetEmptyToRefusal } from "../../hooks/useSaveDraft";
 import { copiedAttachmentId } from "../../lib/copied-attachment-id";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import {
@@ -335,7 +334,6 @@ beforeEach(() => {
 	made = 0;
 	running = 0;
 	onCall = () => undefined;
-	forgetEmptyToRefusal();
 });
 afterEach(() => {
 	localStorage.clear();
@@ -579,16 +577,13 @@ describe("a file that was taken out of a forward that isn't in Drafts yet", () =
 		assertSent("plan.pdf");
 	};
 
-	/** An older remit takes no draft without a To address, so it waits in this tab. */
 	const isRefused = async () => {
-		onCall = (call) =>
-			isNew(call) && String(call.body?.toAddresses) === ""
-				? httpError(
-						400,
-						"/requestBody/toAddresses: must NOT have fewer than 1 items",
-					)
-				: undefined;
-		await until(() => /Not saved/.test(harness.text()), "the refusal");
+		onCall = (call) => (isNew(call) ? httpError(400, "Not now.") : undefined);
+		await until(
+			() => /Couldn't save draft/.test(harness.text()),
+			"the refusal",
+		);
+		onCall = () => undefined;
 	};
 
 	it("stays out when nothing was typed", async () => {
@@ -923,7 +918,7 @@ describe("another account in From", () => {
 		assert.deepEqual(refused(), []);
 		assert.match(
 			harness.text(),
-			/Look in Sent before you send it\. Its files come along/,
+			/Look in the Outbox and Sent before you send it\. Its files come along/,
 		);
 		assert.match(harness.text(), /Save failed/);
 		assert.equal(sent.length, 0);

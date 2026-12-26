@@ -1,7 +1,6 @@
 /**
  * One text gives one draft, also when the answer to its first save is lost or the
- * page is loaded again. A newer remit knows the key that goes along with each try,
- * and an older one ignores it and takes no draft without a To address.
+ * page is loaded again. Remit knows the key that goes along with each try.
  */
 
 import assert from "node:assert/strict";
@@ -35,7 +34,6 @@ import { assertReportsHoldNoMail } from "../../test-support/public-report";
 const { textIdOf } = await import("../../lib/draft-text");
 const { installSession } = await import("../../lib/session");
 const { openedDrafts, updateOpenDraft } = await import("../../lib/open-draft");
-const { forgetEmptyToRefusal } = await import("../../hooks/useSaveDraft");
 
 Object.assign(globalThis, { indexedDB });
 const originalChannel = globalThis.BroadcastChannel;
@@ -88,7 +86,6 @@ let http: HttpMock;
 let history: ReturnType<typeof createBrowserHistory>;
 let go: (to: string) => Promise<void>;
 let stored: Map<string, Mail>;
-let knowsKeys: boolean;
 /** The id of the draft that each key made. */
 let keys: Map<string, string>;
 let losesAnswers: boolean;
@@ -104,8 +101,8 @@ const create = ({
 	sendImmediately,
 	...input
 }: Record<string, unknown>) => {
-	if (knowsKeys && draftKey && sendImmediately) return httpError(400);
-	const key = knowsKeys ? String(draftKey) : "";
+	if (draftKey && sendImmediately) return httpError(400);
+	const key = String(draftKey);
 	const before = keys.get(key);
 	if (before)
 		return (
@@ -115,15 +112,10 @@ const create = ({
 				{ status: 409, headers: { "content-type": "application/json" } },
 			)
 		);
-	if (!knowsKeys && (input.toAddresses as string[]).length === 0)
-		return httpError(
-			400,
-			"/requestBody/toAddresses: must NOT have fewer than 1 items",
-		);
 	made += 1;
 	const draft: Mail = { ...mail(`new-${made}`, ""), ...input };
 	stored.set(draft.outboxMessageId, draft);
-	if (key) keys.set(key, draft.outboxMessageId);
+	keys.set(key, draft.outboxMessageId);
 	return draft;
 };
 
@@ -194,7 +186,6 @@ const closePage = () => {
 		draft.cancelScheduled = undefined;
 		updateOpenDraft(draft, { isClosed: true });
 	}
-	forgetEmptyToRefusal();
 };
 /** Only what the tab keeps comes along. */
 const loadAgain = async (at: string) => {
@@ -208,7 +199,6 @@ const loadAgain = async (at: string) => {
 beforeEach(() => {
 	stored = new Map();
 	keys = new Map();
-	knowsKeys = true;
 	losesAnswers = false;
 	answered = Promise.resolve();
 	isListed = true;
@@ -275,59 +265,46 @@ const savedBefore = (edits: DraftData, now: Mail | undefined) => {
 	if (now) stored.set("first", now);
 };
 
-for (const [server, knows] of [
-	["knows the key", true],
-	["ignores the key", false],
-] as const)
-	describe(`a remit that ${server}`, () => {
-		beforeEach(() => {
-			knowsKeys = knows;
-		});
+test("has one draft of a text that was typed on after its first save got no answer", async () => {
+	losesAnswers = true;
+	await write("Lunch");
+	await dom.waitFor(() => posts().length === 1, "the save", 4000);
+	await dom.wait(50);
+	losesAnswers = false;
+	typeSubject("Lunch on Friday");
+	await dom.waitFor(
+		() => subjects().join() === "Lunch on Friday",
+		"the draft",
+		4000,
+	);
+	await dom.wait(100);
+	assert.deepEqual(isKept(), []);
+});
 
-		test("has one draft of a text that was typed on after its first save got no answer", async () => {
-			losesAnswers = true;
-			await write("Lunch");
-			await dom.waitFor(() => posts().length === 1, "the save", 4000);
-			await dom.wait(50);
-			losesAnswers = false;
-			typeSubject("Lunch on Friday");
-			await dom.waitFor(
-				() => subjects().join() === "Lunch on Friday",
-				"the draft",
-				4000,
-			);
-			await dom.wait(100);
-			assert.deepEqual(isKept(), []);
-		});
+test("has one draft of it after the page is loaded again", async () => {
+	losesAnswers = true;
+	await write("Lunch");
+	await dom.waitFor(() => posts().length === 1, "the save", 4000);
+	await dom.wait(50);
+	losesAnswers = false;
+	await loadAgain("/mail/inbox");
+	await dom.waitFor(() => isKept().length === 0, "the save", 5000);
 
-		test("has one draft of it after the page is loaded again", async () => {
-			losesAnswers = true;
-			await write("Lunch");
-			await dom.waitFor(() => posts().length === 1, "the save", 4000);
-			await dom.wait(50);
-			losesAnswers = false;
-			await loadAgain("/mail/inbox");
-			await dom.waitFor(() => isKept().length === 0, "the save", 5000);
+	assert.deepEqual(subjects(), ["Lunch"]);
+	assert.equal(patches().length, 0);
+});
 
-			assert.deepEqual(subjects(), ["Lunch"]);
-			assert.equal(patches().length, 0);
-		});
+test("puts that draft on the account that was chosen since", async () => {
+	accountIds = ["acc-1", "acc-2"];
+	savedBefore(text("Lunch", { accountId: "acc-2" }), mail("first", "Lunch"));
+	await open("/mail/inbox");
+	await dom.waitFor(() => isKept().length === 0, "the save", 5000);
 
-		test("puts that draft on the account that was chosen since", async () => {
-			accountIds = ["acc-1", "acc-2"];
-			savedBefore(
-				text("Lunch", { accountId: "acc-2" }),
-				mail("first", "Lunch"),
-			);
-			await open("/mail/inbox");
-			await dom.waitFor(() => isKept().length === 0, "the save", 5000);
-
-			assert.deepEqual(
-				[...stored.values()].map(({ accountId }) => accountId),
-				["acc-2"],
-			);
-		});
-	});
+	assert.deepEqual(
+		[...stored.values()].map(({ accountId }) => accountId),
+		["acc-2"],
+	);
+});
 
 test("finds the draft by its key when the list doesn't show it", async () => {
 	isListed = false;
@@ -407,22 +384,13 @@ describe("a draft without a To address", () => {
 		assert.deepEqual(isKept(), []);
 	});
 
-	test("takes a file, unless remit still asks for the address", async () => {
-		const asksFirst = /Add a To address before attaching a file/;
+	test("takes a file", async () => {
 		await open(COMPOSE);
 		await opens("");
 		attachFile();
 		await dom.waitFor(() => stored.size === 1, "the draft", 4000);
 		await dom.wait(100);
-		assert.doesNotMatch(shown(), asksFirst);
-
-		knowsKeys = false;
-		await go("/mail/inbox");
-		await go(COMPOSE);
-		await opens("");
-		attachFile();
-		await shows(asksFirst);
-		assert.equal(stored.size, 1);
+		assert.doesNotMatch(shown(), /could not be saved/);
 	});
 
 	test("is not made of a new message that nobody wrote in", async () => {
@@ -430,30 +398,6 @@ describe("a draft without a To address", () => {
 		await opens("");
 		await dom.wait(AUTOSAVE_MS);
 		assert.equal(posts().length, 0);
-	});
-
-	test("waits for one when remit still asks for it, and is one draft then", async () => {
-		knowsKeys = false;
-		await open(COMPOSE);
-		await opens("");
-		typeSubject("Not addressed");
-		await shows(/Not saved — add a To address to keep this draft\./);
-		await go(DRAFTS);
-		await shows(/Not addressed.*Not saved yet\. Add a To address\./);
-		for (const _ of [1, 2]) {
-			await act(() => dom.queryClient.invalidateQueries());
-			await dom.wait(100);
-		}
-		assert.equal(posts().length, 1);
-		assert.doesNotMatch(shown(), /Couldn't/);
-
-		dom.click(dom.byText("button", "Not addressed"));
-		await opens("Not addressed");
-		addTo();
-		await dom.waitFor(() => stored.size === 1, "the draft", 4000);
-		await dom.wait(100);
-		assert.deepEqual(subjects(), ["Not addressed"]);
-		assert.deepEqual(isKept(), []);
 	});
 });
 
@@ -569,12 +513,86 @@ describe("a repeated save of a draft that is gone", () => {
 		assert.doesNotMatch(shown(), /Couldn't/);
 	});
 
-	test("makes one new draft of a text that nobody has open", async () => {
+	test("waits for a person when nobody has it open", async () => {
 		savedBefore(text("Lunch"), undefined);
-		await open("/mail/inbox");
-		await dom.waitFor(() => stored.size === 1, "the new draft", 5000);
+		await open(DRAFTS);
+		await shows(/Lunch.*May have been sent\. Look in Sent first\./);
+		await act(() => dom.queryClient.invalidateQueries());
+		await dom.wait(100);
+		assert.equal(stored.size, 0);
+		assert.equal(posts().length, 1);
+
+		dom.click(dom.byText("button", "Lunch"));
+		await opens("Lunch");
+		await shows(GONE);
+		dom.click(dom.byText("button", "Keep as a new draft"));
+		await dom.waitFor(() => stored.size === 1, "the new draft", 4000);
 		await dom.wait(100);
 		assert.deepEqual(subjects(), ["Lunch"]);
 		assert.deepEqual(isKept(), []);
 	});
+});
+
+describe("an older draft with the same text, when the first save never arrived", () => {
+	for (const [who, at] of [
+		["in the open message", COMPOSE],
+		["that nobody has open", "/mail/inbox"],
+	] as const)
+		test(`keeps its text when a text ${who} is saved again`, async () => {
+			savedBefore(text("Lunch on Friday"), undefined);
+			keys.clear();
+			stored.set("older", mail("older", "Lunch"));
+			await open(at);
+			await dom.waitFor(() => isKept().length === 0, "the save", 6000);
+			await dom.wait(100);
+
+			assert.deepEqual(subjects(), ["Lunch", "Lunch on Friday"]);
+			assert.equal(patches().length, 0);
+		});
+});
+
+test("keeps a forward apart from another mail's forward with the same words", async () => {
+	savedBefore(text("Fwd: Invoice", { missingOriginalId: "mail-2" }), undefined);
+	keys.clear();
+	stored.set("older", {
+		...mail("older", "Fwd: Invoice"),
+		missingOriginalId: "mail-1",
+	} as Mail);
+	await open("/mail/inbox");
+	await dom.waitFor(() => isKept().length === 0, "the save", 5000);
+	await dom.wait(100);
+	assert.equal(stored.size, 2);
+});
+
+test("takes the notice away when a repeated save finds the mail", async () => {
+	losesAnswers = true;
+	await write("Lunch");
+	await shows(/Couldn't save draft/);
+	losesAnswers = false;
+	const [made] = stored.values();
+	assert.ok(made);
+	made.status = "queued";
+	dom.click(dom.byText("button", "Send"));
+	await dom.waitFor(
+		() => location.pathname.startsWith("/mail/outbox/draft/"),
+		"the mail",
+		4000,
+	);
+	await dom.wait(100);
+	assert.doesNotMatch(shown(), /Couldn't save draft/);
+	assert.equal(http.to("/send").length, 0);
+});
+
+test("makes no second draft of a text without a key that Drafts has already", async () => {
+	savedBefore(text("Lunch"), mail("first", "Lunch"));
+	const kept = JSON.parse(sessionStorage.getItem(KEPT) ?? "");
+	sessionStorage.setItem(
+		KEPT,
+		JSON.stringify({ ...kept, draftKey: undefined }),
+	);
+	await open("/mail/inbox");
+	await dom.waitFor(() => isKept().length === 0, "the save", 5000);
+	await dom.wait(100);
+	assert.deepEqual(subjects(), ["Lunch"]);
+	assert.equal(posts().length, 0);
 });

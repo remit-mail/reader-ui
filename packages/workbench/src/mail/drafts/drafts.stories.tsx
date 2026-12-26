@@ -85,7 +85,7 @@ const phone = { viewport: { value: "mobile", isRotated: false } };
 
 const goneDraft = (
 	id: string,
-	{ to, draftSave }: { to?: string; draftSave?: "refused" | "needsTo" } = {},
+	{ to, draftSave }: { to?: string; draftSave?: "refused" } = {},
 ) => ({
 	args: { url: `/mail/${draftsMailboxId}/compose/out-${id}` },
 	parameters: {
@@ -127,21 +127,7 @@ const leaveGoneDraft = async (canvasElement: HTMLElement, says: RegExp) => {
 	await expect(row).toHaveTextContent("Garden day");
 };
 
-/** An older remit takes no draft without a To address, so the text of a draft that is gone waits. */
-export const NotSavedYet: Story = {
-	...goneDraft("garden", { draftSave: "needsTo" }),
-	play: ({ canvasElement }) =>
-		leaveGoneDraft(canvasElement, /Not saved yet\. Add a To address\./),
-};
-
-export const PhoneNotSavedYet: Story = {
-	...NotSavedYet,
-	...goneDraft("garden-phone", { draftSave: "needsTo" }),
-	name: "Phone, not saved yet",
-	globals: phone,
-};
-
-/** Remit takes it without a To address, so it is a draft at once. */
+/** A draft needs no To address, so the text is a new draft at once. */
 export const SavedWithoutTo: Story = {
 	...goneDraft("garden-saved"),
 	play: ({ canvasElement }) =>

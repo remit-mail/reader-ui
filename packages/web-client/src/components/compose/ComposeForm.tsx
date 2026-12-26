@@ -76,7 +76,6 @@ import {
 	isChangedElsewhere,
 	isDraftGone,
 	isThatMail,
-	isToMissing,
 	isWhatWasSent,
 	markMayBeSent,
 	type NewMessagePlace,
@@ -314,13 +313,6 @@ const FORWARD_FAILED_MESSAGE =
  */
 const quoteNeedsReloadMessage = (mode: ComposeQuoteMode): string =>
 	`${QUOTE_FAILED_MESSAGE} To include it, copy your text, reload the page and start a new ${mode}.`;
-
-/**
- * A file needs a draft to hang from, and a draft is created against its To
- * address, so a message with none cannot take a file yet.
- */
-const ATTACH_NEEDS_TO_ADDRESS =
-	"Add a To address before attaching a file — the draft the file is kept with is saved against it.";
 
 /** A field holding text that is not an address, and which field it is. */
 interface UnparsedField {
@@ -1469,8 +1461,6 @@ export const ComposeForm = ({
 				return { outcome: "refused", reason: "The draft is still loading." };
 			const saved = await saveImmediately(openDraft, payload);
 			if (saved.outcome === "failed") {
-				if (isToMissing(saved.error))
-					return { outcome: "refused", reason: ATTACH_NEEDS_TO_ADDRESS };
 				// The reason goes to the file, which is off the screen by then.
 				if (!isOpen(openDraft))
 					reportLeftSaveFailure(saved.error, openDraft, payload.subject);
@@ -1783,9 +1773,8 @@ export const ComposeForm = ({
 			return;
 		}
 		if (fieldsDraft === openDraft) filledDraftRef.current = openDraft;
-		// Remit may not take a new message without a To address, and one without an
-		// account is never saved, so its text is kept here for the next time it is
-		// opened.
+		// A new message without an account is never saved, and no save says which
+		// files were taken out, so both are kept here for the next time it is opened.
 		const isTyped =
 			openDraft.keptUnder !== undefined ||
 			subjectEditedRef.current ||
@@ -1894,8 +1883,7 @@ export const ComposeForm = ({
 			)
 				return true;
 			return (
-				!isDraftGone(result.error) &&
-				!isToMissing(result.error) && {
+				!isDraftGone(result.error) && {
 					saveFailed: closeUnsavedDetail(result.error),
 				}
 			);
@@ -2232,11 +2220,7 @@ export const ComposeForm = ({
 			(subjectEditedRef.current && subject.trim() !== "") ||
 			(body.text.trim() !== "" && body.text !== openedText);
 		if (!isTyped) return false;
-		const canBeSaved =
-			!!autosavesUnder &&
-			(openDraft.id !== undefined ||
-				toAddresses.length + pendingTo.entries.length > 0);
-		return !canBeSaved || saveState.status === "error";
+		return !autosavesUnder || saveState.status === "error";
 	};
 	const requestDiscard = () => {
 		if (!other && !holdsUnsavedText()) {

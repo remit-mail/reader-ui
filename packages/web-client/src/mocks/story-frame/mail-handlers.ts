@@ -70,8 +70,7 @@ export interface MailHandlerOptions {
 	withholdCounts?: boolean;
 	pageSize?: number;
 	holdLaterPages?: boolean;
-	/** An older remit takes no new draft without a To address. */
-	draftSave?: "saves" | "refused" | "needsTo";
+	draftSave?: "saves" | "refused";
 	/** Another device deletes a draft right after it was opened. */
 	deletedElsewhere?: boolean;
 	draftDiscard?: "discards" | "refused";
@@ -319,8 +318,6 @@ export const mailHandlers = (
 				mailbox.specialUse?.includes("Trash"),
 		);
 	let draftsCreated = 0;
-	/** The draft that each `draftKey` made, for a save that is repeated. */
-	const draftsByKey = new Map<string, string>();
 	let userSettings = world.userSettings;
 	const refuseSave = () =>
 		HttpResponse.json(
@@ -660,24 +657,6 @@ export const mailHandlers = (
 		http.post(`${API}/outbox`, async ({ request }) => {
 			if (options.draftSave === "refused") return refuseSave();
 			const input = (await request.json()) as RemitImapCreateOutboxMessageInput;
-			if (options.draftSave === "needsTo" && input.toAddresses.length === 0)
-				return HttpResponse.json(
-					{
-						status: 400,
-						message:
-							"/requestBody/toAddresses: must NOT have fewer than 1 items",
-					},
-					{ status: 400 },
-				);
-			const { draftKey = "" } = input;
-			const before = outbox.get(draftsByKey.get(draftKey) ?? "");
-			if (before)
-				return HttpResponse.json<RemitImapOutboxMessageResponse>(before);
-			if (draftsByKey.has(draftKey))
-				return HttpResponse.json(
-					{ code: "draft_gone", message: "This draft is gone." },
-					{ status: 409 },
-				);
 			draftsCreated += 1;
 			const account = world.accounts.find(
 				(candidate) => candidate.accountId === input.accountId,
@@ -701,7 +680,6 @@ export const mailHandlers = (
 				attachments: [],
 			};
 			outbox.set(created.outboxMessageId, created);
-			if (draftKey) draftsByKey.set(draftKey, created.outboxMessageId);
 			return HttpResponse.json<RemitImapOutboxMessageResponse>(created);
 		}),
 		http.get(`${API}/outbox/:outboxMessageId`, ({ params }) => {
