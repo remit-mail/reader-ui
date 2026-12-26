@@ -18,7 +18,6 @@ import {
 	patchThreadListQueries,
 	restoreThreadListQueries,
 	snapshotThreadListQueries,
-	type ThreadMessagesData,
 	type ThreadMutationContext,
 	threadListCacheKeys,
 } from "../lib/thread-list-cache";
@@ -106,7 +105,7 @@ export const selectMessagesToMarkRead = (
 		.filter(
 			(m) =>
 				!m.isRead &&
-				expandedIds.has(m.threadMessageId) &&
+				expandedIds.has(m.messageId) &&
 				!alreadyMarked.has(m.messageId) &&
 				!pending.has(m.messageId),
 		)
@@ -147,14 +146,10 @@ export const useMarkAsRead = ({
 	);
 
 	useEffect(() => {
-		const openIds = new Set(
-			messages
-				.filter(({ threadMessageId }) => expandedIds.has(threadMessageId))
-				.map(({ messageId }) => messageId),
-		);
+		const openIds = messages.length > 0 ? expandedIds : undefined;
 		for (const id of openIdsRef.current ?? [])
-			if (!openIds.has(id)) keptUnreadRef.current.delete(id);
-		openIdsRef.current = messages.length > 0 ? openIds : undefined;
+			if (!openIds?.has(id)) keptUnreadRef.current.delete(id);
+		openIdsRef.current = openIds;
 	}, [messages, expandedIds]);
 
 	// Nobody asked for this write and nobody is waiting on it — it fires after a
@@ -166,41 +161,16 @@ export const useMarkAsRead = ({
 			const messageIds = new Set(variables.body.messageIds ?? []);
 			const isRead = variables.body.isRead ?? true;
 
-			const threadMessagesPrefix =
-				threadDetailOperationsListThreadMessagesQueryKey({
-					path: { threadId },
-				});
 			const listPrefixes = threadListCacheKeys(
 				resolveMailboxesForMessages(messageIds, messages, mailboxId),
+				threadId,
 			);
 
-			await Promise.all([
-				queryClient.cancelQueries({ queryKey: threadMessagesPrefix }),
-				cancelThreadListQueries(queryClient, listPrefixes),
-			]);
-
-			const previousThreadMessages = queryClient
-				.getQueriesData<ThreadMessagesData>({ queryKey: threadMessagesPrefix })
-				.filter(
-					(entry): entry is [readonly unknown[], ThreadMessagesData] =>
-						entry[1] !== undefined,
-				)
-				.map(([queryKey, data]) => ({ queryKey, data }));
+			await cancelThreadListQueries(queryClient, listPrefixes);
 
 			const previousThreadsList = snapshotThreadListQueries(
 				queryClient,
 				listPrefixes,
-			);
-
-			queryClient.setQueriesData<ThreadMessagesData>(
-				{ queryKey: threadMessagesPrefix },
-				(old) => {
-					if (!old) return old;
-					return {
-						...old,
-						items: setReadOnItems(old.items, messageIds, isRead),
-					};
-				},
 			);
 
 			patchThreadListQueries(queryClient, listPrefixes, (items) =>
@@ -208,9 +178,7 @@ export const useMarkAsRead = ({
 			);
 
 			return {
-				threadMessagesPrefix,
 				listPrefixes,
-				previousThreadMessages,
 				previousThreadsList,
 			};
 		},
@@ -227,9 +195,6 @@ export const useMarkAsRead = ({
 				pendingRef.current.delete(id);
 			}
 			if (context) {
-				for (const entry of context.previousThreadMessages) {
-					queryClient.setQueryData(entry.queryKey, entry.data);
-				}
 				restoreThreadListQueries(queryClient, context.previousThreadsList);
 			}
 			const isRead = variables.body.isRead ?? true;
@@ -241,7 +206,6 @@ export const useMarkAsRead = ({
 		},
 		onSettled: (_data, _err, _vars, context) => {
 			if (!context) return;
-			queryClient.invalidateQueries({ queryKey: context.threadMessagesPrefix });
 			invalidateThreadListQueries(queryClient, context.listPrefixes);
 			void invalidateSidebar(queryClient);
 		},

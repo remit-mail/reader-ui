@@ -42,9 +42,8 @@ const account = makeAccount({ accountId: ACCOUNT_ID });
 const OPENING_SENT = 1_767_139_200_000;
 const LATEST_SENT = 1_767_225_600_000;
 
-// The turn that opened the conversation, and the one that answered it. The API
-// hands them over oldest first (#81), which is the order this mock serves them
-// in — the pane is what decides which end of that goes at the top.
+// The turn that opened the conversation, and the one that answered it. The pane
+// asks for them newest first, which is the order this mock serves them in.
 const openingMessage: RemitImapThreadMessageResponse = makeThreadMessage({
 	messageId: "msg-0",
 	threadId: THREAD_ID,
@@ -183,7 +182,7 @@ const mountAt = async (href: string): Promise<[DomHarness, AnyRouter]> => {
 	http = mockFetch((call) => {
 		if (call.path.endsWith("/config")) return { accounts: [account] };
 		if (call.path.endsWith(`/threads/${THREAD_ID}/messages`)) {
-			return { items: [openingMessage, threadMessage] };
+			return { items: [threadMessage, openingMessage] };
 		}
 		if (call.path.endsWith(`/messages/${MESSAGE_ID}`)) return describeMessage;
 		return { items: [] };

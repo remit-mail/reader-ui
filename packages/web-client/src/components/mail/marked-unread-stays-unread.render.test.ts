@@ -77,8 +77,10 @@ const openMail = async (
 		openMark: undefined as Promise<void> | undefined,
 		/** Keeps every conversation's answer open until it ends. */
 		openThread,
+		/** Gives a conversation's newest mail alone, and the rest once this ends. */
+		openOlder: undefined as Promise<void> | undefined,
 	};
-	const http = mockFetch(async ({ path, method, body }) => {
+	const http = mockFetch(async ({ url, path, method, body }) => {
 		if (path === "/config")
 			return makeConfig([makeAccount({ accountId: "acc-1" })]);
 		if (path === "/settings") return makeUserSettings();
@@ -98,7 +100,14 @@ const openMail = async (
 		const [, resource, id, rest] = path.split("/");
 		if (resource === "threads" && rest === "messages") {
 			await server.openThread;
-			return { items: messages.filter(({ threadId }) => threadId === id) };
+			const items = messages.filter(({ threadId }) => threadId === id);
+			const asked = new URL(url).searchParams;
+			if (asked.get("order") === "desc") items.reverse();
+			if (!server.openOlder) return { items };
+			if (!asked.has("continuationToken"))
+				return { items: items.slice(0, 1), continuationToken: "older" };
+			await server.openOlder;
+			return { items: items.slice(1) };
 		}
 		if (path.endsWith("/threads"))
 			return { items: messages, count: messages.length };
@@ -301,6 +310,25 @@ test("a mail marked unread while its conversation loads stays unread", async (t)
 	assert.deepEqual(mail.marks(), [[false, ["m1"]]]);
 });
 
+test("an old mail marked unread while it is still on its way stays unread", async (t) => {
+	const mail = await openMail(t, MAILBOX, [
+		{ id: "m1", isRead: true },
+		{ id: "m2", isRead: true },
+		{ id: "m3", isRead: true, threadId: "thread-2" },
+	]);
+	const older = Promise.withResolvers<void>();
+	mail.server.openOlder = older.promise;
+	await mail.go("m1");
+	await mail.byKey();
+	assert.deepEqual(mail.marks(), []);
+	older.resolve();
+	await mail.advance(0);
+	assert.deepEqual(mail.marks(), [[false, ["m2", "m1"]]]);
+
+	await mail.keepOpen();
+	assert.deepEqual(mail.marks(), []);
+});
+
 test("one mail of a conversation stays unread until it is closed and opened again", async (t) => {
 	const mail = await openMail(t, UNIFIED, [
 		{ id: "m1", isRead: false },
@@ -326,7 +354,7 @@ test("a closed mail marked unread with its conversation is read once it is opene
 		{ id: "m2", isRead: true },
 	]);
 	await mail.byKey();
-	assert.deepEqual(mail.marks(), [[false, ["m1", "m2"]]]);
+	assert.deepEqual(mail.marks(), [[false, ["m2", "m1"]]]);
 
 	await mail.toggle("m1");
 	await mail.keepOpen();
