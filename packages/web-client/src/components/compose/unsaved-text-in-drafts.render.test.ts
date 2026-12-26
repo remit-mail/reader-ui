@@ -28,6 +28,7 @@ import { type HttpMock, httpError, mockFetch } from "../../test-support/http";
 import { assertReportsHoldNoMail } from "../../test-support/public-report";
 
 const { textIdOf } = await import("../../lib/draft-text");
+const { forgetEmptyToRefusal } = await import("../../hooks/useSaveDraft");
 const { installSession } = await import("../../lib/session");
 
 Object.assign(globalThis, { indexedDB });
@@ -94,6 +95,7 @@ beforeEach(() => {
 	canBeDeleted = true;
 	onCreate = async () => undefined;
 	sessionStorage.clear();
+	forgetEmptyToRefusal();
 });
 afterEach(() => {
 	onlineManager.setOnline(true);
@@ -129,6 +131,12 @@ const open = async (at: string, width = 1440) => {
 		if (path.endsWith("/outbox") && method === "POST") {
 			if (isAway) throw new TypeError("Failed to fetch");
 			if (refusal) return refusal.clone();
+			// As a remit does that takes no draft without a To address.
+			if (String(body?.toAddresses) === "")
+				return httpError(
+					400,
+					"/requestBody/toAddresses: must NOT have fewer than 1 items",
+				);
 			await onCreate();
 			const created = {
 				...mail(`new-${run}-${stored.size}`, ""),
@@ -381,14 +389,15 @@ test("keeps the row of a text while it is saved, and lets nobody open or delete 
 test("tries a text again once the new message that was open is closed", async () => {
 	keep("unsaved-draft:compose#1767225600000-0", { edits: text("Waits") });
 	keep("unsaved-draft:compose#1767225600001-0", { edits: text("Open", []) });
+	const tries = () => posts().filter(({ body }) => body?.subject === "Waits");
 	refusal = httpError(503);
 	await open("/mail/inbox");
-	await dom.waitFor(() => posts().length === 1, "the first try", 5000);
+	await dom.waitFor(() => tries().length === 1, "the first try", 5000);
 	refusal = undefined;
 	await go("/mail/inbox/compose");
 	await dom.waitFor(() => subject()?.value === "Open", "the other", 5000);
 	await dom.wait(2500);
-	assert.equal(posts().length, 1);
+	assert.equal(tries().length, 1);
 
 	await go("/mail/inbox");
 	await dom.waitFor(() => subjects().includes("Waits"), "the draft", 4000);

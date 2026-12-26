@@ -33,7 +33,11 @@ import { ErrorBannerProvider } from "../ui/ErrorBannerProvider";
 import { type CloseAnswer, ComposeForm } from "./ComposeForm";
 import { ComposeProvider } from "./ComposeProvider";
 import "../../lib/client";
-import { dropWaitingText, waitingTexts } from "../../hooks/useSaveDraft";
+import {
+	dropWaitingText,
+	forgetEmptyToRefusal,
+	waitingTexts,
+} from "../../hooks/useSaveDraft";
 import { textIdOf } from "../../lib/draft-text";
 import { installSession } from "../../lib/session";
 
@@ -199,6 +203,7 @@ beforeEach(() => {
 	session = undefined;
 	sessionStorage.clear();
 	for (const { key } of waitingTexts()) dropWaitingText(key);
+	forgetEmptyToRefusal();
 	window.history.replaceState(null, "", "/mail/inbox/compose");
 });
 afterEach(() => {
@@ -249,6 +254,18 @@ const hold = (
 	});
 	onCall = (call) => (matches(call) ? held.then(instead) : undefined);
 	return () => answer();
+};
+/** An older remit, once it has said that a new draft needs a To address. */
+const refusesEmptyTo = async () => {
+	onCall = (call) =>
+		isWrite(call) && String(call.body?.toAddresses) === ""
+			? httpError(
+					400,
+					"/requestBody/toAddresses: must NOT have fewer than 1 items",
+				)
+			: undefined;
+	harness.type(subject(), "Not addressed");
+	await harness.wait(AUTOSAVE_MS);
 };
 const signedIn = () => Promise.resolve({ partitionKey: "tenant" });
 const newId = () => [...stored.keys()].find((id) => id !== saved);
@@ -423,6 +440,7 @@ describe("closing a message", () => {
 
 	it("gives a new message without an address back, from any list", async () => {
 		await mount();
+		await refusesEmptyTo();
 		harness.type(subject(), "Not addressed yet");
 		leave();
 		await compose("/mail/flagged/compose");
@@ -488,6 +506,7 @@ describe("Discard", () => {
 
 	it("asks about text that came back unsaved, before anything else is typed", async () => {
 		await mount();
+		await refusesEmptyTo();
 		harness.type(subject(), "Not addressed yet");
 		leave();
 		await compose();

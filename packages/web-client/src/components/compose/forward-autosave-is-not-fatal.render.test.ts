@@ -1,15 +1,15 @@
 /**
  * Forward opens with a subject and a quote and deliberately no recipient. The
  * autosave gate only skips a form that is blank everywhere, so the seeded
- * subject used to fire a create — and a create carries `@minItems(1)` on
- * `toAddresses`, so the server refused it 400. That refusal then went to the
- * full-screen fatal page, which unmounts the composer and takes the message
- * with it: the one failure mode a composer must never have.
+ * subject used to fire a create, and an older server refuses one without a
+ * recipient with a 400. That refusal then went to the full-screen fatal page,
+ * which unmounts the composer and takes the message with it: the one failure
+ * mode a composer must never have.
  *
- * Both halves are held here. The invalid request is not made at all while the
- * draft has no recipient to create it with — and the composer says so, because
- * a message being held unsaved in silence is the same loss with the noise taken
- * out. A write that does fail lands in a banner beside the message rather than
+ * Both halves are held here, against such a server. A forward that nobody wrote
+ * in asks for no draft, and one that was refused for its recipient is asked for
+ * once. The composer says so, because a message being held unsaved in silence is
+ * the same loss with the noise taken out. A write that does fail lands in a banner beside the message rather than
  * over it. A 5xx and a 401 keep their own rules.
  */
 
@@ -29,6 +29,11 @@ import {
 	RouterContextProvider,
 } from "@tanstack/react-router";
 import { createElement, Fragment, useState } from "react";
+import {
+	dropWaitingText,
+	forgetEmptyToRefusal,
+	waitingTexts,
+} from "../../hooks/useSaveDraft";
 import { __resetFatalError } from "../../lib/fatal-error";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { type HttpMock, httpError, mockFetch } from "../../test-support/http";
@@ -82,6 +87,8 @@ afterEach(() => {
 	harness = undefined;
 	http?.restore();
 	http = undefined;
+	for (const { key } of waitingTexts()) dropWaitingText(key);
+	forgetEmptyToRefusal();
 	__resetFatalError();
 });
 
@@ -238,8 +245,12 @@ describe("a forwarded message and the draft it cannot create yet", () => {
 	it("says the draft is not being saved, and what would make it save", async () => {
 		await mount();
 
+		harness?.type(subjectField(), "Fwd: Lunch and");
+		await harness?.wait(AUTOSAVE_DEBOUNCE_MS + 300);
+		assert.equal(bannerAlerts().length, 0, "it is no failure");
 		harness?.type(subjectField(), "Fwd: Lunch and the three paragraphs after");
-		await harness?.flush();
+		await harness?.wait(AUTOSAVE_DEBOUNCE_MS + 300);
+		assert.equal(creates().length, 1, "the server was asked once");
 
 		const indicator = harness?.byText("output", "Not saved");
 		assert.match(
@@ -251,9 +262,9 @@ describe("a forwarded message and the draft it cannot create yet", () => {
 		await addRecipient("them@example.com");
 		await harness?.wait(AUTOSAVE_DEBOUNCE_MS + 300);
 
-		assert.equal(creates().length, 1, "the held content was written");
+		assert.equal(creates().length, 2, "the held content was written");
 		assert.equal(
-			creates()[0]?.body?.subject,
+			creates()[1]?.body?.subject,
 			"Fwd: Lunch and the three paragraphs after",
 			"including everything typed while it was held",
 		);
@@ -292,7 +303,7 @@ describe("a forwarded message and the draft it cannot create yet", () => {
 		await mount();
 
 		harness?.type(subjectField(), "Fwd: Lunch and the three paragraphs after");
-		await harness?.flush();
+		await harness?.wait(AUTOSAVE_DEBOUNCE_MS + 300);
 		assert.match(harness?.text() ?? "", /Not saved/);
 
 		await addRecipient("them@example.com");
