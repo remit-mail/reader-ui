@@ -40,7 +40,7 @@ import {
 	useCalendarNavigation,
 	useNewEventBounds,
 } from "../../routing";
-import { eventDraftOf } from "./CalendarQuickCreate";
+import { eventDraftOf, NEW_EVENT_CONFLICT } from "./CalendarQuickCreate";
 import { useCalendarSession } from "./CalendarSession";
 import { DiscardDraftPrompt } from "./DiscardDraftPrompt";
 
@@ -66,6 +66,9 @@ const rangeOfDraft = (draft: EventDraft): SessionDraft["range"] => ({
 
 const transparencyOf = (busy: boolean): RemitImapCalendarTransparency =>
 	busy ? "Opaque" : "Transparent";
+
+/** The form adds the retry as it draws, so that sends what it holds by then. */
+type SaveFailure = Omit<CalendarFailure, "onRetry">;
 
 interface Extras {
 	notes: string;
@@ -167,7 +170,7 @@ export function CalendarNewEventSidebar() {
 		busy: true,
 	});
 	const [problem, setProblem] = useState("");
-	const [failure, setFailure] = useState<CalendarFailure | undefined>();
+	const [failure, setFailure] = useState<SaveFailure | undefined>();
 	const [initial] = useState(() =>
 		session.mode === "sidebar" ? session.draft : undefined,
 	);
@@ -249,6 +252,7 @@ export function CalendarNewEventSidebar() {
 		setFailure(undefined);
 		void createEvent({
 			...built.input,
+			eventId: draft.eventId,
 			transparency: transparencyOf(extras.busy),
 		}).then((outcome) => {
 			if (outcome.kind === "created") {
@@ -260,12 +264,11 @@ export function CalendarNewEventSidebar() {
 			}
 			const text =
 				outcome.kind === "conflict"
-					? CONFLICT
+					? NEW_EVENT_CONFLICT
 					: `Couldn't save this event: ${outcome.message}`;
 			setFailure({
 				text,
 				reportHref: calendarEventReportHref(text),
-				onRetry: save,
 			});
 		});
 	};
@@ -314,7 +317,7 @@ export function CalendarNewEventSidebar() {
 				onCancel={close}
 				saving={isWriting}
 				problem={problem}
-				failure={failure}
+				failure={failure && { ...failure, onRetry: save }}
 				failureRef={failureRef}
 				titleRef={titleRef}
 			/>
@@ -364,7 +367,9 @@ export function CalendarEditEventSidebar({
 	const [timeZone, setTimeZone] = useState(deviceTimeZone());
 	const [asking, setAsking] = useState(false);
 	const [problem, setProblem] = useState("");
-	const [failure, setFailure] = useState<CalendarFailure | undefined>();
+	const [failure, setFailure] = useState<
+		(SaveFailure & { scope: RecurrenceScope | undefined }) | undefined
+	>();
 
 	useEffect(() => {
 		if (before || !event || !resource) return;
@@ -504,7 +509,7 @@ export function CalendarEditEventSidebar({
 			setFailure({
 				text,
 				reportHref: calendarEventReportHref(text),
-				onRetry: () => save(scope),
+				scope,
 			});
 		});
 	};
@@ -542,7 +547,7 @@ export function CalendarEditEventSidebar({
 				onCancel={close}
 				saving={isWriting}
 				problem={problem}
-				failure={failure}
+				failure={failure && { ...failure, onRetry: () => save(failure.scope) }}
 				failureRef={failureRef}
 				titleRef={titleRef}
 			>
