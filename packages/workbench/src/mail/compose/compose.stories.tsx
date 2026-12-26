@@ -465,7 +465,7 @@ const offsiteDraft = (id: string, options: MailHandlerOptions) => ({
 	},
 });
 
-/** What was typed is a new message once somebody leaves it, and a notice says so. */
+/** What was typed is a draft of its own once somebody leaves it. */
 export const DraftGoneAndLeft: Story = {
 	...offsiteDraft("gone", { deletedElsewhere: true }),
 	play: async () => {
@@ -474,13 +474,23 @@ export const DraftGoneAndLeft: Story = {
 		await userEvent.type(editor, "See you there.");
 		await page().findByTestId("compose-draft-gone", {}, { timeout: 5000 });
 		await userEvent.click(page().getByRole("button", { name: "Close" }));
-		await page().findByText(/To go on with your text, start a new message/);
 		await waitFor(() =>
 			expect(page().queryByTestId("compose-body-plain")).toBeNull(),
 		);
+		if (window.innerWidth < 768)
+			await userEvent.click(page().getByRole("button", { name: "Mail" }));
 		await userEvent.click(
-			page().getByRole("button", { name: /^(Compose|New message)$/ }),
+			(await page().findAllByRole("link", { name: /^Drafts/ })).at(
+				-1,
+			) as Element,
 		);
+		// While the row says "Saving…" a press doesn't open it.
+		await waitFor(() =>
+			expect(
+				page().getByText("Re: Offsite").closest("button"),
+			).toHaveTextContent("To: ada@acme.example"),
+		);
+		await userEvent.click(page().getByText("Re: Offsite"));
 		await waitFor(() =>
 			expect(
 				page().getByTestId<HTMLTextAreaElement>("compose-body-plain").value,

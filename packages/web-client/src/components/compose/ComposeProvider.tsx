@@ -12,6 +12,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { useRescueTexts } from "../../hooks/useRescueTexts";
 import { isNotFound } from "../../lib/error-classifier";
 import type { ReplyMode } from "../../routing";
 
@@ -80,6 +81,7 @@ export const ComposeProvider = ({
 		string | undefined
 	>();
 	const queryClient = useQueryClient();
+	useRescueTexts();
 
 	const { data: polledMessage, error: pollError } = useQuery({
 		...outboxDetailOperationsGetOutboxMessageOptions({

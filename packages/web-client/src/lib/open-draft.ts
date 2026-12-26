@@ -1,5 +1,6 @@
 import type { RemitImapOutboxMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import type { DraftData } from "../hooks/useSaveDraft";
+import type { ComposeAttachmentController } from "./compose-attachment-controller";
 import type { OtherText } from "./draft-text";
 import { readTakenOut } from "./taken-out";
 
@@ -15,6 +16,8 @@ export interface OpenDraft {
 	id: string | undefined;
 	/** The account the server has it on, as far as the composer knows. */
 	accountId: string | undefined;
+	/** What remit last said about it here. */
+	status: RemitImapOutboxMessageResponse["status"] | undefined;
 	/**
 	 * What the last write carries, from the moment it is scheduled. The composer
 	 * asks for a save on every render that may hold an edit, and the same content
@@ -32,8 +35,16 @@ export interface OpenDraft {
 	writes: Promise<void>;
 	/** The writes that were asked for and have no answer yet. */
 	unanswered: number;
+	/**
+	 * Done once no file is on its way to the id the draft has. Another account
+	 * gives it another id, so that write waits for this. A file starts only once
+	 * `writes` is done, so the two never wait for each other.
+	 */
+	files: Promise<unknown>;
 	/** Where this tab keeps its text until the server has it. */
 	keptUnder: string | undefined;
+	/** From then on, any other text that waits is another message's. */
+	hasLookedForText: boolean;
 	/** What the last Send carries. */
 	sent: string | undefined;
 	/** What was typed after it, as a new message has it. */
@@ -49,6 +60,11 @@ export interface OpenDraft {
 	takenOut: Set<string>;
 	/** How many composers have it on screen. */
 	shownIn: number;
+	/**
+	 * Where its composer has it open, and the files there. On the other side of
+	 * 1024 pixels another composer opens at the same address and goes on with them.
+	 */
+	openAt: { place: string; files: ComposeAttachmentController } | undefined;
 	/** Its composer was closed, or has another draft open now. */
 	isLeft: boolean;
 	/** Sent or discarded, so nothing is saved to it any more. */
@@ -79,11 +95,14 @@ export const newOpenDraft = (id: string | undefined): OpenDraft => {
 	const draft: OpenDraft = {
 		id,
 		accountId: undefined,
+		status: undefined,
 		written: undefined,
 		cancelScheduled: undefined,
 		writes: Promise.resolve(),
 		unanswered: 0,
+		files: Promise.resolve(),
 		keptUnder: undefined,
+		hasLookedForText: false,
 		sent: undefined,
 		typedSince: undefined,
 		typedWhole: undefined,
@@ -92,6 +111,7 @@ export const newOpenDraft = (id: string | undefined): OpenDraft => {
 		isBeingSent: false,
 		takenOut: new Set(readTakenOut(id)),
 		shownIn: 0,
+		openAt: undefined,
 		isLeft: false,
 		isClosed: false,
 		isGone: false,
@@ -114,6 +134,10 @@ export const watchOpenDrafts = (onChange: () => void): (() => void) => {
 	};
 };
 
+export const tellWatchers = (): void => {
+	for (const onChange of watchers) onChange();
+};
+
 export const updateOpenDraft = (
 	draft: OpenDraft,
 	change: Partial<
@@ -121,11 +145,15 @@ export const updateOpenDraft = (
 	>,
 ): void => {
 	Object.assign(draft, change);
-	for (const onChange of watchers) onChange();
+	tellWatchers();
 };
 
 export const isBeingSaved = (draft: OpenDraft): boolean =>
 	draft.unanswered > 0 || draft.cancelScheduled !== undefined;
+
+export const openedDrafts = (
+	isWanted: (draft: OpenDraft) => boolean,
+): OpenDraft[] => [...opened].filter(isWanted);
 
 /**
  * The draft that another composer in this page still has something under way for.
@@ -148,3 +176,13 @@ export const draftUnderWay = (
 /** The draft's id once the writes under way are done, for whoever acts on it next. */
 export const settledDraftId = (draft: OpenDraft): Promise<string | undefined> =>
 	draft.writes.then(() => draft.id);
+
+/** Has the draft's next write wait for a request that needs the id it has now. */
+export const holdWrites = (
+	draft: OpenDraft,
+	request: Promise<unknown>,
+): void => {
+	draft.writes = Promise.allSettled([draft.writes, request]).then(
+		() => undefined,
+	);
+};
