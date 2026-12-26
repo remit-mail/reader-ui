@@ -1,19 +1,18 @@
 import { messageBulkOperationsDeleteMessages } from "@remit/api-http-client/sdk.gen.ts";
 import type { QueryClient } from "@tanstack/react-query";
 import { readTrashByAccount } from "../hooks/useArchiveMailbox";
-import {
-	type BatchResult,
-	type BulkActionTarget,
-	deleteBody,
-} from "./bulk-actions";
+import type { BatchResult, BulkActionTarget } from "./bulk-actions";
 import { sendMove } from "./move-call";
 import { forgetOpenedFolders } from "./opened-folders";
 
 /**
- * One delete call. A delete that is sent again is a move to Trash where that is
- * what it does: the server refuses to delete mail that is in Trash already, but
- * counts it as moved. The move leaves mail alone that is in any other folder than
- * the one it was deleted from, where that is known.
+ * One delete call. Every message in it shares its folder and `permanent`
+ * (`chunkTargets`), so `row`, any one of them, speaks for all. The server leaves
+ * mail alone that is in any other folder than the one it was deleted from, where
+ * that is known.
+ *
+ * A delete that is sent again is a move to Trash where that is what it does: the
+ * server refuses to delete mail that is in Trash already, but counts it as moved.
  */
 export const sendDelete = async (
 	queryClient: QueryClient,
@@ -40,7 +39,11 @@ export const sendDelete = async (
 			signal,
 		);
 	const { data } = await messageBulkOperationsDeleteMessages({
-		body: deleteBody(messageIds, row),
+		body: {
+			messageIds,
+			permanent: row?.permanent,
+			expectedMailboxId: row?.mailboxId,
+		},
 		signal,
 		throwOnError: true,
 	});

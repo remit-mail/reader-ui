@@ -624,6 +624,7 @@ function MailboxPaneProvider({
 	const triageDeleteAction = useCallback(() => {
 		if (listCommandsRef.current?.requestVerb("delete")) return;
 		if (!focusedThread) return;
+		const asOpened = asOpenedNow();
 		void onConversation(
 			focusedThread,
 			"delete",
@@ -633,6 +634,7 @@ function MailboxPaneProvider({
 					messages.map((message) => ({
 						id: message.messageId,
 						mailboxId: message.mailboxId,
+						seenIn: asOpened(message).mailboxId,
 						accountId:
 							message.accountId ?? focusedThread.accountId ?? mailboxAccountId,
 					})),

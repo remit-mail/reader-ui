@@ -105,6 +105,7 @@ export const useThreadActions = ({
 
 	const deleteThread = useCallback(() => {
 		if (!threadId) return;
+		const asOpened = asOpenedNow();
 		void onConversation(
 			thread ?? { threadId },
 			"delete",
@@ -115,6 +116,7 @@ export const useThreadActions = ({
 						id: message.messageId,
 						accountId: message.accountId ?? resolvedAccountId,
 						mailboxId: message.mailboxId,
+						seenIn: asOpened(message).mailboxId,
 					})),
 					false,
 					resolvedMailboxId ??
