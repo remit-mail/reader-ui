@@ -235,6 +235,15 @@ const addTo = () => {
 		new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
 	);
 };
+const attachFile = () => {
+	const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+	assert.ok(input);
+	Object.defineProperty(input, "files", {
+		configurable: true,
+		value: [new File(["a"], "a.txt")],
+	});
+	dom.dispatch(input, new Event("change", { bubbles: true }));
+};
 const write = async (value: string) => {
 	await open(COMPOSE);
 	await opens("");
@@ -355,16 +364,7 @@ for (const hasFile of [false, true])
 			release = resolve;
 		});
 		await dom.waitFor(() => posts().length === 1, "the save", 4000);
-		if (hasFile) {
-			const input =
-				document.querySelector<HTMLInputElement>('input[type="file"]');
-			assert.ok(input);
-			Object.defineProperty(input, "files", {
-				configurable: true,
-				value: [new File(["a"], "a.txt")],
-			});
-			dom.dispatch(input, new Event("change", { bubbles: true }));
-		}
+		if (hasFile) attachFile();
 		const from = document.querySelector<HTMLElement>("#from-account-selector");
 		assert.ok(from);
 		dom.select(from, "acc-2@example.com");
@@ -405,6 +405,24 @@ describe("a draft without a To address", () => {
 		await shows(/Not addressed\(No recipients\)/);
 		assert.doesNotMatch(shown(), /Not saved/);
 		assert.deepEqual(isKept(), []);
+	});
+
+	test("takes a file, unless remit still asks for the address", async () => {
+		const asksFirst = /Add a To address before attaching a file/;
+		await open(COMPOSE);
+		await opens("");
+		attachFile();
+		await dom.waitFor(() => stored.size === 1, "the draft", 4000);
+		await dom.wait(100);
+		assert.doesNotMatch(shown(), asksFirst);
+
+		knowsKeys = false;
+		await go("/mail/inbox");
+		await go(COMPOSE);
+		await opens("");
+		attachFile();
+		await shows(asksFirst);
+		assert.equal(stored.size, 1);
 	});
 
 	test("is not made of a new message that nobody wrote in", async () => {

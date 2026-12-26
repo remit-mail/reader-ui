@@ -22,6 +22,7 @@ import {
 } from "@tanstack/react-router";
 import { act, createElement, useState } from "react";
 import "../../lib/client";
+import { forgetEmptyToRefusal } from "../../hooks/useSaveDraft";
 import { copiedAttachmentId } from "../../lib/copied-attachment-id";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import {
@@ -334,6 +335,7 @@ beforeEach(() => {
 	made = 0;
 	running = 0;
 	onCall = () => undefined;
+	forgetEmptyToRefusal();
 });
 afterEach(() => {
 	localStorage.clear();
@@ -577,9 +579,22 @@ describe("a file that was taken out of a forward that isn't in Drafts yet", () =
 		assertSent("plan.pdf");
 	};
 
+	/** An older remit takes no draft without a To address, so it waits in this tab. */
+	const isRefused = async () => {
+		onCall = (call) =>
+			isNew(call) && String(call.body?.toAddresses) === ""
+				? httpError(
+						400,
+						"/requestBody/toAddresses: must NOT have fewer than 1 items",
+					)
+				: undefined;
+		await until(() => /Not saved/.test(harness.text()), "the refusal");
+	};
+
 	it("stays out when nothing was typed", async () => {
 		await mount(PLAN, FILM);
 		takeOut("film.mp4");
+		await isRefused();
 		openAgain();
 		await onlyPlan();
 	});
@@ -588,9 +603,25 @@ describe("a file that was taken out of a forward that isn't in Drafts yet", () =
 		await mount(PLAN, FILM);
 		harness.type(subject(), "The plans");
 		takeOut("film.mp4");
+		await isRefused();
 		openAgain();
 		await until(() => subject().value === "The plans", "the text");
 		await onlyPlan();
+	});
+
+	it("stays out of the draft that is made without a To address", async () => {
+		await mount(PLAN, FILM);
+		takeOut("film.mp4");
+		show({ isOpen: false });
+		await until(() => drafts.size === 1, "the draft");
+		await harness.wait(50);
+		show({ isOpen: true, mode: "new", id: "draft-1" });
+		await until(() => rows()[0]?.[1] === "attached", "the files");
+		addressed();
+		press("Send");
+		await goesOut();
+		assertSent("plan.pdf");
+		assert.equal(drafts.size, 1);
 	});
 
 	it("stays out when the forward is closed before its first save is answered", async () => {
