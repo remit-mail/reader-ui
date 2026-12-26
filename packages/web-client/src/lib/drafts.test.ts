@@ -291,6 +291,7 @@ describe("a search in Drafts", () => {
 		["alice", ["garden", "untitled"]],
 		["bob", ["garden"]],
 		["day spades", ["garden"]],
+		['"garden day"', ["garden"]],
 		["cafe", ["garden"]],
 		["harbour", ["unsaved"]],
 		["ladder carol", ["unsaved"]],

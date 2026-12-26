@@ -31,14 +31,14 @@ export interface OutboxSearchRow {
 const folded = (text: string): string =>
 	text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 
-/** Whether every word stands somewhere in these texts. */
+/** Whether every word stands somewhere in these texts. Quotes are no part of a word. */
 export const containsWords = (
 	texts: readonly (string | null | undefined)[],
 	freeText: string,
 ): boolean => {
 	const haystack = folded(texts.filter(Boolean).join(" "));
 	return folded(freeText)
-		.split(/\s+/)
+		.split(/[\s"]+/)
 		.every((word) => haystack.includes(word));
 };
 

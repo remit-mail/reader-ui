@@ -10,7 +10,7 @@
  *  2. On the server — IMAP \Drafts thread rows already loaded for the mailbox.
  *
  * Sections with no rows are omitted entirely. A search narrows the first section
- * here, because its drafts are loaded in full. The server narrows the second.
+ * here, among the drafts it is given. The server narrows the second.
  *
  * --- Dedup note ---
  * Remit draft rows and IMAP \Drafts messages are rendered in both sections
