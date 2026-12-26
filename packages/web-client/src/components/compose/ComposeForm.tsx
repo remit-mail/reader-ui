@@ -66,6 +66,7 @@ import {
 	type DraftForAttachment,
 	useComposeAttachments,
 } from "../../hooks/useComposeAttachments";
+import { useDropNotices } from "../../hooks/useDropNotices";
 import { useInlineImages } from "../../hooks/useInlineImages";
 import { useMessageBodyContent } from "../../hooks/useMessageBodyContent";
 import {
@@ -82,7 +83,6 @@ import {
 	takeOtherTexts,
 	takeRemitText,
 	takeUnsavedEdits,
-	type UnsavedEdits,
 	useSaveDraft,
 	waitsForSession,
 } from "../../hooks/useSaveDraft";
@@ -117,21 +117,21 @@ import {
 	closeUnsavedDetail,
 	DISCARD_UNSAVED_QUESTION,
 	draftGoneMessage,
-	goneWithoutOtherDetail,
-	goneWithoutTextDetail,
+	goneDetail,
+	goneTitle,
 	KEEP_AS_NEW_DRAFT,
-	type LeftMessage,
 	leftDraftGoneDetail,
 	leftSaveFailedDetail,
 	leftSendFailedDetail,
-	otherComesBackMessage,
+	leftSendGoneDetail,
+	OTHER_IS_IN_DRAFTS,
+	openFromDrafts,
 	quotedSubject,
 	reportedDetail,
 	SENT_WITHOUT_LAST_CHANGES,
 	saveFailedDetail,
 	sendFailedDetail,
 	sentWithoutDetail,
-	sentWithoutOtherDetail,
 } from "./draft-failure-copy.js";
 import {
 	forwardedFiles,
@@ -530,17 +530,7 @@ export const ComposeForm = ({
 	const dismissRefusal = useCallback(() => {
 		if (refusalBannerRef.current) dismissError(refusalBannerRef.current);
 	}, [dismissError]);
-	/** What a notice says is old once the message is saved, sent or thrown away. */
-	const dropNotices = useCallback(
-		(draft: OpenDraft, ...steps: ("save" | "send")[]) => {
-			const about = noticesAbout(draft);
-			for (const step of steps) {
-				if (about[step]) dismissError(about[step]);
-				delete about[step];
-			}
-		},
-		[dismissError],
-	);
+	const dropNotices = useDropNotices();
 	const notify = useCallback(
 		(draft: OpenDraft, step: "save" | "send", input: PushErrorInput) => {
 			dropNotices(draft, step);
@@ -586,6 +576,9 @@ export const ComposeForm = ({
 	);
 	/** The original that the draft was missing when it was read. */
 	const [savedMissingId, setSavedMissingId] = useState<string | null>();
+	/** The mail that a draft from Drafts answers, for a new draft of its text. */
+	const [savedThread, setSavedThread] =
+		useState<Pick<DraftData, "inReplyTo" | "references">>();
 	/**
 	 * A finished forward from Drafts without any file. One that was saved before
 	 * files came along looks the same as one whose original had none.
@@ -792,6 +785,7 @@ export const ComposeForm = ({
 		others,
 		setOtherTexts,
 		keepAsNewMessage,
+		keepAsNewDraft,
 	} = useSaveDraft({
 		partitionKey: draftPartitionKey,
 		outboxMessageId,
@@ -827,6 +821,7 @@ export const ComposeForm = ({
 		if (fieldsDraft === openDraft) return;
 		setDocumentHoldsQuote(outboxMessageId !== undefined);
 		setSavedMissingId(undefined);
+		setSavedThread(undefined);
 		setMayMissFiles(false);
 		seededModeRef.current =
 			outboxMessageId !== undefined ? modeRef.current : undefined;
@@ -868,11 +863,13 @@ export const ComposeForm = ({
 	]);
 
 	/** Puts a text in the fields. One that is not saved yet is written by autosave. */
-	const fillFields = useCallback((edits: UnsavedEdits, isSaved: boolean) => {
+	const fillFields = useCallback((edits: DraftData, isSaved: boolean) => {
 		const asEntries = (emails: string[] = []): AddressEntry[] =>
 			emails.map((email) => ({ email, displayName: undefined }));
 		setDocumentHoldsQuote(!edits.missingOriginalId);
 		setSavedMissingId(edits.missingOriginalId);
+		const { inReplyTo, references } = edits;
+		setSavedThread(inReplyTo ? { inReplyTo, references } : undefined);
 		setToAddresses(asEntries(edits.toAddresses));
 		setCcAddresses(asEntries(edits.ccAddresses));
 		setShowCc(!!edits.ccAddresses?.length);
@@ -919,6 +916,8 @@ export const ComposeForm = ({
 			openDraft,
 			placeRef.current,
 		);
+		// It is on the screen, so nobody has to look for it.
+		if (keptEdits && !openDraft.id) dropNotices(openDraft, "save", "send");
 		// Kept edits were never acknowledged, so they win over the stored draft,
 		// and the next autosave writes them. Over text from somewhere else they
 		// don't: that is what the draft says now, and they are offered beside it.
@@ -945,6 +944,7 @@ export const ComposeForm = ({
 		if (!shown) return;
 		if (unsaved) seededModeRef.current = modeRef.current;
 		openDraft.accountId ??= draftData?.accountId;
+		openDraft.status ??= draftData?.status;
 		setMayMissFiles(
 			!draftData?.inReplyTo &&
 				!draftData?.attachments.length &&
@@ -963,6 +963,7 @@ export const ComposeForm = ({
 		outboxMessageId,
 		cancelScheduledSave,
 		setOtherTexts,
+		dropNotices,
 		fillFields,
 	]);
 
@@ -1188,37 +1189,48 @@ export const ComposeForm = ({
 		original?.envelope.from[0]?.displayName ??
 		original?.envelope.from[0]?.normalizedEmail;
 
-	const asLeft = useCallback(
-		(draft: OpenDraft, subject: string): LeftMessage => ({
-			subject,
-			hasId: draft.id !== undefined,
-			mode,
-			newIsOpen: location.pathname.endsWith("/compose"),
-		}),
-		[mode],
+	/**
+	 * Makes a draft of each text that its own draft can't hold any more. The notice
+	 * waits for the answer, because it says where the text is.
+	 */
+	const rescue = useCallback(
+		(
+			from: OpenDraft,
+			texts: readonly DraftData[],
+			notice: (isSaved: boolean) => PushErrorInput | undefined,
+		) => {
+			const kept = texts.map((text) => keepAsNewDraft(from, text));
+			void Promise.all(kept.map(({ isSaved }) => isSaved)).then((saved) => {
+				const waits = saved.indexOf(false);
+				const told = kept.at(waits);
+				const input = notice(waits === -1);
+				if (told && input) notify(told.draft, "save", input);
+			});
+		},
+		[keepAsNewDraft, notify],
 	);
 	/** Said in the alert that the draft is gone: a notice would cover that alert. */
-	const [otherWaitsOf, setOtherWaitsOf] = useState<OpenDraft>();
-	/** Nobody opens a draft that is gone, so its other texts become new messages. */
+	const [otherWentFrom, setOtherWentFrom] = useState<OpenDraft>();
+	/** Nobody opens a draft that is gone, so its other texts become new drafts. */
 	const moveOthersOut = useCallback(() => {
-		const { others } = openDraft;
+		const { others, isGone } = openDraft;
 		const last = others.at(-1);
 		if (!last) return;
 		setOtherTexts(openDraft, []);
-		// The last one is the first to come back, and that is a typed text if there is one.
-		const apart = [...others]
-			.sort((a, b) => Number(a.isTypedHere) - Number(b.isTypedHere))
-			.map(({ edits }) => keepAsNewMessage(openDraft, edits))
-			.at(-1);
-		if (!apart) return;
-		if (openDraft.isGone) setOtherWaitsOf(openDraft);
-		else
-			notify(apart, "save", {
-				severity: "warning",
-				title: "This draft is no longer here",
-				detail: goneWithoutOtherDetail(asLeft(apart, last.draftSubject)),
-			});
-	}, [openDraft, setOtherTexts, keepAsNewMessage, notify, asLeft]);
+		if (isGone) setOtherWentFrom(openDraft);
+		rescue(
+			openDraft,
+			others.map(({ edits }) => edits),
+			(isSaved) =>
+				isGone
+					? undefined
+					: {
+							severity: "warning",
+							title: goneTitle("The other text", isSaved),
+							detail: goneDetail(last.draftSubject, isSaved),
+						},
+		);
+	}, [openDraft, setOtherTexts, rescue]);
 
 	// The draft id is a path segment, so Back after a send — or a restored tab —
 	// reopens the composer on a row the send already filed and deleted. There is
@@ -1304,7 +1316,7 @@ export const ComposeForm = ({
 							sourceMessage.envelope.messageIdValue,
 							sourceMessage.references,
 						)
-					: {}),
+					: savedThread),
 			};
 		},
 		[
@@ -1328,6 +1340,7 @@ export const ComposeForm = ({
 			original,
 			subject,
 			sourceMessage,
+			savedThread,
 			mode,
 		],
 	);
@@ -1381,54 +1394,58 @@ export const ComposeForm = ({
 		[editableContent],
 	);
 
-	/**
-	 * Nothing leads back to a draft that is gone, so what was typed in it is a new
-	 * message from the moment it was left. Its other texts come back after it.
-	 */
-	const keepLeftText = useCallback(
-		(draft: OpenDraft): OpenDraft | undefined => {
-			const { leftWith } = draft;
-			if (!leftWith) return undefined;
+	/** What a draft that is gone was left with. Its other texts are rescued with it. */
+	const takeLeftText = useCallback(
+		(
+			draft: OpenDraft,
+		): { typed: DraftData; others: DraftData[] } | undefined => {
+			const { leftWith: typed } = draft;
+			if (!typed) return undefined;
+			const others = draft.others.map(({ edits }) => edits);
 			draft.leftWith = undefined;
 			dropNotices(draft, "save", "send");
 			dropUnsavedEdits(draft);
-			for (const { edits } of draft.others) keepAsNewMessage(draft, edits);
-			if (draft.others.length > 0) setOtherTexts(draft, []);
-			return keepAsNewMessage(draft, leftWith);
+			if (others.length > 0) setOtherTexts(draft, []);
+			return { typed, others };
 		},
-		[dropNotices, keepAsNewMessage, setOtherTexts],
+		[dropNotices, setOtherTexts],
 	);
 	/** Nobody knew that it was gone when it was left. */
 	const reportLeftGone = useCallback(
-		(title: string, draft: OpenDraft, subject: string) => {
-			const next = keepLeftText(draft);
-			if (!next) return;
-			notify(next, "save", {
-				title,
-				detail: leftDraftGoneDetail(asLeft(next, subject)),
+		(draft: OpenDraft, subject: string, title?: string) => {
+			const left = takeLeftText(draft);
+			if (!left) return;
+			rescue(draft, [...left.others, left.typed], (isSaved) => ({
+				severity: title ? "error" : "warning",
+				title: title ?? goneTitle("Your text", isSaved),
+				detail: title
+					? leftSendGoneDetail(subject, isSaved)
+					: leftDraftGoneDetail(subject, isSaved),
 				reportDetail: "The draft was gone by then.",
-			});
+			}));
 		},
-		[keepLeftText, notify, asLeft],
+		[takeLeftText, rescue],
 	);
 
 	const reportLeftSaveFailure = useCallback(
 		(error: unknown, draft: OpenDraft, subject: string) => {
 			// Thrown away on purpose, so there is no text to go back to.
 			if (draft.isClosed) return;
-			const title = "Couldn't save draft";
 			if (isDraftGone(error)) {
-				reportLeftGone(title, draft, subject);
+				reportLeftGone(draft, subject);
 				return;
 			}
 			notify(draft, "save", {
-				title,
-				detail: leftSaveFailedDetail(error, asLeft(draft, subject)),
+				title: "Couldn't save draft",
+				detail: leftSaveFailedDetail(error, {
+					subject,
+					hasId: draft.id !== undefined,
+				}),
 				reportDetail: reportedDetail(error),
 				error,
 			});
 		},
-		[reportLeftGone, notify, asLeft],
+		[reportLeftGone, notify],
 	);
 
 	const ensureDraftForAttachment =
@@ -1627,6 +1644,8 @@ export const ComposeForm = ({
 
 	const goneMessage = draftGoneMessage(isForwarding);
 	const filledDraftRef = useRef<OpenDraft>(undefined);
+	/** The save on the way out found it gone, so nobody could read the alert. */
+	const goneOnCloseRef = useRef<OpenDraft>(undefined);
 	const whenLeft = () => {
 		const isEmpty = isFormEmpty(
 			toAddresses,
@@ -1640,17 +1659,32 @@ export const ComposeForm = ({
 		if (typed) openDraft.leftWith = isEmpty ? undefined : typed;
 		const { isGone, isClosed } = openDraft;
 		if (!isGone || openDraft.isBeingSent) return;
-		const next = keepLeftText(openDraft);
-		// A new message that opens in its place has the text already.
-		if (!next || location.pathname.endsWith(`/${place.name}`)) return;
-		const left = asLeft(next, subject);
-		notify(next, "save", {
-			severity: "warning",
-			title: isClosed
-				? "Your last changes weren't sent"
-				: "This draft is no longer here",
-			detail: isClosed ? sentWithoutDetail(left) : goneWithoutTextDetail(left),
-		});
+		if (goneOnCloseRef.current === openDraft) {
+			reportLeftGone(openDraft, subject);
+			return;
+		}
+		const left = takeLeftText(openDraft);
+		if (!left) return;
+		// A new message that opens in its place goes on with the text.
+		const goesOn = location.pathname.endsWith(`/${place.name}`);
+		if (goesOn) keepAsNewMessage(openDraft, left.typed);
+		// The alert that was there said the rest, so only a text that waits is news.
+		rescue(
+			openDraft,
+			goesOn ? left.others : [...left.others, left.typed],
+			(isSaved) =>
+				isSaved || goesOn
+					? undefined
+					: {
+							severity: "warning",
+							title: isClosed
+								? "Your last changes weren't sent"
+								: goneTitle("Your text", isSaved),
+							detail: isClosed
+								? sentWithoutDetail(subject, "them", isSaved)
+								: openFromDrafts(subject),
+						},
+		);
 	};
 	const whenLeftRef = useRef(whenLeft);
 	// Once another draft is open, the fields are still those of the one before it.
@@ -1852,6 +1886,7 @@ export const ComposeForm = ({
 					reportLeftSaveFailure(result.error, openDraft, payload.subject);
 				return undefined;
 			}
+			if (openDraft.isGone) goneOnCloseRef.current = openDraft;
 			if (
 				result.outcome === "saved" ||
 				openDraft.isBeingSent ||
@@ -1963,7 +1998,10 @@ export const ComposeForm = ({
 							? sendFailedDetail(error)
 							: leftSendFailedDetail(
 									error,
-									asLeft(openDraft, payload.subject),
+									{
+										subject: payload.subject,
+										hasId: openDraft.id !== undefined,
+									},
 									mayBeSent,
 								),
 						reportDetail: reportedDetail(error),
@@ -1971,28 +2009,26 @@ export const ComposeForm = ({
 					});
 				const reportGone = () => {
 					if (!openDraft.shownIn)
-						reportLeftGone("Couldn't send message", openDraft, payload.subject);
+						reportLeftGone(openDraft, payload.subject, "Couldn't send message");
 				};
 				const finish = (messageId: string) => {
-					const next =
-						openDraft.typedSince && !openDraft.shownIn
-							? keepAsNewMessage(openDraft, JSON.parse(openDraft.typedSince))
-							: undefined;
-					if (next)
-						notify(next, "save", {
-							severity: "warning",
-							title: "Your last changes weren't sent",
-							detail: sentWithoutDetail(asLeft(next, payload.subject)),
-						});
-					for (const { edits, isTypedHere } of openDraft.others) {
-						if (!isTypedHere) continue;
-						const apart = keepAsNewMessage(openDraft, edits);
-						notify(apart, "save", {
-							severity: "warning",
-							title: "Your other text wasn't sent",
-							detail: sentWithoutOtherDetail(asLeft(apart, payload.subject)),
-						});
-					}
+					const { typedSince, shownIn, others } = openDraft;
+					const typed = typedSince && !shownIn ? [JSON.parse(typedSince)] : [];
+					const apart = others.flatMap(({ edits, isTypedHere }) =>
+						isTypedHere ? [edits] : [],
+					);
+					rescue(openDraft, [...apart, ...typed], (isSaved) => ({
+						severity: "warning",
+						title:
+							typed.length > 0
+								? "Your last changes weren't sent"
+								: "Your other text wasn't sent",
+						detail: sentWithoutDetail(
+							payload.subject,
+							typed.length > 0 ? "them" : "it",
+							isSaved,
+						),
+					}));
 					closeDraft(openDraft);
 					startSendPolling(messageId);
 					if (!isOpen(openDraft)) return;
@@ -2110,10 +2146,9 @@ export const ComposeForm = ({
 		[
 			draftPayload,
 			keepEdits,
-			keepAsNewMessage,
+			rescue,
 			filesToBring,
 			addAllFiles,
-			asLeft,
 			reportLeftGone,
 			notify,
 			dropNotices,
@@ -2358,8 +2393,8 @@ export const ComposeForm = ({
 							<AlertDescription>
 								<div>
 									{openDraft.isClosed ? SENT_WITHOUT_LAST_CHANGES : goneMessage}
-									{otherWaitsOf === openDraft
-										? ` ${otherComesBackMessage(mode)}`
+									{otherWentFrom === openDraft
+										? ` ${OTHER_IS_IN_DRAFTS}`
 										: null}
 								</div>
 								<Button

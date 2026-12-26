@@ -188,6 +188,6 @@ export function useAdoptComposeDraft(): (
  * asked for, so a case this cannot name has to put them somewhere real rather
  * than return and strand them inside a surface they just dismissed.
  */
-export function useCloseCompose(): () => void {
+export function useCloseCompose(): () => Promise<void> {
 	return useNavigateToBrowsedList();
 }

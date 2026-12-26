@@ -28,10 +28,12 @@ import {
 	httpError,
 	mockFetch,
 } from "../../test-support/http";
+import { assertReportsHoldNoMail } from "../../test-support/public-report";
 import { ErrorBannerProvider } from "../ui/ErrorBannerProvider";
 import { type CloseAnswer, ComposeForm } from "./ComposeForm";
 import { ComposeProvider } from "./ComposeProvider";
 import "../../lib/client";
+import { dropWaitingText, waitingTexts } from "../../hooks/useSaveDraft";
 import { textIdOf } from "../../lib/draft-text";
 import { installSession } from "../../lib/session";
 
@@ -195,9 +197,12 @@ beforeEach(() => {
 	closed = 0;
 	onCall = () => undefined;
 	session = undefined;
+	sessionStorage.clear();
+	for (const { key } of waitingTexts()) dropWaitingText(key);
 	window.history.replaceState(null, "", "/mail/inbox/compose");
 });
 afterEach(() => {
+	assertReportsHoldNoMail();
 	harness.close();
 	http.restore();
 });
@@ -286,23 +291,45 @@ describe("closing a message", () => {
 			assert.doesNotMatch(harness.text(), /Couldn't save draft/);
 		});
 
-	it("says how to get to the text when a new message is open already", async () => {
+	it("says where the text is, until it is on the screen again", async () => {
 		await mount();
 		onCall = (call) => (isWrite(call) ? lost() : undefined);
 		writeNew("Lunch");
 		leave();
 		await compose();
 		await harness.wait(AUTOSAVE_MS);
-		assert.match(harness.text(), /close this message and start a new one/);
+		assert.match(
+			harness.text(),
+			/"Lunch" may not have been saved\. .* Open it from Drafts in this tab\./,
+		);
+		assert.deepEqual(
+			waitingTexts().map((text) => text.subject),
+			["Lunch"],
+		);
 
 		onCall = () => undefined;
 		leave();
 		await compose();
 		assert.equal(subject().value, "Lunch");
-		assert.match(harness.text(), /"Lunch" may not have been saved/);
+		assert.doesNotMatch(harness.text(), /Couldn't save draft/);
 		await harness.wait(AUTOSAVE_MS);
 		assert.deepEqual(drafts(), ["Lunch"]);
-		assert.doesNotMatch(harness.text(), /Couldn't save draft/);
+	});
+
+	it("makes one draft of a new message whose first save arrived without an answer", async () => {
+		await mount();
+		onCall = (call) => {
+			if (!isWrite(call)) return;
+			change(call);
+			lost();
+		};
+		writeNew("Lunch");
+		await harness.waitFor(() => drafts().length === 1, "the save", 4000);
+		onCall = () => undefined;
+		harness.type(subject(), "Lunch on Friday");
+		await harness.wait(AUTOSAVE_MS);
+
+		assert.deepEqual(drafts(), ["Lunch on Friday"]);
 	});
 
 	it("says which message a failed save was about, after the composer closed", async () => {
@@ -318,6 +345,8 @@ describe("closing a message", () => {
 		onCall = () => undefined;
 		show({ isOpen: true, id: saved });
 		await harness.waitFor(() => subject().value === "Invoice 2", "its text");
+		await harness.wait(AUTOSAVE_MS);
+		assert.equal(stored.get(saved)?.subject, "Invoice 2");
 	});
 
 	it("makes one draft of a new message that closes during its first save", async () => {
@@ -567,12 +596,11 @@ describe("a Send whose answer is lost", () => {
 		assert.equal(await closeRequestRef.current?.(), true);
 		assert.equal(stored.get(saved)?.subject, "Invoice");
 		leave();
-		assert.match(harness.text(), /"Invoice, corrected" went out without them/);
-		await compose();
-		assert.equal(subject().value, "Invoice, corrected");
-		await harness.wait(AUTOSAVE_MS);
+		await harness.waitFor(() => drafts().length === 1, "the new draft");
+		await harness.wait(50);
 		assert.deepEqual(drafts(), ["Invoice, corrected"]);
-		assert.doesNotMatch(harness.text(), /went out without them/);
+		// The alert that was on the screen said it already.
+		assert.doesNotMatch(harness.text(), /last changes/);
 	});
 
 	for (const again of [false, true])
@@ -591,15 +619,16 @@ describe("a Send whose answer is lost", () => {
 			leave();
 			answer();
 			await harness.waitFor(
-				() => /"Invoice" went out without them/.test(harness.text()),
+				() =>
+					/"Invoice" went out without them\. Your text is in Drafts\./.test(
+						harness.text(),
+					),
 				"what happened to it",
 			);
 
-			await compose();
-			assert.equal(subject().value, "Invoice, corrected");
-			await harness.wait(AUTOSAVE_MS);
 			assert.deepEqual(drafts(), ["Invoice, corrected"]);
-			assert.doesNotMatch(harness.text(), /went out without them/);
+			await compose();
+			assert.equal(subject().value, "");
 			assert.deepEqual(delivered, ["Invoice"]);
 			assert.equal(stored.get(saved)?.subject, "Invoice");
 		});
@@ -730,9 +759,7 @@ describe("a Send whose answer is lost", () => {
 		mail.status = "unfiled";
 		assert.equal(await closeRequestRef.current?.(), true);
 		leave();
-		await compose();
-		assert.equal(subject().value, "Invoice, corrected");
-		await harness.wait(AUTOSAVE_MS);
+		await harness.waitFor(() => drafts().length === 1, "the new draft");
 		assert.deepEqual(drafts(), ["Invoice, corrected"]);
 		assert.equal(mail.subject, "Invoice");
 		assert.equal(mail.status, "unfiled");
@@ -1098,9 +1125,14 @@ describe("a draft that was changed somewhere else", () => {
 		await harness.waitFor(() => closed === 1, "the composer to close");
 		assert.deepEqual(delivered, ["Invoice from the phone"]);
 
-		assert.match(harness.text(), /Your other text wasn't sent/);
-		await compose();
-		assert.equal(subject().value, "Invoice 2");
+		await harness.waitFor(
+			() =>
+				/Your other text wasn't sent"Invoice from the phone" went out without it\. Your text is in Drafts\./.test(
+					harness.text(),
+				),
+			"where the other text is",
+		);
+		assert.deepEqual(drafts(), ["Invoice 2"]);
 	});
 
 	it("asks before it throws away a draft with two texts", async () => {
@@ -1295,28 +1327,23 @@ describe("a draft that was changed somewhere else", () => {
 				harness
 					.text()
 					.split(
-						`This draft is no longer here"${draft}" was moved, sent or deleted somewhere else. To go on with the other text, start a new message.`,
+						`The other text is a new draft"${draft}" was moved, sent or deleted somewhere else.`,
 					).length - 1,
 				1,
 			);
 		const isSaidInTheAlert = () => {
-			assert.equal(
-				harness.text().split("This draft is no longer").length - 1,
-				1,
-			);
+			assert.equal(harness.text().split("This draft was moved").length - 1, 1);
 			assert.match(
 				harness.text(),
-				/keep it as a new draft\. The other text comes back the next time you start a new message\./,
+				/Look in Sent before you send it\. The other text is in Drafts\./,
 			);
 		};
-		/** The one from the screen comes first. */
-		const areNewMessages = async (...texts: string[]) => {
-			for (const text of texts) {
-				leave();
-				await compose();
-				assert.equal(subject().value, text);
-				await harness.wait(AUTOSAVE_MS);
-			}
+		const areDrafts = async (...texts: string[]) => {
+			await harness.waitFor(
+				() => drafts().length >= texts.length,
+				"the new drafts",
+			);
+			await harness.wait(100);
 			assert.deepEqual(drafts(), texts);
 		};
 
@@ -1329,8 +1356,8 @@ describe("a draft that was changed somewhere else", () => {
 				show({ isOpen: true, id: saved });
 				await harness.waitFor(() => closed === 1, "the composer to close");
 
+				await areDrafts("Invoice 2");
 				isSaidOnce("Invoice from the phone");
-				await areNewMessages("Invoice 2");
 			});
 
 		it("makes one of it while the text on the screen stays", async () => {
@@ -1342,7 +1369,10 @@ describe("a draft that was changed somewhere else", () => {
 			assert.equal(subject().value, "Invoice 3");
 			isSaidInTheAlert();
 			assert.doesNotMatch(harness.text(), CHANGED);
-			await areNewMessages("Invoice 3", "Invoice 2");
+			await areDrafts("Invoice 2");
+			leave();
+			await areDrafts("Invoice 2", "Invoice 3");
+			assert.doesNotMatch(harness.text(), /somewhere else/);
 		});
 
 		it("makes one of the text from somewhere else that was replaced here", async () => {
@@ -1355,8 +1385,8 @@ describe("a draft that was changed somewhere else", () => {
 			stored.delete(saved);
 			show({ isOpen: true, id: saved });
 			await harness.waitFor(() => closed === 1, "the composer to close");
+			await areDrafts("Invoice from the phone");
 			isSaidOnce("Invoice 2");
-			await areNewMessages("Invoice from the phone");
 		});
 
 		it("says so at once when an older save finds it gone", async () => {
@@ -1376,7 +1406,7 @@ describe("a draft that was changed somewhere else", () => {
 			await save.answer();
 
 			isSaidInTheAlert();
-			await areNewMessages("Invoice from the phone", "Invoice 2");
+			await areDrafts("Invoice 2");
 		});
 
 		it("has both texts when it was left before a save found it gone", async () => {
@@ -1386,8 +1416,12 @@ describe("a draft that was changed somewhere else", () => {
 			leave();
 			await harness.wait(AUTOSAVE_MS);
 
-			assert.match(harness.text(), /"Invoice 3" was already sent, deleted/);
-			await areNewMessages("Invoice 3", "Invoice 2");
+			await areDrafts("Invoice 2", "Invoice 3");
+			assert.match(
+				harness.text(),
+				/Your text is a new draft"Invoice 3" was moved, sent or deleted somewhere else\. Look in Sent before you send it\./,
+			);
+			assert.doesNotMatch(harness.text(), /Couldn't save|Report an issue/);
 		});
 
 		it("says it once when there are more texts, and has each of them", async () => {
@@ -1402,8 +1436,8 @@ describe("a draft that was changed somewhere else", () => {
 			show({ isOpen: true, id: saved });
 			await harness.waitFor(() => closed === 1, "the composer to close");
 
+			await areDrafts("Invoice 2", "Invoice 3");
 			isSaidOnce("Invoice from the tablet");
-			await areNewMessages("Invoice 3", "Invoice 2");
 		});
 	});
 });

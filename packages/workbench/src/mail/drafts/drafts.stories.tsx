@@ -82,6 +82,82 @@ export const DeleteDoublePress: Story = {
 };
 
 const phone = { viewport: { value: "mobile", isRotated: false } };
+
+const goneDraft = (
+	id: string,
+	{ to, draftSave }: { to?: string; draftSave?: "refused" } = {},
+) => ({
+	args: { url: `/mail/${draftsMailboxId}/compose/out-${id}` },
+	parameters: {
+		msw: {
+			handlers: mailHandlers(
+				{
+					...world,
+					outbox: [
+						...world.outbox,
+						{
+							...outboxMessage({
+								id,
+								accountId: PERSONAL,
+								to: to ?? "",
+								subject: "Garden day",
+								body: "Who brings the spades?",
+								status: "draft",
+								ago: 0,
+							}),
+							toAddresses: to ? [to] : [],
+						},
+					],
+				},
+				{ deletedElsewhere: true, draftSave },
+			),
+		},
+	},
+});
+
+/** Somebody types in the draft and leaves it once it is gone, and its new row says this. */
+const leaveGoneDraft = async (canvasElement: HTMLElement, says: RegExp) => {
+	const page = within(document.body);
+	const editor = await page.findByTestId("compose-body-plain");
+	await waitFor(() => expect(editor).not.toHaveValue(""));
+	await userEvent.type(editor, " I have two.");
+	await page.findByTestId("compose-draft-gone");
+	await userEvent.click(page.getByRole("button", { name: "Close" }));
+	const row = await within(canvasElement).findByRole("button", { name: says });
+	await expect(row).toHaveTextContent("Garden day");
+};
+
+/** Remit takes no draft without a To address, so the text of a draft that is gone waits. */
+export const NotSavedYet: Story = {
+	...goneDraft("garden"),
+	play: ({ canvasElement }) =>
+		leaveGoneDraft(canvasElement, /Not saved yet\. Add a To address\./),
+};
+
+export const PhoneNotSavedYet: Story = {
+	...NotSavedYet,
+	...goneDraft("garden-phone"),
+	name: "Phone, not saved yet",
+	globals: phone,
+};
+
+/** The same text would get the same answer, so the row says why and what to do. */
+export const RefusedByRemit: Story = {
+	...goneDraft("refused", { to: "ada@acme.example", draftSave: "refused" }),
+	play: ({ canvasElement }) =>
+		leaveGoneDraft(canvasElement, /Open it to change or discard it\./),
+};
+
+export const PhoneRefusedByRemit: Story = {
+	...RefusedByRemit,
+	...goneDraft("refused-phone", {
+		to: "ada@acme.example",
+		draftSave: "refused",
+	}),
+	name: "Phone, refused by remit",
+	globals: phone,
+};
+
 const tablet = { viewport: { value: "tablet", isRotated: false } };
 
 export const Phone: Story = {

@@ -144,6 +144,8 @@ const answer = (call: HttpCall): unknown => {
 	if (call.path === "/content/msg-1/1")
 		return new Response(content, { headers: { "content-type": "text/html" } });
 	if (call.path.endsWith("/messages/msg-1")) return describeOriginal();
+	if (call.method === "GET" && call.path.endsWith("/outbox"))
+		return { items: structuredClone([...drafts.values()]) };
 	if (isNew(call)) {
 		made += 1;
 		const id = `draft-${made}`;
@@ -763,9 +765,9 @@ describe("a connection that is lost halfway", () => {
 			arrive();
 			await until(() => /went out without them/.test(harness.text()), "it");
 			assertSent("plan.pdf");
-			show({ isOpen: true, mode: "forward", id: undefined });
+			show({ isOpen: true, mode: "new", id: "draft-2" });
 			await until(() => subject()?.value === "Plans, corrected", "the text");
-			assert.deepEqual(rows(), [["plan.pdf", "waiting"]]);
+			await until(() => rows().length === 1, "its file");
 			press("Send");
 			await until(() => sent.length === 2, "the second mail");
 			assert.deepEqual(filesOf(sent[1]), ["plan.pdf"]);
@@ -890,7 +892,7 @@ describe("another account in From", () => {
 		assert.deepEqual(refused(), []);
 		assert.match(
 			harness.text(),
-			/keep it as a new draft\. Its files come along/,
+			/Look in Sent before you send it\. Its files come along/,
 		);
 		assert.match(harness.text(), /Save failed/);
 		assert.equal(sent.length, 0);
@@ -929,7 +931,7 @@ describe("another account in From", () => {
 			assert.equal(sent.length, 0);
 		});
 
-	it("comes back whole on the next Forward when its draft was gone", async () => {
+	it("is whole again in the new draft when its draft was gone", async () => {
 		await mount(PLAN, FILM);
 		addressed();
 		await until(
@@ -945,9 +947,9 @@ describe("another account in From", () => {
 			"what happened to it",
 		);
 		show({ isOpen: false });
-		assert.match(harness.text(), /press Forward on the same mail/);
+		await until(() => drafts.has("draft-2"), "the new draft");
 
-		show({ isOpen: true, id: undefined });
+		show({ isOpen: true, mode: "new", id: "draft-2" });
 		await until(() => subject()?.value === "Look at this", "its text");
 		await until(
 			() => drafts.size === 1 && rows().every(([, is]) => is === "attached"),
