@@ -9,6 +9,7 @@ import {
 } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import { Button } from "./ui/button.js";
+import { Spinner } from "./ui/spinner.js";
 
 /** The verbs the reading-pane toolbar exposes. No archive: Remit is IMAP-backed
  *  and has no archive verb — the IMAP-native equivalent is move-to-folder. */
@@ -38,6 +39,8 @@ export interface MailActionToolbarProps {
 	 * unstarred state it does not know yet.
 	 */
 	isStarred?: boolean;
+	/** What was pressed and waits for its mail. Nothing else can take the mail meanwhile. */
+	waiting?: "delete" | "move" | "notSpam";
 	onReply?: () => void;
 	onReplyAll?: () => void;
 	onForward?: () => void;
@@ -62,13 +65,15 @@ export interface MailActionToolbarProps {
  * `onUnavailable(action)` so the host can explain why, rather than greying out
  * (the never-disable tenet — a `disabled` button gives the user no path to
  * learn what it does or what they must do first). Every press is answered; the
- * bar has no branch that ends in silence.
+ * bar has no branch that ends in silence. While an action is `waiting` for its
+ * mail, Delete and Move are off: a second one would act on the same mail.
  */
 export function MailActionToolbar({
 	hasThread,
 	onUnavailable,
 	unavailableHint,
 	isStarred,
+	waiting,
 	onReply,
 	onReplyAll,
 	onForward,
@@ -138,8 +143,9 @@ export function MailActionToolbar({
 					title={deleteTitle}
 					aria-label="Move to Trash"
 					onClick={act("delete", onDelete)}
+					disabled={waiting !== undefined}
 				>
-					<Trash />
+					{waiting === "delete" ? <Spinner /> : <Trash />}
 				</Button>
 				{moveSlot ?? (
 					<Button
