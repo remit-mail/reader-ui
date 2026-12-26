@@ -31,7 +31,7 @@ import {
 	mockFetch,
 } from "../../test-support/http";
 import { ErrorBannerProvider } from "../ui/ErrorBannerProvider";
-import { ComposeForm } from "./ComposeForm";
+import { type CloseAnswer, ComposeForm } from "./ComposeForm";
 import { ComposeProvider } from "./ComposeProvider";
 import "../../lib/client";
 
@@ -101,6 +101,9 @@ let openDraft: (id: string | undefined) => void;
 /** Answers a request in place of the server, or holds it back. */
 let onUpdate: (call: HttpCall) => unknown;
 let onUpload: () => Promise<void>;
+const closeRequestRef: { current: (() => Promise<CloseAnswer>) | null } = {
+	current: null,
+};
 
 afterEach(() => {
 	harness.close();
@@ -167,6 +170,7 @@ const Composer = () => {
 		mode: "new",
 		account: first,
 		outboxMessageId: id,
+		closeRequestRef,
 		onDraftCreated: setId,
 		onClose: () => setId(undefined),
 	});
@@ -366,13 +370,21 @@ describe("a saved draft whose From is changed", () => {
 		return () => finish();
 	};
 
-	const ways = { "another draft is opened": "draft-other", "it is closed": "" };
+	const ways = {
+		"another draft is opened": () => openDraft("draft-other"),
+		"it is closed": () => openDraft(undefined),
+		"it is closed on a phone": () =>
+			void closeRequestRef.current?.().then((answer) => {
+				assert.equal(answer, true);
+				openDraft(undefined);
+			}),
+	};
 	const changes = {
 		"a file is removed": () =>
 			harness.click(harness.byLabel("Remove numbers.csv")),
 		"a file is added": addFile,
 	};
-	for (const [way, next] of Object.entries(ways)) {
+	for (const [way, leave] of Object.entries(ways)) {
 		for (const [change, changeFiles] of Object.entries(changes)) {
 			const left = change === "a file is removed" ? [] : [csv];
 
@@ -387,7 +399,7 @@ describe("a saved draft whose From is changed", () => {
 				await harness.waitFor(() => updates().length === 1, "the save", 4000);
 				changeFiles();
 				await harness.wait(50);
-				openDraft(next || undefined);
+				leave();
 				release();
 				await harness.wait(AUTOSAVE_MS);
 
@@ -406,7 +418,7 @@ describe("a saved draft whose From is changed", () => {
 			chooseFrom(second);
 			changes["a file is removed"]();
 			await harness.wait(50);
-			openDraft(next || undefined);
+			leave();
 			await harness.wait(AUTOSAVE_MS);
 			assert.equal(stored.accountId, first.accountId);
 			release();

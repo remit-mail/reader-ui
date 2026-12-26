@@ -167,6 +167,7 @@ export const useComposeAttachments = ({
 		storedContent: controller.storedContent,
 		onRemoved: controller.onRemoved,
 		isBusy: controller.isBusy(),
+		holdWritesForFiles: controller.holdWritesForFiles,
 		blockingReason: controller.blockingReason(),
 	};
 };

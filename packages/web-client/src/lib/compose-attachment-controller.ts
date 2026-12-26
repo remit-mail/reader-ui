@@ -7,7 +7,12 @@ import { formatErrorDetail } from "../components/ui/error-banners";
 import { ApiError, codedApiErrorBody } from "./api";
 import { copiedAttachmentId } from "./copied-attachment-id";
 import { getErrorStatus, isNotFound, plainReason } from "./error-classifier";
-import { type OpenDraft, settledDraftId, updateOpenDraft } from "./open-draft";
+import {
+	holdWrites,
+	type OpenDraft,
+	settledDraftId,
+	updateOpenDraft,
+} from "./open-draft";
 import { writeTakenOut } from "./taken-out";
 
 export type DraftForAttachment =
@@ -108,6 +113,8 @@ interface DraftFiles {
 	copies: Promise<void> | undefined;
 	/** Done once the server has answered to the last removal. */
 	dropped: Promise<unknown>;
+	/** Done once no upload is under way. */
+	uploads: Promise<unknown>;
 }
 
 /** Per draft, the copies that were asked for, also by a composer that was closed since. */
@@ -269,6 +276,7 @@ export class ComposeAttachmentController {
 			copying: undefined,
 			copies: undefined,
 			dropped: Promise.resolve(),
+			uploads: Promise.resolve(),
 		};
 		this.filesOf.set(draft, files);
 		return files;
@@ -331,6 +339,13 @@ export class ComposeAttachmentController {
 		this.open.removing.size > 0 ||
 		this.entries.some(
 			({ state }) => state.status === "uploading" || state.status === "adding",
+		);
+
+	/** A move gives the draft another id, and these files go to the one it has. */
+	holdWritesForFiles = (): void =>
+		holdWrites(
+			this.open.draft,
+			Promise.all([this.open.uploads, this.open.copying?.answered]),
 		);
 
 	/** What Send can't solve by itself. It waits for the files of the original. */
@@ -758,7 +773,9 @@ export class ComposeAttachmentController {
 		outboxMessageId: string,
 		signal: AbortSignal,
 	): Promise<void> => {
-		await this.upload(owner, key, file, outboxMessageId, signal);
+		const upload = this.upload(owner, key, file, outboxMessageId, signal);
+		owner.uploads = Promise.allSettled([owner.uploads, upload]);
+		await upload;
 		if (this.inFlight.get(key)?.signal === signal) this.inFlight.delete(key);
 		this.settleFailure(owner, key, file);
 	};
@@ -771,9 +788,18 @@ export class ComposeAttachmentController {
 		while (this.reservationsInFlight.size > 0) {
 			await Promise.all([...this.reservationsInFlight]);
 		}
-		const outboxMessageId = await settledDraftId(draft.draft);
-		if (outboxMessageId === undefined) return null;
-		return this.deps
+		const kept = settledDraftId(draft.draft).then((outboxMessageId) =>
+			outboxMessageId === undefined ? null : this.keep(draft, outboxMessageId),
+		);
+		holdWrites(draft.draft, kept);
+		return kept;
+	};
+
+	private keep = (
+		draft: DraftFiles,
+		outboxMessageId: string,
+	): Promise<unknown> =>
+		this.deps
 			.transport()
 			.keep(
 				outboxMessageId,
@@ -798,7 +824,6 @@ export class ComposeAttachmentController {
 					return error ?? new Error("the request failed");
 				},
 			);
-	};
 
 	attach = async (
 		files: File[],

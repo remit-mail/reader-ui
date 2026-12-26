@@ -159,3 +159,13 @@ export const draftUnderWay = (
 /** The draft's id once the writes under way are done, for whoever acts on it next. */
 export const settledDraftId = (draft: OpenDraft): Promise<string | undefined> =>
 	draft.writes.then(() => draft.id);
+
+/** Has the draft's next write wait for a request that needs the id it has now. */
+export const holdWrites = (
+	draft: OpenDraft,
+	request: Promise<unknown>,
+): void => {
+	draft.writes = Promise.allSettled([draft.writes, request]).then(
+		() => undefined,
+	);
+};

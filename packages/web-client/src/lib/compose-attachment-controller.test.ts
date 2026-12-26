@@ -6,7 +6,7 @@ import {
 	ComposeAttachmentController,
 	type MintedAttachment,
 } from "./compose-attachment-controller";
-import { newOpenDraft } from "./open-draft";
+import { newOpenDraft, settledDraftId } from "./open-draft";
 
 const DRAFT = "draft-1";
 
@@ -641,4 +641,37 @@ describe("ComposeAttachmentController", () => {
 		);
 		assert.equal(controller.blockingReason(), undefined);
 	});
+});
+
+it("has the draft keep its id until a copy that is under way is answered", async () => {
+	const { server } = setup();
+	const copy = deferred<never>();
+	const draft = newOpenDraft(DRAFT);
+	draft.shownIn = 1;
+	const controller = new ComposeAttachmentController({
+		transport: () => ({ ...server.transport, copy: () => copy.promise }),
+		ensureDraft: () => assert.fail("nothing is uploaded here"),
+		openDraft: () => draft,
+		isDraftGone: async () => false,
+	});
+	controller.bring("message-1", [
+		{
+			partPath: "2",
+			filename: "plan.pdf",
+			contentType: "application/pdf",
+			sizeBytes: 5,
+		},
+	]);
+	await settle();
+	controller.holdWritesForFiles();
+	let mayWrite = false;
+	void settledDraftId(draft).then(() => {
+		mayWrite = true;
+	});
+	await settle();
+	assert.equal(mayWrite, false);
+
+	copy.reject(new Error("the connection dropped"));
+	await settle();
+	assert.equal(mayWrite, true);
 });
