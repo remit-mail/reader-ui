@@ -388,6 +388,69 @@ describe("mail the screen says was moved", () => {
 		assert.doesNotMatch(mounted.text(), /Couldn't/);
 	});
 
+	for (const { by, folder, autoMoved } of [
+		{
+			by: "a filter",
+			folder: "invoices",
+			autoMoved: { fromMailboxId: INBOX, destinationMailboxId: "invoices" },
+		},
+		{
+			by: "Remit",
+			folder: "junk",
+			autoMoved: { action: "MoveToJunk", fromPlacement: "inbox" },
+		},
+	] as const) {
+		const file = async (mounted: DomHarness) => {
+			folderOf.set(MESSAGE_ID, folder);
+			facts[MESSAGE_ID] = { autoMoved };
+			await readConversationAgain(mounted);
+			assert.match(mounted.text(), /Moved from .* by Remit/);
+		};
+
+		it(`is deleted on the first press once ${by} filed it`, async () => {
+			const { mounted } = await openMail(PHONE);
+			await file(mounted);
+
+			mounted.click(mounted.byText("button", "Trash"));
+			await settle(mounted);
+
+			assert.deepEqual(inFolders(), { [MESSAGE_ID]: "trash" });
+			assert.doesNotMatch(mounted.text(), /Couldn't/);
+		});
+
+		it(`moves with its conversation on the first try once ${by} filed it`, async () => {
+			const { mounted } = await openMail(DESKTOP, [REPLY_ID]);
+			await file(mounted);
+
+			await moveTo(mounted, "Move to mailbox", "projects");
+
+			assert.deepEqual(inFolders(), {
+				[REPLY_ID]: "projects",
+				[MESSAGE_ID]: "projects",
+			});
+			assert.doesNotMatch(mounted.text(), /Couldn't/);
+		});
+	}
+
+	it("stays where a filter filed it while its card is closed, which doesn't say so", async () => {
+		const { mounted } = await openMail(DESKTOP, ["msg-closed", REPLY_ID]);
+		folderOf.set("msg-closed", "invoices");
+		facts["msg-closed"] = {
+			autoMoved: { fromMailboxId: "sent", destinationMailboxId: "invoices" },
+		};
+		await readConversationAgain(mounted);
+		assert.doesNotMatch(mounted.text(), /Moved from/);
+
+		await deleteAll(mounted);
+
+		assert.deepEqual(inFolders(), {
+			[MESSAGE_ID]: "trash",
+			"msg-closed": "invoices",
+			[REPLY_ID]: "trash",
+		});
+		assert.match(mounted.text(), /Couldn't delete 1 of 3 messages/);
+	});
+
 	for (const trigger of ["Move again", "Move this message"])
 		it(`moves on the first try once Remit gave its move up: ${trigger}`, async () => {
 			const { mounted } = await openMail(DESKTOP, [REPLY_ID]);
