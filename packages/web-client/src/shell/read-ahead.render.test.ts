@@ -7,6 +7,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { locks } from "node:worker_threads";
 import { act } from "react";
 import { noneAuthProvider } from "../auth/provider";
 import { signOut } from "../lib/session";
@@ -48,11 +49,9 @@ test("a slow list and a slow mail are each read once", async (t) => {
 	root.id = "root";
 	document.body.append(root);
 	window.history.replaceState(null, "", "/mail/inbox");
-	t.after(async () => {
-		await signOut();
-		root.remove();
-		http.restore();
-	});
+	Object.defineProperty(navigator, "locks", { value: locks });
+	// Ends the app's own timers, which would keep this process open.
+	t.after(() => signOut(() => {}));
 	const shown = async (selector: string) => {
 		for (;;) {
 			const found = document.querySelector<HTMLElement>(selector);

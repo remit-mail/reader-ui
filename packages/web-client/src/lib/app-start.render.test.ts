@@ -1,7 +1,7 @@
 /**
  * What one app start asks of the server: the settings once, and one sync of
  * each account, also when the reader moves to the other screen while those
- * syncs are open. Rendered in StrictMode, as the shell renders the app.
+ * syncs are open. Rendered in StrictMode, which mounts everything twice.
  */
 
 import assert from "node:assert/strict";
@@ -92,8 +92,8 @@ for (const [first, second] of [
 		const synced = () => http.to("/sync").map(({ path }) => path);
 
 		await router.load();
-		// Everything inside StrictMode, as in the shell: a provider outside it would
-		// keep watching the settings while the app remounts.
+		// Everything inside StrictMode: a provider outside it would keep watching
+		// the settings while the app remounts.
 		dom.render(
 			createElement(
 				StrictMode,

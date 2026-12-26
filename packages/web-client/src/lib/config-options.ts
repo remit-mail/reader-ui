@@ -7,9 +7,9 @@ import { queryOptions } from "@tanstack/react-query";
  * in their components.
  *
  * It never goes stale by age: the mutations that change an account invalidate
- * it. It takes no abort signal, because a layout that unmounts and mounts again
- * while the read is open, as StrictMode does, would abort it and start a second.
- * `sessionFetch` still ends it at sign-out.
+ * it. It takes no abort signal, because a layout that unmounts while the read is
+ * open would abort it, and the next one would start a second. `sessionFetch`
+ * still ends it at sign-out.
  */
 export const configOptions = () =>
 	queryOptions({

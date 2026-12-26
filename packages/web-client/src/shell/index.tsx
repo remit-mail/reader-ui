@@ -1,7 +1,7 @@
 import { onlineManager, QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { RouterProvider } from "@tanstack/react-router";
-import { Fragment, StrictMode, useEffect } from "react";
+import { Fragment, useEffect } from "react";
 import { type AuthProvider, AuthProviderProvider } from "../auth/provider";
 import { InstallProvider } from "../components/install/InstallProvider";
 import { AppPage } from "../components/ui/ErrorBannerProvider";
@@ -127,45 +127,43 @@ export const mountApp = ({
 		installStaleBuildReload(() => queryClient.isMutating() > 0, sessionSignal);
 	}
 	root.render(
-		<StrictMode>
-			<TelemetryContext.Provider value={telemetry}>
-				<QueryClientProvider client={queryClient}>
-					<AuthProviderProvider value={authProvider}>
-						<SettingsProvider value={{ settingsSlots, peopleDestinationUrl }}>
-							<InstallProvider>
-								<Provider>
-									{offlineRuntime ? (
-										<AppPage>
-											<OfflineProvider runtime={offlineRuntime} gate={Gate}>
-												{app}
-											</OfflineProvider>
-										</AppPage>
-									) : offline && !offlineChoice ? (
-										<Gate>
-											<SessionCheck />
-											<OfflineChoicePrompt
-												onChoose={(choice) =>
-													void chooseOffline(choice, { first: true })
-												}
-											/>
-										</Gate>
-									) : (
-										<Gate>
-											{offline && !offlineRuntime && <SessionCheck />}
-											<AppPage>{app}</AppPage>
-										</Gate>
+		<TelemetryContext.Provider value={telemetry}>
+			<QueryClientProvider client={queryClient}>
+				<AuthProviderProvider value={authProvider}>
+					<SettingsProvider value={{ settingsSlots, peopleDestinationUrl }}>
+						<InstallProvider>
+							<Provider>
+								{offlineRuntime ? (
+									<AppPage>
+										<OfflineProvider runtime={offlineRuntime} gate={Gate}>
+											{app}
+										</OfflineProvider>
+									</AppPage>
+								) : offline && !offlineChoice ? (
+									<Gate>
+										<SessionCheck />
+										<OfflineChoicePrompt
+											onChoose={(choice) =>
+												void chooseOffline(choice, { first: true })
+											}
+										/>
+									</Gate>
+								) : (
+									<Gate>
+										{offline && !offlineRuntime && <SessionCheck />}
+										<AppPage>{app}</AppPage>
+									</Gate>
+								)}
+								{!import.meta.env.PROD &&
+									!getRuntimeConfig().disableDevtools && (
+										<ReactQueryDevtools initialIsOpen={false} />
 									)}
-									{!import.meta.env.PROD &&
-										!getRuntimeConfig().disableDevtools && (
-											<ReactQueryDevtools initialIsOpen={false} />
-										)}
-								</Provider>
-							</InstallProvider>
-						</SettingsProvider>
-					</AuthProviderProvider>
-				</QueryClientProvider>
-			</TelemetryContext.Provider>
-		</StrictMode>,
+							</Provider>
+						</InstallProvider>
+					</SettingsProvider>
+				</AuthProviderProvider>
+			</QueryClientProvider>
+		</TelemetryContext.Provider>,
 	);
 };
 

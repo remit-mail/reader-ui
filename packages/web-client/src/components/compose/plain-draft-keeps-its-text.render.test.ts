@@ -2,10 +2,9 @@
  * Issue #344: a plain-text draft was opened and sent, and an empty mail went out.
  *
  * The composer opens on the empty formatted editor, and the draft fills the
- * fields when it is read. StrictMode, which the shell renders in, runs the
- * effects of a new editor twice in a development build. When the draft came in
- * the render that mounted the editor, the second run reported the empty document
- * after the text of the draft was in.
+ * fields when it is read. StrictMode runs the effects of a new editor twice in a
+ * development build. When the draft came in the render that mounted the editor,
+ * the second run reported the empty document after the text of the draft was in.
  *
  * The editor's script and the draft both arrive inside one `act` here, so they
  * always land in one render.
