@@ -21,6 +21,7 @@ import {
 	type OrganizeDraft,
 	type OrganizeScope,
 } from "../lib/organize/organize-model";
+import { useNoConnection } from "./useNoConnection";
 
 /**
  * The query key the filter list reads and both mutations invalidate on success.
@@ -43,10 +44,12 @@ export const useFilterList = (accountId: string | undefined) => {
 		}),
 		enabled: !!accountId,
 	});
+	const isOffline = useNoConnection(query);
 
 	return {
 		filters: query.data?.items ?? [],
 		isPending: query.isPending,
+		isOffline,
 		isError: query.isError,
 		error: query.error,
 		refetch: query.refetch,

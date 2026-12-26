@@ -14,6 +14,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { listPages } from "../lib/list-pages";
 import { invalidateSidebar } from "../lib/sidebar";
+import { useNoConnection } from "./useNoConnection";
 
 /**
  * The query key the settings label list reads. Every label mutation invalidates
@@ -54,10 +55,12 @@ export const useLabelList = (accountId: string | undefined) => {
 		queryFn: () => listAllLabels(accountId ?? ""),
 		enabled: !!accountId,
 	});
+	const isOffline = useNoConnection(query);
 
 	return {
 		labels: query.data ?? NO_LABELS,
 		isPending: query.isPending,
+		isOffline,
 		isError: query.isError,
 		error: query.error,
 		refetch: query.refetch,

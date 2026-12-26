@@ -345,7 +345,9 @@ describe("Drafts and the Outbox", () => {
 				accounts: [
 					makeAccount({
 						accountId: "acc-1",
-						folderAppointments: [{ role: "Drafts", mailboxId: DRAFTS }],
+						folderAppointments: [
+							{ role: "Drafts", source: "Appointed", mailboxId: DRAFTS },
+						],
 					}),
 				],
 			};
@@ -362,7 +364,9 @@ describe("Drafts and the Outbox", () => {
 		return {
 			state,
 			answer: (call: HttpCall) =>
-				state.isDown && call.path.endsWith(path) ? httpError(500) : answer(call),
+				state.isDown && call.path.endsWith(path)
+					? httpError(500)
+					: answer(call),
 		};
 	};
 	const go = (to: string) => act(() => router.navigate({ to }));
@@ -407,6 +411,22 @@ describe("Drafts and the Outbox", () => {
 			await reads(mounted, SUBJECT);
 		});
 
+	it("one press of Retry asks for both kinds of drafts again", async () => {
+		let isDown = true;
+		const mounted = open(`/mail/${DRAFTS}`, (call) =>
+			isDown && /outbox$|threads$/.test(call.path)
+				? httpError(500)
+				: answer(call),
+		);
+		await reads(mounted, "Couldn't load messages");
+		await mounted.flush();
+
+		isDown = false;
+		mounted.click(mounted.byText("button", "Retry"));
+		await reads(mounted, "draft-1");
+		assert.doesNotMatch(mounted.text(), /Couldn't load messages/);
+	});
+
 	it("Drafts is empty once both answers say so", async () => {
 		const mounted = open(`/mail/${DRAFTS}`, (call) =>
 			call.path.endsWith("/outbox") ? { items: [] } : answer(call),
@@ -433,8 +453,15 @@ describe("the accounts without a connection", () => {
 			viewportWidth: DESKTOP,
 		});
 		await reads(mounted, "Starred");
-		await reads(mounted, "No connection");
+		assert.match(
+			mounted.byLabel("Mailboxes").textContent ?? "",
+			/No connection/,
+		);
 		assert.doesNotMatch(mounted.text(), CLAIMS_EMPTY);
+
+		act(() => onlineManager.setOnline(true));
+		await reads(mounted, "alice@example.com");
+		assert.doesNotMatch(mounted.text(), /No connection/);
 	});
 
 	for (const page of ["filters", "folders", "labels"]) {

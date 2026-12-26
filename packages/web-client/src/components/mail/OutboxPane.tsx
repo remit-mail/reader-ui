@@ -14,7 +14,6 @@
  */
 import {
 	outboxDetailOperationsSendOutboxMessageMutation,
-	outboxOperationsListOutboxMessagesOptions,
 	outboxOperationsListOutboxMessagesQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapOutboxMessageResponse } from "@remit/api-http-client/types.gen.ts";
@@ -26,8 +25,11 @@ import {
 	EmptyMedia,
 	EmptyTitle,
 	LIST_ROW_SELECTOR,
+	MessageListError,
+	MessageListOffline,
 	OutboxRow,
 	type OutboxStatus,
+	type SearchFailure,
 	useRovingFocus,
 } from "@remit/ui";
 import {
@@ -41,7 +43,7 @@ import {
 	Send,
 	TriangleAlert,
 } from "@remit/ui/icons";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
 	createContext,
 	type ReactNode,
@@ -51,6 +53,7 @@ import {
 	useRef,
 } from "react";
 import { useDeleteDraft } from "../../hooks/useDeleteDraft";
+import { useOutboxList } from "../../hooks/useOutboxList";
 import { useSearchTokenContext } from "../../hooks/useSearchTokenContext";
 import { formatDate as formatLocaleDate, toDate } from "../../lib/format";
 import { useMailContext } from "../../lib/mail-context";
@@ -164,6 +167,8 @@ interface OutboxPaneContextValue {
 	/** True when that query asks for a filter the outbox cannot apply. */
 	unsupportedQuery: boolean;
 	isLoading: boolean;
+	/** The outbox couldn't be read. */
+	failure: SearchFailure | undefined;
 	/** The message the address names, which is the one the list highlights. */
 	selectedMessageId: string | undefined;
 	selectedMessage: RemitImapOutboxMessageResponse | undefined;
@@ -196,9 +201,7 @@ function OutboxPaneProvider({
 	const openDraft = useOpenOutboxDraft();
 	const closeDraft = useCloseOutboxDraft();
 
-	const { data: outboxResponse, isLoading } = useQuery(
-		outboxOperationsListOutboxMessagesOptions(),
-	);
+	const { mails, isLoading, failure } = useOutboxList();
 
 	// The top bar's field scopes to this view (`in:outbox`), so a query typed
 	// here narrows these rows. The list is small and already fully loaded, so
@@ -225,10 +228,10 @@ function OutboxPaneProvider({
 		() =>
 			unsupportedQuery
 				? []
-				: (outboxResponse?.items ?? [])
+				: mails
 						.filter((item) => isOutboxListRow(item.status))
 						.filter((item) => matchesOutboxSearch(item, parsedQuery.freeText)),
-		[outboxResponse, parsedQuery.freeText, unsupportedQuery],
+		[mails, parsedQuery.freeText, unsupportedQuery],
 	);
 
 	const selectedMessage = useMemo(
@@ -241,6 +244,7 @@ function OutboxPaneProvider({
 		hasQuery,
 		unsupportedQuery,
 		isLoading,
+		failure,
 		selectedMessageId,
 		selectedMessage,
 		onOpenMessage: openDraft,
@@ -424,6 +428,7 @@ function OutboxList() {
 		hasQuery,
 		unsupportedQuery,
 		isLoading,
+		failure,
 		selectedMessageId,
 		onOpenMessage,
 	} = useOutboxPane();
@@ -437,6 +442,9 @@ function OutboxList() {
 			</div>
 		);
 	}
+
+	if (failure === "offline") return <MessageListOffline />;
+	if (failure) return <MessageListError {...failure} />;
 
 	if (messages.length === 0) {
 		return (

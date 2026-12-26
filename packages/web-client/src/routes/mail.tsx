@@ -25,6 +25,7 @@ import { formatErrorDetail } from "../components/ui/error-banners";
 import { useKeyboardNavigation } from "../hooks/useKeyboardNavigation";
 import { isSinglePaneTier, useLayoutTier } from "../hooks/useLayoutTier";
 import { useMailboxNameIndex } from "../hooks/useMailboxNameIndex";
+import { useNoConnection } from "../hooks/useNoConnection";
 import { useResultFolderIndex } from "../hooks/useResultFolderIndex";
 import { configOptions } from "../lib/config-options";
 import { whyItFailed } from "../lib/error-classifier";
@@ -84,12 +85,14 @@ function MailLayout() {
 	const { searchInput, committedQuery, viewKey, setSearchInput } =
 		useSearchField();
 
+	const configQuery = useQuery(configOptions());
 	const {
 		data: config,
 		isLoading,
 		error: configError,
 		refetch: refetchConfig,
-	} = useQuery(configOptions());
+	} = configQuery;
+	const isOffline = useNoConnection(configQuery);
 	const isConfigError = configError !== null && !config;
 
 	// Opened without a connection, the page shows kept mail or a new message before
@@ -256,7 +259,9 @@ function MailLayout() {
 				<AppFrame
 					places={
 						!isLoading &&
-						!isConfigError && <MailSidebarAdapter accounts={accounts} />
+						!isConfigError && (
+							<MailSidebarAdapter accounts={accounts} offline={isOffline} />
+						)
 					}
 					topBar={<MailTopBar accounts={accounts} />}
 					hideTabBar={opensDetail}

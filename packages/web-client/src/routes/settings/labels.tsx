@@ -1,4 +1,3 @@
-import { configOperationsGetConfigOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type {
 	RemitImapAccountResponse,
 	RemitImapLabelColor,
@@ -11,15 +10,16 @@ import {
 	Field,
 	FieldLabel,
 	Input,
+	MessageListOffline,
 	Skeleton,
 } from "@remit/ui";
-import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import {
 	LabelColorSelect,
 	LabelsList,
 } from "../../components/settings/LabelsList";
+import { MailAccountSections } from "../../components/settings/MailAccountSections";
 import { SettingsPage } from "../../components/settings/SettingsPage";
 import { formatErrorDetail } from "../../components/ui/error-banners";
 import {
@@ -28,8 +28,8 @@ import {
 	useLabelList,
 	useUpdateLabel,
 } from "../../hooks/useLabels";
+import { whyItFailed } from "../../lib/error-classifier";
 import { deleteLabelConfirmCopy } from "../../lib/organize/label-delete-copy";
-import { mailAccountsOf } from "../../lib/sign-in";
 
 export const Route = createFileRoute("/settings/labels")({
 	component: LabelsSettings,
@@ -123,7 +123,7 @@ function NewLabel({ accountId }: { accountId: string }) {
 
 function AccountLabels({ account }: { account: RemitImapAccountResponse }) {
 	const accountId = account.accountId;
-	const { labels, isPending, isError, error, refetch } =
+	const { labels, isPending, isOffline, isError, error, refetch } =
 		useLabelList(accountId);
 	const { updateLabel } = useUpdateLabel(accountId);
 	const { deleteLabel, deletingLabelId } = useDeleteLabel(accountId);
@@ -134,7 +134,9 @@ function AccountLabels({ account }: { account: RemitImapAccountResponse }) {
 			<h2 className="text-dense font-semibold text-foreground">
 				{account.email}
 			</h2>
-			{isPending ? (
+			{isOffline ? (
+				<MessageListOffline />
+			) : isPending ? (
 				<Skeleton
 					className="h-16"
 					aria-busy="true"
@@ -143,7 +145,7 @@ function AccountLabels({ account }: { account: RemitImapAccountResponse }) {
 			) : isError ? (
 				<FailureAlert
 					title={`Couldn't load labels for ${account.email}`}
-					error={error}
+					error={whyItFailed(error)}
 					onRetry={() => {
 						refetch();
 					}}
@@ -189,14 +191,6 @@ function AccountLabels({ account }: { account: RemitImapAccountResponse }) {
 }
 
 function LabelsSettings() {
-	const {
-		data: config,
-		isPending,
-		isError,
-		error,
-		refetch,
-	} = useQuery(configOperationsGetConfigOptions());
-
 	return (
 		<SettingsPage
 			activeId="labels"
@@ -204,31 +198,11 @@ function LabelsSettings() {
 			description="Mark mail without moving it, per account."
 			help={labelsHelp}
 		>
-			{isPending ? (
-				<Skeleton
-					className="h-24"
-					aria-busy="true"
-					aria-label="Loading accounts"
-				/>
-			) : isError ? (
-				<FailureAlert
-					title="Couldn't load accounts"
-					error={error}
-					onRetry={() => {
-						refetch();
-					}}
-				/>
-			) : mailAccountsOf(config).length === 0 ? (
-				<p className="py-12 text-dense text-muted-foreground">
-					No mail accounts configured.
-				</p>
-			) : (
-				<div className="space-y-8">
-					{mailAccountsOf(config).map((account) => (
-						<AccountLabels key={account.accountId} account={account} />
-					))}
-				</div>
-			)}
+			<MailAccountSections>
+				{(account) => (
+					<AccountLabels key={account.accountId} account={account} />
+				)}
+			</MailAccountSections>
 		</SettingsPage>
 	);
 }
