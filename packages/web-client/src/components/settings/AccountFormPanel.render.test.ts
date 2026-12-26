@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 import { onlineManager } from "@tanstack/react-query";
 import { createElement } from "react";
 import "../../lib/client";
+import { canUpdate } from "../../lib/pwa-update";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { makeAccount } from "../../test-support/fixtures";
 import {
@@ -73,6 +74,22 @@ const submit = async (dom: DomHarness): Promise<void> => {
 
 const saved = (): HttpCall | undefined =>
 	http.calls.find((call) => call.method === "POST" || call.method === "PATCH");
+
+it("holds back an app update while it is open", async () => {
+	const dom = mount({ account });
+	await dom.flush();
+	assert.equal(canUpdate(), false);
+	// Settings keeps the panel mounted when it closes.
+	dom.renderApp(
+		createElement(AccountFormPanel, {
+			isOpen: false,
+			onClose: () => undefined,
+			account,
+		}),
+	);
+	await dom.flush();
+	assert.equal(canUpdate(), true);
+});
 
 const body = (call: HttpCall | undefined): Record<string, unknown> => {
 	assert.ok(call, "expected the form to reach the API");

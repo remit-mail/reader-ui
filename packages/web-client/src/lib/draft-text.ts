@@ -1,10 +1,10 @@
 import type { RemitImapOutboxMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import { v5 as uuidv5 } from "uuid";
-import type { UnsavedEdits } from "../hooks/useSaveDraft";
+import type { DraftData } from "../hooks/useSaveDraft";
 
 /** A text of a draft that is kept apart from it. */
 export interface OtherText {
-	edits: UnsavedEdits;
+	edits: DraftData;
 	/** Otherwise it came from another device or tab. */
 	isTypedHere: boolean;
 	/** What the draft was called then, for when it is gone. */
@@ -25,7 +25,7 @@ export const textIdOf = ({
 	subject = "",
 	textBody = "",
 	htmlBody = "",
-}: Partial<UnsavedEdits>): string =>
+}: Partial<DraftData>): string =>
 	uuidv5(
 		JSON.stringify([
 			toAddresses,
@@ -46,8 +46,10 @@ export const editsIn = ({
 	subject = "",
 	textBody,
 	htmlBody,
+	inReplyTo,
+	references,
 	missingOriginalId,
-}: RemitImapOutboxMessageResponse): UnsavedEdits => ({
+}: RemitImapOutboxMessageResponse): DraftData => ({
 	accountId,
 	toAddresses,
 	ccAddresses,
@@ -55,5 +57,7 @@ export const editsIn = ({
 	subject,
 	textBody,
 	htmlBody,
+	inReplyTo,
+	references,
 	missingOriginalId,
 });

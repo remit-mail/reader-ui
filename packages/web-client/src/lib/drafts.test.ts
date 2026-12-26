@@ -4,7 +4,9 @@ import type {
 	RemitImapOutboxMessageResponse,
 	RemitImapThreadMessageResponse,
 } from "@remit/api-http-client/types.gen.ts";
+import type { WaitingText } from "../hooks/useSaveDraft";
 import { groupDraftSections } from "./drafts.js";
+import { parseSearchTokens } from "./search-tokens.js";
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -17,6 +19,8 @@ function outboxMessage(
 	return {
 		fromAddress: "me@example.com",
 		toAddresses: ["alice@example.com"],
+		ccAddresses: [],
+		bccAddresses: [],
 		status: "draft",
 		createdAt: 1_000_000,
 		updatedAt: 1_000_000,
@@ -49,6 +53,7 @@ function threadMessage(
 describe("groupDraftSections", () => {
 	test("returns empty array when both sources are empty", () => {
 		const sections = groupDraftSections({
+			waitingTexts: [],
 			outboxMessages: [],
 			accountId: "acc-1",
 			imapThreads: [],
@@ -63,6 +68,7 @@ describe("groupDraftSections", () => {
 			status: "draft",
 		});
 		const sections = groupDraftSections({
+			waitingTexts: [],
 			outboxMessages: [draft],
 			accountId: "acc-1",
 			imapThreads: [],
@@ -81,6 +87,7 @@ describe("groupDraftSections", () => {
 			accountConfigId: "acc-1",
 		});
 		const sections = groupDraftSections({
+			waitingTexts: [],
 			outboxMessages: [],
 			accountId: "acc-1",
 			imapThreads: [thread],
@@ -104,6 +111,7 @@ describe("groupDraftSections", () => {
 			accountConfigId: "acc-1",
 		});
 		const sections = groupDraftSections({
+			waitingTexts: [],
 			outboxMessages: [draft],
 			accountId: "acc-1",
 			imapThreads: [thread],
@@ -127,6 +135,7 @@ describe("groupDraftSections", () => {
 			status: "draft",
 		});
 		const sections = groupDraftSections({
+			waitingTexts: [],
 			outboxMessages: [draftOwner, draftOther],
 			accountId: "acc-1",
 			imapThreads: [],
@@ -163,6 +172,7 @@ describe("groupDraftSections", () => {
 			status: "sending",
 		});
 		const sections = groupDraftSections({
+			waitingTexts: [],
 			outboxMessages: [draft, queued, failed, blocked, sending],
 			accountId: "acc-1",
 			imapThreads: [],
@@ -180,6 +190,7 @@ describe("groupDraftSections", () => {
 			status: "queued",
 		});
 		const sections = groupDraftSections({
+			waitingTexts: [],
 			outboxMessages: [queued],
 			accountId: "acc-1",
 			imapThreads: [],
@@ -194,6 +205,7 @@ describe("groupDraftSections", () => {
 			status: "draft",
 		});
 		const sections = groupDraftSections({
+			waitingTexts: [],
 			outboxMessages: [draft],
 			accountId: "acc-1",
 			imapThreads: [],
@@ -209,6 +221,7 @@ describe("groupDraftSections", () => {
 			accountConfigId: "acc-1",
 		});
 		const sections = groupDraftSections({
+			waitingTexts: [],
 			outboxMessages: [],
 			accountId: "acc-1",
 			imapThreads: [thread],
@@ -218,6 +231,7 @@ describe("groupDraftSections", () => {
 
 	test("a draft without a subject says so", () => {
 		const [section] = groupDraftSections({
+			waitingTexts: [],
 			outboxMessages: [
 				outboxMessage({
 					outboxMessageId: "ob1",
@@ -230,4 +244,70 @@ describe("groupDraftSections", () => {
 		});
 		assert.strictEqual(section?.threads[0]?.subject, "(No subject)");
 	});
+});
+
+describe("a search in Drafts", () => {
+	const garden = outboxMessage({
+		outboxMessageId: "garden",
+		accountId: "acc-1",
+		subject: "Garden day",
+		toAddresses: ["alice@example.com"],
+		ccAddresses: ["bob@example.com"],
+		textBody: "Who brings the spades to the Café?",
+		updatedAt: Date.parse("2026-03-10"),
+	});
+	const untitled = outboxMessage({
+		outboxMessageId: "untitled",
+		accountId: "acc-1",
+		subject: "",
+		updatedAt: Date.parse("2026-03-01"),
+	});
+	const unsaved: WaitingText = {
+		key: "unsaved",
+		place: "compose",
+		keptAt: Date.parse("2026-03-12"),
+		accountId: "acc-1",
+		toAddresses: [],
+		ccAddresses: ["carol@example.com"],
+		bccAddresses: [],
+		subject: "Harbour party",
+		textBody: "Bring a ladder.",
+		mayBeSent: false,
+		isOpen: false,
+		isSaving: false,
+	};
+	const found = (query: string) =>
+		groupDraftSections({
+			outboxMessages: [garden, untitled],
+			waitingTexts: [unsaved],
+			accountId: "acc-1",
+			imapThreads: [],
+			search: query ? parseSearchTokens(query) : undefined,
+		}).flatMap(({ threads }) => threads.map(({ id }) => id));
+
+	const cases: [query: string, ids: string[]][] = [
+		["", ["unsaved", "garden", "untitled"]],
+		["garden", ["garden"]],
+		["alice", ["garden", "untitled"]],
+		["bob", ["garden"]],
+		["day spades", ["garden"]],
+		['"garden day"', ["garden"]],
+		["cafe", ["garden"]],
+		["harbour", ["unsaved"]],
+		["ladder carol", ["unsaved"]],
+		// What a row says about a draft is not in the draft.
+		["no subject", []],
+		["not saved", []],
+		["zq", []],
+		["subject:garden", ["garden"]],
+		["subject:no", []],
+		["from:me@example.com", ["garden", "untitled"]],
+		["garden from:bob", []],
+		["is:unread", []],
+		["after:2026-03-05", ["unsaved", "garden"]],
+	];
+	for (const [query, ids] of cases)
+		test(`"${query}" shows ${ids.join(", ") || "nothing"}`, () => {
+			assert.deepStrictEqual(found(query), ids);
+		});
 });

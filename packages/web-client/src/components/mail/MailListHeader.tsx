@@ -7,7 +7,8 @@
  *
  * Search comes from `MailContext` (one source of truth, mirrored to the URL).
  * Search in the bar at the bottom opens it: on phone as a full-screen
- * `MobileSearchView` takeover, on tablet as a field in the title's place; tablet
+ * `MobileSearchView` takeover, on tablet, and in a view without
+ * `searchResults`, as a field in the title's place; tablet
  * and desktop keep the inline header search
  * and, once a query is present, swap the list-pane body to the same kit
  * `SearchResults` sections. Consumers feed the filter chrome and query-narrowed
@@ -109,7 +110,10 @@ export interface MailListHeaderProps {
 	 * the field has an answer of its own.
 	 */
 	shownSearch: ShownSearch;
-	/** Literal/instant results — the "Top matches" section. */
+	/**
+	 * Literal/instant results — the "Top matches" section. Leave it out where the
+	 * rows aren't all messages, as in Drafts: the list then narrows under the field.
+	 */
 	searchResults?: SearchResult[];
 	searchLoading?: boolean;
 	searchFailure?: SearchFailure;
@@ -541,7 +545,12 @@ export function MailListHeader({
 		],
 	);
 
-	if (tier === "phone" && searchOpen && searchOpen.as === "screen") {
+	if (
+		tier === "phone" &&
+		searchOpen &&
+		searchOpen.as === "screen" &&
+		searchResults
+	) {
 		const handleSelectResult = (result: SearchResult) => {
 			setRecentSearches(saveRecentSearch(searchInput));
 			onCloseSearch();

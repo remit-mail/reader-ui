@@ -65,7 +65,9 @@ const pressSelectAll = async () => {
 		routeLoad,
 	);
 	if (window.innerWidth < 768) await longPress(row);
-	await userEvent.click(page().getByRole("checkbox", { name: "Select all" }));
+	await userEvent.click(
+		await page().findByRole("checkbox", { name: "Select all" }),
+	);
 	await userEvent.click(
 		await page().findByRole("button", { name: /Select all matching/ }),
 	);

@@ -34,6 +34,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { type DefaultValues, useForm } from "react-hook-form";
 import { z } from "zod";
 import { useComposeLanguages } from "../../hooks/useComposeLanguages";
+import { useHoldUpdates } from "../../hooks/useHoldUpdates";
 import { useSignature } from "../../hooks/useSignature";
 import { mayHaveHappened, whyItFailed } from "../../lib/error-classifier";
 import {
@@ -132,6 +133,7 @@ export const AccountFormPanel = ({
 	account,
 	focusSmtp,
 }: AccountFormPanelProps) => {
+	useHoldUpdates(isOpen);
 	const queryClient = useQueryClient();
 	const isEditing = !!account;
 	const waitsForPassword = account?.connectionState === "credentials_missing";

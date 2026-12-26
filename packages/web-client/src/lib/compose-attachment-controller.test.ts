@@ -130,11 +130,12 @@ const setup = () => {
 	const draft = newOpenDraft(DRAFT);
 	const controller = new ComposeAttachmentController({
 		transport: () => server.transport,
-		ensureDraft: async () => ({ outcome: "ready", outboxMessageId: DRAFT }),
+		ensureDraft: () =>
+			draft.writes.then(() => ({ outcome: "ready", outboxMessageId: DRAFT })),
 		openDraft: () => draft,
 		isDraftGone: () => assert.fail("nothing is copied here"),
 	});
-	return { server, controller };
+	return { server, controller, draft };
 };
 
 const rowFor = (controller: ComposeAttachmentController, filename: string) =>
@@ -436,6 +437,43 @@ describe("ComposeAttachmentController", () => {
 		});
 	});
 
+	it("takes a picture that lost its place off the draft when it is removed, also when its reservation came later", async () => {
+		const { server, controller } = setup();
+		const attaching = controller.attach([file("photo.png")], {
+			stored: () => assert.fail("its editor is closed"),
+			failed: () => assert.fail("its editor is closed"),
+		});
+		await settle();
+		controller.losePlaces();
+		server.answerMint("photo.png", "att-photo");
+		await attaching;
+
+		const row = rowFor(controller, "photo.png");
+		assert.equal(row?.state.status, "failed");
+		assert.deepEqual(server.put, []);
+		await controller.remove(row?.key ?? "");
+		assert.deepEqual([...server.onDraft], []);
+	});
+
+	it("does not offer to try a picture again that lost its place, whatever its reservation says", async () => {
+		const { server, controller } = setup();
+		const attaching = controller.attach([file("photo.png")], {
+			stored: () => assert.fail("its editor is closed"),
+			failed: () => assert.fail("its editor is closed"),
+		});
+		await settle();
+		controller.losePlaces();
+		server.refuseMint("photo.png", new Error("the connection dropped"));
+		await attaching;
+
+		assert.deepEqual(rowFor(controller, "photo.png")?.state, {
+			status: "failed",
+			reason:
+				'"photo.png" did not finish uploading. Remove it and attach it again.',
+			retryable: false,
+		});
+	});
+
 	it("names the content-id of a file once the server has dropped it", async () => {
 		const { server, controller } = setup();
 		const removed: string[] = [];
@@ -641,4 +679,61 @@ describe("ComposeAttachmentController", () => {
 		);
 		assert.equal(controller.blockingReason(), undefined);
 	});
+});
+
+it("has the draft keep its id until a copy that is under way is answered", async () => {
+	const { server } = setup();
+	const copy = deferred<never>();
+	const draft = newOpenDraft(DRAFT);
+	draft.shownIn = 1;
+	const controller = new ComposeAttachmentController({
+		transport: () => ({ ...server.transport, copy: () => copy.promise }),
+		ensureDraft: () => assert.fail("nothing is uploaded here"),
+		openDraft: () => draft,
+		isDraftGone: async () => false,
+	});
+	controller.bring("message-1", [
+		{
+			partPath: "2",
+			filename: "plan.pdf",
+			contentType: "application/pdf",
+			sizeBytes: 5,
+		},
+	]);
+	await settle();
+	let mayMove = false;
+	void draft.files.then(() => {
+		mayMove = true;
+	});
+	await settle();
+	assert.equal(mayMove, false);
+
+	copy.reject(new Error("the connection dropped"));
+	await settle();
+	assert.equal(mayMove, true);
+});
+
+it("adds a file only after a removal that waited for the same save", async () => {
+	const { controller, server, draft } = setup();
+	const save = deferred<void>();
+	void controller.attach([file("old.pdf")]);
+	await settle();
+	server.answerMint("old.pdf", "att-old");
+	await settle();
+
+	draft.writes = save.promise;
+	const answerKeep = server.holdKeeps();
+	void controller.attach([file("new.pdf")]);
+	const [old] = controller.getSnapshot();
+	void controller.remove(old?.key ?? "");
+	save.resolve();
+	await settle();
+	assert.deepEqual(server.keeps, [[]]);
+	assert.throws(() => server.answerMint("new.pdf", "att-new"));
+
+	answerKeep();
+	await settle();
+	server.answerMint("new.pdf", "att-new");
+	await settle();
+	assert.deepEqual([...server.onDraft], ["att-new"]);
 });

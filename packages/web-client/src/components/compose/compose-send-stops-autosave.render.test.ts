@@ -179,6 +179,8 @@ const mount = async (
 
 	http = mockDraftFetch(async (call) => {
 		if (call.path.endsWith("/config")) return { accounts: [account] };
+		if (call.method === "GET" && call.path.endsWith("/outbox"))
+			return { items: [] };
 
 		if (call.method === "POST" && call.path.endsWith("/outbox")) {
 			status = call.body?.sendImmediately === true ? "queued" : "draft";

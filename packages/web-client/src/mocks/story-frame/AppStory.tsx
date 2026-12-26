@@ -7,6 +7,7 @@ import {
 	noneAuthProvider,
 } from "../../auth/provider";
 import { AppPage } from "../../components/ui/ErrorBannerProvider";
+import { openedDrafts, updateOpenDraft } from "../../lib/open-draft";
 import { noopTelemetry } from "../../lib/telemetry";
 import { createAppRouter } from "../../router";
 import { SettingsProvider, type SettingsSlot } from "../../settings-slots";
@@ -14,6 +15,12 @@ import "../../lib/i18n";
 import "../../lib/client";
 
 import { InstallProvider } from "../../components/install/InstallProvider";
+import {
+	draftsWithKeptText,
+	dropWaitingText,
+	freeKeptTexts,
+	waitingTexts,
+} from "../../hooks/useSaveDraft";
 
 export interface AppStoryProps {
 	url: string;
@@ -32,6 +39,17 @@ const createStoryQueryClient = (): QueryClient =>
 		},
 	});
 
+/** Stories share a page, and text of the one before would be a draft in this one. */
+const forgetTexts = (): void => {
+	for (const draft of openedDrafts(({ shownIn }) => shownIn === 0)) {
+		draft.cancelScheduled?.();
+		draft.cancelScheduled = undefined;
+		updateOpenDraft(draft, { isClosed: true });
+	}
+	for (const id of draftsWithKeptText()) freeKeptTexts(id);
+	for (const { key } of waitingTexts()) dropWaitingText(key);
+};
+
 export function AppStory({
 	url,
 	authProvider = noneAuthProvider,
@@ -41,6 +59,7 @@ export function AppStory({
 }: AppStoryProps) {
 	const [queryClient] = useState(createStoryQueryClient);
 	const [router] = useState(() => {
+		forgetTexts();
 		authProvider.configure();
 		return createAppRouter(
 			queryClient,

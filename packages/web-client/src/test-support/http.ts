@@ -79,7 +79,8 @@ export const mockDraftFetch = (responder: Responder): HttpMock => {
 		const answer = await responder(call);
 		const isDraft = /\/outbox(\/[^/]+)?$/.test(call.path);
 		if (!isDraft || answer instanceof Response) return answer;
-		if (call.method === "GET") return { ...(answer as object), ...saved };
+		if (call.method === "GET")
+			return { status: "draft", ...(answer as object), ...saved };
 		saved = { ...saved, ...call.body };
 		return answer;
 	});

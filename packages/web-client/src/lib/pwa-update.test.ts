@@ -119,18 +119,10 @@ describe("a build the server names", () => {
 
 	beforeEach(() => {
 		unload = new AbortController();
-		const stored = new Map<string, string>();
-		Object.defineProperty(globalThis, "localStorage", {
-			configurable: true,
-			value: {
-				getItem: (key: string) => stored.get(key) ?? null,
-				setItem: (key: string, value: string) => stored.set(key, value),
-			},
-		});
+		localStorage.clear();
 	});
 	afterEach(() => {
 		unload.abort();
-		Reflect.deleteProperty(globalThis, "localStorage");
 		if (original) Object.defineProperty(navigator, "serviceWorker", original);
 		else Reflect.deleteProperty(navigator, "serviceWorker");
 	});
@@ -162,6 +154,41 @@ describe("a build the server names", () => {
 		serve("next-build");
 		assert.equal(update.mock.callCount(), 0);
 		t.mock.timers.tick(10 * 60_000);
+		serve("next-build");
+		assert.equal(update.mock.callCount(), 1);
+	});
+
+	test("keeps waiting for another page when this one comes back", async (t) => {
+		t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+		const update = mock.fn(async () => undefined);
+		await open(update);
+		const move = (type: string) =>
+			window.dispatchEvent(Object.assign(new Event(type), { persisted: true }));
+		const stay = registerUpdateBlocker(() => true);
+		move("pagehide");
+		const [own] = Object.keys(localStorage);
+		// Another page leaves while this one is away.
+		localStorage.setItem("remit:left-unsaved:other", String(Date.now()));
+		move("pageshow");
+		stay();
+		assert.equal(localStorage.getItem(own), null);
+		serve("next-build");
+		assert.equal(update.mock.callCount(), 0);
+		t.mock.timers.tick(10 * 60_000);
+		serve("next-build");
+		assert.equal(update.mock.callCount(), 1);
+		assert.equal(localStorage.length, 0, "a note that ran out is removed");
+	});
+
+	test("asks at once when the only page that was away is back", async () => {
+		const update = mock.fn(async () => undefined);
+		await open(update);
+		const move = (type: string) =>
+			window.dispatchEvent(Object.assign(new Event(type), { persisted: true }));
+		const stay = registerUpdateBlocker(() => true);
+		move("pagehide");
+		move("pageshow");
+		stay();
 		serve("next-build");
 		assert.equal(update.mock.callCount(), 1);
 	});

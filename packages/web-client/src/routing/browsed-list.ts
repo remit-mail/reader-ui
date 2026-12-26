@@ -55,32 +55,32 @@ export function useOpensDetail(): boolean {
  * the fallback, because a list this cannot name still has to put them on one
  * rather than strand them inside a surface they just dismissed.
  */
-export function useNavigateToBrowsedList(): () => void {
+export function useNavigateToBrowsedList(): () => Promise<void> {
 	const navigate = useNavigate();
 	const { list, mailboxId, labelId } = useBrowsedList();
 
 	return useCallback(() => {
 		const search = (prev: Record<string, unknown>) => prev;
 		if (list === "flagged") {
-			navigate({ to: "/mail/flagged", search });
-			return;
+			return navigate({ to: "/mail/flagged", search });
 		}
 		if (list === "outbox") {
-			navigate({ to: "/mail/outbox", search });
-			return;
+			return navigate({ to: "/mail/outbox", search });
 		}
 		if (list === "mailbox" && mailboxId) {
-			navigate({ to: "/mail/$mailboxId", params: { mailboxId }, search });
-			return;
+			return navigate({
+				to: "/mail/$mailboxId",
+				params: { mailboxId },
+				search,
+			});
 		}
 		if (list === "label" && labelId) {
-			navigate({
+			return navigate({
 				to: "/mail/label/$labelId",
 				params: { labelId },
 				search,
 			});
-			return;
 		}
-		navigate({ to: "/mail/inbox", search });
+		return navigate({ to: "/mail/inbox", search });
 	}, [navigate, list, mailboxId, labelId]);
 }
