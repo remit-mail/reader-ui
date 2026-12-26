@@ -92,6 +92,8 @@ let knowsKeys: boolean;
 /** The id of the draft that each key made. */
 let keys: Map<string, string>;
 let losesAnswers: boolean;
+/** How long remit takes to answer a new draft. */
+let answered: Promise<void>;
 /** The list has more pages, and the draft isn't on the first one. */
 let isListed: boolean;
 let accountIds: string[];
@@ -125,7 +127,11 @@ const create = ({
 	return draft;
 };
 
-const answer = ({ path, method, body = {} }: HttpCall): unknown => {
+const answer = async ({
+	path,
+	method,
+	body = {},
+}: HttpCall): Promise<unknown> => {
 	if (path === "/api/session")
 		return { partitionKey: "tenant", expiresAt: null };
 	if (path === "/config")
@@ -133,6 +139,7 @@ const answer = ({ path, method, body = {} }: HttpCall): unknown => {
 			accountIds.map((accountId) =>
 				makeAccount({
 					accountId,
+					email: `${accountId}@example.com`,
 					folderAppointments: [
 						{ role: "Drafts", source: "Appointed", mailboxId: "mbx-drafts" },
 					],
@@ -151,7 +158,9 @@ const answer = ({ path, method, body = {} }: HttpCall): unknown => {
 		]);
 	if (path.endsWith("/outbox") && method === "POST") {
 		const answer = create(body);
-		if (losesAnswers) throw new TypeError("Failed to fetch");
+		const isLost = losesAnswers;
+		await answered;
+		if (isLost) throw new TypeError("Failed to fetch");
 		return answer;
 	}
 	if (path.endsWith("/outbox"))
@@ -201,6 +210,7 @@ beforeEach(() => {
 	keys = new Map();
 	knowsKeys = true;
 	losesAnswers = false;
+	answered = Promise.resolve();
 	isListed = true;
 	accountIds = ["acc-1"];
 	sessionStorage.clear();
@@ -331,6 +341,47 @@ test("finds the draft by its key when the list doesn't show it", async () => {
 	);
 	assert.deepEqual(usedKeys(), first);
 });
+
+for (const hasFile of [false, true])
+	test(`makes no second draft when From changes and the message is left${hasFile ? " with a file under way" : ""}`, async () => {
+		accountIds = ["acc-1", "acc-2"];
+		isListed = false;
+		savedBefore(text("Lunch"), mail("first", "Lunch"));
+		await open(COMPOSE);
+		await opens("Lunch");
+		losesAnswers = true;
+		let release = () => {};
+		answered = new Promise((resolve) => {
+			release = resolve;
+		});
+		await dom.waitFor(() => posts().length === 1, "the save", 4000);
+		if (hasFile) {
+			const input =
+				document.querySelector<HTMLInputElement>('input[type="file"]');
+			assert.ok(input);
+			Object.defineProperty(input, "files", {
+				configurable: true,
+				value: [new File(["a"], "a.txt")],
+			});
+			dom.dispatch(input, new Event("change", { bubbles: true }));
+		}
+		const from = document.querySelector<HTMLElement>("#from-account-selector");
+		assert.ok(from);
+		dom.select(from, "acc-2@example.com");
+		await go("/mail/inbox");
+		losesAnswers = false;
+		release();
+		await dom.waitFor(
+			() => stored.get("first")?.accountId === "acc-2",
+			"the other account",
+			6000,
+		);
+		await dom.wait(AUTOSAVE_MS);
+
+		assert.deepEqual([...stored.keys()], ["first"]);
+		assert.deepEqual([...usedKeys()], [KEY]);
+		assert.deepEqual(isKept(), []);
+	});
 
 test("gives each new message a key of its own", async () => {
 	await write("Lunch");
