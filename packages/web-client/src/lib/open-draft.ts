@@ -34,6 +34,12 @@ export interface OpenDraft {
 	writes: Promise<void>;
 	/** The writes that were asked for and have no answer yet. */
 	unanswered: number;
+	/**
+	 * Done once no file is on its way to the id the draft has. Another account
+	 * gives it another id, so that write waits for this. A file starts only once
+	 * `writes` is done, so the two never wait for each other.
+	 */
+	files: Promise<unknown>;
 	/** Where this tab keeps its text until the server has it. */
 	keptUnder: string | undefined;
 	/** What the last Send carries. */
@@ -86,6 +92,7 @@ export const newOpenDraft = (id: string | undefined): OpenDraft => {
 		cancelScheduled: undefined,
 		writes: Promise.resolve(),
 		unanswered: 0,
+		files: Promise.resolve(),
 		keptUnder: undefined,
 		sent: undefined,
 		typedSince: undefined,

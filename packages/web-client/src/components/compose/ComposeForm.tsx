@@ -1501,7 +1501,6 @@ export const ComposeForm = ({
 		storedContent,
 		onRemoved: onAttachmentRemoved,
 		isBusy: attachmentsAreBusy,
-		holdWritesForFiles,
 		blockingReason: attachmentBlockingReason,
 		bring: bringFiles,
 		hasAll: hasAllFiles,
@@ -1665,10 +1664,7 @@ export const ComposeForm = ({
 			waits && !isGone
 				? draftPayload(savesUnder, undefined, filesAreIn)
 				: undefined;
-		if (chosen) {
-			holdWritesForFiles();
-			saveDraft(openDraft, chosen);
-		}
+		if (chosen) saveDraft(openDraft, chosen);
 		if (!isGone) return;
 		if (goneOnCloseRef.current === openDraft) {
 			reportLeftGone(openDraft, subject);

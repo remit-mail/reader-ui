@@ -6,7 +6,7 @@ import {
 	ComposeAttachmentController,
 	type MintedAttachment,
 } from "./compose-attachment-controller";
-import { newOpenDraft, settledDraftId } from "./open-draft";
+import { newOpenDraft } from "./open-draft";
 
 const DRAFT = "draft-1";
 
@@ -130,11 +130,12 @@ const setup = () => {
 	const draft = newOpenDraft(DRAFT);
 	const controller = new ComposeAttachmentController({
 		transport: () => server.transport,
-		ensureDraft: async () => ({ outcome: "ready", outboxMessageId: DRAFT }),
+		ensureDraft: () =>
+			draft.writes.then(() => ({ outcome: "ready", outboxMessageId: DRAFT })),
 		openDraft: () => draft,
 		isDraftGone: () => assert.fail("nothing is copied here"),
 	});
-	return { server, controller };
+	return { server, controller, draft };
 };
 
 const rowFor = (controller: ComposeAttachmentController, filename: string) =>
@@ -663,15 +664,39 @@ it("has the draft keep its id until a copy that is under way is answered", async
 		},
 	]);
 	await settle();
-	controller.holdWritesForFiles();
-	let mayWrite = false;
-	void settledDraftId(draft).then(() => {
-		mayWrite = true;
+	let mayMove = false;
+	void draft.files.then(() => {
+		mayMove = true;
 	});
 	await settle();
-	assert.equal(mayWrite, false);
+	assert.equal(mayMove, false);
 
 	copy.reject(new Error("the connection dropped"));
 	await settle();
-	assert.equal(mayWrite, true);
+	assert.equal(mayMove, true);
+});
+
+it("adds a file only after a removal that waited for the same save", async () => {
+	const { controller, server, draft } = setup();
+	const save = deferred<void>();
+	void controller.attach([file("old.pdf")]);
+	await settle();
+	server.answerMint("old.pdf", "att-old");
+	await settle();
+
+	draft.writes = save.promise;
+	const answerKeep = server.holdKeeps();
+	void controller.attach([file("new.pdf")]);
+	const [old] = controller.getSnapshot();
+	void controller.remove(old?.key ?? "");
+	save.resolve();
+	await settle();
+	assert.deepEqual(server.keeps, [[]]);
+	assert.throws(() => server.answerMint("new.pdf", "att-new"));
+
+	answerKeep();
+	await settle();
+	server.answerMint("new.pdf", "att-new");
+	await settle();
+	assert.deepEqual([...server.onDraft], ["att-new"]);
 });

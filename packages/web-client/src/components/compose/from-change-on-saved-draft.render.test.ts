@@ -8,9 +8,11 @@
 
 import assert from "node:assert/strict";
 import { afterEach, describe, it, mock } from "node:test";
+import { setTimeout } from "node:timers/promises";
 import { BroadcastChannel } from "node:worker_threads";
 import { outboxOperationsListOutboxMessagesQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
+import { onlineManager } from "@tanstack/react-query";
 import {
 	type AnyRouter,
 	createMemoryHistory,
@@ -76,6 +78,7 @@ const csv = {
 	sizeBytes: 5,
 	state: "Stored",
 };
+const late = { ...csv, outboxAttachmentId: "file-2", filename: "late.csv" };
 const savedDraft = {
 	outboxMessageId: "draft-1",
 	accountId: first.accountId,
@@ -101,6 +104,8 @@ let openDraft: (id: string | undefined) => void;
 /** Answers a request in place of the server, or holds it back. */
 let onUpdate: (call: HttpCall) => unknown;
 let onUpload: () => Promise<void>;
+/** The connection goes once a call to this address has its answer. */
+let offlineAfter: string | undefined;
 const closeRequestRef: { current: (() => Promise<CloseAnswer>) | null } = {
 	current: null,
 };
@@ -110,18 +115,17 @@ afterEach(() => {
 	http.restore();
 	window.sessionStorage.clear();
 	mock.restoreAll();
+	onlineManager.setOnline(true);
 });
 
 const update = ({ body = {} }: HttpCall): Stored => {
 	const { accountId, attachmentIds, ...edit } = body;
-	const kept = (attachmentIds as string[] | undefined) ?? [
-		csv.outboxAttachmentId,
-	];
+	const kept = attachmentIds as string[] | undefined;
 	stored = {
 		...stored,
 		...edit,
-		attachments: stored.attachments.filter((file) =>
-			kept.includes(file.outboxAttachmentId),
+		attachments: stored.attachments.filter(
+			(file) => kept?.includes(file.outboxAttachmentId) ?? true,
 		),
 	};
 	const chosen = accounts.find((account) => account.accountId === accountId);
@@ -137,6 +141,9 @@ const update = ({ body = {} }: HttpCall): Stored => {
 };
 
 const answer = async (call: HttpCall): Promise<unknown> => {
+	if (!onlineManager.isOnline()) throw new TypeError("Failed to fetch");
+	if (offlineAfter && call.url.endsWith(offlineAfter))
+		onlineManager.setOnline(false);
 	if (call.path === "/api/session") return { partitionKey: "P" };
 	if (call.path.endsWith("/config")) return { accounts };
 	if (call.url.startsWith("https://upload.test")) return onUpload();
@@ -149,14 +156,17 @@ const answer = async (call: HttpCall): Promise<unknown> => {
 	if (call.path.endsWith("/send")) sent.push(stored);
 	if (call.path.endsWith("/attachments")) {
 		return {
-			...csv,
-			outboxAttachmentId: "file-2",
-			filename: "late.csv",
-			uploadUrl: "https://upload.test/file-2",
-			uploadExpiresAt: Date.now() / 1000 + 900,
+			...late,
+			uploadUrl: "https://upload.test/late",
+			// Without time left, it is renewed before the upload.
+			uploadExpiresAt:
+				Date.now() / 1000 + (offlineAfter === "/attachments" ? 0 : 900),
 		};
 	}
-	if (call.path.endsWith("/complete")) return csv;
+	if (call.path.endsWith("/complete")) {
+		stored = { ...stored, attachments: [...stored.attachments, late] };
+		return late;
+	}
 	if (call.method !== "PATCH") return stored;
 	return (await onUpdate(call)) ?? update(call);
 };
@@ -202,6 +212,7 @@ const open = async (draft: Partial<Stored> = {}): Promise<void> => {
 	sent = [];
 	onUpdate = () => undefined;
 	onUpload = async () => {};
+	offlineAfter = undefined;
 	await mount();
 };
 
@@ -386,7 +397,9 @@ describe("a saved draft whose From is changed", () => {
 	};
 	for (const [way, leave] of Object.entries(ways)) {
 		for (const [change, changeFiles] of Object.entries(changes)) {
-			const left = change === "a file is removed" ? [] : [csv];
+			// Opening another draft gives an upload up.
+			const added = way === "it is closed" ? [csv, late] : [csv];
+			const left = change === "a file is removed" ? [] : added;
 
 			it(`keeps the choice when ${change} during its save and ${way}`, async () => {
 				await open();
@@ -434,21 +447,67 @@ describe("a saved draft whose From is changed", () => {
 		});
 	}
 
-	it("moves after a file that is still uploading when it is closed", async () => {
-		await open();
-		const finish = holdUpload();
-		chooseFrom(second);
-		await harness.wait(50);
-		openDraft(undefined);
-		await harness.wait(AUTOSAVE_MS);
-		assert.equal(stored.accountId, first.accountId);
+	for (const [way, leave] of Object.entries({
+		"it is closed": ways["it is closed"],
+		"it is closed on a phone": closeOnPhone,
+	})) {
+		it(`keeps a file that is added during a save of the text when ${way}`, async () => {
+			await open();
+			let release = () => {};
+			const held = new Promise<void>((resolve) => {
+				release = resolve;
+			});
+			onUpdate = () => held;
+			harness.type(subject(), "Typed first");
+			await harness.waitFor(() => updates().length === 1, "the save", 4000);
+			chooseFrom(second);
+			const finish = holdUpload();
+			await harness.wait(50);
+			leave();
+			release();
+			await harness.wait(AUTOSAVE_MS);
+			finish();
+			await harness.wait(300);
 
-		finish();
-		await harness.wait(300);
-		assert.equal(stored.accountId, second.accountId);
-		const completed = http.calls.find(({ path }) => path.endsWith("/complete"));
-		assert.match(completed?.path ?? "", /\/draft-1\//);
-	});
+			assert.equal(stored.accountId, second.accountId);
+			assert.deepEqual(stored.attachments, [csv, late]);
+		});
+
+		it(`moves after a file that is still uploading when ${way}`, async () => {
+			await open();
+			const finish = holdUpload();
+			chooseFrom(second);
+			await harness.wait(50);
+			leave();
+			await harness.wait(AUTOSAVE_MS);
+			assert.equal(stored.accountId, first.accountId);
+
+			finish();
+			await harness.wait(300);
+			assert.equal(stored.accountId, second.accountId);
+			assert.deepEqual(stored.attachments, [csv, late]);
+		});
+	}
+
+	for (const [moment, lastAnswer] of Object.entries({
+		"before a file is added": undefined,
+		"before its upload is renewed": "/attachments",
+		"during its upload": "/late",
+	})) {
+		it(`doesn't leave Close waiting when the connection goes ${moment}`, async () => {
+			await open();
+			if (lastAnswer) offlineAfter = lastAnswer;
+			else onlineManager.setOnline(false);
+			chooseFrom(second);
+			addFile();
+			await harness.waitFor(() => !onlineManager.isOnline(), "that moment");
+
+			const closing = closeRequestRef.current?.();
+			const answered = await Promise.race([closing, setTimeout(500)]);
+			assert.match(JSON.stringify(answered), /saveFailed/);
+			assert.match(harness.text(), /late\.csv.*Try again/);
+		});
+	}
 
 	it("isn't saved over newer text when remit refuses the account", async () => {
 		await open();
@@ -494,7 +553,7 @@ describe("a saved draft whose From is changed", () => {
 		await harness.waitFor(() => openId === "draft-1-moved", "the move", 4000);
 		harness.click(harness.byLabel("Remove numbers.csv"));
 		await harness.wait(100);
-		assert.deepEqual(stored.attachments, []);
+		assert.deepEqual(stored.attachments, [late]);
 		assert.doesNotMatch(harness.text(), /could not be removed/);
 	});
 

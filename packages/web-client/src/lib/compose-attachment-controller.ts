@@ -113,8 +113,6 @@ interface DraftFiles {
 	copies: Promise<void> | undefined;
 	/** Done once the server has answered to the last removal. */
 	dropped: Promise<unknown>;
-	/** Done once no upload is under way. */
-	uploads: Promise<unknown>;
 }
 
 /** Per draft, the copies that were asked for, also by a composer that was closed since. */
@@ -276,7 +274,6 @@ export class ComposeAttachmentController {
 			copying: undefined,
 			copies: undefined,
 			dropped: Promise.resolve(),
-			uploads: Promise.resolve(),
 		};
 		this.filesOf.set(draft, files);
 		return files;
@@ -339,13 +336,6 @@ export class ComposeAttachmentController {
 		this.open.removing.size > 0 ||
 		this.entries.some(
 			({ state }) => state.status === "uploading" || state.status === "adding",
-		);
-
-	/** A move gives the draft another id, and these files go to the one it has. */
-	holdWritesForFiles = (): void =>
-		holdWrites(
-			this.open.draft,
-			Promise.all([this.open.uploads, this.open.copying?.answered]),
 		);
 
 	/** What Send can't solve by itself. It waits for the files of the original. */
@@ -490,6 +480,7 @@ export class ComposeAttachmentController {
 				key: next.key,
 				answered: copy.then(() => undefined),
 			};
+			draft.files = Promise.allSettled([draft.files, copy]);
 			copiesAnswered.set(
 				outboxMessageId,
 				Promise.all([copiesAnswered.get(outboxMessageId), copy]),
@@ -770,11 +761,19 @@ export class ComposeAttachmentController {
 		owner: DraftFiles,
 		key: string,
 		file: File,
-		outboxMessageId: string,
+		savedId: string,
 		signal: AbortSignal,
 	): Promise<void> => {
+		const { draft } = owner;
+		// One of these can give it another id, or say which files it keeps.
+		let done: Promise<void> | undefined;
+		while (done !== draft.writes) {
+			done = draft.writes;
+			await done;
+		}
+		const outboxMessageId = draft.id ?? savedId;
 		const upload = this.upload(owner, key, file, outboxMessageId, signal);
-		owner.uploads = Promise.allSettled([owner.uploads, upload]);
+		draft.files = Promise.allSettled([draft.files, upload]);
 		await upload;
 		if (this.inFlight.get(key)?.signal === signal) this.inFlight.delete(key);
 		this.settleFailure(owner, key, file);

@@ -9,6 +9,7 @@
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
+import { setTimeout } from "node:timers/promises";
 import { BroadcastChannel } from "node:worker_threads";
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
 import { onlineManager } from "@tanstack/react-query";
@@ -57,7 +58,7 @@ const message = (outboxMessageId: string, subject: string) => ({
 	textBody: "Body",
 	htmlBody: "",
 	references: [],
-	attachments: [],
+	attachments: [] as Record<string, unknown>[],
 	status: "draft",
 	lastError: undefined as string | undefined,
 });
@@ -538,16 +539,45 @@ describe("Discard", () => {
 describe("offline", () => {
 	afterEach(() => onlineManager.setOnline(true));
 
-	it("doesn't leave Close waiting for the connection", async () => {
-		await mount(saved);
+	const loseConnection = () => {
 		onlineManager.setOnline(false);
 		onCall = (call) => (isWrite(call) ? lost() : undefined);
-		harness.type(subject(), "Invoice 2");
-
-		assert.deepEqual(await closeRequestRef.current?.(), {
-			saveFailed:
-				"Remit didn't answer. Keep editing, then close again to save it. Discard throws away what isn't saved.",
+	};
+	const mountWithFile = async () => {
+		stored.get(saved)?.attachments.push({
+			outboxAttachmentId: "file-1",
+			filename: "numbers.csv",
+			contentId: "file-1@remit",
+			contentType: "text/csv",
+			contentUrl: "https://content.test/file-1",
+			sizeBytes: 5,
+			state: "Stored",
 		});
+		await mount(saved);
+	};
+	const removeFile = () => harness.click(harness.byLabel("Remove numbers.csv"));
+
+	for (const isFileRemoved of [false, true])
+		it(`doesn't leave Close waiting for the connection${isFileRemoved ? " after a file is removed" : ""}`, async () => {
+			await mountWithFile();
+			loseConnection();
+			if (isFileRemoved) removeFile();
+			harness.type(subject(), "Invoice 2");
+
+			const closing = closeRequestRef.current?.();
+			assert.deepEqual(await Promise.race([closing, setTimeout(500)]), {
+				saveFailed:
+					"Remit didn't answer. Keep editing, then close again to save it. Discard throws away what isn't saved.",
+			});
+		});
+
+	it("says that the draft isn't saved after a file is removed", async () => {
+		await mountWithFile();
+		loseConnection();
+		removeFile();
+		harness.type(subject(), "Invoice 2");
+		await harness.wait(AUTOSAVE_MS);
+		assert.match(harness.text(), /Couldn't save draft/);
 	});
 });
 
