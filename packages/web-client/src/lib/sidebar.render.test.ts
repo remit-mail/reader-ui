@@ -64,6 +64,7 @@ interface OpenMailOptions {
 	/** Whether this browser keeps mail for reading offline. */
 	offline?: boolean;
 	failing?: boolean;
+	changeUndoneAt?: number;
 	openList?: Promise<void>;
 }
 
@@ -92,7 +93,7 @@ const openMail = async (
 			name: `Label ${index}`,
 			createdAt: index,
 		}),
-		unreadCount: index === 3 ? 7 : 0,
+		unreadCount: 0,
 	}));
 	const folders = [
 		makeMailbox({ mailboxId: "inbox-1", fullPath: "INBOX" }),
@@ -114,6 +115,12 @@ const openMail = async (
 	});
 	const server = {
 		folders,
+		message,
+		/** Reads in Work that the mail server has yet to take. Only the sidebar counts them. */
+		waitingReads: 0,
+		labelUnread: 7,
+		/** When the first account last had a change put back, once it had one. */
+		changeUndoneAt: undefined as number | undefined,
 		inboxUnread: 1,
 		/** Whether the sidebar's second page fails. */
 		failing: false,
@@ -139,6 +146,10 @@ const openMail = async (
 			syncPhase: server.syncPhase,
 			// Every round carries its own stamp, a quiet one included.
 			syncRequestedAt: server.requestedAt ?? Date.now(),
+			...(accountId === "acc-1" &&
+				server.changeUndoneAt !== undefined && {
+					lastChangeUndoneAt: server.changeUndoneAt,
+				}),
 			mailboxCountTotal: own.filter((folder) => !folder.statusRefused).length,
 			mailboxes: own.map((folder) => ({
 				mailboxId: folder.mailboxId,
@@ -162,9 +173,28 @@ const openMail = async (
 				return httpError(500);
 			return url.includes("continuationToken")
 				? makeSidebar(
-						server.folders.filter(({ accountId }) => accountId !== "mail-off"),
+						server.folders
+							.filter(({ accountId }) => accountId !== "mail-off")
+							.map((folder) =>
+								folder.mailboxId === "work-1"
+									? {
+											...folder,
+											unseenCount: folder.unseenCount - server.waitingReads,
+										}
+									: folder,
+							),
 					)
-				: { ...makeSidebar([], labels), continuationToken: "folders" };
+				: {
+						...makeSidebar(
+							[],
+							labels.map((label) =>
+								label.labelId === "label-3"
+									? { ...label, unreadCount: server.labelUnread }
+									: label,
+							),
+						),
+						continuationToken: "folders",
+					};
 		}
 		if (path.endsWith("/sync/status")) {
 			const accountId = path.split("/")[2] ?? "";
@@ -177,7 +207,7 @@ const openMail = async (
 			return httpError(500);
 		if (path === "/threads" || path === "/threads/thread-1/messages") {
 			const page = {
-				items: [message],
+				items: [server.message],
 				count: url.includes("muted=false") ? server.inboxUnread : 1,
 			};
 			return server.openList && isList({ path, url })
@@ -394,6 +424,108 @@ test("a refused mark-read asks for the unread count once and keeps the number", 
 	assert.match(dom.text(), /Couldn't mark as read/);
 	assert.equal(inboxCounts(), before + 1);
 	assert.equal(row("inbox"), "Unified inbox1");
+});
+
+test("a star that was put back goes away by itself, and is read again once", async (t) => {
+	const { server, http, dom, settle, advance, round } = await openMail(
+		t,
+		"/mail/label/label-3/thread-1/message-1",
+	);
+	const unstarred = { ...server.message, isRead: true };
+	server.message = unstarred;
+	await advance(MARK_READ_DELAY_MS);
+	const rowStars = () => dom.queryAll("svg.fill-warning").length;
+	const star = async () => {
+		server.message = { ...unstarred, hasStars: true, star: "yellow" };
+		dom.click(dom.byLabel("Add star"));
+		await settle();
+		dom.byLabel("Remove star");
+		assert.equal(rowStars(), 1);
+	};
+	/** What a round asked for besides the status answers. */
+	const askedBy = async () => {
+		const before = http.calls.length;
+		await round();
+		return http.calls
+			.slice(before)
+			.map(({ path }) => path)
+			.filter((path) => !path.includes("/sync"))
+			.sort();
+	};
+	const EVERYTHING = [
+		"/sidebar",
+		"/sidebar",
+		"/threads",
+		"/threads",
+		"/threads/thread-1/messages",
+	];
+
+	await star();
+	assert.deepEqual(await askedBy(), [], "a star the mail server took");
+
+	server.message = unstarred;
+	server.changeUndoneAt = 1;
+	assert.deepEqual(await askedBy(), EVERYTHING, "the first change put back");
+	dom.byLabel("Add star");
+	assert.equal(rowStars(), 0);
+	assert.deepEqual(await askedBy(), [], "the same time again");
+
+	await star();
+	server.message = unstarred;
+	server.changeUndoneAt = 2;
+	assert.deepEqual(await askedBy(), EVERYTHING, "a later one");
+	dom.byLabel("Add star");
+	assert.equal(rowStars(), 0);
+});
+
+test("a change put back before the page was opened reads nothing again", async (t) => {
+	const { http, loads, round } = await openMail(t, "/mail/label/label-3", {
+		changeUndoneAt: 1,
+	});
+	const lists = http.calls.filter(isList).length;
+	await round();
+	assert.equal(loads(), 1);
+	assert.equal(http.calls.filter(isList).length, lists);
+});
+
+test("every count is right again after a mark-read was put back", async (t) => {
+	const { server, http, dom, loads, row, advance, round } = await openMail(
+		t,
+		"/mail/label/label-3/thread-1/message-1",
+	);
+	const mail = server.message;
+	const counts = () => [
+		row("work-1"),
+		row("inbox"),
+		dom.query('a[href$="/label/label-3"]')?.textContent,
+		dom.queryAll("span").find((one) => / unread$/.test(one.textContent ?? ""))
+			?.textContent,
+	];
+	const before = ["Work5", "Unified inbox1", "Label 37", "7 unread"];
+	assert.deepEqual(counts(), before);
+
+	server.message = { ...mail, isRead: true };
+	Object.assign(server, { waitingReads: 1, inboxUnread: 0, labelUnread: 6 });
+	await advance(MARK_READ_DELAY_MS);
+	assert.deepEqual(counts(), [
+		"Work4",
+		"Unified inbox",
+		"Label 36",
+		"6 unread",
+	]);
+	const read = loads();
+
+	server.message = mail;
+	Object.assign(server, {
+		waitingReads: 0,
+		inboxUnread: 1,
+		labelUnread: 7,
+		changeUndoneAt: 1,
+	});
+	await round();
+	assert.deepEqual(counts(), before);
+	assert.equal(loads(), read + 1);
+	assert.equal(http.to("/messages/flags").length, 1, "not asked again");
 });
 
 test("new mail that landed between the count and the sidebar is counted", async (t) => {
