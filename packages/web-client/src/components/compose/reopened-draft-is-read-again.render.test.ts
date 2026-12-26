@@ -31,6 +31,7 @@ Object.defineProperty(Range.prototype, "getBoundingClientRect", {
 const AUTOSAVE_MS = 2200;
 const POLL_INTERVAL_MS = 2000;
 const DRAFT_ID = "draft-1";
+const OTHER_DRAFT_ID = "draft-2";
 const account = {
 	accountId: "acc-1",
 	email: "me@example.com",
@@ -52,6 +53,8 @@ let reads: number;
 /** Holds an answer back until the test lets it go; only the second read waits. */
 let hold: { complete?: Promise<void>; read?: Promise<void> };
 let setOpen: (isOpen: boolean) => void;
+/** Opens another draft in the composer that is on screen, as a click in Drafts does. */
+let switchTo: (outboxMessageId: string) => Promise<void>;
 
 beforeEach(() => {
 	hold = {};
@@ -87,12 +90,17 @@ const stored = () => ({
 
 const Composer = () => {
 	const [isOpen, set] = useState(true);
+	const [outboxMessageId, setOutboxMessageId] = useState(DRAFT_ID);
 	setOpen = (next) => act(() => set(next));
+	switchTo = async (next) => {
+		act(() => setOutboxMessageId(next));
+		await harness.wait(100);
+	};
 	if (!isOpen) return null;
 	return createElement(ComposeForm, {
 		mode: "new",
 		account,
-		outboxMessageId: DRAFT_ID,
+		outboxMessageId,
 		onDraftCreated: () => undefined,
 		onClose: () => set(false),
 	});
@@ -109,6 +117,13 @@ const open = async (): Promise<void> => {
 						headers: { "x-remit-403-reason": "expired" },
 					})
 				: new Response(new Uint8Array([0x89]));
+		if (call.path.endsWith(`/${OTHER_DRAFT_ID}`))
+			return {
+				...stored(),
+				outboxMessageId: OTHER_DRAFT_ID,
+				subject: "Dinner",
+				attachments: [],
+			};
 		if (call.path.endsWith("/send")) status = "sending";
 		if (call.path.endsWith("/attachments")) {
 			const file = {
@@ -328,6 +343,28 @@ it("shows the file that another device added, and leaves it when one is removed 
 		http.calls.find((call) => call.method === "PATCH")?.headers["if-match"],
 		"7",
 	);
+});
+
+it("shows the server's files when another draft was opened in between", async () => {
+	files = [
+		{ outboxAttachmentId: "file-1", filename: "minutes.pdf", state: "Stored" },
+	];
+	status = "draft";
+	await open();
+	assert.deepEqual(rows(), [["minutes.pdf", "attached"]]);
+
+	await switchTo(OTHER_DRAFT_ID);
+	assert.equal(
+		harness.query<HTMLInputElement>("[data-subject-field]")?.value,
+		"Dinner",
+	);
+	assert.deepEqual(rows(), []);
+	files = [
+		{ outboxAttachmentId: "file-2", filename: "plan.pdf", state: "Stored" },
+	];
+	await switchTo(DRAFT_ID);
+
+	assert.deepEqual(rows(), [["plan.pdf", "attached"]]);
 });
 
 it("goes on with a file that was uploading when the draft was closed", async () => {
