@@ -621,7 +621,7 @@ describe("ComposeAttachmentController", () => {
 		assert.equal(row?.state.status, "failed");
 		assert.match(
 			row?.state.status === "failed" ? row.state.reason : "",
-			/"contract\.pdf" could not be removed: the server answered 500\. It is still on the draft/,
+			/"contract\.pdf" could not be removed: the server answered 500\. It may still be on the draft/,
 		);
 		assert.match(
 			controller.blockingReason() ?? "",
@@ -753,7 +753,7 @@ describe("ComposeAttachmentController", () => {
 			assert.deepEqual(rowFor(controller, "contract.pdf")?.state, {
 				status: "failed",
 				reason:
-					'"contract.pdf" could not be removed: it took too long. It is still on the draft — remove it again.',
+					'"contract.pdf" could not be removed: it took too long. It may still be on the draft — remove it again.',
 				retryable: false,
 			});
 			await draft.writes;

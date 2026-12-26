@@ -1102,7 +1102,7 @@ export class ComposeAttachmentController {
 				origin: null,
 				file: null,
 				state: failed(
-					`"${entry.filename}" could not be removed: ${formatErrorDetail(failure) ?? "the request failed"}. It is still on the draft — remove it again.`,
+					`"${entry.filename}" could not be removed: ${formatErrorDetail(failure) ?? "the request failed"}. It may still be on the draft — remove it again.`,
 					false,
 				),
 			},
