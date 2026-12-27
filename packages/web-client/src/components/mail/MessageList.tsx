@@ -662,14 +662,14 @@ export const MessageList = ({
 	// Where the person is by the time the server answers a delete.
 	const isComposing = useIsComposing();
 	const isReplying = useIsReplying();
-	const hereRef = useRef<{ focused?: string }>(undefined);
+	const hereRef = useRef<{ folder: string; focused?: string }>(undefined);
 	useEffect(() => {
 		if (isComposing || isReplying) return;
-		hereRef.current = { focused: focusedMessageId };
+		hereRef.current = { folder: mailboxId, focused: focusedMessageId };
 		return () => {
 			hereRef.current = undefined;
 		};
-	}, [focusedMessageId, isComposing, isReplying]);
+	}, [mailboxId, focusedMessageId, isComposing, isReplying]);
 
 	// Mail the server refused to delete, which the cursor stays on without a row.
 	const refusedRef = useRef<string>(undefined);
@@ -685,8 +685,8 @@ export const MessageList = ({
 		) => {
 			const refusedIds = await onDeleteMessages([target], eraseConfirmed);
 			const here = hereRef.current;
-			if (!refusedIds.includes(target.id) || !here) return;
-			if (here.focused !== next) return;
+			if (!refusedIds.includes(target.id)) return;
+			if (here?.folder !== mailboxId || here.focused !== next) return;
 			refusedRef.current = target.id;
 			// The browser gives a row the focus again after a switch of windows.
 			if (parentRef.current?.contains(document.activeElement))
@@ -696,7 +696,7 @@ export const MessageList = ({
 			reopenRefused(target.id, target.firstSeenIn ?? target.mailboxId);
 			openThread({ threadId, messageId: target.id }, { replace: true });
 		},
-		[onDeleteMessages, setFocusedMessageId, isDesktop, openThread],
+		[mailboxId, onDeleteMessages, setFocusedMessageId, isDesktop, openThread],
 	);
 
 	// A keyboard verb, routed by `listVerbRequest` — the same routing the bar
