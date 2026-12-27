@@ -14,6 +14,10 @@ export interface McpPageError {
 	reportUrl: string;
 }
 
+/** Where the app lists the connected apps. The connector may have another address. */
+export const connectedAppsUrl = (appUrl: string): string =>
+	new URL("/settings/connected-apps", appUrl).href;
+
 export interface McpPageProps {
 	heading: string;
 	intro?: ReactNode;

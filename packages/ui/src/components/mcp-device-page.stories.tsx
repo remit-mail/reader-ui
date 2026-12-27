@@ -7,6 +7,7 @@ const meta: Meta<typeof McpDevicePage> = {
 	title: "Playground/Shipped/MCP/McpDevicePage",
 	component: McpDevicePage,
 	parameters: { layout: "fullscreen" },
+	args: { appUrl: "https://mail.example.com" },
 };
 export default meta;
 
@@ -65,6 +66,16 @@ export const ConfirmNamedDevice: Story = {
 
 export const Approved: Story = {
 	args: { state: { kind: "approved" } },
+	play: async ({ canvasElement }) => {
+		await expect(
+			within(canvasElement).getByRole("link", {
+				name: "Manage connected apps",
+			}),
+		).toHaveAttribute(
+			"href",
+			"https://mail.example.com/settings/connected-apps",
+		);
+	},
 };
 
 export const Denied: Story = {

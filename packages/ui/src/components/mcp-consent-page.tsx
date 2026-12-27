@@ -1,5 +1,4 @@
-import type { McpPermission } from "./mcp-page.js";
-import { McpPage } from "./mcp-page.js";
+import { connectedAppsUrl, McpPage, type McpPermission } from "./mcp-page.js";
 import { McpPermissionList } from "./mcp-permission-list.js";
 import { Button } from "./ui/button.js";
 import { Field, FieldLabel } from "./ui/field.js";
@@ -9,6 +8,8 @@ export interface McpConsentPageProps {
 	permissions: readonly McpPermission[];
 	oauthQuery: string;
 	offerOperatorGrant: boolean;
+	/** The address of the app, such as "https://mail.example.com". */
+	appUrl: string;
 }
 
 export function McpConsentPage({
@@ -16,6 +17,7 @@ export function McpConsentPage({
 	permissions,
 	oauthQuery,
 	offerOperatorGrant,
+	appUrl,
 }: McpConsentPageProps) {
 	return (
 		<McpPage
@@ -25,7 +27,10 @@ export function McpConsentPage({
 			<McpPermissionList permissions={permissions} />
 			<p className="text-xs text-muted-foreground">
 				You can disconnect it at any time from{" "}
-				<a href="/apps" className="underline underline-offset-2">
+				<a
+					href={connectedAppsUrl(appUrl)}
+					className="underline underline-offset-2"
+				>
 					connected apps
 				</a>
 				.

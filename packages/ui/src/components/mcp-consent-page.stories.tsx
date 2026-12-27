@@ -11,6 +11,7 @@ const meta: Meta<typeof McpConsentPage> = {
 		clientName: "Claude",
 		oauthQuery: "client_id=abc&sig=xyz",
 		offerOperatorGrant: false,
+		appUrl: "https://mail.example.com",
 	},
 };
 export default meta;
@@ -22,6 +23,12 @@ export const WithoutOperatorGrant: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await expect(canvas.getByText("Read your mail")).toBeVisible();
+		await expect(
+			canvas.getByRole("link", { name: "connected apps" }),
+		).toHaveAttribute(
+			"href",
+			"https://mail.example.com/settings/connected-apps",
+		);
 		await expect(
 			canvas.getByText("Create and change folders and filters"),
 		).toBeVisible();
