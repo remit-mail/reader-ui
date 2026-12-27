@@ -2,11 +2,7 @@ import type { RemitImapClassificationConfigured } from "@remit/api-http-client/t
 import { Button, Input } from "@remit/ui";
 import { type Ref, useId, useState } from "react";
 import { useSaveClassification } from "../../../hooks/useClassificationSettings";
-import {
-	parseDailyLimit,
-	resetTime,
-	withSourceNote,
-} from "../../../lib/classification";
+import { parseDailyLimit, resetTime } from "../../../lib/classification";
 import {
 	type ClassificationFailure,
 	ClassificationFailureAlert,
@@ -56,10 +52,7 @@ export function DailyLimitCard({ settings, inputRef }: DailyLimitCardProps) {
 			<Field
 				id={inputId}
 				label="Calls per account per day"
-				hint={withSourceNote(
-					`${reset}Past the limit, that account's new mail uses built-in rules.`,
-					settings.sources.dailyLimit,
-				)}
+				hint={`${reset}Past the limit, that account's new mail uses built-in rules.`}
 				error={error}
 			>
 				<Input

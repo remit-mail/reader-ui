@@ -9,10 +9,7 @@ import {
 } from "@remit/ui";
 import { ExternalLink, TriangleAlert } from "@remit/ui/icons";
 import { useEffect, useId, useRef } from "react";
-import {
-	classificationReportHref,
-	draftFromSettings,
-} from "../../../lib/classification";
+import { classificationReportHref } from "../../../lib/classification";
 import {
 	isConnectedToOpenRouter,
 	OPEN_ROUTER_CREDITS,
@@ -162,7 +159,7 @@ export function OpenRouterForm({
 							className="min-h-11"
 							aria-disabled={step !== "Idle"}
 							aria-busy={step === "Testing"}
-							onClick={() => openRouter.test(draftFromSettings(settings).model)}
+							onClick={() => openRouter.test(settings.model)}
 						>
 							{step === "Testing" ? "Testing…" : "Test connection"}
 						</Button>

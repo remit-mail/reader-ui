@@ -4,10 +4,9 @@ import type {
 	RemitImapClassificationConfigured,
 	RemitImapClassificationPreset,
 } from "@remit/api-http-client/types.gen.ts";
-import { ClassificationValueSource } from "@remit/domain-enums";
 import {
 	BAD_URL,
-	draftFromSettings,
+	draftForPreset,
 	groupPresets,
 	LIMIT_INVALID,
 	PASTE_KEY,
@@ -42,28 +41,20 @@ const jina: RemitImapClassificationPreset = {
 	label: "Jina",
 };
 
-const savedMistral: RemitImapClassificationConfigured = {
+// An answer without `sources`.
+const savedMistral = {
 	state: "Configured",
 	presetId: "Mistral",
-	model: "",
-	baseUrl: "",
+	model: "mistral-small-latest",
+	baseUrl: "https://api.mistral.ai/v1",
 	enabled: false,
 	dailyLimit: 500,
-	sources: {
-		presetId: ClassificationValueSource.Saved,
-		model: ClassificationValueSource.Default,
-		baseUrl: ClassificationValueSource.Default,
-		apiKey: ClassificationValueSource.Deployment,
-		enabled: ClassificationValueSource.Default,
-		dailyLimit: ClassificationValueSource.Default,
-	},
 	usage: [],
-};
+} as unknown as RemitImapClassificationConfigured;
 
 const draft = (
 	overrides: Partial<Parameters<typeof providerSave>[0]> = {},
 ) => ({
-	presetId: undefined,
 	model: "",
 	baseUrl: "",
 	apiKey: "",
@@ -72,7 +63,7 @@ const draft = (
 
 describe("providerSave", () => {
 	test("asks for a key when the preset needs one and none is saved", () => {
-		const result = providerSave(draft({ presetId: "Mistral" }), mistral, {
+		const result = providerSave(draft(), mistral, {
 			state: "NotConfigured",
 		});
 		assert.deepStrictEqual(result, {
@@ -84,7 +75,7 @@ describe("providerSave", () => {
 
 	test("keeps the saved key of the same preset without naming the preset", () => {
 		const result = providerSave(
-			draft({ presetId: "Mistral", model: " mistral-large " }),
+			draft({ model: " mistral-large " }),
 			mistral,
 			savedMistral,
 		);
@@ -96,7 +87,7 @@ describe("providerSave", () => {
 
 	test("names the preset and its key when switching", () => {
 		const result = providerSave(
-			draft({ presetId: "Jina", apiKey: "jina-key" }),
+			draft({ apiKey: "jina-key" }),
 			jina,
 			savedMistral,
 		);
@@ -113,7 +104,7 @@ describe("providerSave", () => {
 
 	test("refuses a base URL that is not http or https", () => {
 		const result = providerSave(
-			draft({ presetId: "Local", baseUrl: "ftp://gpu-box.lan" }),
+			draft({ baseUrl: "ftp://gpu-box.lan" }),
 			local,
 			{ state: "NotConfigured" },
 		);
@@ -125,7 +116,7 @@ describe("providerSave", () => {
 	});
 
 	test("requires a base URL when the preset has no default", () => {
-		const result = providerSave(draft({ presetId: "Local" }), local, {
+		const result = providerSave(draft(), local, {
 			state: "NotConfigured",
 		});
 		assert.deepStrictEqual(result, {
@@ -138,7 +129,6 @@ describe("providerSave", () => {
 	test("sends no key for a preset that needs none", () => {
 		const result = providerSave(
 			draft({
-				presetId: "Local",
 				baseUrl: "http://gpu-box.lan:11434/v1",
 				apiKey: "stray",
 			}),
@@ -156,24 +146,27 @@ describe("providerSave", () => {
 	});
 });
 
-describe("draftFromSettings", () => {
-	test("fills only the values the reader saved, so a save keeps inheriting the rest", () => {
-		const result = draftFromSettings({
-			...savedMistral,
-			model: "mistral-large",
-			baseUrl: "https://api.mistral.ai/v1",
-			sources: {
-				...savedMistral.sources,
-				model: ClassificationValueSource.Saved,
-				baseUrl: ClassificationValueSource.Deployment,
-			},
-		});
-		assert.deepStrictEqual(result, {
-			presetId: "Mistral",
-			model: "mistral-large",
-			baseUrl: "",
-			apiKey: "",
-		});
+describe("draftForPreset", () => {
+	test("leaves the provider's defaults out of the fields", () => {
+		assert.deepStrictEqual(draftForPreset(mistral, savedMistral), draft());
+	});
+
+	test("fills in a model and an address of the person's own", () => {
+		assert.deepStrictEqual(
+			draftForPreset(mistral, {
+				...savedMistral,
+				model: "mistral-large",
+				baseUrl: "https://proxy.example/v1",
+			}),
+			draft({ model: "mistral-large", baseUrl: "https://proxy.example/v1" }),
+		);
+	});
+
+	test("starts empty for another provider", () => {
+		assert.deepStrictEqual(
+			draftForPreset(jina, { ...savedMistral, model: "mistral-large" }),
+			draft(),
+		);
 	});
 });
 
