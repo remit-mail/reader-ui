@@ -2,8 +2,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
 	createContext,
 	type ReactNode,
+	useCallback,
 	useContext,
 	useMemo,
+	useRef,
 	useState,
 } from "react";
 import { readTrashByAccount } from "../../hooks/useArchiveMailbox";
@@ -18,6 +20,8 @@ import { DeleteConfirmDialog } from "./DeleteConfirmDialog";
 export interface DeleteConfirmRequest {
 	/** The rows to delete. Where they are filed is what words the question. */
 	targets: readonly DeleteTarget[];
+	/** Their conversation. Nothing is asked or sent while another one is open. */
+	threadId?: string;
 	/** Sends the delete. Not called when the user turns it down. */
 	onConfirm: () => void;
 }
@@ -29,6 +33,8 @@ interface AskedDelete extends DeleteConfirmRequest {
 
 interface DeleteConfirmContextValue {
 	confirmDelete: (request: DeleteConfirmRequest) => void;
+	/** Says which conversation is on screen, if any. */
+	setOpenThread: (threadId: string | undefined) => void;
 }
 
 const DeleteConfirmContext = createContext<
@@ -37,10 +43,12 @@ const DeleteConfirmContext = createContext<
 
 const RequestedDelete = ({
 	request,
+	isElsewhere,
 	onAskAgain,
 	onClose,
 }: {
 	request: AskedDelete;
+	isElsewhere: (request: AskedDelete) => boolean;
 	onAskAgain: (agreed: readonly DeleteTarget[]) => void;
 	onClose: () => void;
 }) => {
@@ -69,6 +77,8 @@ const RequestedDelete = ({
 			}
 			guessedMailboxId={guessedMailboxId}
 			onConfirm={() => {
+				// The folder prompt can be answered after the person has gone on.
+				if (isElsewhere(request)) return;
 				// An appointment settles one account, and the rows can span several. It
 				// can also pick a folder that already holds some of them. Any row that
 				// would be erased without having been asked about is asked about now.
@@ -109,7 +119,26 @@ export const DeleteConfirmProvider = ({
 	children: ReactNode;
 }) => {
 	const [request, setRequest] = useState<AskedDelete | null>(null);
-	const value = useMemo(() => ({ confirmDelete: setRequest }), []);
+	const openThread = useRef<string>(undefined);
+	const isElsewhere = useCallback(
+		({ threadId }: AskedDelete) =>
+			threadId !== undefined &&
+			openThread.current !== undefined &&
+			openThread.current !== threadId,
+		[],
+	);
+	const value = useMemo<DeleteConfirmContextValue>(
+		() => ({
+			confirmDelete: (asked) => {
+				if (!isElsewhere(asked)) setRequest(asked);
+			},
+			setOpenThread: (threadId) => {
+				openThread.current = threadId;
+				setRequest((asked) => (asked && isElsewhere(asked) ? null : asked));
+			},
+		}),
+		[isElsewhere],
+	);
 
 	return (
 		<DeleteConfirmContext.Provider value={value}>
@@ -117,6 +146,7 @@ export const DeleteConfirmProvider = ({
 			{request && (
 				<RequestedDelete
 					request={request}
+					isElsewhere={isElsewhere}
 					onAskAgain={(agreed) => setRequest({ ...request, agreed })}
 					onClose={() => setRequest(null)}
 				/>
