@@ -61,7 +61,6 @@ export const signInOf = (
 					hasMicrosoftPermissions(service, account.grantedScopes),
 				),
 				outsideClassification: "NotNeeded",
-				openChanges: 0,
 			}
 		: account.signIn;
 

@@ -24,7 +24,6 @@ const signIn: RemitImapAccountSignIn = {
 	state: "Active",
 	grantedServices: ["Calendar"],
 	outsideClassification: "NotNeeded",
-	openChanges: 0,
 };
 
 const oldMicrosoft = makeAccount({

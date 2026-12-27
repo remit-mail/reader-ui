@@ -12,7 +12,6 @@ export const onItsWay: RemitImapOpenCalendarChange = {
 		recurrenceId: "",
 		kind: "Put",
 		state: "Pending",
-		atProvider: true,
 		reason: "",
 	},
 };
@@ -22,7 +21,7 @@ export const putBack: RemitImapOpenCalendarChange = {
 	...onItsWay,
 	change: {
 		...onItsWay.change,
-		state: "Refused",
+		state: "PutBack",
 		reason: "Google didn't answer.",
 	},
 };
@@ -38,7 +37,7 @@ export const deletePutBack: RemitImapOpenCalendarChange = {
 		changeId: "change-standup",
 		recurrenceId: "2026-06-11T07:15:00Z",
 		kind: "Delete",
-		state: "Conflict",
-		reason: "This event also changed at Google. This is about this date only.",
+		state: "PutBack",
+		reason: "This event also changed at Google.",
 	},
 };

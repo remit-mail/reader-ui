@@ -28,7 +28,6 @@ export const googleSignIn = (
 	state: "Active",
 	grantedServices: ["Calendar"],
 	outsideClassification: "NotNeeded",
-	openChanges: 0,
 	...overrides,
 });
 
