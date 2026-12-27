@@ -437,6 +437,38 @@ describe("a conversation of 130 mails", () => {
 		assert.equal(router.state.location.pathname, "/settings/appearance");
 	});
 
+	for (const when of ["while it loads", "while the question is there"])
+		it(`in Trash is no longer asked about when the person opens another conversation ${when}`, async () => {
+			const opening = openConversation(DESKTOP, {
+				length: 130,
+				opened: mail(130),
+				folder: "trash",
+			});
+			const release = holdLaterPages();
+			const mounted = await opening;
+			const isAsked = () =>
+				mounted.text().includes("Permanently delete 130 messages?");
+			const open = async (path: string) => {
+				await act(() => router.navigate({ to: `/mail/trash/${path}` }));
+				await settle(mounted);
+			};
+
+			mounted.click(mounted.byLabel("Move to Trash"));
+			if (when === "while the question is there") {
+				release();
+				await mounted.waitFor(isAsked, "the question", 5_000);
+			}
+			await open("another-thread/another-mail");
+			release();
+			await settle(mounted);
+			assert.equal(isAsked(), false);
+
+			await open(`${THREAD_ID}/${mail(130)}`);
+			await shows(mounted, 130);
+			assert.equal(isAsked(), false);
+			assert.equal(batches("/messages/delete")?.length, 0);
+		});
+
 	it("leaves an old mail in the folder it was put in after it was opened", async () => {
 		const mounted = await openConversation(DESKTOP, {
 			length: 130,

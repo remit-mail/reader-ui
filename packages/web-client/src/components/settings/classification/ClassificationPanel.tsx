@@ -5,6 +5,7 @@ import type {
 	RemitImapClassificationSettings,
 	RemitImapClassificationUnrunnable,
 	RemitImapClassificationUsage,
+	RemitImapUserSettingsResponse,
 } from "@remit/api-http-client/types.gen.ts";
 import { ClassificationUnrunnableReason } from "@remit/domain-enums";
 import {
@@ -32,6 +33,7 @@ import {
 import { ClassificationFailureAlert } from "./ClassificationFailureAlert";
 import { DailyLimitCard } from "./DailyLimitCard";
 import { ProviderCard } from "./ProviderCard";
+import { useOpenRouter } from "./useOpenRouter";
 
 const LOAD_FAILED = "Mail classification settings did not load";
 
@@ -45,7 +47,7 @@ const UNRUNNABLE_PIECE: Record<
 
 const switchNote = (settings: RemitImapClassificationSettings): string => {
 	if (settings.state === "NotConfigured") {
-		return "Save a provider below first. Until then, built-in rules label your mail.";
+		return "Set up a provider below first. Until then, built-in rules label your mail.";
 	}
 	if (settings.state === "Unrunnable") {
 		return "The provider cannot run yet. Built-in rules label your mail.";
@@ -84,6 +86,11 @@ const namesOf =
 		return account?.displayName?.trim() || account?.email || accountId;
 	};
 
+/** Mail of a Google account goes nowhere until its person says yes to the provider. */
+const isHeldBack = (account: RemitImapAccountResponse): boolean =>
+	account.signIn?.outsideClassification === "NotAsked" ||
+	account.signIn?.outsideClassification === "Refused";
+
 function StatusBadge({ on, capped }: { on: boolean; capped: boolean }) {
 	if (!on) {
 		return <Badge variant="secondary">off</Badge>;
@@ -97,12 +104,16 @@ function StatusBadge({ on, capped }: { on: boolean; capped: boolean }) {
 function UsageRows({
 	usage: rows,
 	preset,
-	nameOf,
+	accounts,
 }: {
 	usage: RemitImapClassificationUsage[];
 	preset: RemitImapClassificationPreset | undefined;
-	nameOf: NameOf;
+	accounts: RemitImapAccountResponse[];
 }) {
+	const nameOf = namesOf(accounts);
+	const heldBack = accounts
+		.filter(isHeldBack)
+		.map(({ accountId }) => accountId);
 	return (
 		<dl className="space-y-2">
 			{rows.map((usage) => (
@@ -113,17 +124,23 @@ function UsageRows({
 					<dt className="min-w-0 truncate text-dense text-foreground">
 						{nameOf(usage.accountId)}
 					</dt>
-					<dd className="text-right text-dense text-muted-foreground">
-						<span className="text-foreground">
-							{usage.calls} / {usage.dailyLimit} calls
-						</span>{" "}
-						<span className="text-xs">
-							{usageCost(usage, preset)}
-							{isCapped(usage) && (
-								<span className="text-warning"> · limit reached</span>
-							)}
-						</span>
-					</dd>
+					{preset && heldBack.includes(usage.accountId) ? (
+						<dd className="text-xs text-muted-foreground">
+							Not sent to {preset.label}. Google mail needs your yes first.
+						</dd>
+					) : (
+						<dd className="text-right text-dense text-muted-foreground">
+							<span className="text-foreground">
+								{usage.calls} / {usage.dailyLimit} calls
+							</span>{" "}
+							<span className="text-xs">
+								{usageCost(usage, preset)}
+								{isCapped(usage) && (
+									<span className="text-warning"> · limit reached</span>
+								)}
+							</span>
+						</dd>
+					)}
 				</div>
 			))}
 		</dl>
@@ -171,12 +188,15 @@ function CapBanner({
 function StatusCard({
 	settings,
 	presets,
-	nameOf,
+	accounts,
+	quiet,
 	onRaiseLimit,
 }: {
 	settings: RemitImapClassificationSettings;
 	presets: RemitImapClassificationPreset[];
-	nameOf: NameOf;
+	accounts: RemitImapAccountResponse[];
+	/** Another notice goes first: there is never more than one. */
+	quiet: boolean;
 	onRaiseLimit: () => void;
 }) {
 	const toggle = useSaveClassification();
@@ -225,14 +245,14 @@ function StatusCard({
 					onCheckedChange={flip}
 				/>
 			</div>
-			{settings.state === "Unrunnable" && (
+			{settings.state === "Unrunnable" && !quiet && (
 				<UnrunnableNotice settings={settings} />
 			)}
-			{firstCapped && (
+			{firstCapped && !quiet && (
 				<CapBanner
 					first={firstCapped}
 					capped={capped}
-					nameOf={nameOf}
+					nameOf={namesOf(accounts)}
 					onRaiseLimit={onRaiseLimit}
 				/>
 			)}
@@ -242,7 +262,7 @@ function StatusCard({
 					preset={presets.find(
 						(preset) => preset.presetId === settings.presetId,
 					)}
-					nameOf={nameOf}
+					accounts={accounts}
 				/>
 			)}
 			{refusal !== null && (
@@ -269,12 +289,14 @@ function LoadingSkeleton() {
 	);
 }
 
-export function ClassificationPanel() {
-	const query = useClassificationSettings();
-	const config = useQuery({
-		...configOperationsGetConfigOptions(),
-		staleTime: Infinity,
-	});
+function LoadedPanel({
+	settings: { classification, classificationPresets },
+	accounts,
+}: {
+	settings: RemitImapUserSettingsResponse;
+	accounts: RemitImapAccountResponse[];
+}) {
+	const openRouter = useOpenRouter();
 	const limitRef = useRef<HTMLInputElement>(null);
 
 	const raiseLimit = () => {
@@ -284,6 +306,35 @@ export function ClassificationPanel() {
 		input.select();
 		input.scrollIntoView({ block: "center" });
 	};
+
+	return (
+		<div className="space-y-8">
+			<StatusCard
+				settings={classification}
+				presets={classificationPresets}
+				accounts={accounts}
+				quiet={openRouter.notice !== null}
+				onRaiseLimit={raiseLimit}
+			/>
+			<ProviderCard
+				key={classification.state}
+				presets={classificationPresets}
+				settings={classification}
+				openRouter={openRouter}
+			/>
+			{classification.state === "Configured" && (
+				<DailyLimitCard settings={classification} inputRef={limitRef} />
+			)}
+		</div>
+	);
+}
+
+export function ClassificationPanel() {
+	const query = useClassificationSettings();
+	const config = useQuery({
+		...configOperationsGetConfigOptions(),
+		staleTime: Infinity,
+	});
 
 	if (query.isPending) return <LoadingSkeleton />;
 
@@ -298,7 +349,7 @@ export function ClassificationPanel() {
 
 	if (config.isPending) return <LoadingSkeleton />;
 
-	if (config.isError) {
+	if (config.isLoadingError) {
 		return (
 			<ClassificationFailureAlert
 				failure={{ title: LOAD_FAILED, error: config.error }}
@@ -307,23 +358,5 @@ export function ClassificationPanel() {
 		);
 	}
 
-	const { classification, classificationPresets } = query.data;
-	return (
-		<div className="space-y-8">
-			<StatusCard
-				settings={classification}
-				presets={classificationPresets}
-				nameOf={namesOf(config.data.accounts)}
-				onRaiseLimit={raiseLimit}
-			/>
-			<ProviderCard
-				key={classification.state}
-				presets={classificationPresets}
-				settings={classification}
-			/>
-			{classification.state === "Configured" && (
-				<DailyLimitCard settings={classification} inputRef={limitRef} />
-			)}
-		</div>
-	);
+	return <LoadedPanel settings={query.data} accounts={config.data.accounts} />;
 }
