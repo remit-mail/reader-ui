@@ -29,7 +29,6 @@ const baseCtx: BugReportContext = {
 	timezone: "Europe/Amsterdam",
 	href: "https://app.example.com/mail/inbox?q=test",
 	route: "/mail/inbox/",
-	recentErrors: [],
 	requests: [],
 	routes: [],
 };
@@ -137,36 +136,10 @@ describe("buildGitHubIssueUrl", () => {
 		);
 	});
 
-	it("shows (none) when there are no recent errors", () => {
-		const url = buildGitHubIssueUrl({ ...baseCtx, recentErrors: [] });
-		const decoded = decode(url);
-		assert.ok(decoded.includes("(none)"), "Expected (none) for empty errors");
-	});
-
-	it("includes recent console errors when present", () => {
-		const ctx: BugReportContext = {
-			...baseCtx,
-			recentErrors: [
-				"TypeError: Cannot read property x of undefined",
-				"Network error: 503",
-			],
-		};
-		const url = buildGitHubIssueUrl(ctx);
-		const decoded = decode(url);
-		assert.ok(
-			decoded.includes("TypeError: Cannot read property"),
-			"Expected first error in body",
-		);
-		assert.ok(
-			decoded.includes("Network error: 503"),
-			"Expected second error in body",
-		);
-	});
-
 	it("keeps the URL parseable after encoding", () => {
 		const ctx: BugReportContext = {
 			...baseCtx,
-			recentErrors: ["Error: something & weird <happened>"],
+			errorMessage: "Error: something & weird <happened>",
 		};
 		const url = buildGitHubIssueUrl(ctx);
 		assert.doesNotThrow(() => new URL(url), "URL must be valid");
@@ -504,10 +477,6 @@ describe("private content in a report", () => {
 			"Couldn't sync alice@example.com — Login failed for alice/team@example.com",
 		stack:
 			"ApiError: Login failed for alice/team@example.com\n    at sync (https://app.example.com/assets/index-Bx12Zq9k.js:4:211)",
-		recentErrors: [
-			"ApiError: Login failed for alice%40example.com",
-			"GET /mail/inbox?from=alice%40example.com&q=private failed",
-		],
 		requests: [
 			{
 				method: "DELETE",
@@ -536,6 +505,11 @@ describe("private content in a report", () => {
 			assert.doesNotMatch(text, /alice|private/);
 			assert.ok(!text.includes(accountId));
 		}
+	});
+
+	it("says nothing of the console's errors", () => {
+		for (const text of [reports.body, reports.details])
+			assert.doesNotMatch(text, /console/i);
 	});
 
 	it("keeps what finds the bug", () => {

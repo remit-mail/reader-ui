@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, mock, test } from "node:test";
 import { APP_SHA } from "./app-info";
-import { getRecentErrors } from "./console-errors";
 import { getCurrentFatalError } from "./fatal-error";
 import {
 	canUpdate,
@@ -84,10 +83,6 @@ test("a rejected registration and updates report one warning without a fatal", a
 			{ severity: "warning", feature: "service-worker" },
 		]);
 		assert.equal(warn.mock.callCount(), 1);
-		assert.match(
-			getRecentErrors().at(-1) ?? "",
-			/^Warning: Service worker unavailable:/,
-		);
 		assert.ok(!document.documentElement.inert);
 	} finally {
 		unload.abort();

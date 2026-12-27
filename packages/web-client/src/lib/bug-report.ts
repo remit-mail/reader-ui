@@ -2,7 +2,6 @@ import type { QuarantineReportSections } from "@remit/ui";
 import { getRuntimeConfig } from "../runtime-config";
 import { APP_BUILD_TIME, APP_SHORT_SHA, GITHUB_COMMIT_URL } from "./app-info";
 import { currentRoute } from "./client-error-beacon";
-import { getRecentErrors } from "./console-errors";
 import {
 	redactAddress,
 	redactRoute,
@@ -39,7 +38,6 @@ export interface BugReportContext {
 	href: string;
 	/** The id of the route the router matched for `href`, when it knows one. */
 	route?: string;
-	recentErrors: readonly string[];
 	/** Recent API calls, metadata only — method/path/status/duration/correlation. */
 	requests: readonly RequestBreadcrumb[];
 	/** Recent in-app navigations, oldest first. */
@@ -74,6 +72,10 @@ export interface BugReportSeed {
 	title?: string;
 }
 
+/**
+ * What every report holds. The console's errors stay out: they can quote a
+ * mail, and the report opens on a public page.
+ */
 export function buildBugReportContext(seed?: BugReportSeed): BugReportContext {
 	return {
 		appShortSha: APP_SHORT_SHA,
@@ -85,7 +87,6 @@ export function buildBugReportContext(seed?: BugReportSeed): BugReportContext {
 		timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
 		href: window.location.href,
 		route: currentRoute(),
-		recentErrors: getRecentErrors(),
 		requests: getRecentRequests(),
 		routes: getRecentRoutes(),
 		failingRequest: getFailingRequest(),
@@ -190,11 +191,6 @@ function buildIssueBody(
 	ctx: BugReportContext,
 	overrides?: BodyOverrides,
 ): string {
-	const errorSection =
-		ctx.recentErrors.length > 0
-			? ctx.recentErrors.map((e) => `  - ${e}`).join("\n")
-			: "  (none)";
-
 	const lines: string[] = [
 		"## Environment",
 		versionLine(ctx),
@@ -245,9 +241,6 @@ function buildIssueBody(
 	lines.push(...navigationSection(ctx.routes));
 
 	lines.push(
-		"## Recent console errors",
-		errorSection,
-		"",
 		"## Steps to reproduce",
 		"1. ",
 		"",

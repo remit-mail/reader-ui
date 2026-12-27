@@ -1,5 +1,4 @@
 import { APP_BUILD_TIME, APP_SHA } from "./app-info";
-import { recordError } from "./console-errors";
 import {
 	askClient,
 	CHECK_UPDATE,
@@ -35,7 +34,6 @@ const reportPwaWarning = (reason: unknown): void => {
 	if (warningReported) return;
 	warningReported = true;
 	const error = reason instanceof Error ? reason : new Error(String(reason));
-	recordError(`Warning: Service worker unavailable: ${error.message}`);
 	console.warn("Service worker unavailable", error);
 	telemetry.recordError(error, {
 		severity: "warning",

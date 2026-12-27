@@ -1,18 +1,15 @@
 import { ApiError } from "./api";
 import { reportClientError } from "./client-error-beacon";
-import { recordError } from "./console-errors";
 import type { Telemetry } from "./telemetry";
 
 /**
  * The single escalation seam for first-party fatal errors.
  *
- * Calling `reportFatalError(error)` does three things, unconditionally:
- *  1. records the error into the recent-errors ring (so the bug-report flow
- *     picks it up),
- *  2. emits a telemetry fatal-error event (when a telemetry sink is registered
+ * Calling `reportFatalError(error)` does two things, unconditionally:
+ *  1. emits a telemetry fatal-error event (when a telemetry sink is registered
  *     via `setFatalErrorTelemetry` — `main.tsx` plugs the live RUM adapter in
  *     here), and
- *  3. notifies every subscriber — the `FatalErrorOverlay` subscribes here and
+ *  2. notifies every subscriber — the `FatalErrorOverlay` subscribes here and
  *     takes over the whole screen with the red escalation page.
  *
  * This is the one place telemetry plugs in: RUM wires in once, not per call
@@ -85,7 +82,7 @@ const newCorrelationId = (): string => {
 /**
  * Report a fatal, first-party error. Idempotent in spirit: the overlay shows
  * the first fatal and stays until the user reloads, so repeated calls only
- * refresh the recorded entry and re-notify (a no-op for an already-mounted
+ * refresh the current fatal and re-notify (a no-op for an already-mounted
  * overlay).
  */
 export const reportFatalError = (
@@ -102,7 +99,6 @@ export const reportFatalError = (
 	};
 
 	current = fatal;
-	recordError(`Fatal: ${fatal.message} [${fatal.correlationId}]`);
 
 	// Single telemetry seam: emit the fatal through RUM (epic #658). Scrubbing
 	// of ids/tokens happens inside the RUM adapter.

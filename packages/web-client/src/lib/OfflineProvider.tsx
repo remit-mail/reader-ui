@@ -53,15 +53,15 @@ export const OfflineProvider = ({
 
 /**
  * The errors here come from the browser's storage or are the app's own words, so
- * they hold no mail. The console's errors can quote a mail and stay out.
+ * they hold no mail.
  */
 const startupReportHref = (
 	title: string,
 	error: unknown,
 	startupError: unknown,
 ): string =>
-	buildGitHubIssueUrl({
-		...buildBugReportContext({
+	buildGitHubIssueUrl(
+		buildBugReportContext({
 			title: `Bug: ${title}`,
 			errorMessage:
 				error === startupError
@@ -69,8 +69,7 @@ const startupReportHref = (
 					: `${error}\n\nAt startup: ${startupError}`,
 			stack: error instanceof Error ? error.stack : undefined,
 		}),
-		recentErrors: ["Left out, because they can quote a mail."],
-	});
+	);
 
 export function OfflineStartupFailure({
 	error: startupError,

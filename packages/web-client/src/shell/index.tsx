@@ -5,7 +5,6 @@ import { Fragment, StrictMode, useEffect } from "react";
 import { type AuthProvider, AuthProviderProvider } from "../auth/provider";
 import { InstallProvider } from "../components/install/InstallProvider";
 import { AppPage } from "../components/ui/ErrorBannerProvider";
-import { install as installConsoleErrorCatcher } from "../lib/console-errors";
 import { setFatalErrorTelemetry } from "../lib/fatal-error";
 import { OfflineChoicePrompt, OfflineProvider } from "../lib/OfflineProvider";
 import { chooseOffline, readOfflineChoice } from "../lib/offline-choice";
@@ -58,7 +57,6 @@ export const mountApp = ({
 	peopleDestinationUrl,
 	rootElementId = "root",
 }: MountOptions): void => {
-	installConsoleErrorCatcher();
 	installThemeSync();
 	authProvider.configure();
 

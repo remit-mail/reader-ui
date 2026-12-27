@@ -1142,7 +1142,7 @@ export const MessageList = ({
 
 	// Fail-loud (ux.md): surface the real failure under the error headline, and
 	// give it a place to go — the same GitHub-issue path the bug-report button
-	// uses, so the report carries app version, console errors and the URL.
+	// uses, so the report carries the app version and the URL.
 	const errorMessage = isError ? whyItFailed(error) : undefined;
 	const handleReportError = useCallback(() => {
 		const url = buildGitHubIssueUrl(buildBugReportContext());

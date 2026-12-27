@@ -31,7 +31,7 @@ fallback, and configure Access bypass paths themselves.
 
 Registration, installation and update failures leave the online app running.
 The coordinator catches its background promises and records one warning per
-document in telemetry and the recent-errors report, without opening a banner
+document in telemetry and the browser's console, without opening a banner
 or the fatal overlay. Installation failure after registration resolves is
 detected from the installing worker's state; retiring an installed worker is
 not an installation failure.

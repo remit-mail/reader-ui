@@ -26,7 +26,7 @@ export const ErrorBannerContext = createContext<
  * since issue #55 and the soft surface never did. The report is seeded from
  * the banner it belongs to, so it names the failure instead of asking the
  * user to describe it, and it carries the same breadcrumbs — failing request,
- * navigation, console — the fatal report does.
+ * navigation — the fatal report does.
  *
  * A caller that already has a better way out keeps it, and a warning gets none:
  * it is not a failure to report.

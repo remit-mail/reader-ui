@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { getRecentErrors } from "./console-errors";
 import {
 	__resetFatalError,
 	getCurrentFatalError,
@@ -20,15 +19,6 @@ describe("reportFatalError", () => {
 		reportFatalError(new Error("server exploded"));
 
 		assert.deepEqual(seen, ["server exploded"]);
-	});
-
-	it("records the fatal into the recent-errors ring (bug-report flow reads it)", () => {
-		reportFatalError(new Error("ring me"));
-		const recent = getRecentErrors();
-		assert.ok(
-			recent.some((line) => line.includes("Fatal: ring me")),
-			"expected the fatal to land in the console-errors ring",
-		);
 	});
 
 	it("assigns a correlation id and exposes the current fatal", () => {
