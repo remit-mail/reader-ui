@@ -41,8 +41,7 @@ const jina: RemitImapClassificationPreset = {
 	label: "Jina",
 };
 
-// An answer without `sources`.
-const savedMistral = {
+const savedMistral: RemitImapClassificationConfigured = {
 	state: "Configured",
 	presetId: "Mistral",
 	model: "mistral-small-latest",
@@ -50,7 +49,7 @@ const savedMistral = {
 	enabled: false,
 	dailyLimit: 500,
 	usage: [],
-} as unknown as RemitImapClassificationConfigured;
+};
 
 const draft = (
 	overrides: Partial<Parameters<typeof providerSave>[0]> = {},
