@@ -27,6 +27,7 @@ export interface ThreadListing {
 	/** Every matching thread across the pages loaded so far, newest first. */
 	threads: RemitImapThreadMessageResponse[];
 	pageCount: number;
+	/** No answer yet, also when a change to the mail cancelled the request. */
 	isLoading: boolean;
 	/** A request for any of its pages is open. */
 	isFetching: boolean;
@@ -49,7 +50,7 @@ export function useThreadListing<Page extends ThreadPage, Key extends QueryKey>(
 ): ThreadListing {
 	const {
 		data,
-		isLoading,
+		isPending,
 		isFetching,
 		isPlaceholderData,
 		isPaused,
@@ -78,7 +79,7 @@ export function useThreadListing<Page extends ThreadPage, Key extends QueryKey>(
 	return {
 		threads,
 		pageCount: pages?.length ?? 0,
-		isLoading,
+		isLoading: isPending && !isOffline,
 		isFetching,
 		isPlaceholderData,
 		isOffline,

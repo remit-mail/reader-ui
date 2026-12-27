@@ -18,6 +18,10 @@ import { buildFilterListKey } from "../../hooks/useFilters";
 import { configOptions } from "../../lib/config-options";
 import { sidebarOptions } from "../../lib/sidebar";
 import { noopTelemetry } from "../../lib/telemetry";
+import {
+	cancelThreadListQueries,
+	threadListCacheKeys,
+} from "../../lib/thread-list-cache";
 import { createAppRouter } from "../../router";
 import { createShellQueryClient } from "../../shell/query-client";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
@@ -205,6 +209,32 @@ describe("without a connection", () => {
 		await mounted.waitFor(() => asked, "the account");
 		assert.match(mounted.text(), new RegExp(SUBJECT));
 	});
+});
+
+describe("a list whose first request a change to the mail cancels", () => {
+	for (const list of ["the unified inbox", "a folder", "Starred"] as const)
+		it(`${list} does not say that it is empty`, async () => {
+			const isList = ({ path }: HttpCall) => path.endsWith("/threads");
+			const mounted = open(lists[list], (call) =>
+				isList(call) ? new Promise(() => {}) : respond(call),
+			);
+			await mounted.waitFor(
+				() =>
+					http?.calls.some(isList) === true &&
+					http.to("/sync/status").length > 0,
+				"the list and the sync status to be asked for",
+			);
+
+			await act(() =>
+				cancelThreadListQueries(
+					mounted.queryClient,
+					threadListCacheKeys([FOLDER]),
+				),
+			);
+			await mounted.wait(50);
+
+			assert.doesNotMatch(mounted.text(), CLAIMS_EMPTY);
+		});
 });
 
 describe("an earlier email in a conversation", () => {
