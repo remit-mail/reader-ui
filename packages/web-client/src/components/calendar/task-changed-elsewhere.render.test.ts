@@ -98,6 +98,9 @@ const openTask = async (t: TestContext) => {
 	const title = () =>
 		dom.query<HTMLInputElement>('input[aria-label="Title"]')?.value;
 	const heading = () => dom.query('[role="dialog"] h2')?.textContent;
+	/** The card draws what was read a tick later. */
+	const headed = (text: string) =>
+		dom.waitFor(() => heading() === text, `the heading ${text}`);
 	const newer = () =>
 		dom.query('section[aria-label="The task now"]')?.textContent ?? "";
 	const writes = () =>
@@ -117,7 +120,7 @@ const openTask = async (t: TestContext) => {
 		press,
 		shows,
 		title,
-		heading,
+		headed,
 		newer,
 		writes,
 	};
@@ -166,7 +169,7 @@ test("Discard mine leaves the newer version as it is and shows it", async (t) =>
 	await task.press("Discard mine");
 
 	assert.equal(task.title(), undefined);
-	assert.equal(task.heading(), "Dinner");
+	await task.headed("Dinner");
 	assert.equal(task.server.stored?.summary, "Dinner");
 	assert.equal(task.writes().length, 1);
 });
@@ -214,7 +217,7 @@ test("a save that worked while its answer got lost is not a newer version of som
 	task.server.instead = () => undefined;
 	await task.press("Try again");
 	await task.dom.waitFor(() => task.title() === undefined, "the form to close");
-	assert.equal(task.heading(), "Lunch");
+	await task.headed("Lunch");
 	assert.equal(task.button("Try again"), undefined);
 });
 
@@ -224,7 +227,7 @@ test("Try again after a refused Delete deletes the task as it is now", async (t)
 	task.put({ summary: "Dinner" });
 	await task.press("Delete");
 	await task.shows(CHANGED);
-	assert.equal(task.heading(), "Dinner");
+	await task.headed("Dinner");
 	assert.equal(task.server.stored?.summary, "Dinner");
 
 	await task.press("Try again");
