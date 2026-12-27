@@ -29,9 +29,6 @@ const ERASED = [
 	"Preferences and rules.",
 ];
 
-const DOWNLOAD_FIRST =
-	"Deleting your Remit account erases the copy too, so download it first.";
-
 export type Copy =
 	| { state: "making" }
 	| { state: "ready"; downloadBefore: string; missingMails?: number }
@@ -42,6 +39,7 @@ function CopyReady({
 	missingMails = 0,
 }: Extract<Copy, { state: "ready" }>) {
 	const missing = missingMails > 0;
+	const one = missingMails === 1;
 	return (
 		<Alert
 			role="status"
@@ -54,13 +52,20 @@ function CopyReady({
 			)}
 			<AlertTitle>
 				{missing
-					? `Your copy is ready, but ${missingMails} mails are missing`
+					? `Your copy is ready, but ${missingMails} ${one ? "mail is" : "mails are"} missing`
 					: "Your copy is ready"}
 			</AlertTitle>
 			<AlertDescription>
-				{missing && <p>The ZIP lists them in about-this-copy.txt.</p>}
+				{missing && (
+					<p>The ZIP lists {one ? "it" : "them"} in about-this-copy.txt.</p>
+				)}
 				<p>
-					Download the copy before {downloadBefore}. {DOWNLOAD_FIRST}
+					Download the copy before {downloadBefore}. Keep this panel open until
+					you have it: the link is only here.
+				</p>
+				<p>
+					Deleting your Remit account erases the copy too, so let the download
+					finish first.
 				</p>
 			</AlertDescription>
 			<ButtonLink
@@ -95,7 +100,9 @@ function CopyState({ copy }: { copy: Copy }) {
 					This can take long with a lot of mail. Keep this panel open: the
 					download link appears here.
 				</p>
-				<p>{DOWNLOAD_FIRST}</p>
+				<p>
+					Deleting your Remit account erases the copy too, so download it first.
+				</p>
 			</AlertDescription>
 		</Alert>
 	);
