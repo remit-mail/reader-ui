@@ -228,7 +228,11 @@ for (const [what, { address, act, isDone }] of Object.entries(PRESSES))
 		assert.deepEqual(again, [first, first]);
 	});
 
-for (const what of ["a changed task", "a tick", "a delete"])
+for (const [what, expected] of [
+	["a changed task", { summary: "Dinner", completed: false }],
+	["a tick", { summary: "Renamed", completed: true }],
+	["a delete", undefined],
+] as const)
 	test(`${what} goes through when the task changed elsewhere`, async (t) => {
 		const { address, act, isDone } = PRESSES[what];
 		const app = await open(t, address);
@@ -243,12 +247,8 @@ for (const what of ["a changed task", "a tick", "a delete"])
 		assert.equal(app.writes().length, 1);
 		const now = app.stored.get(ID);
 		assert.deepEqual(
-			now && [now.summary, now.completed],
-			{
-				"a changed task": ["Dinner", false],
-				"a tick": ["Renamed", true],
-				"a delete": undefined,
-			}[what],
+			now && { summary: now.summary, completed: now.completed },
+			expected,
 		);
 	});
 
