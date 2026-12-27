@@ -480,10 +480,10 @@ describe("a provider's sign-in on the accounts page (reader#1817)", () => {
 	});
 
 	test("its calendar goes on its own, after a question", async () => {
-		const account = appPassword(googleSignIn({ openChanges: 1 }));
+		const account = appPassword(googleSignIn());
 		const dom = await mountAccounts(undefined, withGoogle(account));
 		dom.click(dom.byText("button", "Stop using it"));
-		assert.match(dom.text(), /1 calendar change may not have reached Google/);
+		assert.match(dom.text(), /Your Google calendars go from Remit/);
 		assert.deepEqual(http?.to(`/accounts/${account.accountId}/sign-in`), []);
 		dom.click(dom.byText("button", "Stop using it"));
 		await settle(dom);

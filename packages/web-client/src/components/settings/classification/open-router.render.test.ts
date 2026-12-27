@@ -123,7 +123,7 @@ const open = async (
 				label: "Newsletter",
 				confidence: 0.92,
 			};
-		return {};
+		return { items: [] };
 	});
 	window.history.replaceState(null, "", address);
 	dom = createDomHarness();

@@ -105,13 +105,11 @@ export const AppPasswordAndCalendar: Story = {
 
 export const SignInEnded: Story = {
 	parameters: having({
-		accounts: [appPassword(googleSignIn({ state: "Ended", openChanges: 1 }))],
+		accounts: [appPassword(googleSignIn({ state: "Ended" }))],
 	}),
 	play: async () => {
 		await expect(
-			await page.findByText(
-				"Sign in again to go on. Your changes are kept until then. Your mail still works.",
-			),
+			await page.findByText("Sign in again to go on. Your mail still works."),
 		).toBeVisible();
 	},
 };
@@ -124,14 +122,14 @@ export const SignInEndedWithMail: Story = {
 		accounts: [
 			mailAndCalendar(
 				{ connectionState: "reauth_required" },
-				{ state: "Ended", openChanges: 2 },
+				{ state: "Ended" },
 			),
 		],
 	}),
 	play: async () => {
 		await expect(
 			await page.findByText(
-				"Sign in again to go on. Your changes are kept until then. This happens after a new Google password.",
+				"Sign in again to go on. This happens after a new Google password.",
 			),
 		).toBeVisible();
 		await expect(page.queryByRole("button", { name: "Reconnect" })).toBeNull();
@@ -140,7 +138,7 @@ export const SignInEndedWithMail: Story = {
 
 export const StopUsingTheCalendar: Story = {
 	parameters: having({
-		accounts: [appPassword(googleSignIn({ openChanges: 2 }))],
+		accounts: [appPassword(googleSignIn())],
 	}),
 	play: async () => {
 		await userEvent.click(
@@ -148,7 +146,7 @@ export const StopUsingTheCalendar: Story = {
 		);
 		await expect(
 			await page.findByText(
-				/2 calendar changes may not have reached Google\.$/,
+				/^Your Google calendars go from Remit\. .* at Google\.$/,
 			),
 		).toBeVisible();
 	},
@@ -156,7 +154,7 @@ export const StopUsingTheCalendar: Story = {
 
 export const RemoveAccount: Story = {
 	parameters: having({
-		accounts: [calendarOnly({ openChanges: 3 })],
+		accounts: [calendarOnly()],
 		mailboxes: [],
 	}),
 	play: async () => {
@@ -167,9 +165,6 @@ export const RemoveAccount: Story = {
 			await page.findByRole("dialog", { name: "Remove this account?" }),
 		);
 		await expect(asks.getByText("Its calendars go from Remit.")).toBeVisible();
-		await expect(
-			asks.getByText("3 calendar changes may not have reached Google."),
-		).toBeVisible();
 		await expect(
 			asks.getByRole("link", { name: "its list of apps" }),
 		).toBeVisible();

@@ -1,6 +1,7 @@
 import { createRootRouteWithContext, Outlet } from "@tanstack/react-router";
 import { type ReactNode, Suspense } from "react";
 import { useTranslation } from "react-i18next";
+import { CalendarChangeNotices } from "../components/calendar/CalendarChangeNotices";
 import { ComposeProvider } from "../components/compose/ComposeProvider";
 import { AppShellSkeleton } from "../components/layout/AppShellSkeleton";
 import { BulkRunProvider } from "../components/mail/BulkRunProvider";
@@ -56,6 +57,7 @@ function RootLayout() {
 						<CheckAgainProvider>
 							<SelfUpdates>
 								<OutboxNotices />
+								<CalendarChangeNotices />
 								<ComposeProvider>
 									<SkipLink />
 									<main
