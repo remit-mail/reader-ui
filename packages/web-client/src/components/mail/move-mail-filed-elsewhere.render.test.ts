@@ -76,10 +76,16 @@ let folderOf: Map<string, string>;
 let facts: Record<string, Partial<RemitImapThreadMessageResponse>> = {};
 /** Answers a move in the place of the server. */
 let onMove: (() => Promise<Response>) | undefined;
+/** The unified inbox lists the mail too, and not only its folder. */
+let isListedEverywhere = false;
+/** Holds the conversation back until it is there. */
+let conversationIsHere: Promise<void> | undefined;
 
 afterEach(() => {
 	facts = {};
 	onMove = undefined;
+	conversationIsHere = undefined;
+	isListedEverywhere = false;
 	harness?.close();
 	harness = undefined;
 	http?.restore();
@@ -105,12 +111,19 @@ const rowsWhere = (isListed: (mailboxId: string) => boolean) => ({
  * Opens the mail in the inbox, in a conversation with `others` in Sent. On a phone
  * it opens from the unified inbox, on a desktop from its folder.
  */
-const openMail = async (options: DomOptions, others: string[] = []) => {
+const openMail = async (
+	options: DomOptions,
+	others: string[] = [],
+	{
+		folder = INBOX,
+		list = options === PHONE ? "inbox" : folder,
+	}: { folder?: string; list?: string } = {},
+) => {
 	folderOf = new Map([
-		[MESSAGE_ID, INBOX],
+		[MESSAGE_ID, folder],
 		...others.map((id) => [id, "sent"] as const),
 	]);
-	http = mockFetch(({ path, body }) => {
+	http = mockFetch(async ({ path, body }) => {
 		if (path === "/config") return makeConfig([account]);
 		if (path === "/settings") return makeUserSettings();
 		if (path === "/sidebar") return makeSidebar(folders);
@@ -119,16 +132,19 @@ const openMail = async (options: DomOptions, others: string[] = []) => {
 			return { successCount: 1, failureCount: 0 };
 		}
 		if (path === "/messages/delete") {
-			const { messageIds, expectedMailboxId } = body as {
+			const { messageIds, expectedMailboxId, permanent } = body as {
 				messageIds: string[];
 				expectedMailboxId?: string;
+				permanent?: boolean;
 			};
 			const taken = messageIds.filter(
 				(id) =>
-					folderOf.get(id) !== "trash" &&
+					(permanent || folderOf.get(id) !== "trash") &&
 					[undefined, folderOf.get(id)].includes(expectedMailboxId),
 			);
-			for (const id of taken) folderOf.set(id, "trash");
+			for (const id of taken)
+				if (permanent) folderOf.delete(id);
+				else folderOf.set(id, "trash");
 			return {
 				successCount: taken.length,
 				failureCount: messageIds.length - taken.length,
@@ -153,11 +169,15 @@ const openMail = async (options: DomOptions, others: string[] = []) => {
 				failureCount: messageIds.length - moved.length,
 			};
 		}
-		if (path.endsWith(`/threads/${THREAD_ID}/messages`))
+		if (path.endsWith(`/threads/${THREAD_ID}/messages`)) {
+			await conversationIsHere;
 			return { items: rowsWhere(() => true).items.reverse() };
+		}
 		if (path.includes("/messages/")) return describedMessage;
 		const listed = path.match(/\/mailboxes\/([^/]+)\/threads/)?.[1];
 		if (listed) return rowsWhere((mailboxId) => mailboxId === listed);
+		if (path === "/threads" && isListedEverywhere)
+			return rowsWhere((mailboxId) => mailboxId === INBOX);
 		return { items: [] };
 	});
 	const mounted = createDomHarness(options);
@@ -166,18 +186,17 @@ const openMail = async (options: DomOptions, others: string[] = []) => {
 		mounted.queryClient,
 		noopTelemetry,
 		createMemoryHistory({
-			initialEntries: [
-				`/mail/${options === PHONE ? "inbox" : INBOX}/${THREAD_ID}/${MESSAGE_ID}`,
-			],
+			initialEntries: [`/mail/${list}/${THREAD_ID}/${MESSAGE_ID}`],
 		}),
 	);
 	await router.load();
 	mounted.renderApp(createElement(RouterProvider, { router }));
-	await mounted.waitFor(
-		() => mounted.text().includes("This message has no body content."),
-		"the open mail",
-		10_000,
-	);
+	if (!conversationIsHere)
+		await mounted.waitFor(
+			() => mounted.text().includes("This message has no body content."),
+			"the open mail",
+			10_000,
+		);
 	await settle(mounted);
 	return { mounted, router };
 };
@@ -221,6 +240,20 @@ const deleteFromMenu = async (mounted: DomHarness) => {
 	mounted.click(mounted.byLabel("More actions"));
 	await settle(mounted);
 	mounted.click(mounted.byText('[role="menuitem"]', "Delete"));
+	await settle(mounted);
+};
+
+/** Deletes the open mail from the phone's bar. */
+const deleteFromBar = async (mounted: DomHarness, label = "Trash") => {
+	mounted.click(mounted.byText("button", label));
+	await settle(mounted);
+};
+
+const ERASES = /Permanently delete 1 message\?/;
+
+const eraseAfterQuestion = async (mounted: DomHarness) => {
+	assert.match(mounted.text(), ERASES);
+	mounted.click(mounted.byText("button", "Delete permanently"));
 	await settle(mounted);
 };
 
@@ -359,6 +392,119 @@ describe("mail that was put in Trash after it was opened", () => {
 			[MESSAGE_ID]: "trash",
 		});
 		assert.doesNotMatch(mounted.text(), /Couldn't/);
+	});
+
+	for (const { how, options, list, press } of [
+		{
+			how: "on a phone",
+			options: PHONE,
+			list: "inbox",
+			press: deleteFromBar,
+		},
+		{
+			how: "from the keyboard on a phone",
+			options: PHONE,
+			list: "inbox",
+			press: (mounted: DomHarness) => pressKey(mounted, "#"),
+		},
+		...[INBOX, "inbox"].flatMap((list) => [
+			{
+				how: `from its own menu in /${list}`,
+				options: DESKTOP,
+				list,
+				press: deleteFromMenu,
+			},
+			{
+				how: `from the bar in /${list}`,
+				options: DESKTOP,
+				list,
+				press: deleteAll,
+			},
+			{
+				how: `from the keyboard in /${list}`,
+				options: DESKTOP,
+				list,
+				press: (mounted: DomHarness) => pressKey(mounted, "#"),
+			},
+		]),
+	])
+		it(`stays there without a word when it is deleted ${how}`, async () => {
+			isListedEverywhere = true;
+			const { mounted, router } = await openMail(options, [], { list });
+			folderOf.set(MESSAGE_ID, "trash");
+			await readConversationAgain(mounted);
+			mounted.queryClient.invalidateQueries();
+			await settle(mounted);
+
+			await press(mounted);
+
+			assert.doesNotMatch(mounted.text(), /Permanently delete|Couldn't/);
+			assert.deepEqual(inFolders(), { [MESSAGE_ID]: "trash" });
+			assert.equal(router.state.location.pathname, `/mail/${list}`);
+		});
+
+	it("stays there when its delete had to wait for the mail", async () => {
+		const loaded = Promise.withResolvers<void>();
+		conversationIsHere = loaded.promise;
+		const { mounted } = await openMail(DESKTOP, [], { list: "inbox" });
+		await deleteAll(mounted);
+
+		folderOf.set(MESSAGE_ID, "trash");
+		loaded.resolve();
+		await settle(mounted);
+
+		assert.doesNotMatch(mounted.text(), /Permanently delete|Couldn't/);
+		assert.deepEqual(inFolders(), { [MESSAGE_ID]: "trash" });
+	});
+
+	it("stays there on a second Delete, after the first one was refused", async () => {
+		const { mounted } = await openMail(DESKTOP, [REPLY_ID]);
+		folderOf.set(REPLY_ID, "trash");
+		await deleteFromMenu(mounted);
+		assert.match(mounted.text(), LEFT_ALONE);
+
+		await deleteFromMenu(mounted);
+
+		assert.doesNotMatch(mounted.text(), /Permanently delete|Couldn't/);
+		assert.equal(folderOf.get(REPLY_ID), "trash");
+	});
+});
+
+describe("mail the person knows to be in Trash", () => {
+	it("is erased after a question when it was opened there on a phone", async () => {
+		const { mounted } = await openMail(PHONE, [], {
+			folder: "trash",
+			list: "trash",
+		});
+
+		await deleteFromBar(mounted, "Delete");
+		await eraseAfterQuestion(mounted);
+
+		assert.deepEqual(inFolders(), {});
+	});
+
+	for (const [how, press] of [
+		["its own menu", deleteFromMenu],
+		["the bar", deleteAll],
+	] as const)
+		it(`is erased after a question when it was opened there, from ${how}`, async () => {
+			const { mounted } = await openMail(DESKTOP, [], { folder: "trash" });
+
+			await press(mounted);
+			await eraseAfterQuestion(mounted);
+
+			assert.deepEqual(inFolders(), {});
+		});
+
+	it("is erased after a question once the person moved it there", async () => {
+		const { mounted } = await openMail(DESKTOP, [REPLY_ID]);
+		await moveTo(mounted, "Move this message", "trash");
+		assert.equal(folderOf.get(REPLY_ID), "trash");
+
+		await deleteFromMenu(mounted);
+		await eraseAfterQuestion(mounted);
+
+		assert.deepEqual(inFolders(), { [MESSAGE_ID]: INBOX });
 	});
 });
 
