@@ -59,7 +59,6 @@ export { CalendarEventSidebar } from "./components/calendar-event-sidebar.js";
 export {
 	type CalendarAnswer,
 	CalendarEventGuests,
-	CalendarInvitationsNotSent,
 	CalendarReplyRow,
 	type CalendarSender,
 	CalendarSenderField,
@@ -206,7 +205,11 @@ export {
 } from "./components/intelligence-panel.js";
 export type { PlacementIntel } from "./components/intelligence-placement.js";
 export { IntelligenceToggle } from "./components/intelligence-toggle.js";
-export { KeptResults, SearchingStatus } from "./components/kept-results.js";
+export {
+	KeptResults,
+	SEARCHING_OVER_FIELD,
+	SearchingStatus,
+} from "./components/kept-results.js";
 export { KeyboardShortcutsPanel } from "./components/keyboard-shortcuts-panel.js";
 export { LabelChip } from "./components/label-chip.js";
 export {
@@ -263,7 +266,10 @@ export {
 	usePagePlace,
 } from "./components/notice-place.js";
 export { OutboxRow } from "./components/outbox-row.js";
-export type { OutboxStatus } from "./components/outbox-status-badge.js";
+export {
+	OutboxStatusBadge,
+	type OutboxWord,
+} from "./components/outbox-status-badge.js";
 export { OverflowMenu } from "./components/overflow-menu.js";
 export {
 	PageBanner,

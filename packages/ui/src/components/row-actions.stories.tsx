@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { RotateCcw, Send, Trash } from "../icons.js";
+import { Trash } from "../icons.js";
 import { RowActions } from "./row-actions.js";
 
 const meta: Meta<typeof RowActions> = {
@@ -11,8 +11,8 @@ export default meta;
 
 type Story = StoryObj<typeof RowActions>;
 
-export const SecondaryWithDestructiveConfirm: Story = {
-	name: "Secondary + destructive confirm",
+export const SecondaryWithDestructive: Story = {
+	name: "Secondary + destructive",
 	args: {
 		actions: [{ label: "Manage", onClick: () => undefined }],
 		destructive: {
@@ -20,10 +20,6 @@ export const SecondaryWithDestructiveConfirm: Story = {
 			icon: <Trash className="size-3.5" />,
 			iconOnly: true,
 			onClick: () => undefined,
-			confirm: {
-				prompt: "Delete this account?",
-				confirmLabel: "Delete account",
-			},
 		},
 	},
 };
@@ -38,10 +34,6 @@ export const Reconnect: Story = {
 			icon: <Trash className="size-3.5" />,
 			iconOnly: true,
 			onClick: () => undefined,
-			confirm: {
-				prompt: "Delete this account?",
-				confirmLabel: "Delete account",
-			},
 		},
 	},
 };
@@ -57,31 +49,5 @@ export const Reconnecting: Story = {
 				onClick: () => undefined,
 			},
 		],
-	},
-};
-
-export const OutboxFailedRow: Story = {
-	name: "Outbox — failed row",
-	args: {
-		actions: [
-			{
-				label: "Retry sending",
-				icon: <RotateCcw className="size-3.5" />,
-				iconOnly: true,
-				onClick: () => undefined,
-			},
-			{
-				label: "Edit as draft",
-				icon: <Send className="size-3.5" />,
-				iconOnly: true,
-				onClick: () => undefined,
-			},
-		],
-		destructive: {
-			label: "Delete message",
-			icon: <Trash className="size-3.5" />,
-			iconOnly: true,
-			onClick: () => undefined,
-		},
 	},
 };

@@ -25,7 +25,6 @@ const account = (
 	label,
 	email: `robin@${id}.example`,
 	hierarchyDelimiter: "/",
-	outboxPending: 0,
 	mailboxes: [
 		folder(id, "Inbox", { role: "inbox", unseen: 9 }),
 		folder(id, "Drafts", { role: "drafts" }),
@@ -64,6 +63,7 @@ const meta = {
 		labels,
 		selectedNavId: "inbox",
 		inboxUnseen: 13,
+		outboxToCheck: 2,
 		onSelectNav: fn(),
 		footer: <DrawerRow icon={<Download />} label="Install app" />,
 	},

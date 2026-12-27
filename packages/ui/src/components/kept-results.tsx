@@ -28,10 +28,26 @@ export function KeptResults({
 	);
 }
 
+/**
+ * For a phone's search field, whose lines below are all results: over the end of
+ * the field, so nothing moves with a letter.
+ */
+export const SEARCHING_OVER_FIELD =
+	"pointer-events-none absolute inset-y-1 right-1 flex items-center rounded-sm bg-background";
+
 /** Says that an answer is on its way, in space the line already has. */
-export function SearchingStatus({ searching }: { searching: boolean }) {
+export function SearchingStatus({
+	searching,
+	className,
+}: {
+	searching: boolean;
+	className?: string;
+}) {
 	return (
-		<span role="status" className="shrink-0 text-xs text-muted-foreground">
+		<span
+			role="status"
+			className={cn("shrink-0 text-xs text-muted-foreground", className)}
+		>
 			{searching && (
 				<span className="px-2 transition-opacity delay-300 duration-200 starting:opacity-0">
 					Searching…

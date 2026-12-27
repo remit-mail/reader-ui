@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { useState } from "react";
 import { LoaderCircle } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import { Button } from "./ui/button.js";
@@ -27,17 +26,6 @@ export interface RowDestructiveAction {
 	busy?: boolean;
 	busyLabel?: string;
 	iconOnly?: boolean;
-	/**
-	 * When set, the destructive action reflects an inline confirm step
-	 * (cancel / confirm) instead of firing immediately. Surfaces that own a
-	 * separate confirm dialog omit this and handle confirmation themselves.
-	 */
-	confirm?: {
-		/** Plain consequence shown before the confirm button. */
-		prompt: string;
-		confirmLabel?: string;
-		cancelLabel?: string;
-	};
 }
 
 export interface RowActionsProps {
@@ -53,8 +41,7 @@ const actionLabel = (label: string, iconOnly?: boolean): ReactNode =>
 
 /**
  * One shared per-row action cluster. Secondary actions plus an optional
- * destructive action that either reflects an inline confirm step or defers
- * to a surface-owned dialog. Never a naked destructive icon, never a
+ * destructive action; the surface that owns it asks before it acts. Never a naked destructive icon, never a
  * disabled control — busy state uses `aria-busy`.
  */
 export function RowActions({
@@ -62,39 +49,6 @@ export function RowActions({
 	destructive,
 	className,
 }: RowActionsProps) {
-	const [confirming, setConfirming] = useState(false);
-
-	if (confirming && destructive?.confirm) {
-		return (
-			<div className={cn("flex items-center gap-2", className)}>
-				<span className="text-xs text-muted-foreground">
-					{destructive.confirm.prompt}
-				</span>
-				<Button
-					variant="secondary"
-					size="sm"
-					onClick={() => setConfirming(false)}
-				>
-					{destructive.confirm.cancelLabel ?? "Cancel"}
-				</Button>
-				<Button
-					variant="destructive"
-					size="sm"
-					aria-busy={destructive.busy}
-					onClick={() => {
-						if (destructive.busy) return;
-						destructive.onClick();
-					}}
-				>
-					{destructive.busy && spinner()}
-					{destructive.busy
-						? (destructive.busyLabel ?? "Working…")
-						: (destructive.confirm.confirmLabel ?? destructive.label)}
-				</Button>
-			</div>
-		);
-	}
-
 	return (
 		<div className={cn("flex items-center gap-2", className)}>
 			{actions.map((action) => (
@@ -123,10 +77,6 @@ export function RowActions({
 					aria-label={destructive.iconOnly ? destructive.label : undefined}
 					onClick={() => {
 						if (destructive.busy) return;
-						if (destructive.confirm) {
-							setConfirming(true);
-							return;
-						}
 						destructive.onClick();
 					}}
 				>

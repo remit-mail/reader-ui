@@ -1,4 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
+import { outboxListOptions } from "../hooks/useOutboxList";
 import { READING_OPERATIONS } from "../lib/offline-store";
 import { retryRefresh } from "../lib/retry-refresh";
 import { sidebarOptions } from "../lib/sidebar";
@@ -31,6 +32,10 @@ export const createShellQueryClient = (offline: boolean): QueryClient => {
 		retry: retryRefresh(queryClient, queryKey),
 		// The sidebar never goes stale by age, so `true` would keep its offline copy.
 		...(offline && { refetchOnReconnect: "always" }),
+	});
+	// It says which mails weren't sent, and a read that failed says nothing.
+	queryClient.setQueryDefaults(outboxListOptions().queryKey, {
+		retry: retryRefresh(queryClient, outboxListOptions().queryKey),
 	});
 	return queryClient;
 };

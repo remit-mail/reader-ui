@@ -32,6 +32,8 @@ export interface PhoneDrawerProps {
 	selectedNavId: string;
 	/** Unread in the unified inbox. */
 	inboxUnseen?: number;
+	/** The mails in the Outbox that need a look. */
+	outboxToCheck?: number;
 	/** The account whose folders show while the list spans every account. */
 	defaultAccountId?: string;
 	onSelectNav?: (id: string) => void;
@@ -100,17 +102,6 @@ function AccountFolders({ account, ...goTo }: GoTo & { account: NavAccount }) {
 				.map((mailbox) => (
 					<MailboxRow key={mailbox.id} mailbox={mailbox} {...goTo} />
 				))}
-			{account.outboxPending !== undefined && (
-				<DrawerRow
-					icon={<Clock />}
-					label="Outbox"
-					count={account.outboxPending}
-					current={goTo.selectedNavId === "outbox"}
-					navId="outbox"
-					linkComponent={goTo.linkComponent}
-					onClick={() => goTo.onSelectNav?.("outbox")}
-				/>
-			)}
 			{treeRows(everyPath).map(({ mailbox, depth }) => (
 				<MailboxRow
 					key={mailbox.id}
@@ -249,8 +240,8 @@ function LabelChips({
 
 /**
  * Every mail list a reader can open, as the phone's bottom drawer shows it. What
- * is opened most comes first: the unified inbox, each account's Inbox, Starred
- * and one row for the labels. Then come the accounts: one row each, and last the one the
+ * is opened most comes first: the unified inbox, each account's Inbox, Starred,
+ * the Outbox and one row for the labels. Then come the accounts: one row each, and last the one the
  * reader is in, open with every folder. Opening another closes it.
  */
 export function PhoneDrawer({
@@ -258,6 +249,7 @@ export function PhoneDrawer({
 	labels,
 	selectedNavId,
 	inboxUnseen,
+	outboxToCheck,
 	defaultAccountId,
 	onSelectNav,
 	linkComponent,
@@ -309,6 +301,16 @@ export function PhoneDrawer({
 				navId="flagged"
 				linkComponent={linkComponent}
 				onClick={() => onSelectNav?.("flagged")}
+			/>
+			<DrawerRow
+				icon={<Clock />}
+				label="Outbox"
+				count={outboxToCheck}
+				countWord="to check"
+				current={selectedNavId === "outbox"}
+				navId="outbox"
+				linkComponent={linkComponent}
+				onClick={() => onSelectNav?.("outbox")}
 			/>
 			{labels.length > 0 && <LabelChips labels={labels} {...goTo} />}
 			{ordered.map((account) => (

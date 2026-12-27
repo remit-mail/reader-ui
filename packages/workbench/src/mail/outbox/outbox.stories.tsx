@@ -1,117 +1,186 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { HttpResponse, http } from "msw";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, userEvent, within } from "storybook/test";
 import { AppStory } from "@/mocks/story-frame/AppStory";
 import { mailHandlers } from "@/mocks/story-frame/mail-handlers";
 import { mailWorld } from "@/mocks/story-frame/mail-world";
+import {
+	invitations,
+	mayHaveBeenSent,
+	notSent,
+	oneOfEach,
+	sent,
+	sentNotFiled,
+} from "@/mocks/story-frame/outbox-mails";
 
+const withOutbox = (outbox: typeof oneOfEach) => ({
+	msw: { handlers: mailHandlers(mailWorld({ outbox })) },
+});
+
+/** Most stories fix no width: they are for a phone and for a desktop. */
 const meta = {
 	title: "Mail/Outbox",
 	component: AppStory,
 	args: { url: "/mail/outbox" },
-	parameters: {
-		layout: "fullscreen",
-		msw: { handlers: mailHandlers(mailWorld()) },
-	},
+	parameters: { layout: "fullscreen", ...withOutbox(oneOfEach) },
 } satisfies Meta<typeof AppStory>;
 export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-const expectRowLabel = async (
-	canvas: ReturnType<typeof within>,
-	subject: RegExp,
-	label: string,
-) => {
-	const row = await canvas.findByRole("button", { name: subject });
-	await expect(within(row).getByText(label)).toBeVisible();
+const page = () => within(document.body);
+const phone = { viewport: { value: "mobile", isRotated: false } };
+const opened = ({ outboxMessageId }: typeof sent) => ({
+	url: `/mail/outbox/draft/${outboxMessageId}`,
+});
+
+const BUTTONS = ["Send again", "Edit as draft", "Delete"];
+
+const expectButtons = async (names: string[]) => {
+	for (const name of BUTTONS) {
+		const button = page().queryByRole("button", { name });
+		if (names.includes(name)) await expect(button).toBeVisible();
+		else await expect(button).toBeNull();
+	}
 };
 
-export const AllStatuses: Story = {
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
-		await expect(await canvas.findByText("Design review notes")).toBeVisible();
-		for (const subject of [
-			"Re: Q3 planning",
-			"Weekly update",
-			"Signed lease",
-			"Moving date",
-			"Re: contract",
+/** Only a mail that wasn't sent says why in its row, and no row has a button. */
+export const List: Story = {
+	play: async () => {
+		for (const [subject, word] of [
+			["Re: Q3 planning", "Sent"],
+			["Design review notes", "Not sent"],
+			["Signed lease", "May have been sent"],
+			["Minutes", "Sent, not filed"],
 		]) {
-			await expect(canvas.getByText(subject)).toBeVisible();
+			const row = await page().findByRole("button", {
+				name: new RegExp(subject),
+			});
+			await expect(within(row).getByText(word)).toBeVisible();
 		}
-		for (const error of [
-			"Sent, but not filed: this account has no Sent folder",
-			"Sending stopped before the result was stored",
-			"SMTP connection timed out",
-			"No SMTP server configured for this account",
-		]) {
-			await expect(canvas.getByText(error, { exact: false })).toBeVisible();
-		}
-		await expect(canvas.queryByText("Invoice #1042")).toBeNull();
-		await expectRowLabel(canvas, /Signed lease/, "Sent, not filed");
-		await expectRowLabel(canvas, /Moving date/, "May have been sent");
-
-		const row = canvas.getByRole("button", {
-			name: /Signed lease/,
-		}).parentElement;
-		if (!row) throw new Error("Missing unfiled Outbox row");
-		await userEvent.click(
-			within(row).getByRole("button", { name: "Edit as draft" }),
-		);
-
-		const page = within(document.body);
-		const subject = await page.findByPlaceholderText("Subject");
-		await expect(subject).toBeVisible();
-		await waitFor(() => expect(subject).toHaveValue("Signed lease"));
-		const body = await page.findByRole("textbox", { name: "Message body" });
-		await expect(body).toBeVisible();
-		await expect(body).toHaveValue("Signed and attached.");
+		await expect(page().getByText("4 messages")).toBeVisible();
+		await expect(page().getByText(/couldn't connect/)).toBeVisible();
+		await expect(page().queryByText(/Sending stopped/)).toBeNull();
+		await expectButtons([]);
 	},
 };
 
-export const Phone: Story = {
-	globals: { viewport: { value: "mobile", isRotated: false } },
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
-		await expect(await canvas.findByText("Design review notes")).toBeVisible();
-		await expectRowLabel(canvas, /Signed lease/, "Sent, not filed");
-		await expectRowLabel(canvas, /Moving date/, "May have been sent");
+export const SevenNotSent: Story = {
+	parameters: withOutbox(invitations(notSent, 7)),
+	play: async () => {
+		await expect(await page().findByText("7 not sent")).toBeVisible();
+		await expect(
+			page().getAllByRole("button", { name: "Send again" }),
+		).toHaveLength(1);
 	},
 };
 
-/** The opened message says the same as its row, with the whole reason. */
-export const PhoneMayHaveBeenSent: Story = {
-	globals: { viewport: { value: "mobile", isRotated: false } },
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
+/** One press sends them all again, and never the one that may have been sent. */
+export const SendAgain: Story = {
+	parameters: withOutbox([...invitations(notSent, 7), mayHaveBeenSent]),
+	play: async () => {
+		await expect(await page().findByText("7 not sent")).toBeVisible();
+		await userEvent.click(page().getByRole("button", { name: "Send again" }));
+		await expect(await page().findByText("8 messages")).toBeVisible();
+		for (const row of page().getAllByRole("button", { name: /Invitation/ }))
+			await expect(within(row).getByText("Sent")).toBeVisible();
+		await expect(page().getByText("May have been sent")).toBeVisible();
+	},
+};
+
+export const Sent: Story = {
+	args: opened(sent),
+	play: async () => {
+		await page().findByRole("heading", { name: "Re: Q3 planning" });
+		await expectButtons([]);
+	},
+};
+
+export const NotSent: Story = {
+	args: opened(notSent),
+	play: async () => {
+		await page().findByRole("heading", { name: "Design review notes" });
+		await expectButtons(["Send again", "Edit as draft", "Delete"]);
+	},
+};
+
+export const MayHaveBeenSent: Story = {
+	args: opened(mayHaveBeenSent),
+	play: async () => {
+		await page().findByRole("heading", { name: "Signed lease" });
+		await expect(page().getByText(/Check with the recipient/)).toBeVisible();
+		await expect(page().getByText("mira@example.org")).toBeVisible();
+		await expectButtons(["Edit as draft", "Delete"]);
+	},
+};
+
+export const SentNotFiled: Story = {
+	args: opened(sentNotFiled),
+	play: async () => {
+		await page().findByRole("heading", { name: "Minutes" });
+		await expectButtons(["Delete"]);
+	},
+};
+
+/** The mail stays on the screen above the question, and a phone goes to the list. */
+export const PhoneDelete: Story = {
+	args: opened(mayHaveBeenSent),
+	globals: phone,
+	// Its own Outbox, because it loses a mail.
+	parameters: withOutbox(oneOfEach),
+	play: async () => {
+		const remove = await page().findByRole("button", { name: "Delete" });
+		await expect(remove.offsetHeight).toBeGreaterThanOrEqual(44);
+		await userEvent.click(remove);
+		const question = await page().findByRole("dialog", {
+			name: "Delete the only copy?",
+		});
+		await expect(question).toBeVisible();
+		await expect(page().getByText("Signed lease")).toBeVisible();
 		await userEvent.click(
-			await canvas.findByRole("button", { name: /Moving date/ }),
+			within(question).getByRole("button", { name: "Delete" }),
+		);
+		await expect(await page().findByText("3 messages")).toBeVisible();
+	},
+};
+
+export const DeleteAsks: Story = {
+	args: opened(mayHaveBeenSent),
+	play: async () => {
+		await userEvent.click(
+			await page().findByRole("button", { name: "Delete" }),
 		);
 		await expect(
-			await canvas.findByRole("heading", { name: "Moving date" }),
+			await page().findByRole("dialog", { name: "Delete the only copy?" }),
 		).toBeVisible();
-		await expect(canvas.getByText("May have been sent")).toBeVisible();
+	},
+};
+
+/** The number counts what needs a look: two of the four. */
+export const PhoneFolders: Story = {
+	args: { url: "/mail/outbox#nav" },
+	globals: phone,
+	play: async () => {
+		const folders = await page().findByRole("dialog", { name: "Folders" });
 		await expect(
-			canvas.getByText("Check with the recipient", { exact: false }),
-		).toBeVisible();
+			await within(folders).findAllByRole("link", {
+				name: "Outbox, 2 to check",
+			}),
+		).toHaveLength(1);
 	},
 };
 
 export const Empty: Story = {
-	parameters: {
-		msw: { handlers: mailHandlers(mailWorld({ outbox: [] })) },
-	},
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
-		await expect(await canvas.findByText("No outbox messages")).toBeVisible();
+	parameters: withOutbox([]),
+	play: async () => {
+		await expect(await page().findByText("No outbox messages")).toBeVisible();
 	},
 };
 
 /** Nobody knows what the outbox holds, so it doesn't say that it is empty. */
 export const PhoneFailed: Story = {
 	name: "Phone, failed",
-	globals: { viewport: { value: "mobile", isRotated: false } },
+	globals: phone,
 	parameters: {
 		msw: {
 			handlers: [
@@ -122,12 +191,11 @@ export const PhoneFailed: Story = {
 			],
 		},
 	},
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
+	play: async () => {
 		await expect(
-			await canvas.findByText("Couldn't load messages"),
+			await page().findByText("Couldn't load messages"),
 		).toBeVisible();
-		await expect(canvas.getByRole("button", { name: "Retry" })).toBeVisible();
-		await expect(canvas.queryByText("No outbox messages")).toBeNull();
+		await expect(page().getByRole("button", { name: "Retry" })).toBeVisible();
+		await expect(page().queryByText("No outbox messages")).toBeNull();
 	},
 };

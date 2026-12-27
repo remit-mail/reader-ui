@@ -9,6 +9,7 @@ import {
 	mailWorld,
 	PERSONAL,
 } from "../../mocks/story-frame/mail-world";
+import { notSent } from "../../mocks/story-frame/outbox-mails";
 
 const routeLoad = { timeout: 5000 };
 const page = () => within(document.body);
@@ -54,17 +55,20 @@ export const Outbox: Story = { args: { url: "/mail/outbox" } };
 /** The drafts written in remit were read before the connection went. */
 export const Drafts: Story = {
 	args: { url: "/mail/inbox#nav" },
+	parameters: {
+		msw: {
+			handlers: mailHandlers(
+				mailWorld({ outbox: [...mailWorld().outbox, notSent] }),
+			),
+		},
+	},
 	beforeEach: () => onlineManager.setOnline(true),
 	play: async () => {
 		const folders = within(
 			await page().findByRole("dialog", { name: "Folders" }, routeLoad),
 		);
 		// Its count says that the outbox was read.
-		await folders.findByRole(
-			"link",
-			{ name: /^Outbox, \d+ unread/ },
-			routeLoad,
-		);
+		await folders.findByRole("link", { name: "Outbox, 1 to check" }, routeLoad);
 		const [drafts] = await folders.findAllByRole("link", { name: /^Drafts/ });
 		onlineManager.setOnline(false);
 		await userEvent.click(drafts);

@@ -78,11 +78,6 @@ export interface NavAccount {
 	hierarchyDelimiter: string;
 	mailboxes: NavMailbox[];
 	/**
-	 * Number of outbox messages pending send. When provided, an Outbox entry
-	 * appears below the system mailbox list for this account.
-	 */
-	outboxPending?: number;
-	/**
 	 * Mailbox-load status. "ready" (default) renders the mailbox list; "loading"
 	 * shows a placeholder; "error" shows a retry affordance via `onRetry`.
 	 */

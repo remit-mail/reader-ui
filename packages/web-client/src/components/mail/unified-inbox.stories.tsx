@@ -406,7 +406,11 @@ export const PhoneSearchRunsOnEnter: Story = {
 		await expect(field).not.toHaveFocus();
 		await waitFor(() => expect(page().queryByRole("listbox")).toBeNull());
 		await expect(
-			await page().findByText("Top matches", {}, routeLoad),
+			await page().findByRole(
+				"button",
+				{ name: "Make this a filter" },
+				routeLoad,
+			),
 		).toBeVisible();
 	},
 };

@@ -13,6 +13,7 @@ import {
 	mockFetch,
 } from "../../test-support/http";
 import { useCalendarData } from "../useCalendarData";
+import { outboxListOptions } from "../useOutboxList";
 import { type CalendarWrites, useCalendarWrites } from "./useCalendarWrites";
 
 const WORK = "11111111-1111-4111-8111-111111111111";
@@ -121,7 +122,7 @@ const scopedWrite = {
 
 describe("creating an event", () => {
 	it("posts it and reads the week back, so the grid shows it", async () => {
-		await mount(() => ({ items: [] }));
+		await mount(() => ({ items: [], sends: [] }));
 		const before = listings();
 
 		const outcome = await write((writes) =>
@@ -150,7 +151,7 @@ describe("creating an event", () => {
 
 describe("editing one occurrence of a series", () => {
 	it("names the occurrence, the scope, and the version it was built on", async () => {
-		await mount(() => ({ items: [] }));
+		await mount(() => ({ items: [], sends: [] }));
 		await write((writes) =>
 			writes.updateEvent(scopedWrite, { summary: "Standup" }),
 		);
@@ -170,7 +171,7 @@ describe("editing one occurrence of a series", () => {
 	});
 
 	it("names the occurrence a whole-series edit was made from", async () => {
-		await mount(() => ({ items: [] }));
+		await mount(() => ({ items: [], sends: [] }));
 		await write((writes) =>
 			writes.updateEvent(
 				{ ...scopedWrite, scope: "all" },
@@ -191,7 +192,7 @@ describe("editing one occurrence of a series", () => {
 	});
 
 	it("makes the delete conditional on the same version", async () => {
-		await mount(() => ({ items: [] }));
+		await mount(() => ({ items: [], sends: [] }));
 		await write((writes) => writes.deleteEvent(scopedWrite));
 		const deleted = (http?.calls ?? []).find(
 			(call) => call.method === "DELETE",
@@ -256,4 +257,24 @@ describe("a session that has lapsed", () => {
 	 * events draws a clear week, and a clear week is what a reader plans around
 	 * — they never learn their session ended, and neither does the app.
 	 */
+});
+
+describe("a change that sends mail", () => {
+	it("reads the Outbox again, and a change that sends none doesn't", async () => {
+		const { queryKey } = outboxListOptions();
+		const isRead = () =>
+			!harness?.queryClient.getQueryState(queryKey)?.isInvalidated;
+		let sends: unknown[] = [];
+		await mount(({ method }) =>
+			method === "DELETE" ? { sends } : { items: [] },
+		);
+		harness?.queryClient.setQueryData(queryKey, { items: [] });
+
+		await write((writes) => writes.deleteEvent(scopedWrite));
+		assert.ok(isRead());
+
+		sends = [{ outboxMessageId: "out-1", email: "ada@example.com" }];
+		await write((writes) => writes.deleteEvent(scopedWrite));
+		assert.ok(!isRead());
+	});
 });

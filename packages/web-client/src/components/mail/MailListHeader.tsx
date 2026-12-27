@@ -40,10 +40,12 @@ import {
 	type MakeFilterActionProps,
 	MobileSearchView,
 	makeFilterBlockedCopy,
+	SEARCHING_OVER_FIELD,
 	SearchBar,
 	type SearchCaretRequest,
 	type SearchFailure,
 	type SearchFieldSuggest,
+	SearchingStatus,
 	type SearchResult,
 	type SearchResultSection,
 	SearchResults,
@@ -173,10 +175,16 @@ const useHeaderSearch = (): HeaderSearchState => {
 	return search;
 };
 
-/** Reads whether a search is running itself, so the chrome stays the same object. */
+/**
+ * Reads whether a search is running itself, so the chrome stays the same object.
+ * On a phone it stands below the rows, and the field says it instead.
+ */
 function ListHeaderMakeFilter(props: MakeFilterActionProps) {
 	const { isSearching } = useHeaderSearch();
-	return <MakeFilterAction {...props} searching={isSearching} />;
+	const tier = useLayoutTier();
+	return (
+		<MakeFilterAction {...props} searching={isSearching && tier !== "phone"} />
+	);
 }
 
 /**
@@ -192,9 +200,10 @@ function ListHeaderMakeFilter(props: MakeFilterActionProps) {
 function ListHeaderSearchField() {
 	const search = useHeaderSearch();
 	const { searchInput, onSearchChange } = useMailContext();
+	const tier = useLayoutTier();
 	return (
 		<>
-			<div className="min-w-0 flex-1">
+			<div className="relative min-w-0 flex-1">
 				<SearchBar
 					value={searchInput}
 					onChange={onSearchChange}
@@ -205,6 +214,12 @@ function ListHeaderSearchField() {
 					suggest={search.suggest}
 					submitOnEnter={search.submitOnEnter}
 				/>
+				{tier === "phone" && (
+					<SearchingStatus
+						searching={search.isSearching}
+						className={SEARCHING_OVER_FIELD}
+					/>
+				)}
 			</div>
 			<Button
 				variant="ghost"
@@ -579,9 +594,8 @@ export function MailListHeader({
 							filter={searchFilter}
 							recentSearches={recentSearches}
 							onPickRecent={onSearchChange}
-							makeFilter={
-								makeFilter && { ...makeFilter, searching: isSearching }
-							}
+							makeFilter={makeFilter}
+							searching={isSearching}
 							sections={sections}
 							loading={searchLoading}
 							resultsFor={resultsFor}

@@ -400,11 +400,9 @@ export const WhileWriting: Story = {
 	parameters: onItsOwnMail(),
 	play: async () => {
 		await press("Reply");
-		await waitFor(() =>
-			expect(page().getByPlaceholderText("Subject")).toHaveValue(
-				"Re: Seed swap on Saturday",
-			),
-		);
+		await expect(
+			await page().findByRole("button", { name: /^To: .+From: / }),
+		).toBeVisible();
 		await expect(
 			page().queryByRole("navigation", { name: "Email" }),
 		).toBeNull();
@@ -416,10 +414,11 @@ export const FoldsWhileWriting: Story = {
 	args: { url: `${at("lanterns-1", "lanterns")}/reply` },
 	parameters: onItsOwnMail(),
 	play: async () => {
-		const sender = await page().findByText("lanterns-3@example.org");
-		await userEvent.click(sender);
-		await waitFor(() =>
-			expect(page().queryByText("lanterns-3@example.org")).toBeNull(),
-		);
+		await page().findByText("lanterns-3@example.org");
+		const arrows = () =>
+			page().getAllByRole("button", { name: "Collapse message" });
+		const open = arrows().length;
+		await userEvent.click(arrows()[0]);
+		await waitFor(() => expect(arrows()).toHaveLength(open - 1));
 	},
 };
