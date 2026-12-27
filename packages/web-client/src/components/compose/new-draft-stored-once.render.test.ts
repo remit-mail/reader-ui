@@ -58,6 +58,7 @@ const COMPOSE = `${DRAFTS}/compose`;
 const FRIEND = "friend@example.com";
 const KEY = "a-key-of-a-draft-1";
 const KEPT = "remit:unsaved-draft:compose#1767225600000-0";
+const PAGE = 100;
 const GONE = /What you typed goes to Drafts when you leave/;
 
 const text = (subject: string, change: Partial<DraftData> = {}): DraftData => ({
@@ -89,6 +90,8 @@ let stored: Map<string, Mail>;
 /** The id of the draft that each key made. */
 let keys: Map<string, string>;
 let losesAnswers: boolean;
+/** As reader does it: another account gives a draft another id. */
+let movesDrafts: boolean;
 /** How long remit takes to answer a new draft or a file. */
 let answered: Promise<void>;
 /** The list has more pages, and the draft isn't on the first one. */
@@ -113,7 +116,11 @@ const create = ({
 			)
 		);
 	made += 1;
-	const draft: Mail = { ...mail(`new-${made}`, ""), ...input };
+	const draft: Mail = {
+		...mail(`new-${made}`, ""),
+		...input,
+		createdAt: 1767225600000 + made,
+	};
 	stored.set(draft.outboxMessageId, draft);
 	keys.set(key, draft.outboxMessageId);
 	return draft;
@@ -123,6 +130,7 @@ const answer = async ({
 	path,
 	method,
 	body = {},
+	url,
 }: HttpCall): Promise<unknown> => {
 	if (path === "/api/session")
 		return { partitionKey: "tenant", expiresAt: null };
@@ -155,16 +163,31 @@ const answer = async ({
 		if (isLost) throw new TypeError("Failed to fetch");
 		return answer;
 	}
-	if (path.endsWith("/outbox"))
-		return { items: isListed ? [...stored.values()] : [] };
+	if (path.endsWith("/outbox")) {
+		const asked = new URL(url, "http://localhost").searchParams.getAll(
+			"status",
+		);
+		const items = [...stored.values()].filter(
+			({ status }) => asked.length === 0 || asked.includes(status),
+		);
+		return { items: isListed ? items.slice(0, PAGE) : [] };
+	}
 	const [, id] = /\/outbox\/([^/]+)/.exec(path) ?? [];
 	if (!id) return { items: [] };
 	if (path.endsWith("/attachments")) await answered;
 	const found = stored.get(id);
 	if (!found) return httpError(404, "Not found");
 	if (method === "DELETE") stored.delete(id);
-	if (method === "PATCH")
+	if (method === "PATCH") {
+		const { accountId } = found;
 		Object.assign(found, JSON.parse(JSON.stringify(body)), { status: "draft" });
+		if (movesDrafts && found.accountId !== accountId) {
+			stored.delete(id);
+			found.outboxMessageId = `${id}-moved`;
+			stored.set(found.outboxMessageId, found);
+			if (losesAnswers) throw new TypeError("Failed to fetch");
+		}
+	}
 	return found;
 };
 
@@ -202,6 +225,7 @@ beforeEach(() => {
 	stored = new Map();
 	keys = new Map();
 	losesAnswers = false;
+	movesDrafts = false;
 	answered = Promise.resolve();
 	isListed = true;
 	accountIds = ["acc-1"];
@@ -760,4 +784,91 @@ test("makes no second draft of a text without a key that Drafts has already", as
 	await dom.wait(100);
 	assert.deepEqual(subjects(), ["Lunch"]);
 	assert.equal(posts().length, 0);
+});
+
+describe("a From change without an answer", () => {
+	const chooseFrom = (account: string) => {
+		const from = document.querySelector<HTMLElement>("#from-account-selector");
+		assert.ok(from);
+		dom.select(from, `${account}@example.com`);
+	};
+	/** Remit made the change, and nobody here knows. */
+	const changeWithoutAnswer = async () => {
+		accountIds = ["acc-1", "acc-2", "acc-3"];
+		movesDrafts = true;
+		stored.set("older", mail("older", "Lunch"));
+		await write("Lunch");
+		chooseFrom("acc-1");
+		await dom.waitFor(() => stored.size === 2, "the draft", 4000);
+		await dom.wait(100);
+		losesAnswers = true;
+		chooseFrom("acc-2");
+		await shows(/Couldn't save draft/);
+		losesAnswers = false;
+	};
+	const drafts = () =>
+		[...stored.values()].map(({ subject, accountId }) => [subject, accountId]);
+
+	test("is followed by another one in the same draft", async () => {
+		await changeWithoutAnswer();
+		chooseFrom("acc-3");
+		await shows(/Draft saved/);
+		await go("/mail/inbox");
+		await dom.wait(AUTOSAVE_MS);
+
+		assert.deepEqual(drafts(), [
+			["Lunch", "acc-1"],
+			["Lunch", "acc-3"],
+		]);
+		assert.deepEqual(isKept(), []);
+	});
+
+	test("makes no second draft when the text opens in the next new message", async () => {
+		await changeWithoutAnswer();
+		await go("/mail/flagged/compose");
+		await opens("");
+		await act(() => dom.queryClient.invalidateQueries());
+		await dom.waitFor(() => /compose#/.test(isKept().join()), "the text");
+		await go("/mail/inbox");
+		await go("/mail/inbox/compose");
+		await opens("Lunch");
+		await go("/mail/inbox");
+		await dom.waitFor(() => isKept().length === 0, "the save", 6000);
+		await dom.wait(100);
+
+		assert.deepEqual(drafts(), [
+			["Lunch", "acc-1"],
+			["Lunch", "acc-2"],
+		]);
+	});
+
+	test("leaves the draft alone once somebody else changed it", async () => {
+		await changeWithoutAnswer();
+		const moved = [...stored.values()].at(-1);
+		assert.ok(moved);
+		moved.subject = "Lunch, from the phone";
+		typeSubject("Lunch on Friday");
+		await shows(GONE);
+		await go("/mail/inbox");
+		await dom.waitFor(() => stored.size === 3, "its own draft", 5000);
+
+		assert.deepEqual(subjects(), [
+			"Lunch",
+			"Lunch, from the phone",
+			"Lunch on Friday",
+		]);
+	});
+});
+
+test("finds a draft of its text below a page of mail that was sent", async () => {
+	for (let sent = 0; sent < PAGE; sent += 1)
+		stored.set(`sent-${sent}`, mail(`sent-${sent}`, "Sent", "sent"));
+	stored.set("older", mail("older", "Lunch"));
+	savedBefore(text("Lunch"), undefined);
+	keys.clear();
+	await open("/mail/inbox");
+	await dom.waitFor(() => isKept().length === 0, "the text to go", 5000);
+	await dom.wait(100);
+	assert.equal(posts().length, 0);
+	assert.equal(stored.size, PAGE + 1);
 });

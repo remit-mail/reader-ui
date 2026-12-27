@@ -1182,6 +1182,47 @@ it("says what to do next when a save got no answer", async () => {
  * The same draft is changed on another device. What is typed here and what was
  * typed there are both somebody's text, so neither replaces the other unasked.
  */
+describe("a draft that another device sends", () => {
+	const typeWhileItGoes = async () => {
+		await mount(saved);
+		const mail = stored.get(saved);
+		assert.ok(mail);
+		mail.status = "queued";
+		harness.type(subject(), "Invoice for May");
+		await harness.waitFor(
+			() => /moved, sent or deleted somewhere else/.test(harness.text()),
+			"the alert",
+			4000,
+		);
+		mail.status = "failed";
+	};
+
+	it("has what was typed here once that Send fails, and no second draft", async () => {
+		await typeWhileItGoes();
+		harness.type(subject(), "Invoice for May and June");
+		await harness.waitFor(
+			() => stored.get(saved)?.subject === "Invoice for May and June",
+			"the save",
+			4000,
+		);
+		await harness.wait(50);
+		assert.doesNotMatch(harness.text(), /somewhere else/);
+		leave();
+		await harness.wait(AUTOSAVE_MS);
+		assert.deepEqual(drafts(), []);
+		assert.equal(stored.get(saved)?.subject, "Invoice for May and June");
+	});
+
+	it("doesn't get the text too when that is on its way to a new draft", async () => {
+		await typeWhileItGoes();
+		harness.type(subject(), "Invoice for May and June");
+		leave();
+		await harness.wait(AUTOSAVE_MS);
+		assert.deepEqual(drafts(), ["Invoice for May and June"]);
+		assert.equal(stored.get(saved)?.subject, "Invoice");
+	});
+});
+
 describe("a draft that was changed somewhere else", () => {
 	const CHANGED = /This draft was changed somewhere else/;
 	const changeElsewhere = (to = "Invoice from the phone") => {

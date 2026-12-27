@@ -55,7 +55,7 @@ export const useDeleteDraft = () => {
 				draft.cancelScheduled = undefined;
 				updateOpenDraft(draft, { isClosed: true });
 			}
-			freeKeptTexts(outboxMessageId, { mail });
+			freeKeptTexts(outboxMessageId, { deleted: { mail } });
 		},
 		onError: (error) => {
 			const reason = plainReason(error);

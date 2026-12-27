@@ -22,6 +22,11 @@ export interface OpenDraft {
 	draftKey: string;
 	/** The account the server has it on, as far as the composer knows. */
 	accountId: string | undefined;
+	/**
+	 * When it was made, once a From change got no answer. Remit can have given it
+	 * another id by then, and that time is what stays the same.
+	 */
+	madeAt: number | undefined;
 	/** What remit last said about it here. */
 	status: RemitImapOutboxMessageResponse["status"] | undefined;
 	/**
@@ -109,6 +114,7 @@ export const newOpenDraft = (id: string | undefined): OpenDraft => {
 		id,
 		draftKey: uuidv4(),
 		accountId: undefined,
+		madeAt: undefined,
 		status: undefined,
 		written: undefined,
 		cancelScheduled: undefined,

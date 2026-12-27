@@ -113,6 +113,7 @@ interface Kept {
 	/** As the draft has it, like `known`. A copy from an older app has neither. */
 	draftKey?: string;
 	known?: string[];
+	madeAt?: number;
 	/** The files of the original that stay out of a forward without an id. */
 	takenOut?: string[];
 	/** Why these edits are not a draft yet. */
@@ -225,6 +226,7 @@ const keepUnsavedEdits = (
 		mayBeSent: draft.mayBeSent,
 		draftKey: draft.draftKey,
 		known: draft.known,
+		madeAt: draft.madeAt,
 		takenOut: [...draft.takenOut],
 		failure: isSame ? before?.failure : undefined,
 		edits,
@@ -232,7 +234,9 @@ const keepUnsavedEdits = (
 	writeKept(keptUnder, value);
 	return () => {
 		const key = draft.keptUnder ?? "";
-		if (readKept(key) === value) removeKept(key);
+		// It can be marked since, and is still this text.
+		const kept: Kept | null = JSON.parse(readKept(key) ?? "null");
+		if (JSON.stringify(kept?.edits) === JSON.stringify(edits)) removeKept(key);
 	};
 };
 
@@ -347,6 +351,7 @@ export const takeUnsavedEdits = (
 	for (const partPath of kept.takenOut ?? []) draft.takenOut.add(partPath);
 	draft.keptUnder = key;
 	draft.draftKey = kept.draftKey ?? draft.draftKey;
+	draft.madeAt ??= kept.madeAt;
 	draft.known = [...(kept.known ?? []), ...draft.known, textIdOf(kept.edits)];
 	tellWatchers();
 	return kept.edits;
@@ -395,18 +400,25 @@ export const takeRemitText = (
 	updateOpenDraft(draft, { newer: undefined });
 };
 
-/** From the moment a Send goes out, until remit says that it didn't send the mail. */
-export const markMayBeSent = (draft: OpenDraft, mayBeSent: boolean): void => {
-	draft.mayBeSent = mayBeSent;
+/** Goes along with the text that is kept of it. */
+const mark = (
+	draft: OpenDraft,
+	marks: Partial<Pick<OpenDraft, "mayBeSent" | "madeAt">>,
+): void => {
+	Object.assign(draft, marks);
 	const key = draft.keptUnder;
 	const raw = key && readKept(key);
 	if (!key || !raw) return;
 	const kept: Kept = JSON.parse(raw);
 	const isKnown = isKnownHere(key);
-	writeKept(key, JSON.stringify({ ...kept, mayBeSent } satisfies Kept));
+	writeKept(key, JSON.stringify({ ...kept, ...marks } satisfies Kept));
 	// Older text that nobody could check yet stays off the screen.
 	if (!isKnown) checkedHere.delete(key);
 };
+
+/** From the moment a Send goes out, until remit says that it didn't send the mail. */
+export const markMayBeSent = (draft: OpenDraft, mayBeSent: boolean): void =>
+	mark(draft, { mayBeSent });
 
 /** The reader threw this draft away, so its kept edits must not come back. */
 export const dropUnsavedEdits = (draft: OpenDraft): void => {
@@ -501,15 +513,17 @@ export const keptMayBeSent = (outboxMessageId: string): boolean =>
 	JSON.parse(readKept(`${UNSAVED}${outboxMessageId}`) ?? "{}").mayBeSent ===
 	true;
 
+const isInUse = (outboxMessageId: string): boolean =>
+	openedDrafts(({ id }) => id === outboxMessageId).some(
+		(draft) => draft.shownIn > 0 || isBusy(draft),
+	);
+
 /** The drafts that this tab has text of, and that nobody has open here. */
 export const draftsWithKeptText = (): string[] => [
 	...new Set(
 		[...keptKeys(UNSAVED), ...keptKeys(OTHER_TEXTS)].flatMap((key) => {
 			const id = ofDraft(key);
-			const isInUse = openedDrafts((draft) => draft.id === id).some(
-				(draft) => draft.shownIn > 0 || isBusy(draft),
-			);
-			return id && !isInUse ? [id] : [];
+			return id && !isInUse(id) ? [id] : [];
 		}),
 	),
 ];
@@ -518,11 +532,18 @@ export const draftsWithKeptText = (): string[] => [
  * Nothing leads to a draft that is gone, so what this tab has of it is a new
  * message from here on. When somebody deleted it here, `deleted` is what it held,
  * without a mail if there was nothing to compare it with: the text that opening it would have shown
- * goes with it.
+ * goes with it. When it was sent somewhere else, `sent` is that mail, and the text
+ * that is in it needs no draft.
  */
 export const freeKeptTexts = (
 	outboxMessageId: string,
-	deleted?: { mail: RemitImapOutboxMessageResponse | undefined },
+	{
+		deleted,
+		sent,
+	}: {
+		deleted?: { mail: RemitImapOutboxMessageResponse | undefined };
+		sent?: RemitImapOutboxMessageResponse;
+	} = {},
 ): void => {
 	const own = `${UNSAVED}${outboxMessageId}`;
 	const apart = `${OTHER_TEXTS}${outboxMessageId}`;
@@ -539,9 +560,15 @@ export const freeKeptTexts = (
 	const takenOut = readTakenOut(outboxMessageId);
 	const free = (
 		from: string,
-		{ partitionKey, mayBeSent }: Pick<Kept, "partitionKey" | "mayBeSent">,
+		{
+			partitionKey,
+			mayBeSent,
+			madeAt,
+			known,
+		}: Pick<Kept, "partitionKey" | "mayBeSent" | "madeAt" | "known">,
 		edits: DraftData,
 	) => {
+		if (sent && textIdOf(sent) === textIdOf(edits)) return;
 		const key = nextKey(NEW_MESSAGE);
 		const isKnown = isKnownHere(from);
 		writeKept(
@@ -549,6 +576,8 @@ export const freeKeptTexts = (
 			JSON.stringify({
 				partitionKey,
 				mayBeSent,
+				madeAt,
+				known: madeAt === undefined ? undefined : known,
 				takenOut,
 				edits,
 			} satisfies Kept),
@@ -703,6 +732,35 @@ export const findMail = (
 		isNotFound(error) ? "gone" : undefined,
 	);
 
+/** The newest ones, which is every draft of nearly everybody. */
+const readDrafts = async (): Promise<RemitImapOutboxMessageResponse[]> => {
+	const { data } = await outboxOperationsListOutboxMessages({
+		query: { status: ["draft"] },
+		throwOnError: true,
+	});
+	return data.items;
+};
+
+/**
+ * This draft under the id that a From change without an answer gave it. Not when
+ * somebody else changed it since, or when this tab has another text of it.
+ */
+const findMoved = async ({
+	id,
+	madeAt,
+	known,
+}: OpenDraft): Promise<RemitImapOutboxMessageResponse | undefined> => {
+	if (madeAt === undefined) return undefined;
+	return (await readDrafts()).find(
+		(mail) =>
+			mail.createdAt === madeAt &&
+			mail.outboxMessageId !== id &&
+			known.includes(textIdOf(mail)) &&
+			!isInUse(mail.outboxMessageId) &&
+			!hasTextOf(mail.outboxMessageId),
+	);
+};
+
 /**
  * The same draft without this key: a From change gave it another id, or the text was
  * kept before drafts had a key. It can be another draft with the same words, so only
@@ -711,18 +769,13 @@ export const findMail = (
  */
 const findSameDraft = async (
 	data: DraftData,
-): Promise<RemitImapOutboxMessageResponse | undefined> => {
-	const { data: list } = await outboxOperationsListOutboxMessages({
-		throwOnError: true,
-	});
-	return list.items.find(
+): Promise<RemitImapOutboxMessageResponse | undefined> =>
+	(await readDrafts()).find(
 		(mail) =>
-			mail.status === "draft" &&
 			mail.accountId === data.accountId &&
 			(mail.missingOriginalId ?? null) === (data.missingOriginalId ?? null) &&
 			textIdOf(mail) === textIdOf(data),
 	);
-};
 
 /** One at a time, so that a text which is there twice finds the first one. */
 let lastRescue: Promise<void> = Promise.resolve();
@@ -934,7 +987,7 @@ export const useSaveDraft = ({
 			draft: OpenDraft,
 			outboxMessageId: string,
 			turn: number,
-		): Promise<void> => {
+		): Promise<RemitImapOutboxMessageResponse> => {
 			const mail = await readMail(outboxMessageId);
 			if (draft.turn !== turn) throw new ChangedElsewhereError();
 			// One that was unfiled when it was opened can be edited on purpose.
@@ -947,6 +1000,7 @@ export const useSaveDraft = ({
 			const isOurs = draft.known.includes(textIdOf(mail));
 			updateOpenDraft(draft, { newer: isOurs ? undefined : mail });
 			if (!isOurs) throw new ChangedElsewhereError();
+			return mail;
 		},
 		[],
 	);
@@ -1008,7 +1062,15 @@ export const useSaveDraft = ({
 			let refusal: unknown;
 			const changesFrom = data.accountId !== target.accountId;
 			const draft = await readBeforeWrite(target, targetId, turn)
-				.then(() => update(changesFrom ? data.accountId : undefined))
+				.then(({ createdAt }) =>
+					update(changesFrom ? data.accountId : undefined).catch(
+						(error: unknown) => {
+							if (changesFrom && mayHaveHappened(error))
+								mark(target, { madeAt: createdAt });
+							throw error;
+						},
+					),
+				)
 				.catch(async (error: unknown) => {
 					// That Send can arrive between the read and the write.
 					if (getErrorStatus(error) === 409)
@@ -1023,11 +1085,15 @@ export const useSaveDraft = ({
 				});
 			forgetDraftCopy(queryClient, targetId);
 			acknowledge(draft);
+			target.madeAt = undefined;
 			// That Send can still arrive, and then this is what goes out.
 			if (target.mayBeSent) target.sent = JSON.stringify(data);
 			showSaveState(target, SAVED);
+			// Somebody else's Send took it, and failed.
+			const isBack = target.isGone && !target.isClosed;
+			if (isBack) updateOpenDraft(target, { isGone: false });
 			// Also when the composer is on another draft by now.
-			if (draft.outboxMessageId !== targetId)
+			if (draft.outboxMessageId !== targetId || isBack)
 				showInList(target, draft, targetId);
 			const saved = { draft, chosenAccountId: data.accountId, refusal };
 			target.accountId = draft.accountId;
@@ -1071,6 +1137,14 @@ export const useSaveDraft = ({
 			create: typeof createDraft,
 		): Promise<SavedDraft> => {
 			showSaveState(target, SAVING);
+			const moved = await findMoved(target);
+			if (moved) {
+				const { id } = target;
+				target.accountId = moved.accountId;
+				target.status = moved.status;
+				adoptId(target, moved.outboxMessageId, data);
+				showInList(target, moved, id);
+			}
 			if (target.id)
 				return updateDraft(target, target.id, data, turn, acknowledge);
 			const isFirstTry = target.known.length < 2;
