@@ -118,9 +118,10 @@ export function OpenRouterForm({
 	const busy = step === "Opening" || step === "Connecting";
 
 	useEffect(() => {
-		if (!focus) return;
-		if (focus === "Connect") connectRef.current?.focus();
-		else accountRef.current?.focus({ preventScroll: true });
+		// "Account" is asked for before the settings that draw it are in.
+		const target = focus === "Connect" ? connectRef : accountRef;
+		if (!focus || !target.current) return;
+		target.current.focus({ preventScroll: focus === "Account" });
 		focused();
 	}, [focus, focused]);
 

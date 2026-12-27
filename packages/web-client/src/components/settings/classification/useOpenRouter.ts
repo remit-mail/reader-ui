@@ -36,8 +36,6 @@ export interface OpenRouter {
 	notice: OpenRouterNotice | null;
 	/** This page opened on a return from OpenRouter, and no other provider was picked since. */
 	returned: boolean;
-	/** Goes up when a sign-in stored a key. */
-	connects: number;
 	focus: "Connect" | "Account" | null;
 	focused: () => void;
 	signIn: () => void;
@@ -74,7 +72,6 @@ export const useOpenRouter = (): OpenRouter => {
 	const [step, setStep] = useState(startOf(back).step);
 	const [notice, setNotice] = useState(startOf(back).notice);
 	const [returned, setReturned] = useState(back !== null);
-	const [connects, setConnects] = useState(0);
 	const [focus, setFocus] = useState<OpenRouter["focus"]>(
 		back === null ? null : "Connect",
 	);
@@ -87,54 +84,44 @@ export const useOpenRouter = (): OpenRouter => {
 		setNotice(null);
 		turn.current += 1;
 		const mine = turn.current;
-		return (shown: OpenRouterNotice) => {
-			if (turn.current === mine) setNotice(shown);
+		return (show: () => void) => {
+			if (turn.current === mine) show();
 		};
 	};
 
-	const runTest = (model: string, shows: (result: OpenRouterNotice) => void) =>
+	const runTest = (model: string): Promise<OpenRouterNotice> =>
 		tryKey
 			.mutateAsync({
 				body: { presetId: OPEN_ROUTER, model, baseUrl: "", apiKey: "" },
 			})
-			.then(
-				(result) => shows(noticeOf(result)),
-				(error) =>
-					shows({
-						kind: "Failure",
-						failure: { title: "The test of OpenRouter did not run", error },
-					}),
-			);
+			.then(noticeOf, (error) => ({
+				kind: "Failure",
+				failure: { title: "The test of OpenRouter did not run", error },
+			}));
 
 	const finish = useEffectEvent(({ code, verifier }: OpenRouterReturn) => {
 		if (code === null || verifier === null) return;
-		const show = next();
+		const ifCurrent = next();
 		// The answer is awaited here, because StrictMode takes a mutation started in
 		// an effect away from its hook.
 		void connect.mutateAsync({ code, codeVerifier: verifier }).then(
 			({ classification }) => {
 				setStep("Idle");
-				setConnects((count) => count + 1);
-				setFocus("Account");
-				void runTest(draftFromSettings(classification).model, (result) => {
-					if (result.kind === "Test" && result.result.state === "Passed")
+				ifCurrent(() => setFocus("Account"));
+				void runTest(draftFromSettings(classification).model).then((tested) => {
+					if (tested.kind === "Test" && tested.result.state === "Passed")
 						return;
-					show(result);
+					ifCurrent(() => setNotice(tested));
 				});
 			},
 			(error) => {
 				setStep("Idle");
 				const kind = openRouterRefusal(error);
-				show(
-					kind
-						? { kind }
-						: {
-								kind: "Failure",
-								failure: {
-									title: "Connecting OpenRouter didn't finish",
-									error,
-								},
-							},
+				const title = "Connecting OpenRouter didn't finish";
+				ifCurrent(() =>
+					setNotice(
+						kind ? { kind } : { kind: "Failure", failure: { title, error } },
+					),
 				);
 			},
 		);
@@ -147,14 +134,13 @@ export const useOpenRouter = (): OpenRouter => {
 
 	const markRedirectStarted = useRedirectEnded((end) => {
 		setStep("Idle");
-		if (end === "stalled") next()({ kind: "NotOpened" });
+		if (end === "stalled") setNotice({ kind: "NotOpened" });
 	});
 
 	return {
 		step,
 		notice,
 		returned,
-		connects,
 		focus,
 		focused: () => setFocus(null),
 		signIn: () => {
@@ -168,11 +154,12 @@ export const useOpenRouter = (): OpenRouter => {
 		},
 		test: (model) => {
 			if (step !== "Idle") return;
-			const show = next();
+			const ifCurrent = next();
 			setStep("Testing");
-			void runTest(model, show).then(() =>
-				setStep((current) => (current === "Testing" ? "Idle" : current)),
-			);
+			void runTest(model).then((tested) => {
+				setStep((current) => (current === "Testing" ? "Idle" : current));
+				ifCurrent(() => setNotice(tested));
+			});
 		},
 		pickedOther: () => {
 			next();

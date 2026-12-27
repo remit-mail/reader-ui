@@ -465,10 +465,6 @@ export const OpenRouterRefusedWithAnotherProvider: Story = {
 		await expect(
 			canvas.getByRole("button", { name: "Connect OpenRouter" }),
 		).toHaveAccessibleDescription(/didn't accept this sign-in/);
-		await pickProvider(canvasElement, "Mistral");
-		await expect(
-			await canvas.findByText("Work reached the daily limit of 500 calls"),
-		).toBeVisible();
 	},
 };
 

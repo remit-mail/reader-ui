@@ -124,23 +124,23 @@ function UsageRows({
 					<dt className="min-w-0 truncate text-dense text-foreground">
 						{nameOf(usage.accountId)}
 					</dt>
-					<dd className="text-right text-dense text-muted-foreground">
-						{preset && heldBack.includes(usage.accountId) ? (
-							`Not sent to ${preset.label}. Google mail needs your yes first.`
-						) : (
-							<>
-								<span className="text-foreground">
-									{usage.calls} / {usage.dailyLimit} calls
-								</span>{" "}
-								<span className="text-xs">
-									{usageCost(usage, preset)}
-									{isCapped(usage) && (
-										<span className="text-warning"> · limit reached</span>
-									)}
-								</span>
-							</>
-						)}
-					</dd>
+					{preset && heldBack.includes(usage.accountId) ? (
+						<dd className="text-xs text-muted-foreground">
+							Not sent to {preset.label}. Google mail needs your yes first.
+						</dd>
+					) : (
+						<dd className="text-right text-dense text-muted-foreground">
+							<span className="text-foreground">
+								{usage.calls} / {usage.dailyLimit} calls
+							</span>{" "}
+							<span className="text-xs">
+								{usageCost(usage, preset)}
+								{isCapped(usage) && (
+									<span className="text-warning"> · limit reached</span>
+								)}
+							</span>
+						</dd>
+					)}
 				</div>
 			))}
 		</dl>
@@ -317,7 +317,7 @@ function LoadedPanel({
 				onRaiseLimit={raiseLimit}
 			/>
 			<ProviderCard
-				key={`${classification.state}-${openRouter.connects}`}
+				key={classification.state}
 				presets={classificationPresets}
 				settings={classification}
 				openRouter={openRouter}
