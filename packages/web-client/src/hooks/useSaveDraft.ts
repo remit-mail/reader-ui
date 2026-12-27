@@ -233,8 +233,9 @@ const keepUnsavedEdits = (
 	} satisfies Kept);
 	writeKept(keptUnder, value);
 	return () => {
+		// Another save is still to come, which can put another text over this one.
+		if (draft.unanswered > 1 || draft.cancelScheduled) return;
 		const key = draft.keptUnder ?? "";
-		// It can be marked since, and is still this text.
 		const kept: Kept | null = JSON.parse(readKept(key) ?? "null");
 		if (JSON.stringify(kept?.edits) === JSON.stringify(edits)) removeKept(key);
 	};
