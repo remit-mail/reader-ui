@@ -94,7 +94,7 @@ const expectRefused = async (form: ReturnType<typeof within>) => {
 	const alert = await form.findByRole("alert", {}, { timeout: 5000 });
 	await expect(alert).toHaveTextContent("The calendar was not added.");
 	await expect(alert).toHaveTextContent(
-		"Remit couldn't read a calendar at this address.",
+		"There is no calendar at this address, or Remit isn't allowed to read it.",
 	);
 	await expect(form.getByLabelText("Calendar name")).toHaveValue("Family");
 	await expect(page().getAllByRole("alert")).toHaveLength(1);
@@ -139,7 +139,7 @@ export const Reading: Story = {
 	},
 };
 
-/** The address can't be read. What was typed stays, to correct it. */
+/** No calendar at the address, or not a public one. What was typed stays, to correct it. */
 export const Refused: Story = {
 	parameters: api(some, { subscribe: "refused" }),
 	play: async () => {
@@ -148,6 +148,56 @@ export const Refused: Story = {
 		await expectAddressFocused(form);
 	},
 };
+
+type Reason = MailHandlerOptions["refusedFor"];
+
+/** The address couldn't be read for another reason, told in words of its own. */
+const refusedFor = (name: string, reason: Reason, text: string): Story => ({
+	name: `Refused, ${name}`,
+	parameters: api(some, { subscribe: "refused", refusedFor: reason }),
+	play: async () => {
+		const alert = await (await subscribe()).findByRole("alert");
+		await expect(alert).toHaveTextContent(text);
+		await expect(alert).not.toHaveTextContent("calendar.example");
+		await expectInView(alert);
+	},
+});
+
+export const RefusedSiteFault = refusedFor(
+	"a fault of the other website",
+	{ reason: "http_status", httpStatus: "503" },
+	"The website of this calendar can't send it right now.",
+);
+
+export const RefusedNoConnection = refusedFor(
+	"no connection",
+	{ reason: "unreachable" },
+	"Remit couldn't connect to the website of this calendar.",
+);
+
+export const RefusedTimeout = refusedFor(
+	"too slow",
+	{ reason: "timeout" },
+	"This calendar took too long to arrive.",
+);
+
+export const RefusedNotACalendar = refusedFor(
+	"not a calendar, or a broken one",
+	{ reason: "not_a_calendar" },
+	"Check that it is the address of the calendar itself",
+);
+
+export const RefusedSeveral = refusedFor(
+	"several calendars",
+	{ reason: "several_calendars" },
+	"There is more than one calendar at this address",
+);
+
+export const RefusedWithoutReason = refusedFor(
+	"by an older server without a reason",
+	null,
+	"Remit couldn't read a calendar at this address. Copy it again",
+);
 
 /** Whoever closed the form early gets it back, with what they typed. */
 export const RefusedAfterClosing: Story = {

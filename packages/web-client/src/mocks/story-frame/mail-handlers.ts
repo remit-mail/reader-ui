@@ -86,6 +86,8 @@ export interface MailHandlerOptions {
 	calendars?: "answers" | "fails" | "holds";
 	/** Adding a calendar: read, or refused for one of three reasons, or never answered. */
 	subscribe?: "reads" | "refused" | "tooLarge" | "invalid" | "holds";
+	/** Why the address can't be read. An older server doesn't say: null. */
+	refusedFor?: { reason: string; httpStatus?: string } | null;
 	/** How long the address of a calendar takes to read, in milliseconds. */
 	subscribeTakes?: number;
 	/** What reading the subscribed calendars again finds: the same, or `feedEvents`. */
@@ -844,7 +846,13 @@ export const mailHandlers = (
 				return HttpResponse.json(
 					{
 						code: "subscription_unreachable",
-						message: "the calendar was not created: the feed answered HTTP 404",
+						message: "the calendar was not created",
+						...(options.refusedFor !== null && {
+							details: options.refusedFor ?? {
+								reason: "http_status",
+								httpStatus: "404",
+							},
+						}),
 					},
 					{ status: 400 },
 				);
