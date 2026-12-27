@@ -209,6 +209,7 @@ export const PhoneDay: Story = {
 	globals: { viewport: { value: "mobile", isRotated: false } },
 	play: async () => {
 		await expectDayView();
+		await expect(page().getByText("All day")).not.toBeVisible();
 		await expect(
 			page().getByRole("navigation", { name: "Sections" }),
 		).toBeVisible();

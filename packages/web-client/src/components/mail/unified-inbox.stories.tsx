@@ -327,6 +327,37 @@ export const SelectingOnThePhone: Story = {
 	},
 };
 
+/** Without a long press: Select, then a tap on a row ticks it. */
+export const SelectOnThePhone: Story = {
+	globals: phone,
+	play: async () => {
+		const row = await rowOf("Q3 planning");
+		await expect(
+			page().queryByRole("button", { name: "Select message" }),
+		).toBeNull();
+		await userEvent.click(page().getByRole("button", { name: "Select" }));
+		await expect(await page().findByText("Select messages")).toBeVisible();
+		await expect(
+			page().queryByRole("button", { name: /to Trash$/ }),
+		).toBeNull();
+
+		await userEvent.click(row);
+		await expect(await page().findByText("1 message selected")).toBeVisible();
+		await expect(
+			page().getByRole("button", { name: "Move selected messages to Trash" }),
+		).toBeVisible();
+
+		await userEvent.click(row);
+		await expect(await page().findByText("Select messages")).toBeVisible();
+		await userEvent.click(
+			page().getByRole("button", { name: "Cancel selection" }),
+		);
+		await expect(
+			await page().findByRole("button", { name: "Select" }),
+		).toBeVisible();
+	},
+};
+
 /** A search from here reaches every folder, and a hit opens where it is. */
 export const SearchHitOutsideTheInbox: Story = {
 	tags: ["!dev"],

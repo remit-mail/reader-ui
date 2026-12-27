@@ -1104,10 +1104,12 @@ describe("the Storybook build published under a path prefix", () => {
 			}
 	});
 
-	it("ticks a row by a tap on its picture", async () => {
+	it("ticks a row by a tap after Select", async () => {
 		for (const story of ["unified-inbox", "folder"]) {
 			const { page, row, close } = await openList(story, "Q3 planning");
-			await row.getByRole("button", { name: "Select message" }).tap();
+			await row.waitFor();
+			await page.getByRole("button", { name: "Select", exact: true }).tap();
+			await row.tap();
 			await row.getByRole("button", { name: "Deselect message" }).waitFor();
 			await page.getByRole("button", { name: "Cancel selection" }).waitFor();
 			await close();

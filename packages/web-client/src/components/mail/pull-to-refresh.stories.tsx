@@ -42,13 +42,16 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const pulls =
-	(text: string, accountId: string): Story["play"] =>
+	(text: string, ...accountIds: string[]): Story["play"] =>
 	async ({ canvasElement }) => {
 		const inList = await within(canvasElement).findByText(text);
+		await expect(
+			within(canvasElement).queryByRole("button", { name: /^Refresh/ }),
+		).toBeNull();
 		await waitFor(() => expect(synced).toHaveLength(world.accounts.length));
 		synced.length = 0;
 		pullDown(inList);
-		await waitFor(() => expect(synced).toEqual([accountId]));
+		await waitFor(() => expect(synced).toEqual(accountIds));
 	};
 
 export const Drafts: Story = {
@@ -61,4 +64,37 @@ export const SecondAccount: Story = {
 	name: "Second account",
 	args: { url: `/mail/${mailboxIdFor(WORK, "Inbox")}` },
 	play: pulls("Q3 planning", WORK),
+};
+
+/** The list that every account feeds syncs every account. */
+export const UnifiedInbox: Story = {
+	name: "Unified inbox",
+	args: { url: "/mail/inbox" },
+	play: pulls("Q3 planning", PERSONAL, WORK),
+};
+
+/** Nothing else on the screen says that a pull didn't work. */
+export const Refused: Story = {
+	args: { url: "/mail/inbox" },
+	parameters: {
+		msw: {
+			handlers: [
+				http.post("/api/accounts/:accountId/sync", ({ params }) => {
+					synced.push(String(params.accountId));
+					return HttpResponse.json(
+						{ message: "Too many requests" },
+						{ status: 429 },
+					);
+				}),
+				...mailHandlers(world),
+			],
+		},
+	},
+	play: async (context) => {
+		await pulls("Q3 planning", PERSONAL, WORK)?.(context);
+		const alert = await within(document.body).findByText(
+			"Couldn't check for new mail",
+		);
+		await expect(alert).toBeVisible();
+	},
 };

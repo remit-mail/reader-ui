@@ -53,6 +53,21 @@ export const EscalatedOnThePhone: Story = {
 	globals: { viewport: { value: "mobile", isRotated: false } },
 };
 
+/** Nothing is ticked: a phone starts with Select, because its rows have no checkbox. */
+export const SelectOnThePhone: Story = {
+	args: {
+		count: 0,
+		onSelect: () => undefined,
+		selectAll: { checked: false, onChange: () => undefined },
+	},
+	globals: { viewport: { value: "mobile", isRotated: false } },
+};
+
+export const SelectingNothingYetOnThePhone: Story = {
+	...SelectOnThePhone,
+	args: { ...SelectOnThePhone.args, selecting: true },
+};
+
 /** The search is being read. The number moves, so a long read doesn't look stuck. */
 export const Counting: Story = {
 	args: {
