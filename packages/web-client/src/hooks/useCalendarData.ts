@@ -47,9 +47,9 @@ export interface CalendarData {
 	/** A refusal the calendar renders itself. Null when every read succeeded. */
 	error: unknown;
 	retry: () => void;
-	/** The tasks due in the window, as the API returned them. */
-	storedTasks: ReturnType<typeof useCalendarTasks>["tasks"];
-	/** The same tasks, as the grid draws them. */
+	/** A task due in the window, as the API returned it last. */
+	storedTask: ReturnType<typeof useCalendarTasks>["storedTask"];
+	/** The tasks due in the window, as the grid draws them. */
 	tasks: CalendarTaskData[];
 	/** The resource and occurrence behind an event the grid selected. */
 	instanceOf: (eventId: string) => CalendarInstanceRef;
@@ -101,8 +101,7 @@ export function useCalendarData({
 	const windowTasks = useCalendarTasks(window, resolved && !listed);
 	// A read that is off still answers from the cache, its last error included.
 	const taskRead = listed ? NO_TASKS : windowTasks;
-	const storedTasks = taskRead.tasks;
-	const tasks = useMemo(() => storedTasks.map(toTaskData), [storedTasks]);
+	const tasks = useMemo(() => taskRead.tasks.map(toTaskData), [taskRead.tasks]);
 	const refetchEvents = events.refetch;
 	const refetchTasks = taskRead.refetch;
 	const retry = useCallback(() => {
@@ -133,7 +132,7 @@ export function useCalendarData({
 		isLoading: isLoading || events.isLoading,
 		error: events.error ?? taskRead.error,
 		retry,
-		storedTasks,
+		storedTask: windowTasks.storedTask,
 		tasks,
 		instanceOf: readCalendarInstanceId,
 		freeIds,

@@ -10,7 +10,7 @@ export interface ErrorBannerContextValue {
 	errors: PageBannerEntry[];
 	pushError: (input: PushErrorInput) => string;
 	dismissError: (id: string) => void;
-	/** Takes down what failed before for `ids`, now that it is done. */
+	/** Takes down what failed before for `ids`, now that it is done or asked anew. */
 	solved: (wanted: Wanted, ids: readonly (string | undefined)[]) => void;
 	clearAll: () => void;
 }

@@ -14,12 +14,13 @@ export type Wanted =
 	| "read"
 	| "starred"
 	| "sender"
+	| "ticked"
 	| `label ${string}`;
 
 /** What a failure is about, so that it goes once that is done after all. */
 export interface Unsolved {
 	wanted: Wanted;
-	/** The mail, the conversation or the sender's flags it is still wanted for. */
+	/** The mail, the conversation, the sender's flags or the task it is still wanted for. */
 	ids: readonly string[];
 	/**
 	 * The failure for what is left once a part is done, or nothing when it then says

@@ -20,6 +20,7 @@ import type {
 } from "@remit/api-http-client/types.gen.ts";
 import { focusManager } from "@tanstack/react-query";
 import { act, createElement } from "react";
+import { staffingTask } from "../../mocks/story-frame/calendar-story-fixtures";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { type HttpMock, httpError, mockFetch } from "../../test-support/http";
 import { type CalendarData, useCalendarData } from "../useCalendarData";
@@ -204,6 +205,18 @@ describe("a calendar that stays open", () => {
 		);
 		assert.equal(data?.error, null);
 		assert.equal(data?.events.length, 1);
+	});
+});
+
+describe("the task behind a tick", () => {
+	it("is the last answer, also before that is drawn", async () => {
+		await mount("2026-06-10", []);
+		harness?.queryClient.setQueriesData(
+			{ queryKey: [{ _id: "calendarTaskOperationsListCalendarTasks" }] },
+			{ items: [staffingTask] },
+		);
+		assert.deepEqual(data?.tasks, []);
+		assert.equal(data?.storedTask(staffingTask.calendarTaskId), staffingTask);
 	});
 });
 

@@ -9,16 +9,19 @@ import {
 	calendarTaskDetailOperationsUpdateCalendarTaskMutation,
 	calendarTaskOperationsCreateCalendarTaskMutation,
 	calendarTaskOperationsListCalendarTasksOptions,
+	calendarTaskOperationsListCalendarTasksQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type {
+	CalendarTaskOperationsListCalendarTasksResponse,
 	RemitImapCalendarTaskResponse,
 	RemitImapCreateCalendarTaskInput,
 	RemitImapUpdateCalendarTaskInput,
 } from "@remit/api-http-client/types.gen.ts";
 import type { CalendarTaskData } from "@remit/ui";
 import { formatErrorMessage } from "@remit/ui";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
+import { useErrorBanners } from "../../components/ui/error-banner-context";
 import { getErrorStatus } from "../../lib/error-classifier";
 import { useInvalidateCalendarReads } from "./useCalendarWrites";
 import type { CalendarWindow } from "./window";
@@ -36,14 +39,26 @@ export const toTaskData = (
 });
 
 export function useCalendarTasks(window: CalendarWindow, enabled = true) {
+	const { from, to } = window;
+	const queryClient = useQueryClient();
 	const { data, error, refetch } = useQuery({
-		...calendarTaskOperationsListCalendarTasksOptions({
-			query: { from: window.from, to: window.to },
-		}),
+		...calendarTaskOperationsListCalendarTasksOptions({ query: { from, to } }),
 		enabled,
 	});
 	const tasks = useMemo(() => data?.items ?? [], [data?.items]);
-	return { tasks, error, refetch };
+	/** A task as it was answered last, also when that isn't drawn yet. */
+	const storedTask = useCallback(
+		(calendarTaskId: string) =>
+			queryClient
+				.getQueryData<CalendarTaskOperationsListCalendarTasksResponse>(
+					calendarTaskOperationsListCalendarTasksQueryKey({
+						query: { from, to },
+					}),
+				)
+				?.items.find((task) => task.calendarTaskId === calendarTaskId),
+		[queryClient, from, to],
+	);
+	return { tasks, storedTask, error, refetch };
 }
 
 export type CalendarTaskRead =
@@ -72,12 +87,21 @@ export function useCalendarTask(calendarTaskId: string): CalendarTaskRead {
 	};
 }
 
-export type TaskWriteOutcome =
-	| { kind: "written" }
-	/** On a conflict the task changed elsewhere, so the same write fails again. */
-	| { kind: "refused"; message: string; conflict: boolean };
+interface TaskRefused {
+	kind: "refused";
+	message: string;
+	/** The task changed elsewhere, so the same write fails again. */
+	conflict: boolean;
+}
 
-const refused = (error: unknown): TaskWriteOutcome => {
+export type TaskWriteOutcome = { kind: "written" } | TaskRefused;
+
+/** With the version it made, which the next write of the task goes over. */
+export type TaskUpdateOutcome =
+	| { kind: "written"; task: RemitImapCalendarTaskResponse }
+	| TaskRefused;
+
+const refused = (error: unknown): TaskRefused => {
 	const conflict = getErrorStatus(error) === 412;
 	return {
 		kind: "refused",
@@ -93,19 +117,60 @@ type TaskRef = Pick<
 	"calendarTaskId" | "calendarId" | "etag"
 >;
 
+/**
+ * A 409 says that other writes of the task landed at the same moment and that
+ * nothing of this one was saved, so the same request is sent again.
+ */
+const AGAIN_AFTER_409 = {
+	retry: (failures: number, error: unknown) =>
+		failures < 3 && getErrorStatus(error) === 409,
+	retryDelay: (failures: number) => 100 * 3 ** failures,
+};
+
 export function useCalendarTaskWrites() {
+	const queryClient = useQueryClient();
+	const { solved } = useErrorBanners();
 	const invalidate = useInvalidateCalendarReads();
 	const create = useMutation({
 		...calendarTaskOperationsCreateCalendarTaskMutation(),
+		...AGAIN_AFTER_409,
 		onSuccess: invalidate,
 	});
 	const update = useMutation({
 		...calendarTaskDetailOperationsUpdateCalendarTaskMutation(),
-		onSuccess: invalidate,
+		...AGAIN_AFTER_409,
+		onMutate: ({ path, body }) => {
+			// The "Try again" of an earlier tick would undo this one.
+			if (body.completed !== undefined) solved("ticked", [path.calendarTaskId]);
+		},
+		onSuccess: (task) => {
+			// The next write is built on this version, so it can't wait for a read.
+			queryClient.setQueryData(
+				calendarTaskDetailOperationsGetCalendarTaskOptions({
+					path: { calendarTaskId: task.calendarTaskId },
+				}).queryKey,
+				task,
+			);
+			queryClient.setQueriesData<CalendarTaskOperationsListCalendarTasksResponse>(
+				{ queryKey: [{ _id: "calendarTaskOperationsListCalendarTasks" }] },
+				(listed) =>
+					listed && {
+						...listed,
+						items: listed.items.map((item) =>
+							item.calendarTaskId === task.calendarTaskId ? task : item,
+						),
+					},
+			);
+			invalidate();
+		},
 	});
 	const remove = useMutation({
 		...calendarTaskDetailOperationsDeleteCalendarTaskMutation(),
-		onSuccess: invalidate,
+		...AGAIN_AFTER_409,
+		onSuccess: (_data, { path }) => {
+			solved("ticked", [path.calendarTaskId]);
+			invalidate();
+		},
 	});
 
 	const createTask = useCallback(
@@ -125,7 +190,7 @@ export function useCalendarTaskWrites() {
 					headers: { "If-Match": task.etag },
 					body: patch,
 				})
-				.then((): TaskWriteOutcome => ({ kind: "written" }))
+				.then((task): TaskUpdateOutcome => ({ kind: "written", task }))
 				.catch(refused),
 		[update],
 	);

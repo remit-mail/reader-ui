@@ -30,10 +30,11 @@ import {
 import {
 	calendarInstanceId,
 	deviceTimeZone,
+	type TickRefused,
 	useAgendaFreeTime,
 	useCalendars,
-	useCalendarTaskWrites,
 	useSendsFollowUp,
+	useTaskTicks,
 } from "../../hooks/calendar";
 import { holdsTyped } from "../../hooks/calendar/draft-session";
 import { useCalendarRefresh } from "../../hooks/calendar/useCalendarRefresh";
@@ -130,21 +131,21 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 		instanceOf,
 		freeIds,
 		tasks,
-		storedTasks,
+		storedTask,
 	} = useCalendarData({ view, date, calendarIds, staysCurrent: true });
 	const listed = view === "agenda";
 	const freeTime = useAgendaFreeTime(date, storedEvents, listed);
-	const { updateTask } = useCalendarTaskWrites();
+	const tickTask = useTaskTicks();
 	const { errors, pushError } = useErrorBanners();
 	const toggleTask = useCallback(
-		function toggle(calendarTaskId: string) {
-			const task = storedTasks.find(
-				(candidate) => candidate.calendarTaskId === calendarTaskId,
-			);
-			if (!task)
-				throw new Error(`task ${calendarTaskId} is drawn but was not read`);
-			void updateTask(task, { completed: !task.completed }).then((outcome) => {
-				if (outcome.kind === "written") return;
+		(calendarTaskId: string) => {
+			const tick = async (last?: TickRefused) => {
+				// Its week can be let go or lose it while the banner of a failure stands.
+				const task = storedTask(calendarTaskId) ?? last?.task;
+				// It went a moment ago, and the calendar still has to lose it.
+				if (!task) return;
+				const outcome = await tickTask(task, last?.completed);
+				if (!outcome) return;
 				const why = outcome.conflict
 					? "it changed while you were looking at it."
 					: outcome.message;
@@ -153,12 +154,14 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 					detail: `${task.summary}: ${why}`,
 					reportDetail: why,
 					target: calendarTaskId,
-					onRetry: outcome.conflict ? retry : () => toggle(calendarTaskId),
+					unsolved: { wanted: "ticked", ids: [calendarTaskId] },
+					onRetry: outcome.conflict ? retry : () => void tick(outcome),
 					retryLabel: outcome.conflict ? "Reload the week" : undefined,
 				});
-			});
+			};
+			void tick();
 		},
-		[storedTasks, updateTask, pushError, retry],
+		[storedTask, tickTask, pushError, retry],
 	);
 	const [sends, setSends] = useState<RemitImapCalendarSchedulingSend[]>([]);
 	const trackSends = useCallback(

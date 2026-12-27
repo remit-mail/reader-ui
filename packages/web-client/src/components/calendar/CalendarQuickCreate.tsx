@@ -228,6 +228,7 @@ export function CalendarQuickCreate({
 		const clock = deviceTimeZone();
 		const allDay = taskFields.dueTime === "";
 		void createTask({
+			taskId: draft.taskId,
 			calendarId: taskFields.calendarId,
 			summary: taskFields.title.trim(),
 			description: taskFields.description,
