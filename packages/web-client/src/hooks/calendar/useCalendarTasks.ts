@@ -19,15 +19,9 @@ import type {
 } from "@remit/api-http-client/types.gen.ts";
 import type { CalendarTaskData } from "@remit/ui";
 import { formatErrorMessage } from "@remit/ui";
-import {
-	type UseMutationOptions,
-	useMutation,
-	useQuery,
-	useQueryClient,
-} from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { getErrorStatus } from "../../lib/error-classifier";
-import { abortableDelay } from "../../lib/mailbox-sync-wait";
 import { useInvalidateCalendarReads } from "./useCalendarWrites";
 import type { CalendarWindow } from "./window";
 
@@ -122,48 +116,27 @@ type TaskRef = Pick<
 	"calendarTaskId" | "calendarId" | "etag"
 >;
 
-/** How long a write that got a 409 waits before each time it is sent again. */
-const OVERTAKEN_WAITS = [100, 300, 900];
-
 /**
  * A 409 says that other writes of the task landed at the same moment and that
  * nothing of this one was saved, so the same request is sent again.
- *
- * React Query's own `retry` waits for as long as the page is hidden, and
- * somebody who leaves right after a press would lose what they did.
  */
-const sendingAgain = <Data, Refusal, Variables>({
-	mutationFn,
-	...options
-}: UseMutationOptions<Data, Refusal, Variables>): UseMutationOptions<
-	Data,
-	Refusal,
-	Variables
-> => ({
-	...options,
-	mutationFn: async (variables, context) => {
-		if (!mutationFn) throw new Error("this write sends nothing");
-		for (const wait of OVERTAKEN_WAITS) {
-			try {
-				return await mutationFn(variables, context);
-			} catch (error) {
-				if (getErrorStatus(error) !== 409) throw error;
-			}
-			await abortableDelay(wait);
-		}
-		return mutationFn(variables, context);
-	},
-});
+const AGAIN_AFTER_409 = {
+	retry: (failures: number, error: unknown) =>
+		failures < 3 && getErrorStatus(error) === 409,
+	retryDelay: (failures: number) => 100 * 3 ** failures,
+};
 
 export function useCalendarTaskWrites() {
 	const queryClient = useQueryClient();
 	const invalidate = useInvalidateCalendarReads();
 	const create = useMutation({
-		...sendingAgain(calendarTaskOperationsCreateCalendarTaskMutation()),
+		...calendarTaskOperationsCreateCalendarTaskMutation(),
+		...AGAIN_AFTER_409,
 		onSuccess: invalidate,
 	});
 	const update = useMutation({
-		...sendingAgain(calendarTaskDetailOperationsUpdateCalendarTaskMutation()),
+		...calendarTaskDetailOperationsUpdateCalendarTaskMutation(),
+		...AGAIN_AFTER_409,
 		onSuccess: (task) => {
 			// The next write is built on this version, so it can't wait for a read.
 			queryClient.setQueryData(
@@ -186,7 +159,8 @@ export function useCalendarTaskWrites() {
 		},
 	});
 	const remove = useMutation({
-		...sendingAgain(calendarTaskDetailOperationsDeleteCalendarTaskMutation()),
+		...calendarTaskDetailOperationsDeleteCalendarTaskMutation(),
+		...AGAIN_AFTER_409,
 		onSuccess: invalidate,
 	});
 

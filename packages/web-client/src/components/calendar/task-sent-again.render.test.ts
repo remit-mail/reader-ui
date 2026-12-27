@@ -314,3 +314,20 @@ test("Try again on a tick sends what was pressed last, over the last version", a
 	await app.dom.waitFor(() => app.stored.get(ID)?.completed === false, "off");
 	assert.deepEqual(ticksOf(app), [true, false, false]);
 });
+
+test("Try again on a tick goes over what was saved since it failed", async (t) => {
+	let isRefusing = true;
+	const app = await open(t, STORY_WEEK, () =>
+		isRefusing ? httpError(503) : undefined,
+	);
+	await app.press(TICK);
+	await app.shows("Try again");
+	isRefusing = false;
+	await app.press(TICK);
+	await app.dom.waitFor(() => app.stored.get(ID)?.etag === "v2", "the tick");
+	await app.press("Try again");
+	await app.dom.waitFor(() => app.stored.get(ID)?.etag === "v3", "the retry");
+	await app.dom.flush();
+	assert.deepEqual(ticksOf(app), [true, true, true]);
+	assert.ok(!app.dom.text().includes("it changed while"));
+});

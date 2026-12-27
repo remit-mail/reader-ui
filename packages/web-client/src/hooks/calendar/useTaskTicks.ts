@@ -10,9 +10,8 @@ import {
 	useCalendarTaskWrites,
 } from "./useCalendarTasks";
 
-/** A tick that wasn't saved: what was asked last, and over which version. */
+/** A tick that wasn't saved, with what was asked last. */
 type TickRefused = Exclude<TaskUpdateOutcome, { kind: "written" }> & {
-	task: RemitImapCalendarTaskResponse;
 	completed: boolean;
 };
 
@@ -46,7 +45,7 @@ export function useTaskTicks(): TickTask {
 				asked.current.delete(id);
 				return outcome.kind === "written"
 					? undefined
-					: { ...outcome, task: over, completed: wanted };
+					: { ...outcome, completed: wanted };
 			}
 		},
 		[updateTask],

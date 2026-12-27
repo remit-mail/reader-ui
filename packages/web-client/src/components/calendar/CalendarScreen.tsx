@@ -138,10 +138,10 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 	const { errors, pushError } = useErrorBanners();
 	const toggleTask = useCallback(
 		(calendarTaskId: string) => {
-			const stored = storedTask(calendarTaskId);
-			// It went a moment ago, and the calendar still has to lose it.
-			if (!stored) return;
-			const tick = async (task: typeof stored, completed?: boolean) => {
+			const tick = async (completed?: boolean) => {
+				const task = storedTask(calendarTaskId);
+				// It went a moment ago, and the calendar still has to lose it.
+				if (!task) return;
 				const outcome = await tickTask(task, completed);
 				if (!outcome) return;
 				const why = outcome.conflict
@@ -154,11 +154,11 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 					target: calendarTaskId,
 					onRetry: outcome.conflict
 						? retry
-						: () => void tick(outcome.task, outcome.completed),
+						: () => void tick(outcome.completed),
 					retryLabel: outcome.conflict ? "Reload the week" : undefined,
 				});
 			};
-			void tick(stored);
+			void tick();
 		},
 		[storedTask, tickTask, pushError, retry],
 	);
