@@ -1763,6 +1763,15 @@ export const ComposeForm = ({
 		},
 		[openDraft],
 	);
+	// A reload closes no composer, and the draft has the account from before. A page
+	// that is put aside can come back, and then the choice can still be taken back.
+	useEffect(() => {
+		const keep = ({ persisted }: PageTransitionEvent) => {
+			if (!persisted) onUnmountRef.current.keepChoice();
+		};
+		window.addEventListener("pagehide", keep);
+		return () => window.removeEventListener("pagehide", keep);
+	}, []);
 	// Every refusal carries the sentence that explains it. Send is never a
 	// no-op: the state it reads has no way to be blocked without a reason. A
 	// ready state carries the account the message goes out from, so the send

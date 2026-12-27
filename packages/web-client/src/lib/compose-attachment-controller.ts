@@ -15,6 +15,7 @@ import {
 	settledDraftId,
 	updateOpenDraft,
 } from "./open-draft";
+import { holdUpdates } from "./pwa-update";
 import { writeTakenOut } from "./taken-out";
 
 export type DraftForAttachment =
@@ -943,15 +944,17 @@ export class ComposeAttachmentController {
 		return [...new Set([...others, ...here])];
 	};
 
-	/** Whoever opens the draft meanwhile goes on with these files. */
+	/** Whoever opens the draft meanwhile goes on with these files, and an app update waits. */
 	private underWay = (
 		{ draft }: DraftFiles,
 		change: Promise<void>,
 	): Promise<void> => {
 		draft.fileChanges += 1;
-		return change.finally(() => {
-			draft.fileChanges -= 1;
-		});
+		return holdUpdates(() =>
+			change.finally(() => {
+				draft.fileChanges -= 1;
+			}),
+		);
 	};
 
 	attach = (files: File[], placement?: AttachmentPlacement): Promise<void> =>

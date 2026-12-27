@@ -29,6 +29,7 @@ import {
 import { type HttpMock, httpError, mockFetch } from "../../test-support/http";
 
 const { installSession } = await import("../../lib/session");
+const { openedDrafts, updateOpenDraft } = await import("../../lib/open-draft");
 
 Object.assign(globalThis, { indexedDB });
 const originalChannel = globalThis.BroadcastChannel;
@@ -81,18 +82,31 @@ let stored: Map<string, Stored>;
 /** Before remit answers to a new draft, and to the bytes of a file. */
 let onCreate: () => Promise<void>;
 let onUpload: () => Promise<void>;
+/** Drops the connection of an upload that `held` holds. */
+let dropUploads: () => void;
+let held: () => Promise<void>;
 let accountIds: string[];
 
 beforeEach(() => {
 	stored = new Map();
 	onCreate = async () => undefined;
 	onUpload = async () => undefined;
+	const dropped = new Promise<void>((resolve) => {
+		dropUploads = resolve;
+	});
+	held = async () => {
+		await dropped;
+		throw new Error("the connection dropped");
+	};
 	accountIds = ["acc-1"];
 	sessionStorage.clear();
 });
 afterEach(async () => {
 	// Left, so the next test doesn't go on with this message.
 	await act(() => history.push("/mail/inbox"));
+	// The renewal timer of an open upload keeps the process alive for 14 minutes.
+	dropUploads();
+	await dom.flush();
 	dom.close();
 	history.destroy();
 	http.restore();
@@ -184,8 +198,8 @@ const open = async (width: number, at = "/mail/inbox/compose") => {
 	await router.load();
 	dom.renderApp(createElement(RouterProvider, { router }));
 	await dom.waitFor(
-		() => dom.query("[contenteditable]") !== null,
-		"the new message",
+		() => dom.query("[contenteditable], textarea") !== null,
+		"the composer",
 		30_000,
 	);
 };
@@ -249,6 +263,21 @@ const cross = async (width: number) => {
 		"the other composer",
 		10_000,
 	);
+};
+/** Only what the tab keeps by the time the page goes comes along. */
+const reload = async (width: number) => {
+	dom.dispatch(window, new Event("pagehide"));
+	const kept = Object.entries({ ...sessionStorage });
+	dom.close();
+	history.destroy();
+	http.restore();
+	for (const draft of openedDrafts(() => true)) {
+		draft.cancelScheduled?.();
+		updateOpenDraft(draft, { isClosed: true });
+	}
+	sessionStorage.clear();
+	for (const [key, value] of kept) sessionStorage.setItem(key, value);
+	await open(width, window.location.pathname);
 };
 const holdsTheMail = async () => {
 	await dom.waitFor(
@@ -462,3 +491,66 @@ for (const [from, to] of [
 		assert.deepEqual([...stored.values()][0]?.attachments, []);
 	});
 }
+
+test("keeps the choice in From that waits for a file after a reload", async () => {
+	accountIds = ["acc-1", "acc-2"];
+	onUpload = held;
+	await open(WIDE);
+	await write();
+	await address();
+	dom.select(field("#from-account-selector"), "acc-1@example.com");
+	await attach();
+	await dom.waitFor(() => files()[0]?.[1] === "uploading", "the upload");
+	dom.select(field("#from-account-selector"), "acc-2@example.com");
+	dom.type(field(SUBJECT), "Dinner");
+	await dom.wait(100);
+	await reload(WIDE);
+	await dom.waitFor(
+		() => dom.query<HTMLInputElement>(SUBJECT)?.value === "Dinner",
+		"the text",
+		5000,
+	);
+	assert.equal(
+		dom.selected(field("#from-account-selector")),
+		"acc-2@example.com",
+	);
+	assert.deepEqual(files(), [["menu.txt", "failed"]]);
+	await dom.waitFor(
+		() => stored.get("draft-1")?.accountId === "acc-2",
+		"the other account",
+		5000,
+	);
+	assert.deepEqual(drafts(), [{ ...LUNCH, subject: "Dinner" }]);
+	assert.equal(stored.get("draft-1")?.attachments.length, 1);
+});
+
+test("leaves no choice in From behind that was taken back after the page was put aside", async () => {
+	accountIds = ["acc-1", "acc-2"];
+	onUpload = held;
+	await open(WIDE);
+	await write();
+	await address();
+	dom.select(field("#from-account-selector"), "acc-1@example.com");
+	await attach();
+	await dom.waitFor(() => files()[0]?.[1] === "uploading", "the upload");
+	await dom.wait(AUTOSAVE_MS);
+	dom.select(field("#from-account-selector"), "acc-2@example.com");
+	const aside = (type: string) =>
+		dom.dispatch(window, Object.assign(new Event(type), { persisted: true }));
+	aside("pagehide");
+	aside("pageshow");
+	dom.select(field("#from-account-selector"), "acc-1@example.com");
+	const draft = window.location.pathname;
+	await act(() => history.push("/mail/inbox"));
+	await dom.waitFor(() => dom.query(SUBJECT) === null, "the inbox", 5000);
+	await act(() => history.push(draft));
+	await dom.waitFor(
+		() => dom.query<HTMLInputElement>(SUBJECT)?.value === "Lunch",
+		"the draft",
+		5000,
+	);
+	assert.equal(
+		dom.selected(field("#from-account-selector")),
+		"acc-1@example.com",
+	);
+});
