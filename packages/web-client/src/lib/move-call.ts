@@ -1,6 +1,6 @@
 import { messageBulkOperationsMoveMessages } from "@remit/api-http-client/sdk.gen.ts";
-import type { BatchResult } from "./bulk-actions";
-import { forgetOpenedFolders } from "./opened-folders";
+import { type BatchResult, takenOf } from "./bulk-actions";
+import { filedByPerson, forgetOpenedFolders } from "./opened-folders";
 
 interface MoveCall {
 	messageIds: string[];
@@ -20,5 +20,6 @@ export const sendMove = async (
 		throwOnError: true,
 	});
 	forgetOpenedFolders(body.messageIds);
+	filedByPerson(takenOf(body.messageIds, data), body.destinationMailboxId);
 	return data;
 };

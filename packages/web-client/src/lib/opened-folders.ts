@@ -13,12 +13,27 @@ import {
  */
 const opened = new Map<string, string>();
 
+/**
+ * The folder each message was first seen in. A move or a delete that is refused
+ * changes `opened`, so that the next one works, but not this: mail that was opened
+ * outside Trash and is there by now stays there when it is deleted.
+ */
+const firstSeen = new Map<string, string>();
+
+/** Messages the app itself moved, until it is known that the move was given up. */
+const filed = new Set<string>();
+
 type Placed = Pick<RemitImapThreadMessageResponse, "messageId" | "mailboxId">;
 
 /** Starts over with the row a conversation was opened from, or with nothing. */
 export const startOpenedFolders = (row?: Placed): void => {
 	opened.clear();
-	if (row) opened.set(row.messageId, row.mailboxId);
+	firstSeen.clear();
+	filed.clear();
+	if (row) {
+		opened.set(row.messageId, row.mailboxId);
+		firstSeen.set(row.messageId, row.mailboxId);
+	}
 };
 
 /**
@@ -27,24 +42,41 @@ export const startOpenedFolders = (row?: Placed): void => {
  * given up says so on screen, so it counts from the folder it is back in. So does
  * one whose card says that Remit moved it (`saysMoved`), from the folder it went to.
  * A copy that was given up doesn't count: its message never left its folder.
+ *
+ * `firstSeen` changes on a give-up only when the app made that move, and once: the
+ * message can go on saying it after something else moved it.
  */
 export const keepOpenedFolders = (
 	messages: readonly RemitImapThreadMessageResponse[],
 	saysMoved: (message: RemitImapThreadMessageResponse) => boolean,
 ): void => {
-	for (const message of messages)
-		if (
-			!opened.has(message.messageId) ||
-			hasAbandonedMove(message) ||
-			hasAbandonedDelete(message) ||
-			saysMoved(message)
-		)
-			opened.set(message.messageId, message.mailboxId);
+	for (const message of messages) {
+		const { messageId, mailboxId } = message;
+		const isGivenUp = hasAbandonedMove(message) || hasAbandonedDelete(message);
+		const isSaid = saysMoved(message);
+		if (isGivenUp || isSaid || !opened.has(messageId))
+			opened.set(messageId, mailboxId);
+		const isBack = isGivenUp && filed.delete(messageId);
+		if (isBack || isSaid || !firstSeen.has(messageId))
+			firstSeen.set(messageId, mailboxId);
+	}
 };
 
-/** For messages the app itself moved: they count from where they are next read. */
+/** For messages the app asked to move: they count from where they are next read. */
 export const forgetOpenedFolders = (messageIds: readonly string[]): void => {
 	for (const messageId of messageIds) opened.delete(messageId);
+};
+
+/** The app itself put these open messages in `mailboxId`, as the person asked. */
+export const filedByPerson = (
+	messageIds: readonly string[],
+	mailboxId: string,
+): void => {
+	for (const messageId of messageIds)
+		if (firstSeen.has(messageId)) {
+			firstSeen.set(messageId, mailboxId);
+			filed.add(messageId);
+		}
 };
 
 /**
@@ -53,14 +85,23 @@ export const forgetOpenedFolders = (messageIds: readonly string[]): void => {
  */
 export const asOpenedNow = (): typeof asOpened => {
 	const now = new Map(opened);
+	const firstNow = new Map(firstSeen);
 	return (message) => {
 		const placed = asOpened(message);
-		return { ...placed, mailboxId: now.get(placed.id) ?? placed.mailboxId };
+		return {
+			...placed,
+			mailboxId: now.get(placed.id) ?? placed.mailboxId,
+			firstSeenIn: firstNow.get(placed.id) ?? placed.firstSeenIn,
+		};
 	};
 };
 
-/** A message to move or delete, in the folder the person opened it in. */
+/**
+ * A message to move or delete, in the folder the person opened it in. `firstSeenIn`
+ * is that folder too, also after a move or a delete that was refused.
+ */
 export const asOpened = ({ messageId, mailboxId }: Placed) => ({
 	id: messageId,
 	mailboxId: opened.get(messageId) ?? mailboxId,
+	firstSeenIn: firstSeen.get(messageId) ?? mailboxId,
 });

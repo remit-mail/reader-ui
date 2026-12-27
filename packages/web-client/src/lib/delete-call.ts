@@ -1,9 +1,13 @@
 import { messageBulkOperationsDeleteMessages } from "@remit/api-http-client/sdk.gen.ts";
 import type { QueryClient } from "@tanstack/react-query";
 import { readTrashByAccount } from "../hooks/useArchiveMailbox";
-import type { BatchResult, BulkActionTarget } from "./bulk-actions";
+import {
+	type BatchResult,
+	type BulkActionTarget,
+	takenOf,
+} from "./bulk-actions";
 import { sendMove } from "./move-call";
-import { forgetOpenedFolders } from "./opened-folders";
+import { filedByPerson, forgetOpenedFolders } from "./opened-folders";
 
 /**
  * One delete call. Every message in it shares its folder and `permanent`
@@ -23,13 +27,15 @@ export const sendDelete = async (
 		| undefined,
 	signal?: AbortSignal,
 ): Promise<BatchResult> => {
-	const trash =
-		row?.isRetry && row.permanent === false && row.accountId
-			? readTrashByAccount(queryClient).get(row.accountId)
-			: undefined;
+	const trash = readTrashByAccount(queryClient).get(row?.accountId ?? "");
 	// Where the chosen Trash is gone, the server refuses the delete below, and the
 	// app asks for a new one.
-	if (row && trash?.mailboxId && trash.source !== "Stale")
+	if (
+		row?.isRetry &&
+		row.permanent === false &&
+		trash?.mailboxId &&
+		trash.source !== "Stale"
+	)
 		return sendMove(
 			{
 				messageIds,
@@ -48,5 +54,7 @@ export const sendDelete = async (
 		throwOnError: true,
 	});
 	forgetOpenedFolders(messageIds);
+	if (trash?.mailboxId)
+		filedByPerson(takenOf(messageIds, data), trash.mailboxId);
 	return data;
 };

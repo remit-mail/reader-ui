@@ -180,7 +180,10 @@ export interface BatchResult {
 }
 
 /** The ids a batch was applied to, as far as the answer says which. */
-const takenOf = (ids: string[], answer: BatchResult | undefined): string[] =>
+export const takenOf = (
+	ids: string[],
+	answer: BatchResult | undefined,
+): string[] =>
 	answer?.failureCount
 		? (answer.messages ?? []).map(({ messageId }) => messageId)
 		: ids;

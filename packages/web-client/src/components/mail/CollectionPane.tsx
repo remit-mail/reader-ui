@@ -234,6 +234,7 @@ function CollectionPaneProvider({
 	const triageActions = useThreadActions({
 		thread: triageTarget,
 		isOpen: triageTarget?.messageId === selectedMessageId,
+		onAfterOptimisticRemove: handleDeselectIfRemoved,
 	});
 
 	// The toolbar answers the conversation on screen; the keyboard answers the
