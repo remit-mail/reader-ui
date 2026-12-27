@@ -1,0 +1,46 @@
+name: Pictures
+
+on:
+  push:
+    branches: [assets/copy-of-all-mail]
+
+permissions:
+  contents: read
+
+jobs:
+  pictures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: pictures
+      - uses: actions/checkout@v7
+        with:
+          ref: 0d58d5948dc6da00c2540f929f56c77397cf890d
+          path: source
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: source/.github/node-version
+          cache: npm
+          cache-dependency-path: source/package-lock.json
+      - name: Build only these stories
+        working-directory: source
+        env:
+          REMIT_SPELLCHECK_LANGUAGES: ""
+        run: |
+          npm ci --no-audit --no-fund --loglevel=error
+          sed -i -e '/"..\/..\/ui\/src\/\*\*/d' -e '/"..\/..\/web-client\/src\/\*\*/d' -e 's#"../src/\*\*/\*.stories#"../src/settings/*.stories#' packages/workbench/.storybook/main.ts
+          npm run build-storybook
+          npx playwright install --with-deps chromium
+      - name: Take the pictures
+        working-directory: source
+        run: |
+          python3 -m http.server 6007 --bind 127.0.0.1 --directory packages/workbench/storybook-static >/dev/null 2>&1 &
+          cp ../pictures/take.mjs packages/workbench/take.mjs
+          curl -sf --retry 20 --retry-connrefused --retry-delay 1 -o /dev/null http://127.0.0.1:6007/index.json
+          node packages/workbench/take.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pictures
+          path: source/out

@@ -2,7 +2,7 @@ import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright";
 
 const root = "http://127.0.0.1:6007";
-const stories = ["being-made", "ready", "ready-with-missing-mails", "failed"];
+const stories = ["ready", "ready-with-missing-mails"];
 const screens = [
 	{ screen: "phone", width: 390, height: 844, scale: 2 },
 	{ screen: "narrow", width: 360, height: 640, scale: 1 },
