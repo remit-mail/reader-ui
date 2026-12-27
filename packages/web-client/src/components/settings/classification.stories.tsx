@@ -12,7 +12,6 @@ import {
 	ClassificationFailureKind,
 	ClassificationPresetId,
 	ClassificationUnrunnableReason,
-	ClassificationValueSource,
 } from "@remit/domain-enums";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type HttpHandler, HttpResponse, http } from "msw";
@@ -112,41 +111,24 @@ const localUsage = (
 	cost: { state: "NoPrice" },
 });
 
-const allSaved: RemitImapClassificationSources = {
-	presetId: ClassificationValueSource.Saved,
-	model: ClassificationValueSource.Saved,
-	baseUrl: ClassificationValueSource.Saved,
-	apiKey: ClassificationValueSource.Saved,
-	enabled: ClassificationValueSource.Saved,
-	dailyLimit: ClassificationValueSource.Saved,
-};
-
-const allDeployment: RemitImapClassificationSources = {
-	presetId: ClassificationValueSource.Deployment,
-	model: ClassificationValueSource.Deployment,
-	baseUrl: ClassificationValueSource.Deployment,
-	apiKey: ClassificationValueSource.Deployment,
-	enabled: ClassificationValueSource.Deployment,
-	dailyLimit: ClassificationValueSource.Deployment,
-};
-
-const mixedSources: RemitImapClassificationSources = {
-	presetId: ClassificationValueSource.Saved,
-	model: ClassificationValueSource.Saved,
-	baseUrl: ClassificationValueSource.Deployment,
-	apiKey: ClassificationValueSource.Deployment,
-	enabled: ClassificationValueSource.Default,
-	dailyLimit: ClassificationValueSource.Default,
+/** The type has it until the server that drops it is on npm. The page never reads it. */
+const sources: RemitImapClassificationSources = {
+	presetId: "Saved",
+	model: "Saved",
+	baseUrl: "Saved",
+	apiKey: "Saved",
+	enabled: "Saved",
+	dailyLimit: "Saved",
 };
 
 const mistral: RemitImapClassificationConfigured = {
 	state: "Configured",
 	presetId: "Mistral",
 	model: "mistral-small-latest",
-	baseUrl: "",
+	baseUrl: "https://api.mistral.ai/v1",
 	enabled: false,
 	dailyLimit: 500,
-	sources: allSaved,
+	sources,
 	usage: [pricedUsage(PERSONAL, 0), pricedUsage(WORK, 0)],
 };
 
@@ -169,21 +151,8 @@ const local: RemitImapClassificationConfigured = {
 	baseUrl: "http://gpu-box.lan:11434/v1",
 	enabled: true,
 	dailyLimit: 500,
-	sources: {
-		...allSaved,
-		apiKey: ClassificationValueSource.Default,
-	},
+	sources,
 	usage: [localUsage(PERSONAL, 31), localUsage(WORK, 12)],
-};
-
-const mistralDeployment: RemitImapClassificationConfigured = {
-	...mistral,
-	sources: allDeployment,
-};
-
-const mistralMixed: RemitImapClassificationConfigured = {
-	...mistral,
-	sources: mixedSources,
 };
 
 const unrunnableNoApiKey: RemitImapClassificationSettings = {
@@ -211,12 +180,8 @@ const rejectedKey: RemitImapClassificationTestResponse = {
 const openRouterOn: RemitImapClassificationConfigured = {
 	...mistralOn,
 	presetId: ClassificationPresetId.OpenRouter,
-	model: "",
-	sources: {
-		...allSaved,
-		model: ClassificationValueSource.Default,
-		baseUrl: ClassificationValueSource.Default,
-	},
+	model: "typesafe/jev-1.14",
+	baseUrl: "https://openrouter.ai/api",
 	usage: [pricedUsage(PERSONAL, 0), pricedUsage(WORK, 0)],
 };
 
@@ -267,17 +232,14 @@ const settingsHandlers = (
 			const body = (await request.json()) as RemitImapUpdateUserSettingsInput;
 			if (
 				classification.state === "Configured" &&
-				classification.sources.apiKey ===
-					ClassificationValueSource.Deployment &&
 				body.classificationApiKey === undefined &&
-				body.classificationBaseUrl !== undefined &&
-				body.classificationBaseUrl !== ""
+				body.classificationBaseUrl
 			) {
 				return HttpResponse.json(
 					{
 						code: "classification_api_key_required",
 						message:
-							"classificationApiKey is required for Mistral: no key is saved, and the deployment's key only applies to its own preset and base URL",
+							"classificationApiKey is required for Mistral: no key is saved for this base URL",
 					},
 					{ status: 400 },
 				);
@@ -294,13 +256,6 @@ const settingsHandlers = (
 				presetId,
 				model: body.classificationModel ?? previous.model,
 				baseUrl: body.classificationBaseUrl ?? previous.baseUrl,
-				sources: {
-					...previous.sources,
-					apiKey:
-						body.classificationApiKey !== undefined
-							? ClassificationValueSource.Saved
-							: previous.sources.apiKey,
-				},
 				enabled: body.classificationEnabled ?? previous.enabled,
 				dailyLimit: body.classificationDailyLimit ?? previous.dailyLimit,
 				usage: previous.usage.map((usage) => ({
@@ -567,40 +522,23 @@ export const KeySavedDisabled: Story = {
 	},
 };
 
-export const AllInheritedFromDeployment: Story = {
-	parameters: { msw: { handlers: settingsHandlers(mistralDeployment) } },
+export const NewAddressNeedsKey: Story = {
+	parameters: {
+		msw: {
+			handlers: settingsHandlers({ ...mistral, model: "mistral-large-latest" }),
+		},
+	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await expect(
-			await canvas.findByText("provided by the deployment"),
-		).toBeVisible();
-		await expect(canvas.queryByText("set")).toBeNull();
-		await expect(canvas.queryByRole("button", { name: "Clear" })).toBeNull();
-		await userEvent.clear(await canvas.findByLabelText("Base URL"));
-		await userEvent.type(
-			canvas.getByLabelText("Base URL"),
-			"https://proxy.example.com/v1",
+		await expect(await canvas.findByLabelText("Model")).toHaveValue(
+			"mistral-large-latest",
 		);
+		const baseUrl = canvas.getByLabelText("Base URL");
+		await expect(baseUrl).toHaveValue("");
+		await userEvent.type(baseUrl, "https://proxy.example.com/v1");
 		await userEvent.click(canvas.getByRole("button", { name: "Save" }));
 		await expect(await canvas.findByText("Paste an API key")).toBeVisible();
 		await expect(canvas.getByLabelText("New API key")).toHaveFocus();
-	},
-};
-
-export const MixedSources: Story = {
-	parameters: { msw: { handlers: settingsHandlers(mistralMixed) } },
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
-		await expect(
-			await canvas.findByText("provided by the deployment"),
-		).toBeVisible();
-		await expect(
-			canvas.getByRole("button", { name: "Use your own key" }),
-		).toBeVisible();
-		await userEvent.click(canvas.getByRole("button", { name: "Clear" }));
-		await expect(
-			await canvas.findByText(/^Clear the provider settings\?/),
-		).toBeVisible();
 	},
 };
 
@@ -684,7 +622,7 @@ export const ClearKeyConfirm: Story = {
 		await userEvent.click(await canvas.findByRole("button", { name: "Clear" }));
 		await expect(
 			await canvas.findByText(
-				/^Clear the provider settings\? Classification is on\./,
+				"Clear the provider settings? Your provider and its key are deleted, and new mail gets the built-in rules.",
 			),
 		).toBeVisible();
 		await expect(canvas.getByRole("button", { name: "Cancel" })).toHaveFocus();
