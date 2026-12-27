@@ -9,12 +9,15 @@ import type {
 	RemitImapUserSettingsResponse,
 } from "@remit/api-http-client/types.gen.ts";
 import {
+	ClassificationFailureKind,
+	ClassificationPresetId,
 	ClassificationUnrunnableReason,
 	ClassificationValueSource,
 } from "@remit/domain-enums";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type HttpHandler, HttpResponse, http } from "msw";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { VERIFIER_KEY } from "../../lib/open-router";
 import { AppStory } from "../../mocks/story-frame/AppStory";
 import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
 import {
@@ -24,8 +27,19 @@ import {
 	PERSONAL,
 	WORK,
 } from "../../mocks/story-frame/mail-world";
+import { googleSignIn } from "../../mocks/story-frame/sign-in-world";
 
 const PRESETS: RemitImapClassificationPreset[] = [
+	{
+		presetId: ClassificationPresetId.OpenRouter,
+		label: "OpenRouter",
+		group: "Hosted",
+		adapterShape: "DecisionApi",
+		defaultBaseUrl: "https://openrouter.ai/api",
+		defaultModel: "typesafe/jev-1.14",
+		needsKey: true,
+		price: { state: "Priced", currency: "USD", perMillionInputTokens: 0.042 },
+	},
 	{
 		presetId: "Jev",
 		label: "Jev",
@@ -194,11 +208,47 @@ const rejectedKey: RemitImapClassificationTestResponse = {
 	fix: "Mistral rejected the API key. Replace the key, save, and test again.",
 };
 
+const openRouterOn: RemitImapClassificationConfigured = {
+	...mistralOn,
+	presetId: ClassificationPresetId.OpenRouter,
+	model: "",
+	sources: {
+		...allSaved,
+		model: ClassificationValueSource.Default,
+		baseUrl: ClassificationValueSource.Default,
+	},
+	usage: [pricedUsage(PERSONAL, 0), pricedUsage(WORK, 0)],
+};
+
+const noCredit = {
+	state: "Failed",
+	latencyMs: 280,
+	status: 402,
+	kind: ClassificationFailureKind.NoCredit,
+	fix: "Add credit at the provider, then test again.",
+} satisfies RemitImapClassificationTestResponse;
+
 type TestAnswer = RemitImapClassificationTestResponse | "hold";
+
+const plainWorld = mailWorld();
+
+/** Personal signs in with Google, and its mail waits for a yes. */
+const waitsForYes = mailWorld({
+	accounts: plainWorld.accounts.map((account) =>
+		account.accountId === PERSONAL
+			? {
+					...account,
+					signIn: googleSignIn({ outsideClassification: "NotAsked" }),
+				}
+			: account,
+	),
+});
 
 const settingsHandlers = (
 	initial: RemitImapClassificationSettings,
 	answer: TestAnswer = passed,
+	connecting: "stores a key" | "hold" | "open_router_refused" = "stores a key",
+	world = plainWorld,
 ): HttpHandler[] => {
 	let classification = initial;
 	const settings = (): RemitImapUserSettingsResponse => ({
@@ -264,12 +314,22 @@ const settingsHandlers = (
 			classification = { state: "NotConfigured" };
 			return HttpResponse.json(settings());
 		}),
+		http.post("/api/settings/classification-provider/openrouter", () => {
+			if (connecting === "hold") return new Promise<never>(() => undefined);
+			if (connecting === "open_router_refused")
+				return HttpResponse.json(
+					{ code: connecting, message: "OpenRouter refused the code." },
+					{ status: 400 },
+				);
+			classification = openRouterOn;
+			return HttpResponse.json(settings());
+		}),
 		http.post("/api/settings/classification-test", () =>
 			answer === "hold"
 				? new Promise<never>(() => undefined)
 				: HttpResponse.json(answer),
 		),
-		...mailHandlers(mailWorld()),
+		...mailHandlers(world),
 	];
 };
 
@@ -297,13 +357,193 @@ const pickProvider = async (canvasElement: HTMLElement, name: string) => {
 	await userEvent.click(await screen.findByRole("option", { name }));
 };
 
+/** This tab went to OpenRouter and came back with this address. */
+const backFromOpenRouter = (
+	query = "",
+): Pick<Story, "args" | "beforeEach"> => ({
+	args: { url: `/settings/classification${query}` },
+	beforeEach: () => {
+		sessionStorage.setItem(VERIFIER_KEY, "made-up-verifier");
+		return () => sessionStorage.removeItem(VERIFIER_KEY);
+	},
+});
+
+export const OpenRouterNotConnected: Story = {
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const connect = await canvas.findByRole("button", {
+			name: "Connect OpenRouter",
+		});
+		await expect(connect).toHaveAccessibleDescription(
+			"New mail goes to OpenRouter, and you pay OpenRouter. $0.042 per million input tokens.",
+		);
+		await expect(canvas.queryByLabelText("Model")).toBeNull();
+		await expect(canvas.queryByLabelText("API key")).toBeNull();
+	},
+};
+
+export const OpenRouterComingBack: Story = {
+	...backFromOpenRouter("?code=made-up-code"),
+	parameters: {
+		msw: {
+			handlers: settingsHandlers({ state: "NotConfigured" }, passed, "hold"),
+		},
+	},
+	play: async ({ canvasElement }) => {
+		const connecting = await within(canvasElement).findByRole("button", {
+			name: "Connecting…",
+		});
+		await expect(connecting).toHaveAttribute("aria-busy", "true");
+		await waitFor(() => expect(connecting).toHaveFocus());
+	},
+};
+
+export const OpenRouterConnected: Story = {
+	...backFromOpenRouter("?code=made-up-code"),
+	parameters: {
+		msw: {
+			handlers: settingsHandlers(
+				{ state: "NotConfigured" },
+				passed,
+				"stores a key",
+				waitsForYes,
+			),
+		},
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const account = await canvas.findByText("connected");
+		await waitFor(() => expect(account).toHaveFocus());
+		await expect(await useTheModel(canvasElement)).toBeChecked();
+		await expect(
+			canvas.getByText(
+				"Not sent to OpenRouter. Google mail needs your yes first.",
+			),
+		).toBeVisible();
+		await expect(canvas.queryByRole("status")).toBeNull();
+		await expect(canvas.queryByRole("alert")).toBeNull();
+	},
+};
+
+export const OpenRouterConnectedDesktop: Story = {
+	...OpenRouterConnected,
+	globals: { viewport: { value: "desktop", isRotated: false } },
+};
+
+export const OpenRouterNoCredit: Story = {
+	...backFromOpenRouter("?code=made-up-code"),
+	parameters: {
+		msw: { handlers: settingsHandlers({ state: "NotConfigured" }, noCredit) },
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(
+			await canvas.findByText(
+				"Connected, but your OpenRouter account has no credit",
+			),
+		).toBeVisible();
+		await expect(
+			canvas.getByRole("link", { name: "Add credit" }),
+		).toHaveAttribute("href", "https://openrouter.ai/settings/credits");
+	},
+};
+
+export const OpenRouterRefusedWithAnotherProvider: Story = {
+	...backFromOpenRouter("?code=made-up-code"),
+	parameters: {
+		msw: {
+			handlers: settingsHandlers(mistralCapped, passed, "open_router_refused"),
+		},
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(
+			await canvas.findByText("OpenRouter didn't accept this sign-in"),
+		).toBeVisible();
+		await expect(canvas.getAllByRole("alert")).toHaveLength(1);
+		await expect(
+			canvas.getByText(/^Connecting switches from Mistral/),
+		).toBeVisible();
+		await expect(
+			canvas.getByRole("button", { name: "Connect OpenRouter" }),
+		).toHaveAccessibleDescription(/didn't accept this sign-in/);
+	},
+};
+
+export const OpenRouterOtherWindow: Story = {
+	args: { url: "/settings/classification?code=made-up-code" },
+	play: async ({ canvasElement }) => {
+		await expect(
+			await within(canvasElement).findByText(
+				"This sign-in started in another window",
+			),
+		).toBeVisible();
+	},
+};
+
+export const OpenRouterKeyRefused: Story = {
+	parameters: {
+		msw: { handlers: settingsHandlers(openRouterOn, rejectedKey) },
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(
+			await canvas.findByRole("button", { name: "Test connection" }),
+		);
+		await expect(
+			await canvas.findByText("OpenRouter no longer accepts Remit's key"),
+		).toBeVisible();
+		await expect(canvas.getByText("key refused")).toBeVisible();
+	},
+};
+
+export const OpenRouterDisconnect: Story = {
+	parameters: { msw: { handlers: settingsHandlers(openRouterOn) } },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(
+			await canvas.findByRole("button", { name: "Disconnect" }),
+		);
+		await expect(
+			await canvas.findByText(/^Disconnect OpenRouter\?/),
+		).toBeVisible();
+		await userEvent.click(canvas.getByRole("button", { name: "Disconnect" }));
+		const connect = await canvas.findByRole("button", {
+			name: "Connect OpenRouter",
+		});
+		await waitFor(() => expect(connect).toHaveFocus());
+	},
+};
+
+export const OpenRouterOnPlainHttp: Story = {
+	beforeEach: () => {
+		Object.defineProperty(window, "isSecureContext", {
+			configurable: true,
+			value: false,
+		});
+		return () => {
+			Reflect.deleteProperty(window, "isSecureContext");
+		};
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(await canvas.findByLabelText("API key")).toBeVisible();
+		await expect(canvas.queryByLabelText("Base URL")).toBeNull();
+		await expect(
+			canvas.getByRole("link", { name: "Make a key at OpenRouter" }),
+		).toHaveAttribute("href", "https://openrouter.ai/settings/keys");
+	},
+};
+
 export const NotConfigured: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		const toggle = await useTheModel(canvasElement);
 		await expect(toggle).toHaveAttribute("aria-disabled", "true");
 		await expect(toggle).toHaveAttribute("aria-checked", "false");
-		await expect(canvas.getByText(/Save a provider below first/)).toBeVisible();
+		await expect(
+			canvas.getByText(/Set up a provider below first/),
+		).toBeVisible();
 		await pickProvider(canvasElement, "Mistral");
 		await userEvent.click(canvas.getByRole("button", { name: "Save" }));
 		await expect(canvas.getByLabelText("API key")).toHaveFocus();
@@ -456,7 +696,9 @@ export const ClearKeyConfirm: Story = {
 		await waitFor(() =>
 			expect(useModel).toHaveAttribute("aria-disabled", "true"),
 		);
-		await expect(canvas.getByText(/Save a provider below first/)).toBeVisible();
+		await expect(
+			canvas.getByText(/Set up a provider below first/),
+		).toBeVisible();
 	},
 };
 

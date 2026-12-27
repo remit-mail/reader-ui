@@ -321,6 +321,7 @@ export const useDeleteMessages = ({
 			}
 			confirmDelete({
 				targets: rows,
+				threadId,
 				onConfirm: () => {
 					leaveInTrash();
 					void send(
@@ -329,7 +330,14 @@ export const useDeleteMessages = ({
 				},
 			});
 		},
-		[send, solved, queryClient, confirmDelete, onAfterOptimisticRemove],
+		[
+			send,
+			solved,
+			queryClient,
+			confirmDelete,
+			onAfterOptimisticRemove,
+			threadId,
+		],
 	);
 
 	/** `openedIn` is the folder the mail was opened in, where only that mail says it. */

@@ -36,6 +36,7 @@ import {
 	makeThreadMessage,
 } from "../../test-support/fixtures";
 import { type HttpMock, httpError, mockFetch } from "../../test-support/http";
+import { useDeleteConfirm } from "./DeleteConfirmProvider";
 import {
 	SelectionWizardHost,
 	type SelectionWizardHostProps,
@@ -200,12 +201,14 @@ const moved = (id: string, expectedMailboxId: string) => ({
 /** A control with no dialog of its own, over the folder being read. */
 const DeleteButton = ({
 	mailboxId,
+	threadId,
 	targets,
 }: {
 	mailboxId: string;
+	threadId?: string;
 	targets: ReturnType<typeof target>[];
 }) => {
-	const { deleteMessages } = useDeleteMessages({ mailboxId });
+	const { deleteMessages } = useDeleteMessages({ mailboxId, threadId });
 	return createElement(
 		"button",
 		{ type: "button", onClick: () => deleteMessages(targets) },
@@ -274,6 +277,43 @@ describe("deleting one message or conversation", () => {
 		await press(mounted, "Set as Trash and delete 1 message");
 
 		assert.deepEqual(await deletes(mounted, 1), [erased("m1", TRASH)]);
+	});
+
+	it("erases nothing when another conversation is open by the time the folder is confirmed", async () => {
+		const OpenAnother = () => {
+			const { setOpenThread } = useDeleteConfirm();
+			return createElement(
+				"button",
+				{ type: "button", onClick: () => setOpenThread("another") },
+				"Open another",
+			);
+		};
+		const mounted = mount(
+			createElement(
+				"div",
+				null,
+				createElement(DeleteButton, {
+					mailboxId: TRASH,
+					threadId: "one",
+					targets: [target("m1", TRASH)],
+				}),
+				createElement(OpenAnother),
+			),
+			"Proposed",
+		);
+
+		await press(mounted, "Delete");
+		await press(mounted, "Confirm the folder");
+		await press(mounted, "Open another");
+		await press(mounted, "Set as Trash and delete 1 message");
+		await mounted.waitFor(
+			() => http?.calls.some(({ method }) => method === "PUT") ?? false,
+			"the folder to be set",
+		);
+		await mounted.wait(20);
+
+		assert.equal(http?.to("/messages/delete").length, 0);
+		assert.doesNotMatch(mounted.text(), /Permanently delete/);
 	});
 });
 

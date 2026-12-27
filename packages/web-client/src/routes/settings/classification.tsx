@@ -15,8 +15,9 @@ const classificationHelp = (
 		</p>
 		<p>
 			The API key is stored encrypted on the server and never sent back to the
-			browser. Test connection sends one built-in sample message, with the form
-			as it stands, and changes nothing.
+			browser. When you connect OpenRouter, it gives Remit a key of its own.
+			Test connection sends one built-in sample message, with the form as it
+			stands, and changes nothing.
 		</p>
 	</div>
 );

@@ -41,6 +41,7 @@ import {
 	useReplySurface,
 } from "../../routing";
 import { ConversationCompose } from "../compose/ConversationCompose";
+import { useDeleteConfirm } from "./DeleteConfirmProvider";
 import { LoadMore } from "./LoadMore";
 import { MessageCard } from "./MessageCard";
 import { type EmailDrawer, OpenEmailBar } from "./OpenEmailBar";
@@ -144,6 +145,12 @@ export const ConversationView = ({
 		startOpenedFolders(spamRow);
 		return () => startOpenedFolders();
 	}, [threadId]);
+
+	const { setOpenThread } = useDeleteConfirm();
+	useEffect(() => {
+		setOpenThread(threadId);
+		return () => setOpenThread(undefined);
+	}, [threadId, setOpenThread]);
 
 	// Track which messages are expanded
 	// By default, the latest message is expanded
