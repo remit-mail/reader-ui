@@ -81,9 +81,11 @@ function TaskChangedAlert({
 		onDiscardMine,
 		onDeleteAnyway,
 	},
+	busy,
 	focusRef,
 }: {
 	changed: CalendarTaskChanged;
+	busy: boolean;
 	focusRef?: Ref<HTMLDivElement>;
 }) {
 	return (
@@ -121,6 +123,7 @@ function TaskChangedAlert({
 					variant="secondary"
 					className={TOUCH}
 					onClick={onSaveMine}
+					disabled={busy}
 				>
 					Save mine
 				</Button>
@@ -131,6 +134,7 @@ function TaskChangedAlert({
 					variant="secondary"
 					className={TOUCH}
 					onClick={onSaveAsNew}
+					disabled={busy}
 				>
 					Save as a new task
 				</Button>
@@ -139,8 +143,10 @@ function TaskChangedAlert({
 				<Button
 					size="sm"
 					variant="secondary"
-					className={TOUCH}
+					// It keeps its place when the button beside it goes away.
+					className={cn(TOUCH, "ml-auto")}
 					onClick={onDiscardMine}
+					disabled={busy}
 				>
 					Discard mine
 				</Button>
@@ -151,6 +157,7 @@ function TaskChangedAlert({
 					variant="secondary"
 					className={TOUCH}
 					onClick={onDeleteAnyway}
+					disabled={busy}
 				>
 					Delete anyway
 				</Button>
@@ -303,7 +310,9 @@ export function CalendarTaskPopupCard({
 			{failure && (
 				<CalendarFailureBlock failure={failure} focusRef={failureRef} />
 			)}
-			{changed && <TaskChangedAlert changed={changed} focusRef={failureRef} />}
+			{changed && (
+				<TaskChangedAlert changed={changed} busy={busy} focusRef={failureRef} />
+			)}
 			{editing === null && (
 				<div className="flex justify-end px-2">
 					<Button

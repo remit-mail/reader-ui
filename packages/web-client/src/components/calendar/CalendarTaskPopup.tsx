@@ -191,6 +191,17 @@ function OpenTask({
 		};
 	};
 
+	/**
+	 * The choice under the form stays while it is carried out. Without it the card
+	 * shrinks, and a quick second press lands on the calendar and closes the form.
+	 */
+	const start = () => {
+		setIsBusy(true);
+		setRefusal((current) =>
+			current?.reason.kind === "failed" ? undefined : current,
+		);
+	};
+
 	/** What the press led to, or undefined once its refusal is on the screen. */
 	const settle = async (
 		press: Refusal["press"],
@@ -198,18 +209,20 @@ function OpenTask({
 		write: Promise<TaskWriteOutcome | TaskDeleteOutcome>,
 		isDoneIn: (reason: Reason) => boolean,
 	): Promise<{ task?: RemitImapCalendarTaskResponse } | undefined> => {
-		setRefusal(undefined);
-		setIsBusy(true);
+		start();
 		const outcome = await write;
 		if (outcome.kind === "written" || outcome.kind === "deleted") {
 			setIsBusy(false);
+			setRefusal(undefined);
 			return outcome.kind === "written" ? { task: outcome.task } : {};
 		}
 		const reason = await reasonOf(outcome);
 		setIsBusy(false);
 		// An earlier try can have worked while its answer got lost.
-		if (isDoneIn(reason))
+		if (isDoneIn(reason)) {
+			setRefusal(undefined);
 			return reason.kind === "changed" ? { task: reason.now } : {};
+		}
 		setRefusal({ press, over, reason });
 	};
 
@@ -261,8 +274,7 @@ function OpenTask({
 	 * one may have worked.
 	 */
 	const saveAsNew = async ({ base, fields }: TaskEdit, refused: Refusal) => {
-		setRefusal(undefined);
-		setIsBusy(true);
+		start();
 		const outcome = await createTask(newTaskInputOf(fields, base.calendarId));
 		if (outcome.kind === "written") {
 			if (isOpen.current) closeToView();

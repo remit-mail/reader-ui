@@ -441,6 +441,9 @@ test("an answer that comes after the popup was closed moves nobody", async (t) =
 				})
 			: undefined;
 	await task.press("Save as a new task");
+	// Were it gone now, a second press would land on the calendar behind it.
+	assert.equal(task.button("Save as a new task")?.disabled, true);
+	assert.equal(task.button("Discard mine")?.disabled, true);
 	await task.press("Close");
 	await task.closed();
 	await task.router.navigate({ to: "/mail" });
