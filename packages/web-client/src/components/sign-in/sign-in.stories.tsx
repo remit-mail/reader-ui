@@ -261,6 +261,9 @@ export const SignInAgainOutlook: Story = {
 			await page.findByRole("button", { name: "Sign in again" }),
 		);
 		await expect(await signInButton("Microsoft")).toBeEnabled();
+		await expect(
+			page.getByRole("dialog", { name: "Sign in again" }),
+		).toBeVisible();
 		await expect(page.getByText(/^Allow what Remit asks for/)).toBeVisible();
 	},
 };
