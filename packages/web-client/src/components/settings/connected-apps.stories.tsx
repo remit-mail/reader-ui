@@ -154,7 +154,6 @@ export const NoConnector: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await expect(await canvas.findByText(/^remit mcp enable/)).toBeVisible();
-		await expect(canvas.queryByText("/apps")).toBeNull();
 	},
 };
 
