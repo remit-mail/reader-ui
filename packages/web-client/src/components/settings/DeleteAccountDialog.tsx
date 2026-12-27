@@ -1,7 +1,4 @@
-import {
-	meOperationsCreateExportMutation,
-	meOperationsDeleteMeMutation,
-} from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import { meOperationsDeleteMeMutation } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import {
 	Button,
 	Field,
@@ -10,11 +7,9 @@ import {
 	Input,
 	SidePanel,
 } from "@remit/ui";
-import { Download } from "@remit/ui/icons";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { useAuthProvider } from "../../auth/provider";
-import { formatErrorDetail } from "../ui/error-banners";
 
 interface DeleteAccountDialogProps {
 	open: boolean;
@@ -44,15 +39,12 @@ function DeleteAccountDialogView({
 		},
 	});
 
-	const exportMutation = useMutation(meOperationsCreateExportMutation());
-
 	const handleClose = () => {
 		if (mutation.isPending) return;
 		setConfirmEmail("");
 		setMismatch(false);
 		setDeleted(false);
 		mutation.reset();
-		exportMutation.reset();
 		onClose();
 	};
 
@@ -109,34 +101,6 @@ function DeleteAccountDialogView({
 							</strong>{" "}
 							This only removes Remit's copy and its access — the mail stays in
 							your provider mailboxes.
-						</div>
-
-						<div className="text-xs">
-							<Button
-								variant="link"
-								size="xs"
-								onClick={() => exportMutation.mutate({})}
-								aria-busy={exportMutation.isPending}
-								className="h-auto px-0"
-							>
-								<Download className="size-3.5" />
-								{exportMutation.isPending
-									? "Requesting export…"
-									: "Export my data first"}
-							</Button>
-							{exportMutation.isSuccess && (
-								// biome-ignore lint/a11y/useSemanticElements: <p> with role="status" preserves block layout; <output> is inline
-								<p className="mt-1.5 text-muted-foreground" role="status">
-									Export requested. We'll prepare a ZIP of your mail — find it
-									under your data exports when it's ready.
-								</p>
-							)}
-							{exportMutation.isError && (
-								<p className="mt-1.5 text-destructive" role="alert">
-									{formatErrorDetail(exportMutation.error) ??
-										"The export could not start: no error message was returned."}
-								</p>
-							)}
 						</div>
 
 						<Field data-invalid={mismatch}>

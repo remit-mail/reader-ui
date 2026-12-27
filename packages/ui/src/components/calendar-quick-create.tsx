@@ -62,7 +62,7 @@ export interface CalendarQuickCreateCardProps {
 	settingsLink: ReactNode;
 	/** The header drag, from the popover around the card. */
 	dragHandle?: { onPointerDown: (event: PointerEvent<HTMLElement>) => void };
-	/** A bottom sheet on a phone: thumb-sized controls, no drag header. */
+	/** A bottom sheet on a phone: thumb-sized controls, no drag header, and guests and the location only under More options. */
 	touch?: boolean;
 }
 
@@ -232,14 +232,13 @@ export function CalendarQuickCreateCard({
 						)}
 					</div>
 				)}
-				{!isTask && (
+				{!isTask && !touch && (
 					<CalendarGuestsField
 						value={fields.guests}
 						onChange={(guests) => onChange({ ...fields, guests })}
 						suggestions={guestSuggestions}
 						pending={guestSuggestionsPending}
 						onQuery={onGuestQuery}
-						touch={touch}
 					/>
 				)}
 				{isTask ? (
@@ -252,7 +251,7 @@ export function CalendarQuickCreateCard({
 							onTaskChange({ ...taskFields, description: event.target.value })
 						}
 					/>
-				) : (
+				) : touch ? null : (
 					<Input
 						aria-label="Location"
 						placeholder="Add location"
@@ -260,7 +259,6 @@ export function CalendarQuickCreateCard({
 						onChange={(event) =>
 							onChange({ ...fields, location: event.target.value })
 						}
-						className={control}
 					/>
 				)}
 				{noWritable ? (

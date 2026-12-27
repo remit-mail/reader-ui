@@ -70,6 +70,7 @@ import {
 	EventCalendarViewSwitcher,
 } from "./reui/event-calendar/event-calendar-nav.js";
 import { useNow } from "./reui/event-calendar/event-calendar-time-grid.js";
+import type { EventCalendarSegment } from "./reui/event-calendar/event-calendar-types.js";
 import { Button } from "./ui/button.js";
 import { Checkbox } from "./ui/checkbox.js";
 import { TooltipProvider } from "./ui/tooltip.js";
@@ -148,6 +149,12 @@ const CLASS_NAMES = {
 		"has-data-tentative:border has-data-tentative:border-dashed has-data-tentative:border-(--ec-event-color) has-data-tentative:inset-ring-0",
 		"has-data-draft-block:border has-data-draft-block:border-dashed has-data-draft-block:border-primary has-data-draft-block:shadow-md",
 	),
+};
+
+/** In a phone's month, a day is one button that opens the list of its events. */
+const PHONE_MONTH_CLASS_NAMES = {
+	...CLASS_NAMES,
+	moreIndicator: "absolute inset-0 flex items-start rounded-none px-1 pt-1.5",
 };
 
 const COMPACT_CLASS_NAMES = {
@@ -553,6 +560,29 @@ function AgendaEmptyDays({
 	});
 }
 
+/** One dot for each event of a day, in its calendar's colour. */
+function DayDots({
+	segments,
+}: {
+	segments: EventCalendarSegment<CalendarEntry>[];
+}) {
+	return (
+		<span className="flex flex-wrap gap-1">
+			{segments.map(({ occurrence: { key, event } }) => (
+				<span
+					key={key}
+					aria-hidden
+					className="size-1.5 rounded-full"
+					style={{ backgroundColor: event.color }}
+				/>
+			))}
+			<span className="sr-only">
+				{segments.length === 1 ? "1 entry" : `${segments.length} entries`}
+			</span>
+		</span>
+	);
+}
+
 const renderEntry = (props: EventCalendarRenderEventProps<CalendarEntry>) => (
 	<EntryContent {...props} />
 );
@@ -605,6 +635,11 @@ export interface CalendarViewProps {
 	/** The zone every time is read and written in. */
 	timeZone: string;
 	views?: CalendarViewId[];
+	/**
+	 * A phone's screen: a day in the month is its dots, and the agenda lists what
+	 * is planned and nothing else.
+	 */
+	phone?: boolean;
 	density?: Density;
 	events: readonly CalendarEventData[];
 	tasks?: readonly CalendarTaskData[];
@@ -645,6 +680,7 @@ export function CalendarView({
 	date,
 	timeZone,
 	views = VIEWS,
+	phone = false,
 	density = "comfortable",
 	events,
 	tasks,
@@ -669,6 +705,7 @@ export function CalendarView({
 	className,
 }: CalendarViewProps) {
 	const [chips] = useState(createChips);
+	const dots = phone && view === "month";
 	const entries = useMemo(
 		() =>
 			calendarEntries({
@@ -745,7 +782,17 @@ export function CalendarView({
 				i18n={i18n}
 				events={entries}
 				selection={selection}
-				classNames={density === "compact" ? COMPACT_CLASS_NAMES : CLASS_NAMES}
+				classNames={
+					dots
+						? PHONE_MONTH_CLASS_NAMES
+						: density === "compact"
+							? COMPACT_CLASS_NAMES
+							: CLASS_NAMES
+				}
+				maxEventsPerCell={dots ? 0 : undefined}
+				renderMoreIndicator={
+					dots ? ({ segments }) => <DayDots segments={segments} /> : undefined
+				}
 				renderEvent={renderEntry}
 				renderAgendaEvent={(props) => {
 					const entry = props.occurrence.event.data;
@@ -754,7 +801,7 @@ export function CalendarView({
 						<AgendaContent
 							{...props}
 							now={now}
-							next={next}
+							next={phone ? Number.POSITIVE_INFINITY : next}
 							calendarName={
 								calendars.find(({ id }) => id === event?.calendarId)?.name ?? ""
 							}
@@ -772,13 +819,17 @@ export function CalendarView({
 				renderAgendaDayHeader={({ day, isToday }) => (
 					<AgendaDayHeader day={day} isToday={isToday} bookedByDate={booked} />
 				)}
-				renderAgendaEmptyDays={({ days }) => (
-					<AgendaEmptyDays
-						days={days}
-						bookedByDate={booked}
-						onPick={onPickRange}
-					/>
-				)}
+				renderAgendaEmptyDays={
+					phone
+						? undefined
+						: ({ days }) => (
+								<AgendaEmptyDays
+									days={days}
+									bookedByDate={booked}
+									onPick={onPickRange}
+								/>
+							)
+				}
 				renderDayHeader={
 					onOpenDay &&
 					(({ day, view: shown }) =>
@@ -792,14 +843,20 @@ export function CalendarView({
 				}
 				renderMonthCell={
 					onOpenDay &&
-					(({ day, defaultContent }) => (
+					(({ day, overflowCount, defaultContent }) => (
 						<>
 							{defaultContent}
 							<DayLink
 								day={day}
 								onOpen={onOpenDay}
 								href={dayHref}
-								className="absolute right-1 bottom-1 size-6 rounded-full"
+								className={cn(
+									"absolute",
+									// A day without dots has no list to open.
+									dots && overflowCount === 0
+										? "inset-0"
+										: "right-1 bottom-1 size-6 rounded-full",
+								)}
 							/>
 						</>
 					))

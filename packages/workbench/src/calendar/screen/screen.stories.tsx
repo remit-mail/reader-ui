@@ -317,46 +317,27 @@ export const DraggedEvent: Story = {
 	},
 };
 
-/** What was typed outlives every press beside the card. Only Mail asks first. */
+/** A press beside the card closes it without a question, typed or not. */
+const closesOnPress = async (name: string) => {
+	const card = await openNewEvent();
+	await userEvent.type(
+		within(card).getByRole("textbox", { name: "Title" }),
+		"Night train",
+	);
+	await userEvent.click(
+		page().queryByRole("link", { name }) ??
+			page().getByRole("button", { name }),
+	);
+	await waitFor(() => expect(page().queryByRole("dialog")).toBeNull());
+};
+
 export const TypedEvent: Story = {
 	name: "Typed event",
 	tags: ["!dev"],
-	beforeEach: clockAt("2026-06-24T09:00:00+02:00"),
 	play: async () => {
-		const card = await openNewEvent();
-		const title = within(card).getByRole("textbox", { name: "Title" });
-		await userEvent.type(title, "Night train");
-		const press = (name: string) =>
-			userEvent.click(
-				page().queryByRole("link", { name }) ??
-					page().getByRole("button", { name }),
-			);
-
-		for (const name of ["New event", "Calendar"]) {
-			await press(name);
-			await expect(title).toHaveFocus();
-			await expect(page().getByText("Week 24")).toBeVisible();
-		}
-		await press("Next week");
+		await closesOnPress("Next week");
 		await expect(await page().findByText("Week 25")).toBeVisible();
-		await press("Today");
-		await expect(await page().findByText("Week 26")).toBeVisible();
-
-		await press("Mail");
-		await userEvent.click(
-			await page().findByRole("button", { name: "Keep editing" }),
-		);
-		await waitFor(() =>
-			expect(
-				page().queryByRole("dialog", { name: "Discard draft?" }),
-			).toBeNull(),
-		);
-		await expect(title).toHaveValue("Night train");
-
-		await press("Mail");
-		await userEvent.click(
-			await page().findByRole("button", { name: "Discard" }),
-		);
+		await closesOnPress("Mail");
 		await waitFor(() =>
 			expect(page().queryByRole("toolbar", { name: "Calendar" })).toBeNull(),
 		);
@@ -366,7 +347,6 @@ export const TypedEvent: Story = {
 export const TabletTypedEvent: Story = {
 	...TypedEvent,
 	name: "Tablet typed event",
-	tags: [],
 	globals: { viewport: { value: "tablet", isRotated: false } },
 };
 
@@ -376,23 +356,48 @@ export const PhoneTypedEvent: Story = {
 	tags: ["!dev"],
 	args: { url: dayUrl },
 	globals: { viewport: { value: "mobile", isRotated: false } },
-	beforeEach: clockAt("2026-06-24T09:00:00+02:00"),
 	play: async () => {
-		const card = await openNewEvent();
-		const title = within(card).getByRole("textbox", { name: "Title" });
-		await userEvent.type(title, "Night train");
-		for (const [name, day] of [
-			["Next day", /June 11/],
-			["Today", /June 24/],
-		] as const) {
-			await userEvent.click(page().getByRole("button", { name }));
-			await expect(
-				await page().findByRole("heading", { level: 1, name: day }),
-			).toBeVisible();
-			await expect(title).toHaveValue("Night train");
-		}
-		await userEvent.click(within(card).getByRole("button", { name: "Close" }));
-		await expect(page().queryByRole("dialog")).toBeNull();
+		await closesOnPress("Next day");
+		await expect(
+			await page().findByRole("heading", { level: 1, name: /June 11/ }),
+		).toBeVisible();
+	},
+};
+
+/** A day is its dots. A tap on it lists the day, and an empty one opens. */
+export const PhoneMonth: Story = {
+	name: "Phone month",
+	args: { url: `/calendar/month/${STORY_DATE}` },
+	globals: { viewport: { value: "mobile", isRotated: false } },
+	play: async () => {
+		await userEvent.click(
+			await page().findByRole("button", { name: "2 entries" }),
+		);
+		const list = await page().findByRole("dialog", {
+			name: "Wednesday, 10 June",
+		});
+		await waitFor(() =>
+			expect(
+				within(list).getByRole("button", { name: /^Roadmap review,/ }),
+			).toBeVisible(),
+		);
+		await expect(within(list).getByText("Standup")).toBeVisible();
+	},
+};
+
+/** The agenda lists what is planned, and neither free time nor totals. */
+export const PhoneAgenda: Story = {
+	name: "Phone agenda",
+	args: { url: `/calendar/agenda/${STORY_DATE}` },
+	globals: { viewport: { value: "mobile", isRotated: false } },
+	beforeEach: clockAt(`${STORY_DATE}T09:00:00+02:00`),
+	play: async () => {
+		await expect(
+			await page().findByRole("button", { name: /Roadmap review/ }),
+		).toBeVisible();
+		await expect(
+			page().queryByText(/free|booked|Next in/i, { selector: "span" }),
+		).toBeNull();
 	},
 };
 

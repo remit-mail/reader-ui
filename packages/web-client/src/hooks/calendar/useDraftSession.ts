@@ -26,6 +26,9 @@ import {
 const GRID_OWNED =
 	"[data-calendar-popover], [data-slot='event-calendar-event'], [data-ec-day], [role='dialog'], [data-slot='select-content'], [data-slot='combobox-content']";
 
+/** Opens the list of a day in the month, which the grid leaves to it. */
+const DAY_LIST = "[data-slot='event-calendar-more']";
+
 export interface DraftSessionBindings {
 	layers: SessionLayers;
 	/** A finger's tap on an empty slot selects nothing; a hold does. */
@@ -93,7 +96,8 @@ export function useDraftSession({
 	useEffect(() => {
 		const onPointerDown = (event: PointerEvent) => {
 			if (!(event.target instanceof Element)) return;
-			if (event.target.closest(GRID_OWNED)) return;
+			if (event.target.closest(GRID_OWNED) && !event.target.closest(DAY_LIST))
+				return;
 			if (bound.current.layers.eventPopup) bound.current.closeToView();
 			dispatch({ type: "outside" });
 		};
