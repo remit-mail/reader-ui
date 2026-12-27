@@ -357,6 +357,7 @@ const isFormEmpty = (
 // ---------------------------------------------------------------------------
 
 interface WiredComposeHeaderProps {
+	isLoading: boolean;
 	documentGeneration: number;
 	selectedAccountId?: string;
 	onAccountChange: (account: RemitImapAccountResponse) => void;
@@ -379,6 +380,7 @@ interface WiredComposeHeaderProps {
 }
 
 const WiredComposeHeader = ({
+	isLoading,
 	documentGeneration,
 	selectedAccountId,
 	onAccountChange,
@@ -413,6 +415,7 @@ const WiredComposeHeader = ({
 	return (
 		<div
 			className="contents"
+			inert={isLoading}
 			onFocusCapture={() => setFocusWithin(true)}
 			onBlurCapture={(event) => {
 				if (event.currentTarget.contains(event.relatedTarget)) return;
@@ -860,6 +863,16 @@ export const ComposeForm = ({
 		clearPendingFields,
 		recipientEdits,
 	]);
+
+	/**
+	 * A text is about to fill the fields and would replace what is typed in them,
+	 * so until then they take none. That goes on when it can't be read: nothing
+	 * would save what is typed over a draft that nobody has seen.
+	 */
+	const isLoading =
+		!draftLoaded &&
+		(outboxMessageId !== undefined ||
+			waitsForSession(draftPartitionKey, openDraft, place));
 
 	/** Puts a text in the fields. One that is not saved yet is written by autosave. */
 	const fillFields = useCallback((edits: DraftData, isSaved: boolean) => {
@@ -2518,6 +2531,7 @@ export const ComposeForm = ({
 			}
 			header={
 				<WiredComposeHeader
+					isLoading={isLoading}
 					documentGeneration={documentGeneration}
 					selectedAccountId={selectedAccountId}
 					onAccountChange={handleAccountChange}
@@ -2657,24 +2671,26 @@ export const ComposeForm = ({
 					</div>
 				}
 			>
-				<LazyComposeBody
-					key={documentGeneration}
-					mode={bodyMode}
-					onModeChange={setBodyMode}
-					initialHtml={initialHtml}
-					initialText={initialText}
-					onChange={handleBodyChange}
-					onSubmit={attemptSend}
-					initialCaret={mode === "new" ? "start" : undefined}
-					onConversionError={pushError}
-					languages={accountLanguages}
-					initialLanguage={draftLanguage}
-					onLanguageChange={setComposeLanguage}
-					spellcheck={spellcheck}
-					insertion={pendingInsertion}
-					onInserted={setInsertedVersion}
-					inlineImages={inlineImages}
-				/>
+				<div className="contents" inert={isLoading}>
+					<LazyComposeBody
+						key={documentGeneration}
+						mode={bodyMode}
+						onModeChange={setBodyMode}
+						initialHtml={initialHtml}
+						initialText={initialText}
+						onChange={handleBodyChange}
+						onSubmit={attemptSend}
+						initialCaret={mode === "new" ? "start" : undefined}
+						onConversionError={pushError}
+						languages={accountLanguages}
+						initialLanguage={draftLanguage}
+						onLanguageChange={setComposeLanguage}
+						spellcheck={spellcheck}
+						insertion={pendingInsertion}
+						onInserted={setInsertedVersion}
+						inlineImages={inlineImages}
+					/>
+				</div>
 			</Suspense>
 		</ComposeFormShell>
 	);
