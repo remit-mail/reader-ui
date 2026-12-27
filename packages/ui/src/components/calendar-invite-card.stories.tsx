@@ -82,6 +82,11 @@ export const ReadingTheCalendars: Story = {
 	args: { ...base, clashes: "reading" },
 };
 
+/** An answer is on its way, so the buttons wait and the card says why. */
+export const Saving: Story = {
+	args: { ...base, busy: true },
+};
+
 /** The calendars couldn't be checked, so the card doesn't call the time free. */
 export const CouldNotCheck: Story = {
 	args: { ...base, clashes: "failed" },

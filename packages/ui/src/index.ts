@@ -483,6 +483,7 @@ export {
 	type BusySpan,
 	clashesWith,
 	datesBetween,
+	daysFrom,
 	type FreeStretch,
 	formatMinute,
 	freeStretchesFromSpans,
