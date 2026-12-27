@@ -218,7 +218,9 @@ function CollectionPaneProvider({
 		onAfterOptimisticRemove: handleDeselectIfRemoved,
 	});
 
-	const focusedThreadId = triage.focusedMessageId;
+	// With no rows on screen nothing shows the cursor, and the keys act on the
+	// open conversation.
+	const focusedThreadId = triage.hasList ? triage.focusedMessageId : undefined;
 	const focusedThread = useMemo(
 		() => threads.find((t) => t.messageId === focusedThreadId),
 		[threads, focusedThreadId],
