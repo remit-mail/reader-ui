@@ -80,6 +80,7 @@ import {
 	isDraftGone,
 	isThatMail,
 	isWhatWasSent,
+	keepOtherTextsFor,
 	markMayBeSent,
 	type NewMessagePlace,
 	noticesAbout,
@@ -693,7 +694,11 @@ export const ComposeForm = ({
 	const [draftPartitionKey, setDraftPartitionKey] = useState<string | null>();
 	useEffect(() => {
 		void checkSession().then(
-			(session) => setDraftPartitionKey(session?.partitionKey ?? null),
+			(session) => {
+				// Also when this composer is closed by now.
+				if (session) keepOtherTextsFor(session.partitionKey);
+				setDraftPartitionKey(session?.partitionKey ?? null);
+			},
 			() => setDraftPartitionKey(null),
 		);
 	}, []);
