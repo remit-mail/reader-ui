@@ -7,7 +7,11 @@ import { Button, cn, SidebarItem, SidePanel } from "@remit/ui";
 import { CalendarPlus } from "@remit/ui/icons";
 import { useEffect, useEffectEvent, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { selectCalendarIds, useCalendars } from "../../hooks/calendar";
+import {
+	comesFromElsewhere,
+	selectCalendarIds,
+	useCalendars,
+} from "../../hooks/calendar";
 import { useAddCalendarAttempt } from "../../hooks/calendar/useAddCalendarAttempt";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
 import {
@@ -28,7 +32,7 @@ function useAddCalendar() {
 		label: t("addCalendar.title", "Add calendar"),
 		/** A new calendar joins the list, so the list comes first. */
 		isListed,
-		hasAdded: collections.some(({ source }) => source === "Subscribed"),
+		hasAdded: collections.some(comesFromElsewhere),
 		open: () => setOpenPanel("add-calendar"),
 	};
 }

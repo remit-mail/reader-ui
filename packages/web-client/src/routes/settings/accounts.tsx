@@ -233,19 +233,33 @@ function AccountsSettings() {
 		});
 	}, [search, navigate]);
 
-	// Handle ?connected — open what the provider shared. Microsoft's own button
-	// shows what Microsoft granted and clears the param
+	// Handle ?connected — open what the provider shared, or say what it left out.
+	// Microsoft's own button shows what Microsoft granted. Both clear the param
 	useEffect(() => {
 		if (!search.connected || awaitsProvider) return;
-		if (returnedFrom) {
+		if (returnedFrom && !search.missingServices) {
 			void openSignedIn(search.connected);
 			return;
 		}
-		setMicrosoftReturn({ kind: "connected", accountId: search.connected });
-		setShowAddWizard(true);
-		queryClient.invalidateQueries({
-			queryKey: configOperationsGetConfigQueryKey(),
-		});
+		if (returnedFrom) {
+			setSignInTask(
+				failedSignInTask(
+					returnedFrom,
+					{
+						oauthError: "scope_not_granted",
+						accountId: search.connected,
+						missingServices: search.missingServices,
+					},
+					config?.accounts ?? [],
+				),
+			);
+		} else {
+			setMicrosoftReturn({ kind: "connected", accountId: search.connected });
+			setShowAddWizard(true);
+			queryClient.invalidateQueries({
+				queryKey: configOperationsGetConfigQueryKey(),
+			});
+		}
 		navigate({
 			search: {
 				connected: undefined,
@@ -257,6 +271,8 @@ function AccountsSettings() {
 		});
 	}, [
 		search.connected,
+		search.missingServices,
+		config,
 		awaitsProvider,
 		returnedFrom,
 		openSignedIn,

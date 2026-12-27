@@ -99,7 +99,7 @@ export const signedInServicesOf = (
 
 /** Its sign-in brings calendars. Remit reads none from Microsoft yet. */
 export const bringsCalendars = (
-	account: Parameters<typeof signedInServicesOf>[0],
+	account: SignedInAccount & Pick<RemitImapAccountResponse, "syncedServices">,
 ): boolean => {
 	const signIn = signInOf(account);
 	return (
@@ -185,7 +185,7 @@ export const signInTask = (
 export const addedServicesOf = ({
 	account,
 	services,
-}: SignInTask): AccountService[] => {
+}: Pick<SignInTask, "account" | "services">): AccountService[] => {
 	const granted = (account && signInOf(account)?.grantedServices) ?? [];
 	return services.filter((service) => !granted.includes(service));
 };

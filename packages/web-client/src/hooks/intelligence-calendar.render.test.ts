@@ -148,7 +148,7 @@ const server = (
 			state = next;
 			return invitation(state);
 		}
-		return { items: [] };
+		return { items: [], accounts: [] };
 	};
 };
 
@@ -278,7 +278,7 @@ describe("the invitation beside the open message", () => {
 				return {
 					items: [{ start: second, end: isoAt("2026-09-02", "16:00") }],
 				};
-			return { items: [] };
+			return { items: [], accounts: [] };
 		});
 		await harness?.waitFor(
 			() => harness?.text().includes("This clashes with") === true,
@@ -422,6 +422,7 @@ describe("the invitation beside the open message", () => {
 		const reads: ((answer: unknown) => void)[] = [];
 		await mount((call) => {
 			if (call.path.endsWith("/calendars")) return { items: calendars };
+			if (call.path.endsWith("/config")) return { accounts: [] };
 			if (call.path.endsWith("/decline")) state = "Declined";
 			if (call.path.endsWith("/calendar-suggestions"))
 				return {
@@ -697,7 +698,7 @@ describe("the invitation beside the open message", () => {
 						{ ...invitation("Accepted"), answerOvertakenBy: "Cancellation" },
 					],
 				};
-			return { items: [] };
+			return { items: [], accounts: [] };
 		});
 
 		await harness?.waitFor(
@@ -719,7 +720,7 @@ const routedMount = async (
 		if (call.path.endsWith("/calendars")) return { items: calendars };
 		if (call.path.endsWith("/messages/msg-1/calendar-suggestions"))
 			return { items };
-		return { items: [] };
+		return { items: [], accounts: [] };
 	});
 	const rootRoute = createRootRoute({ component: Harness });
 	const routeTree = rootRoute.addChildren([
@@ -862,7 +863,7 @@ describe("a subscribed calendar behind the panel", () => {
 						{ start: "2026-09-01T08:30:00Z", end: "2026-09-01T10:00:00Z" },
 					],
 				};
-			return { items: [] };
+			return { items: [], accounts: [] };
 		});
 		harness = createDomHarness();
 		const router = threadRouter(Harness, "/mail/inbox/thread-1/msg-1");
@@ -908,7 +909,7 @@ describe("an invitation a newer revision replaced", () => {
 			if (call.path.endsWith("/calendars")) return { items: calendars };
 			if (call.path.endsWith("/messages/msg-1/calendar-suggestions"))
 				return { items: [suggestion] };
-			return { items: [] };
+			return { items: [], accounts: [] };
 		};
 
 	it("opens the conversation that carries the newer revision", async () => {

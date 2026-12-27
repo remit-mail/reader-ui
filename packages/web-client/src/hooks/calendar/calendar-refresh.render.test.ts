@@ -1,10 +1,14 @@
-/** When a subscribed calendar is read again, and how what it found gets on screen. */
+/** When a subscribed or connected calendar is read again, and how what it found gets on screen. */
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
-import type { RemitImapCalendarResponse } from "@remit/api-http-client/types.gen.ts";
+import type {
+	RemitImapAccountResponse,
+	RemitImapCalendarResponse,
+} from "@remit/api-http-client/types.gen.ts";
 import { focusManager } from "@tanstack/react-query";
 import { act, createElement, type ReactElement } from "react";
 import { NetworkError } from "../../lib/network-error";
+import { ACCOUNT, calendarOnly } from "../../mocks/story-frame/sign-in-world";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { type HttpMock, httpError, mockFetch } from "../../test-support/http";
 import { type CalendarData, useCalendarData } from "../useCalendarData";
@@ -25,6 +29,7 @@ let data: CalendarData | undefined;
 let club: Partial<RemitImapCalendarResponse>;
 let title: string;
 let added: Partial<RemitImapCalendarResponse>[];
+let accounts: RemitImapAccountResponse[];
 let answerEvents: () => Promise<void> | Response | void;
 let answerRefresh: () => { requestedAt: number };
 
@@ -81,9 +86,11 @@ beforeEach(() => {
 	};
 	title = "Training";
 	added = [];
+	accounts = [];
 	answerEvents = () => {};
 	answerRefresh = () => ({ requestedAt: 100 });
 	http = mockFetch(async ({ path }) => {
+		if (path.endsWith("/config")) return { accounts };
 		if (path.endsWith("/calendars/refresh")) return answerRefresh();
 		if (path.endsWith("/calendars"))
 			return {
@@ -127,24 +134,56 @@ afterEach(() => {
 });
 
 describe("a calendar somebody looks at", () => {
-	it("shows a change once the calendar was read, and then stops looking for it", async () => {
+	for (const source of ["Subscribed", "Connected"] as const)
+		it(`shows a change once the ${source} calendar was read, and then stops looking for it`, async () => {
+			club = { ...club, source };
+			await open();
+			await settled("the calendar to open", 1);
+			assert.deepEqual(drawn(), ["Training"]);
+
+			await pass(CALENDAR_READ_POLL_INTERVAL);
+			await settled("a look before it was read", 1);
+			assert.equal(weeks(), 1, "nothing changed yet");
+
+			title = "Training, moved";
+			club = { ...club, subscriptionCheckedAt: 100, syncSequence: 2 };
+			await pass(CALENDAR_READ_POLL_INTERVAL);
+			await harness.waitFor(
+				() => drawn()?.[0] === "Training, moved",
+				"the change to show",
+			);
+			await settled("the read to end", 1);
+
+			const looked = listings();
+			await pass(CALENDAR_READ_POLL_INTERVAL);
+			assert.equal(listings(), looked);
+		});
+
+	it("brings in the calendars of an account that just signed in", async () => {
+		club = { source: "Default", syncSequence: 1 };
+		accounts = [calendarOnly()];
 		await open();
 		await settled("the calendar to open", 1);
-		assert.deepEqual(drawn(), ["Training"]);
-
 		await pass(CALENDAR_READ_POLL_INTERVAL);
-		await settled("a look before it was read", 1);
-		assert.equal(weeks(), 1, "nothing changed yet");
+		await settled("a look before there are any", 1);
 
-		title = "Training, moved";
-		club = { ...club, subscriptionCheckedAt: 100, syncSequence: 2 };
+		const google = {
+			calendarId: "google",
+			displayName: "Alice",
+			source: "Connected",
+			accountId: ACCOUNT,
+			subscriptionEnabled: true,
+		} as const;
+		added = [{ ...google, subscriptionCheckedAt: 0, syncSequence: 0 }];
 		await pass(CALENDAR_READ_POLL_INTERVAL);
-		await harness.waitFor(
-			() => drawn()?.[0] === "Training, moved",
-			"the change to show",
-		);
+		await harness.waitFor(() => data?.calendars.length === 2, "the calendar");
+		await settled("the calendar without its events", 1);
+
+		title = "Dentist";
+		added = [{ ...google, subscriptionCheckedAt: 100, syncSequence: 1 }];
+		await pass(CALENDAR_READ_POLL_INTERVAL);
+		await harness.waitFor(() => drawn()?.[0] === "Dentist", "its events");
 		await settled("the read to end", 1);
-
 		const looked = listings();
 		await pass(CALENDAR_READ_POLL_INTERVAL);
 		assert.equal(listings(), looked);
@@ -313,6 +352,10 @@ describe("a calendar that needs no reading", () => {
 	for (const [who, calendar] of Object.entries({
 		"without a subscription": { source: "UserCreated" },
 		"with a paused one": { source: "Subscribed", subscriptionEnabled: false },
+		"with a connected one that is off": {
+			source: "Connected",
+			subscriptionEnabled: false,
+		},
 	} as const))
 		it(`asks for nothing for somebody ${who}`, async () => {
 			club = { syncSequence: 1, ...calendar };

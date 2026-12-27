@@ -14,7 +14,9 @@ import { useMemo } from "react";
 import { toCalendarDescriptor } from "./instance";
 
 /** The server keeps it up to date from somewhere else. */
-const comesFromElsewhere = ({ source }: RemitImapCalendarResponse): boolean =>
+export const comesFromElsewhere = ({
+	source,
+}: RemitImapCalendarResponse): boolean =>
 	source === "Subscribed" || source === "Connected";
 
 /** One that is off isn't read, so it has nothing new to wait for. */

@@ -21,6 +21,7 @@ import {
 	appPassword,
 	calendarOnly,
 	GOOGLE,
+	GOOGLE_WITH_MAIL,
 	googleSignIn,
 	mailAndCalendar,
 } from "../../mocks/story-frame/sign-in-world";
@@ -403,6 +404,24 @@ describe("a provider's sign-in on the accounts page (reader#1817)", () => {
 			);
 		});
 	}
+
+	test("an account that shared only its calendar can share its mail after all", async () => {
+		const account = appPassword(googleSignIn());
+		const dom = await mountAccounts(
+			`/settings/accounts?provider=google&connected=${account.accountId}&missingServices=Mail`,
+			{ accounts: [account], signInProviders: [GOOGLE_WITH_MAIL] },
+		);
+		await dom.waitFor(
+			() => dom.text().includes("Google didn't share your mail."),
+			"what is missing",
+		);
+		await pressSignIn(dom);
+		assert.deepEqual(http?.to("/oauth/google/start")[0]?.body, {
+			email: ALICE,
+			services: ["Mail", "Calendar"],
+			accountId: account.accountId,
+		});
+	});
 
 	test("another mailbox comes back to the account that was meant", async () => {
 		const account = calendarOnly({ state: "Ended" });
