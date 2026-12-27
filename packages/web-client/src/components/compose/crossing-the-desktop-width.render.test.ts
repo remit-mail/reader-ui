@@ -29,6 +29,7 @@ import {
 import { type HttpMock, httpError, mockFetch } from "../../test-support/http";
 
 const { installSession } = await import("../../lib/session");
+const { openedDrafts, updateOpenDraft } = await import("../../lib/open-draft");
 
 Object.assign(globalThis, { indexedDB });
 const originalChannel = globalThis.BroadcastChannel;
@@ -184,8 +185,8 @@ const open = async (width: number, at = "/mail/inbox/compose") => {
 	await router.load();
 	dom.renderApp(createElement(RouterProvider, { router }));
 	await dom.waitFor(
-		() => dom.query("[contenteditable]") !== null,
-		"the new message",
+		() => dom.query("[contenteditable], textarea") !== null,
+		"the composer",
 		30_000,
 	);
 };
@@ -249,6 +250,21 @@ const cross = async (width: number) => {
 		"the other composer",
 		10_000,
 	);
+};
+/** Only what the tab keeps by the time the page goes comes along. */
+const reload = async (width: number) => {
+	dom.dispatch(window, new Event("pagehide"));
+	const kept = Object.entries({ ...sessionStorage });
+	dom.close();
+	history.destroy();
+	http.restore();
+	for (const draft of openedDrafts(() => true)) {
+		draft.cancelScheduled?.();
+		updateOpenDraft(draft, { isClosed: true });
+	}
+	sessionStorage.clear();
+	for (const [key, value] of kept) sessionStorage.setItem(key, value);
+	await open(width, window.location.pathname);
 };
 const holdsTheMail = async () => {
 	await dom.waitFor(
@@ -462,3 +478,35 @@ for (const [from, to] of [
 		assert.deepEqual([...stored.values()][0]?.attachments, []);
 	});
 }
+
+test("keeps the choice in From that waits for a file after a reload", async () => {
+	accountIds = ["acc-1", "acc-2"];
+	onUpload = () => new Promise(() => {});
+	await open(WIDE);
+	await write();
+	await address();
+	dom.select(field("#from-account-selector"), "acc-1@example.com");
+	await attach();
+	await dom.waitFor(() => files()[0]?.[1] === "uploading", "the upload");
+	dom.select(field("#from-account-selector"), "acc-2@example.com");
+	dom.type(field(SUBJECT), "Dinner");
+	await dom.wait(100);
+	await reload(WIDE);
+	await dom.waitFor(
+		() => dom.query<HTMLInputElement>(SUBJECT)?.value === "Dinner",
+		"the text",
+		5000,
+	);
+	assert.equal(
+		dom.selected(field("#from-account-selector")),
+		"acc-2@example.com",
+	);
+	assert.deepEqual(files(), [["menu.txt", "failed"]]);
+	await dom.waitFor(
+		() => stored.get("draft-1")?.accountId === "acc-2",
+		"the other account",
+		5000,
+	);
+	assert.deepEqual(drafts(), [{ ...LUNCH, subject: "Dinner" }]);
+	assert.equal(stored.get("draft-1")?.attachments.length, 1);
+});
