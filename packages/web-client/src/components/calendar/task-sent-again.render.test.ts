@@ -38,6 +38,7 @@ const open = async (
 	t: TestContext,
 	address: string,
 	instead: (call: HttpCall) => unknown = () => undefined,
+	beforeListing: () => unknown = () => undefined,
 ) => {
 	const stored = new Map<string, RemitImapCalendarTaskResponse>([
 		[ID, staffingTask],
@@ -73,7 +74,10 @@ const open = async (
 		if (path.startsWith("/calendar-tasks") && method !== "GET")
 			return (await instead(call)) ?? write(call);
 		if (path === TASK) return stored.get(ID) ?? httpError(404);
-		if (path === "/calendar-tasks") return { items: [...stored.values()] };
+		if (path === "/calendar-tasks") {
+			await beforeListing();
+			return { items: [...stored.values()] };
+		}
 		if (path === "/config")
 			return makeConfig([makeAccount({ accountId: "acc-1" })]);
 		if (path === "/settings") return makeUserSettings();
@@ -268,6 +272,25 @@ test("the last of quick ticks counts, one goes out at a time, and none is refuse
 	await app.dom.waitFor(() => app.stored.get(ID)?.completed === true, "on");
 
 	assert.deepEqual(ticksOf(app), [true, false, true]);
+	assert.ok(!app.dom.text().includes(TICK_FAILED));
+});
+
+test("the next tick goes over the last answer, before the calendar is read again", async (t) => {
+	let isHeld = false;
+	const app = await open(t, STORY_WEEK, undefined, () =>
+		isHeld ? new Promise(() => {}) : undefined,
+	);
+	await app.shows(TICK);
+	isHeld = true;
+	const presses = [true, false, true, false];
+	for (const isOn of presses) {
+		await app.press(TICK);
+		await app.dom.waitFor(
+			() => app.stored.get(ID)?.completed === isOn,
+			"the tick",
+		);
+	}
+	assert.deepEqual(ticksOf(app), presses);
 	assert.ok(!app.dom.text().includes(TICK_FAILED));
 });
 

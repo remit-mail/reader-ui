@@ -9,6 +9,7 @@ import {
 	calendarTaskDetailOperationsUpdateCalendarTaskMutation,
 	calendarTaskOperationsCreateCalendarTaskMutation,
 	calendarTaskOperationsListCalendarTasksOptions,
+	calendarTaskOperationsListCalendarTasksQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type {
 	CalendarTaskOperationsListCalendarTasksResponse,
@@ -43,14 +44,26 @@ export const toTaskData = (
 });
 
 export function useCalendarTasks(window: CalendarWindow, enabled = true) {
+	const { from, to } = window;
+	const queryClient = useQueryClient();
 	const { data, error, refetch } = useQuery({
-		...calendarTaskOperationsListCalendarTasksOptions({
-			query: { from: window.from, to: window.to },
-		}),
+		...calendarTaskOperationsListCalendarTasksOptions({ query: { from, to } }),
 		enabled,
 	});
 	const tasks = useMemo(() => data?.items ?? [], [data?.items]);
-	return { tasks, error, refetch };
+	/** A task as it was answered last, also when that isn't drawn yet. */
+	const storedTask = useCallback(
+		(calendarTaskId: string) =>
+			queryClient
+				.getQueryData<CalendarTaskOperationsListCalendarTasksResponse>(
+					calendarTaskOperationsListCalendarTasksQueryKey({
+						query: { from, to },
+					}),
+				)
+				?.items.find((task) => task.calendarTaskId === calendarTaskId),
+		[queryClient, from, to],
+	);
+	return { tasks, storedTask, error, refetch };
 }
 
 export type CalendarTaskRead =

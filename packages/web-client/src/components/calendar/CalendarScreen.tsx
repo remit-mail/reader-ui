@@ -130,7 +130,7 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 		instanceOf,
 		freeIds,
 		tasks,
-		storedTasks,
+		storedTask,
 	} = useCalendarData({ view, date, calendarIds, staysCurrent: true });
 	const listed = view === "agenda";
 	const freeTime = useAgendaFreeTime(date, storedEvents, listed);
@@ -138,9 +138,7 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 	const { errors, pushError } = useErrorBanners();
 	const toggleTask = useCallback(
 		(calendarTaskId: string) => {
-			const stored = storedTasks.find(
-				(candidate) => candidate.calendarTaskId === calendarTaskId,
-			);
+			const stored = storedTask(calendarTaskId);
 			if (!stored)
 				throw new Error(`task ${calendarTaskId} is drawn but was not read`);
 			const tick = async (task: typeof stored, completed?: boolean) => {
@@ -162,7 +160,7 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 			};
 			void tick(stored);
 		},
-		[storedTasks, tickTask, pushError, retry],
+		[storedTask, tickTask, pushError, retry],
 	);
 	const [sends, setSends] = useState<RemitImapCalendarSchedulingSend[]>([]);
 	const trackSends = useCallback(
