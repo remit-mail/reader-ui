@@ -42,7 +42,9 @@ export function daysFrom(from: string, to: string): number {
 	);
 }
 
-export function lastDayOf(event: CalendarEventData): string {
+export function lastDayOf(
+	event: Pick<CalendarEventData, "start" | "end" | "allDay">,
+): string {
 	const start = event.start.slice(0, 10);
 	const end = event.end.slice(0, 10);
 	if (!event.allDay) return end;

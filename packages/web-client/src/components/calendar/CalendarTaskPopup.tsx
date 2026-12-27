@@ -20,6 +20,7 @@ import {
 import { calendarEventReportHref } from "../../lib/calendar-report";
 import { useCalendarNavigation } from "../../routing";
 import { CalendarLoadFailed } from "./CalendarLoadFailed";
+import { focusOnMount, useFocusBack } from "./card-focus";
 
 const dueText = (due: string, allDay: boolean): string => {
 	const date = new Date(`${due.slice(0, 10)}T00:00:00Z`);
@@ -41,12 +42,6 @@ export function CalendarTaskPopup({
 	const read = useCalendarTask(calendarTaskId);
 	const { closeToView } = useCalendarNavigation();
 	const headingId = useId();
-	const closeRef = useRef<HTMLButtonElement>(null);
-	const gone = read.kind === "gone";
-
-	useEffect(() => {
-		if (gone) closeRef.current?.focus();
-	}, [gone]);
 
 	if (read.kind === "loading") return null;
 	if (read.kind === "found")
@@ -72,7 +67,7 @@ export function CalendarTaskPopup({
 				</h2>
 				<Button
 					variant="outline"
-					ref={closeRef}
+					ref={focusOnMount}
 					onClick={closeToView}
 					className="self-end"
 				>
@@ -88,7 +83,6 @@ function OpenTask({ task }: { task: RemitImapCalendarTaskResponse }) {
 	const { closeToView } = useCalendarNavigation();
 	const { updateTask, deleteTask, isWriting } = useCalendarTaskWrites();
 	const headingId = useId();
-	const headingRef = useRef<HTMLHeadingElement>(null);
 	const failureRef = useRef<HTMLDivElement>(null);
 	const [editing, setEditing] = useState<CalendarTaskFields | null>(null);
 	// Without a retry of its own it is the form's, which sends what that holds.
@@ -98,9 +92,7 @@ function OpenTask({ task }: { task: RemitImapCalendarTaskResponse }) {
 	const { calendarTaskId } = task;
 	const anchor = useCalendarChip(calendarTaskId);
 
-	useEffect(() => {
-		headingRef.current?.focus();
-	}, []);
+	useFocusBack(anchor);
 
 	useEffect(() => {
 		if (failure) failureRef.current?.focus();
@@ -170,7 +162,7 @@ function OpenTask({ task }: { task: RemitImapCalendarTaskResponse }) {
 		>
 			<CalendarTaskPopupCard
 				headingId={headingId}
-				headingRef={headingRef}
+				headingRef={focusOnMount}
 				fields={fields}
 				dueText={dueText(shownDue, task.allDay)}
 				listName={
