@@ -331,6 +331,21 @@ describe("mail that was put in another folder after it was opened", () => {
 	}
 });
 
+describe("mail that was put in another folder after Remit gave a copy of it up", () => {
+	it("stays there when it is moved, because nothing on screen says it went", async () => {
+		const { mounted } = await openMail(DESKTOP);
+		folderOf.set(MESSAGE_ID, "invoices");
+		// Every version of data-ports reads a copy that was given up from this pair.
+		facts[MESSAGE_ID] = { syncStatus: "abandoned", abandonedMutation: "copy" };
+		await readConversationAgain(mounted);
+
+		await moveTo(mounted, "Move this message", "projects");
+
+		assert.deepEqual(inFolders(), { [MESSAGE_ID]: "invoices" });
+		assert.match(mounted.text(), /Couldn't move this message/);
+	});
+});
+
 describe("mail that was put in Trash after it was opened", () => {
 	it("stays there without a word when its conversation is deleted", async () => {
 		const { mounted } = await openMail(DESKTOP, [REPLY_ID]);
