@@ -604,7 +604,7 @@ export const NewTaskWithoutAnswer: Story = {
 			await card.findByRole("button", { name: "Save as a new task" }),
 		);
 		await expect(
-			await card.findByText(/^It isn't known if the new task was saved/),
+			await card.findByText(/^This page can't tell if the new task was saved/),
 		).toBeInTheDocument();
 		await expect(
 			card.queryByRole("button", { name: "Save as a new task" }),

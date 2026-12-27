@@ -353,7 +353,7 @@ function OpenTask({
 			newTask === undefined
 				? "This task was deleted or moved, so what you typed isn't saved."
 				: newTask === "unanswered"
-					? "It isn't known if the new task was saved. Check your calendar before you add it again."
+					? "This page can't tell if the new task was saved. Check your calendar before you add it again."
 					: `Couldn't save the new task: ${newTask.refused}`,
 		onSaveAsNew:
 			newTask === "unanswered"

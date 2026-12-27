@@ -418,7 +418,7 @@ for (const [what, lose] of [
 			return lose();
 		};
 		await task.press("Save as a new task");
-		await task.shows("It isn't known if the new task was saved.");
+		await task.shows("This page can't tell if the new task was saved.");
 		assert.equal(task.button("Save as a new task"), undefined);
 		assert.equal(task.button("Try again"), undefined);
 		assert.equal(task.button("Save"), undefined);
@@ -426,6 +426,12 @@ for (const [what, lose] of [
 		assert.equal(task.title(), "Lunch");
 		await task.dom.waitFor(task.drawn, "the new task in the calendar");
 		assert.equal(task.server.added.length, 1);
+
+		// What Enter in the title does. It would bring the button back.
+		const { length } = task.writes();
+		(task.dom.query("form") as HTMLFormElement).requestSubmit();
+		await task.dom.wait(50);
+		assert.equal(task.writes().length, length);
 
 		await task.press("Discard mine");
 		await task.closed();

@@ -121,7 +121,7 @@ export const NewTaskWithoutAnswer: Story = {
 	args: {
 		editing: typed,
 		changed: {
-			text: "It isn't known if the new task was saved. Check your calendar before you add it again.",
+			text: "This page can't tell if the new task was saved. Check your calendar before you add it again.",
 			onDiscardMine: none,
 			isDeleteOff: true,
 		},

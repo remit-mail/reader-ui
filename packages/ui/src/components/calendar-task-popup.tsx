@@ -250,7 +250,8 @@ export function CalendarTaskPopupCard({
 					className="flex flex-col gap-2 px-2"
 					onSubmit={(event) => {
 						event.preventDefault();
-						onSave();
+						// Enter sends the form also when its Save has made way for the choice.
+						if (!changed?.onDiscardMine) onSave();
 					}}
 				>
 					<h2 id={headingId} className="sr-only">
