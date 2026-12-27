@@ -28,6 +28,8 @@ import { syncOperationsGetSyncStatusQueryKey } from "@remit/api-http-client/@tan
 import type { RemitImapSyncPhase } from "@remit/api-http-client/types.gen.ts";
 import { act, createElement } from "react";
 import { ErrorBannerContext } from "../components/ui/error-banner-context";
+import type { PushErrorInput } from "../components/ui/error-banners";
+import "../lib/client";
 import {
 	__resetHotSyncWindow,
 	HOT_POLL_INTERVAL_MS,
@@ -36,7 +38,7 @@ import {
 } from "../lib/hot-sync-window";
 import { createDomHarness, type DomHarness } from "../test-support/dom";
 import { makeAccount } from "../test-support/fixtures";
-import { type HttpMock, mockFetch } from "../test-support/http";
+import { type HttpMock, httpError, mockFetch } from "../test-support/http";
 
 const ACCOUNT_ID = "acc-1";
 const AMBIENT_SECONDS = 600;
@@ -200,10 +202,17 @@ const seedStatus = (
 	});
 };
 
-const mountStale = async (t: TestContext) => {
+const mountStale = async (
+	t: TestContext,
+	answer: Parameters<typeof mockFetch>[0] = () => ({
+		triggered: true,
+		requestedAt: T0,
+	}),
+) => {
 	const dom = createDomHarness();
-	const fetch = mockFetch(() => ({ triggered: true, requestedAt: T0 }));
-	const pushError = t.mock.fn(() => "banner");
+	const fetch = mockFetch(answer);
+	const pushError = t.mock.fn((_input: PushErrorInput) => "banner");
+	const solved = t.mock.fn();
 	t.after(() => {
 		dom.close();
 		fetch.restore();
@@ -218,7 +227,7 @@ const mountStale = async (t: TestContext) => {
 					errors: [],
 					pushError,
 					dismissError: () => {},
-					solved: () => {},
+					solved,
 					clearAll: () => {},
 				},
 			},
@@ -231,7 +240,7 @@ const mountStale = async (t: TestContext) => {
 	);
 	await dom.waitFor(() => fetch.to("/sync").length === 1);
 	await dom.flush();
-	return { dom, fetch, pushError };
+	return { dom, fetch, pushError, solved };
 };
 
 test("an old error and a round that never starts leave nothing to handle", async (t) => {
@@ -249,23 +258,68 @@ test("an old error and a round that never starts leave nothing to handle", async
 	assert.equal(pushError.mock.callCount(), 0);
 });
 
-test("an unpressed errored round raises one banner", async (t) => {
-	const { dom, pushError } = await mountStale(t);
+const failed = (detail: string) => ({
+	title: `Couldn't sync ${staleAccounts[0]?.email}`,
+	detail,
+	unsolved: { wanted: "synced" as const, ids: [ACCOUNT_ID] },
+});
 
-	seedStatus(dom, "error", T0);
-	await dom.waitFor(() => pushError.mock.callCount() === 1);
-	seedStatus(dom, "syncing_inbox", T0);
-	await dom.wait(1);
-	seedStatus(dom, "error", T0);
-	await dom.wait(1);
+test("an account that stays broken raises one banner, which a completed round takes down", async (t) => {
+	const { dom, pushError, solved } = await mountStale(t);
 
+	for (const [syncPhase, round] of [
+		["error", 0],
+		["syncing_inbox", 1],
+		["error", 1],
+		["error", 2],
+	] as const) {
+		seedStatus(dom, syncPhase, T0 + round);
+		await dom.wait(1);
+	}
+	assert.partialDeepStrictEqual(
+		pushError.mock.calls.map((call) => call.arguments),
+		[[failed("Sync failed for this account")]],
+	);
 	assert.equal(pushError.mock.callCount(), 1);
-	assert.deepEqual(pushError.mock.calls[0]?.arguments, [
-		{
-			title: `Couldn't sync ${staleAccounts[0]?.email}`,
-			detail: "Sync failed for this account",
-			error: undefined,
-		},
+	assert.equal(solved.mock.callCount(), 0);
+
+	seedStatus(dom, "complete", T0 + 3);
+	await dom.wait(1);
+	assert.deepEqual(solved.mock.calls[0]?.arguments, ["synced", [ACCOUNT_ID]]);
+
+	seedStatus(dom, "error", T0 + 4);
+	await dom.wait(1);
+	assert.equal(pushError.mock.callCount(), 2);
+});
+
+test("a round that ends after the next one was asked for still counts", async (t) => {
+	let requestedAt = T0;
+	const { dom, fetch, pushError } = await mountStale(t, () => ({
+		triggered: true,
+		requestedAt: requestedAt++,
+	}));
+	dom.dispatch(window, new Event("online"));
+	await dom.waitFor(() => fetch.to("/sync").length === 2);
+	await dom.flush();
+
+	seedStatus(dom, "error", T0);
+	await dom.wait(1);
+	assert.equal(pushError.mock.callCount(), 1);
+});
+
+test("a background sync that reached no server shows nothing", async (t) => {
+	const { dom, pushError } = await mountStale(t, () => {
+		throw new TypeError("Failed to fetch");
+	});
+	await dom.wait(1);
+	assert.equal(pushError.mock.callCount(), 0);
+});
+
+test("a background sync that the server answers with an error is shown", async (t) => {
+	const { dom, pushError } = await mountStale(t, () => httpError(500, "boom"));
+	await dom.waitFor(() => pushError.mock.callCount() === 1);
+	assert.partialDeepStrictEqual(pushError.mock.calls[0]?.arguments, [
+		failed("boom"),
 	]);
 });
 

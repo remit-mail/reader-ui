@@ -287,25 +287,30 @@ export function MailFreshnessProvider({
 	children,
 }: MailFreshnessProviderProps) {
 	const queryClient = useQueryClient();
-	const { pushError } = useErrorBanners();
+	const { pushError, solved } = useErrorBanners();
 	const { resultFolderIndex } = useMailContext();
 	const accountsRef = useRef(accounts);
 	accountsRef.current = accounts;
 	const tracker = useMemo(
 		() =>
-			new SyncRoundTracker(queryClient, (accountId) => {
-				const email = accountsRef.current.find(
-					(account) => account.accountId === accountId,
-				)?.email;
-				pushError(
-					buildMutationErrorBanner(
-						email ? `Couldn't sync ${email}` : "Couldn't sync mail",
-						SYNC_ROUND_ERROR,
-						undefined,
-					),
-				);
-			}),
-		[queryClient, pushError],
+			new SyncRoundTracker(
+				queryClient,
+				(accountId, error) => {
+					const email = accountsRef.current.find(
+						(account) => account.accountId === accountId,
+					)?.email;
+					pushError({
+						...buildMutationErrorBanner(
+							email ? `Couldn't sync ${email}` : "Couldn't sync mail",
+							SYNC_ROUND_ERROR,
+							error,
+						),
+						unsolved: { wanted: "synced", ids: [accountId] },
+					});
+				},
+				(accountId) => solved("synced", [accountId]),
+			),
+		[queryClient, pushError, solved],
 	);
 	useStaleAccountSync(accounts, tracker);
 
