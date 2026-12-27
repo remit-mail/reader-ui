@@ -460,9 +460,9 @@ describe("mail that was put in another folder after it was opened", () => {
 		deleteIsAnswered = answer.promise;
 		folderOf.set(MESSAGE_ID, "invoices");
 		await pressKey(mounted, "#");
-		assert.match(router.state.location.pathname, /msg-next$/);
 		await pressKey(mounted, "r");
 		const reply = router.state.location.pathname;
+		assert.match(reply, /msg-next/);
 
 		answer.resolve();
 		await settle(mounted);
@@ -578,26 +578,28 @@ describe("mail that was put in Trash after it was opened", () => {
 			assert.equal(router.state.location.pathname, `/mail/${list}`);
 		});
 
-	it("stays there on a second # in /flagged, after the first one was refused", async () => {
-		isListedEverywhere = true;
-		isTrashListed = true;
-		facts[MESSAGE_ID] = { accountId: "acc-1", hasStars: true };
-		facts["msg-next"] = { ...facts[MESSAGE_ID], threadId: "thread-next" };
-		const { mounted } = await openMail(DESKTOP, ["msg-next"], {
-			list: "flagged",
-		});
-		folderOf.set(MESSAGE_ID, "trash");
-		await pressKey(mounted, "#");
-		assert.match(mounted.text(), LEFT_ALONE);
+	for (const list of ["flagged", INBOX])
+		it(`stays there on a second # in /${list}, after the first one was refused`, async () => {
+			isListedEverywhere = true;
+			isTrashListed = true;
+			facts[MESSAGE_ID] = { accountId: "acc-1", hasStars: true };
+			facts["msg-next"] = { ...facts[MESSAGE_ID], threadId: "thread-next" };
+			const { mounted } = await openMail(DESKTOP, ["msg-next"], {
+				list,
+				othersIn: INBOX,
+			});
+			folderOf.set(MESSAGE_ID, "trash");
+			await pressKey(mounted, "#");
+			assert.match(mounted.text(), LEFT_ALONE);
 
-		await pressKey(mounted, "#");
+			await pressKey(mounted, "#");
 
-		assert.doesNotMatch(mounted.text(), /Permanently delete|Couldn't/);
-		assert.deepEqual(inFolders(), {
-			[MESSAGE_ID]: "trash",
-			"msg-next": "sent",
+			assert.doesNotMatch(mounted.text(), /Permanently delete|Couldn't/);
+			assert.deepEqual(inFolders(), {
+				[MESSAGE_ID]: "trash",
+				"msg-next": INBOX,
+			});
 		});
-	});
 
 	for (const [where, options] of [
 		["a phone", PHONE],
@@ -860,6 +862,25 @@ describe("mail the screen says was moved", () => {
 });
 
 describe("mail that is where it was opened", () => {
+	it("goes to Trash on # in its folder, and the next mail on another #", async () => {
+		facts["msg-next"] = { threadId: "thread-next" };
+		const { mounted } = await openMail(DESKTOP, ["msg-next"], {
+			othersIn: INBOX,
+		});
+
+		await pressKey(mounted, "#");
+		assert.deepEqual(inFolders(), {
+			[MESSAGE_ID]: "trash",
+			"msg-next": INBOX,
+		});
+
+		await pressKey(mounted, "#");
+		assert.deepEqual(inFolders(), {
+			[MESSAGE_ID]: "trash",
+			"msg-next": "trash",
+		});
+	});
+
 	it("moves out of Spam after it was reported", async () => {
 		facts[MESSAGE_ID] = {
 			labels: [{ labelId: "label-1", name: "Spam", color: "Default" }],

@@ -145,8 +145,10 @@ function mountList(options: {
 								selectedMessageId: undefined,
 								rows,
 								onOpen: () => undefined,
-								onDeleteMessages: (targets) =>
-									options.onDeleteMessages?.(targets.map(({ id }) => id)),
+								onDeleteMessages: async (targets) => {
+									options.onDeleteMessages?.(targets.map(({ id }) => id));
+									return [];
+								},
 								onSelectionVerb,
 								commandsRef,
 							},
@@ -327,7 +329,7 @@ describe("ThreadListInteraction — Trash moves immediately", () => {
 	it("declines the keypress when there is nothing to delete", () => {
 		const list = mountList({
 			initialIds: ["m1"],
-			onDeleteMessages: () => undefined,
+			onDeleteMessages: async () => [],
 		});
 		act(() => {
 			assert.equal(list.commands().requestVerb("delete"), false);
@@ -478,7 +480,7 @@ function mountSelectableList(initialIds: string[]) {
 								selectedMessageId: undefined,
 								rows: initialIds.map((id) => row(id)),
 								onOpen: () => undefined,
-								onDeleteMessages: () => undefined,
+								onDeleteMessages: async () => [],
 								onSelectionVerb: () => undefined,
 								commandsRef,
 							},

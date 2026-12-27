@@ -66,7 +66,7 @@ import { junkDestination } from "../../lib/junk-destination";
 import { tabStopId } from "../../lib/list-focus";
 import { useListHeaderChrome } from "../../lib/list-header-chrome";
 import { listVerbRequest } from "../../lib/list-verb-request";
-import { asOpened } from "../../lib/opened-folders";
+import { asOpened, reopenRefused } from "../../lib/opened-folders";
 import { resolveSelectionAccountScope } from "../../lib/selection-account-scope";
 import { shouldExitSelectionOnNavigate } from "../../lib/selection-mode";
 import type { WizardSelectionMessage } from "../../lib/wizard-selection";
@@ -662,14 +662,14 @@ export const MessageList = ({
 	// Where the person is by the time the server answers a delete.
 	const isComposing = useIsComposing();
 	const isReplying = useIsReplying();
-	const hereRef = useRef<{ focused?: string; open?: string }>(undefined);
+	const hereRef = useRef<{ focused?: string }>(undefined);
 	useEffect(() => {
 		if (isComposing || isReplying) return;
-		hereRef.current = { focused: focusedMessageId, open: selectedMessageId };
+		hereRef.current = { focused: focusedMessageId };
 		return () => {
 			hereRef.current = undefined;
 		};
-	}, [focusedMessageId, selectedMessageId, isComposing, isReplying]);
+	}, [focusedMessageId, isComposing, isReplying]);
 
 	// Mail the server refused to delete, which the cursor stays on without a row.
 	const refusedRef = useRef<string>(undefined);
@@ -692,8 +692,9 @@ export const MessageList = ({
 			if (parentRef.current?.contains(document.activeElement))
 				(document.activeElement as HTMLElement).blur();
 			setFocusedMessageId(target.id);
-			if (isDesktop && here.open === next)
-				openThread({ threadId, messageId: target.id }, { replace: true });
+			if (!isDesktop) return;
+			reopenRefused(target.id, target.firstSeenIn ?? target.mailboxId);
+			openThread({ threadId, messageId: target.id }, { replace: true });
 		},
 		[onDeleteMessages, setFocusedMessageId, isDesktop, openThread],
 	);

@@ -25,15 +25,19 @@ const filed = new Set<string>();
 
 type Placed = Pick<RemitImapThreadMessageResponse, "messageId" | "mailboxId">;
 
+/** A refused message that opens again by itself, and where it was first seen. */
+let reopened: Placed | undefined;
+
 /** Starts over with the row a conversation was opened from, or with nothing. */
 export const startOpenedFolders = (row?: Placed): void => {
 	opened.clear();
 	firstSeen.clear();
 	filed.clear();
-	if (row) {
-		opened.set(row.messageId, row.mailboxId);
-		firstSeen.set(row.messageId, row.mailboxId);
-	}
+	if (!row) return;
+	const again = reopened?.messageId === row.messageId ? reopened : undefined;
+	reopened = undefined;
+	if (!again) opened.set(row.messageId, row.mailboxId);
+	firstSeen.set(row.messageId, (again ?? row).mailboxId);
 };
 
 /**
@@ -73,6 +77,14 @@ export const forgetOpenedFolders = (messageIds: readonly string[]): void => {
  */
 export const keepFirstSeen = (messageId: string, mailboxId: string): void => {
 	firstSeen.set(messageId, mailboxId);
+};
+
+/**
+ * As `keepFirstSeen`, for a message that is opened again. The app may not have read
+ * yet where it went, so it counts from where it is next read.
+ */
+export const reopenRefused = (messageId: string, mailboxId: string): void => {
+	reopened = { messageId, mailboxId };
 };
 
 /** The app itself put these open messages in `mailboxId`, as the person asked. */

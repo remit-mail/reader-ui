@@ -106,7 +106,7 @@ const mount = async (viewportWidth = 1440): Promise<Mounted> => {
 				isLoading: false,
 				isError,
 				listTitle: "Inbox",
-				onDeleteMessages: () => undefined,
+				onDeleteMessages: async () => [],
 				onMoveMessages: async () => undefined,
 				commandsRef,
 				onTriageContextChange: (context) => {

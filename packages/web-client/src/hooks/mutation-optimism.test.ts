@@ -267,7 +267,7 @@ describe("swiping a message to Archive", () => {
 		const Probe = () => {
 			swipesFor = useRowSwipes({
 				reach: "folder",
-				onDeleteMessages: () => {},
+				onDeleteMessages: async () => [],
 				onMoveMessages: useMoveMessages({ mailboxId: INBOX }).moveMessages,
 			});
 			return null;
