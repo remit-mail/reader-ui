@@ -50,10 +50,10 @@ ends `config.js` with
 `window.__REMIT_CONFIG__.build = { commit, release, time, entry }`, where `entry`
 is the address of the page's own entry script. `release` is the tag of the reader
 release that the host is made of, as the host passes it to the preset. Settings
-and bug reports link it, and without one they show the commit without a link. A host that serves
-its own values adds them to the built `config.js` and keeps that line. Nothing
-else may put the commit, the release or the time in a script: every other script names the
-one that changed, so all of them get a new name.
+and bug reports link it, and without one they show the commit without a link.
+A host that serves its own values adds them to the built `config.js` and keeps
+that line. Nothing else may put the commit, the release or the time in a script:
+every other script names the one that changed, so all of them get a new name.
 
 A page and its `config.js` are two requests, and a release can land between
 them. The page takes the build from `config.js` only when `entry` is the script
