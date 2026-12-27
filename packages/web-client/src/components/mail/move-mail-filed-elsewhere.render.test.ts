@@ -394,24 +394,35 @@ describe("mail that was put in another folder after it was opened", () => {
 	for (const list of ["flagged", "label/label-1", "inbox?q=project"])
 		it(`stays there on # in /${list}, which still lists it, until # is pressed again`, async () => {
 			isListedEverywhere = true;
-			facts[MESSAGE_ID] = {
+			const inEveryList = {
 				accountId: "acc-1",
 				hasStars: true,
 				subject: "project",
 			};
-			const { mounted } = await openMail(DESKTOP, [], { list });
+			facts = {
+				[MESSAGE_ID]: inEveryList,
+				"msg-next": { ...inEveryList, threadId: "thread-next" },
+			};
+			const { mounted } = await openMail(DESKTOP, ["msg-next"], { list });
+			assert.equal(mounted.queryAll("[data-message-id]").length, 2);
 			folderOf.set(MESSAGE_ID, "invoices");
 			mounted.queryClient.invalidateQueries();
 			await settle(mounted);
 
 			await pressKey(mounted, "#");
 
-			assert.deepEqual(inFolders(), { [MESSAGE_ID]: "invoices" });
+			assert.deepEqual(inFolders(), {
+				[MESSAGE_ID]: "invoices",
+				"msg-next": "sent",
+			});
 			assert.match(mounted.text(), LEFT_ALONE);
 
 			await pressKey(mounted, "#");
 
-			assert.deepEqual(inFolders(), { [MESSAGE_ID]: "trash" });
+			assert.deepEqual(inFolders(), {
+				[MESSAGE_ID]: "trash",
+				"msg-next": "sent",
+			});
 		});
 });
 
