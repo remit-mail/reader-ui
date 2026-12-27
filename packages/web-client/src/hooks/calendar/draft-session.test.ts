@@ -167,13 +167,13 @@ describe("Esc", () => {
 	});
 });
 
-describe("the id of a new event", () => {
-	const idOf = (session: DraftSession): string => {
+describe("the ids of a new event and a new task", () => {
+	const idsOf = (session: DraftSession): string[] => {
 		if (session.mode === "idle") throw new Error("not open");
-		return session.draft.eventId;
+		return [session.draft.eventId, session.draft.taskId];
 	};
 
-	it("stays through a failed save, edits, moves and the full form", () => {
+	it("stay through a failed save, edits, moves and the full form", () => {
 		const move = (session: DraftSession, sidebar: boolean): DraftSession =>
 			reduce(session, {
 				type: "gesture",
@@ -202,6 +202,13 @@ describe("the id of a new event", () => {
 			range: morning,
 		});
 		assert.equal(end.mode, "sidebar");
-		assert.equal(idOf(end), idOf(start));
+		assert.deepEqual(idsOf(end), idsOf(start));
+	});
+
+	it("are others for the next draft, also when the popup stays open", () => {
+		const first = opened();
+		const next = reduce(first, { type: "new-event", range: afternoon });
+		const ids = [...idsOf(first), ...idsOf(next)];
+		assert.equal(new Set(ids).size, 4);
 	});
 });

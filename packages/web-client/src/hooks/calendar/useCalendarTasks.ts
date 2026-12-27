@@ -11,15 +11,22 @@ import {
 	calendarTaskOperationsListCalendarTasksOptions,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type {
+	CalendarTaskOperationsListCalendarTasksResponse,
 	RemitImapCalendarTaskResponse,
 	RemitImapCreateCalendarTaskInput,
 	RemitImapUpdateCalendarTaskInput,
 } from "@remit/api-http-client/types.gen.ts";
 import type { CalendarTaskData } from "@remit/ui";
 import { formatErrorMessage } from "@remit/ui";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import {
+	type UseMutationOptions,
+	useMutation,
+	useQuery,
+	useQueryClient,
+} from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { getErrorStatus } from "../../lib/error-classifier";
+import { abortableDelay } from "../../lib/mailbox-sync-wait";
 import { useInvalidateCalendarReads } from "./useCalendarWrites";
 import type { CalendarWindow } from "./window";
 
@@ -72,12 +79,20 @@ export function useCalendarTask(calendarTaskId: string): CalendarTaskRead {
 	};
 }
 
-export type TaskWriteOutcome =
-	| { kind: "written" }
-	/** On a conflict the task changed elsewhere, so the same write fails again. */
-	| { kind: "refused"; message: string; conflict: boolean };
+export interface TaskRefused {
+	kind: "refused";
+	message: string;
+	/** The task changed elsewhere, so the same write fails again. */
+	conflict: boolean;
+}
 
-const refused = (error: unknown): TaskWriteOutcome => {
+export type TaskWriteOutcome = { kind: "written" } | TaskRefused;
+
+type TaskUpdateOutcome =
+	| { kind: "written"; task: RemitImapCalendarTaskResponse }
+	| TaskRefused;
+
+const refused = (error: unknown): TaskRefused => {
 	const conflict = getErrorStatus(error) === 412;
 	return {
 		kind: "refused",
@@ -93,18 +108,71 @@ type TaskRef = Pick<
 	"calendarTaskId" | "calendarId" | "etag"
 >;
 
+/** How long a write that got a 409 waits before each time it is sent again. */
+const OVERTAKEN_WAITS = [100, 300, 900];
+
+/**
+ * A 409 says that other writes of the task landed at the same moment and that
+ * nothing of this one was saved, so the same request is sent again.
+ *
+ * React Query's own `retry` waits for as long as the page is hidden, and
+ * somebody who leaves right after a press would lose what they did.
+ */
+const sendingAgain = <Data, Refusal, Variables>({
+	mutationFn,
+	...options
+}: UseMutationOptions<Data, Refusal, Variables>): UseMutationOptions<
+	Data,
+	Refusal,
+	Variables
+> => ({
+	...options,
+	mutationFn: async (variables, context) => {
+		if (!mutationFn) throw new Error("this write sends nothing");
+		for (const wait of OVERTAKEN_WAITS) {
+			try {
+				return await mutationFn(variables, context);
+			} catch (error) {
+				if (getErrorStatus(error) !== 409) throw error;
+			}
+			await abortableDelay(wait);
+		}
+		return mutationFn(variables, context);
+	},
+});
+
 export function useCalendarTaskWrites() {
+	const queryClient = useQueryClient();
 	const invalidate = useInvalidateCalendarReads();
 	const create = useMutation({
-		...calendarTaskOperationsCreateCalendarTaskMutation(),
+		...sendingAgain(calendarTaskOperationsCreateCalendarTaskMutation()),
 		onSuccess: invalidate,
 	});
 	const update = useMutation({
-		...calendarTaskDetailOperationsUpdateCalendarTaskMutation(),
-		onSuccess: invalidate,
+		...sendingAgain(calendarTaskDetailOperationsUpdateCalendarTaskMutation()),
+		onSuccess: (task) => {
+			// The next write is built on this version, so it can't wait for a read.
+			queryClient.setQueryData(
+				calendarTaskDetailOperationsGetCalendarTaskOptions({
+					path: { calendarTaskId: task.calendarTaskId },
+				}).queryKey,
+				task,
+			);
+			queryClient.setQueriesData<CalendarTaskOperationsListCalendarTasksResponse>(
+				{ queryKey: [{ _id: "calendarTaskOperationsListCalendarTasks" }] },
+				(listed) =>
+					listed && {
+						...listed,
+						items: listed.items.map((item) =>
+							item.calendarTaskId === task.calendarTaskId ? task : item,
+						),
+					},
+			);
+			invalidate();
+		},
 	});
 	const remove = useMutation({
-		...calendarTaskDetailOperationsDeleteCalendarTaskMutation(),
+		...sendingAgain(calendarTaskDetailOperationsDeleteCalendarTaskMutation()),
 		onSuccess: invalidate,
 	});
 
@@ -125,7 +193,7 @@ export function useCalendarTaskWrites() {
 					headers: { "If-Match": task.etag },
 					body: patch,
 				})
-				.then((): TaskWriteOutcome => ({ kind: "written" }))
+				.then((task): TaskUpdateOutcome => ({ kind: "written", task }))
 				.catch(refused),
 		[update],
 	);

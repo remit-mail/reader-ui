@@ -32,8 +32,8 @@ import {
 	deviceTimeZone,
 	useAgendaFreeTime,
 	useCalendars,
-	useCalendarTaskWrites,
 	useSendsFollowUp,
+	useTaskTicks,
 } from "../../hooks/calendar";
 import { holdsTyped } from "../../hooks/calendar/draft-session";
 import { useCalendarRefresh } from "../../hooks/calendar/useCalendarRefresh";
@@ -134,17 +134,18 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 	} = useCalendarData({ view, date, calendarIds, staysCurrent: true });
 	const listed = view === "agenda";
 	const freeTime = useAgendaFreeTime(date, storedEvents, listed);
-	const { updateTask } = useCalendarTaskWrites();
+	const tickTask = useTaskTicks();
 	const { errors, pushError } = useErrorBanners();
 	const toggleTask = useCallback(
-		function toggle(calendarTaskId: string) {
-			const task = storedTasks.find(
+		(calendarTaskId: string) => {
+			const stored = storedTasks.find(
 				(candidate) => candidate.calendarTaskId === calendarTaskId,
 			);
-			if (!task)
+			if (!stored)
 				throw new Error(`task ${calendarTaskId} is drawn but was not read`);
-			void updateTask(task, { completed: !task.completed }).then((outcome) => {
-				if (outcome.kind === "written") return;
+			const tick = async (task: typeof stored, completed?: boolean) => {
+				const outcome = await tickTask(task, completed);
+				if (!outcome) return;
 				const why = outcome.conflict
 					? "it changed while you were looking at it."
 					: outcome.message;
@@ -153,12 +154,15 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 					detail: `${task.summary}: ${why}`,
 					reportDetail: why,
 					target: calendarTaskId,
-					onRetry: outcome.conflict ? retry : () => toggle(calendarTaskId),
+					onRetry: outcome.conflict
+						? retry
+						: () => void tick(outcome.task, outcome.completed),
 					retryLabel: outcome.conflict ? "Reload the week" : undefined,
 				});
-			});
+			};
+			void tick(stored);
 		},
-		[storedTasks, updateTask, pushError, retry],
+		[storedTasks, tickTask, pushError, retry],
 	);
 	const [sends, setSends] = useState<RemitImapCalendarSchedulingSend[]>([]);
 	const trackSends = useCallback(

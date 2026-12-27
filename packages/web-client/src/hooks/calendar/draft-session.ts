@@ -14,6 +14,8 @@ import { v4 as uuidv4 } from "uuid";
 export interface SessionDraft {
 	/** The new event's own id: every save of this draft sends the same one. */
 	eventId: string;
+	/** The same for a task, which the popup makes from this draft too. */
+	taskId: string;
 	range: CalendarSlotPick;
 	title: string;
 	location: string;
@@ -58,7 +60,7 @@ export type SessionAction =
 	| { type: "cancel" }
 	| { type: "typed" }
 	| { type: "escape"; layers: SessionLayers }
-	| { type: "change"; draft: Omit<SessionDraft, "eventId"> }
+	| { type: "change"; draft: Omit<SessionDraft, "eventId" | "taskId"> }
 	| { type: "save" }
 	| { type: "saved" }
 	| { type: "save-failed"; problem: string }
@@ -76,8 +78,11 @@ const quick = (draft: SessionDraft): DraftSession => ({
 	problem: "",
 });
 
+const newId = (): string => uuidv4().replaceAll("-", "");
+
 const blank = (range: CalendarSlotPick): SessionDraft => ({
-	eventId: uuidv4().replaceAll("-", ""),
+	eventId: newId(),
+	taskId: newId(),
 	range,
 	title: "",
 	location: "",
@@ -157,12 +162,11 @@ export function draftSessionReducer(
 			return { ...session, typed: true };
 		case "escape":
 			return escapeTarget(session, action.layers) === "popup" ? IDLE : session;
-		case "change":
+		case "change": {
 			if (session.mode === "idle") return session;
-			return {
-				...session,
-				draft: { ...action.draft, eventId: session.draft.eventId },
-			};
+			const { eventId, taskId } = session.draft;
+			return { ...session, draft: { ...action.draft, eventId, taskId } };
+		}
 		case "save":
 			if (session.mode !== "quick") return session;
 			return { ...session, status: "saving", problem: "" };
