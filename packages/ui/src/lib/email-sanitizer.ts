@@ -595,7 +595,10 @@ export const createEmailSanitizer = (options: SanitizeOptions = {}) => {
 		const hasAuthorBackground = detectAuthorBackground(html);
 		const hasAuthorSpacing = detectAuthorSpacing(html);
 
-		const body = purify.sanitize(html, { ...config, RETURN_DOM: true }) as HTMLElement;
+		const body = purify.sanitize(html, {
+			...config,
+			RETURN_DOM: true,
+		}) as HTMLElement;
 		if (options.foldQuote) foldQuotedHtml(body);
 
 		// Layout clamp always applies — it keeps wide author markup (fixed-width

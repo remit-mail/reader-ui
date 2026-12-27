@@ -120,7 +120,9 @@ export const Conversation: Story = {
 			await expect(snippet).not.toBeVisible();
 
 		await expect(list.queryByText("To:")).toBeNull();
-		await userEvent.click(list.getByRole("button", { name: /^Priya Shah/ }));
+		await userEvent.click(
+			await list.findByRole("button", { name: /^Priya Shah/ }),
+		);
 		await expect(list.getByText("To:")).toBeVisible();
 
 		const quote = () => frame()?.contentDocument?.querySelector("details");

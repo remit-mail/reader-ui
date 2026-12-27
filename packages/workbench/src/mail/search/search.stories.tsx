@@ -371,9 +371,11 @@ export const PhoneFolderTakeover: Story = {
 		await openSearch();
 		await userEvent.type(page().getByLabelText("Search mail"), "invoice");
 		await expect(await shown("Invoice #1042")).toBeVisible();
+		await expect(page().queryByText("Top matches")).toBeNull();
+		const offer = page().getByRole("button", { name: "Make this a filter" });
 		await expect(
-			page().getByRole("button", { name: "Make this a filter" }),
-		).toBeVisible();
+			(await shown("Invoice #1042")).compareDocumentPosition(offer),
+		).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 	},
 };
 

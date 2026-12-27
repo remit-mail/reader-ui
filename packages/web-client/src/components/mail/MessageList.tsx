@@ -1374,6 +1374,7 @@ export const MessageList = ({
 						Couldn't load more mail. Try again
 					</Button>
 				)}
+				{!isMultiSelectMode && listHeaderChrome.listEnd}
 			</div>
 		</>
 	);

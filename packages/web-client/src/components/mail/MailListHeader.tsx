@@ -18,8 +18,9 @@
  * that token's values once its name is committed.
  *
  * An active query owns the pane. `MakeFilterAction` takes the filter chrome's
- * place, and the pane mounts it itself so it is there for every search on every
- * view, whichever body is showing the results. A filter that is on still limits
+ * place, or on a phone stands below the last result, and the pane mounts it
+ * itself so it is there for every search on every view, whichever body is
+ * showing the results. A filter that is on still limits
  * the search, so `FilterSummary` stands above it.
  *
  * Results render as one section; an empty section drops out kit-side.
@@ -344,9 +345,16 @@ export function MailListHeader({
 	const sections = useMemo<SearchResultSection[]>(
 		() =>
 			hasQuery
-				? [{ id: "top", label: "Top matches", results: topMatches }]
+				? [
+						{
+							id: "top",
+							// A phone has no room for a heading over the only section.
+							label: tier === "phone" ? undefined : "Top matches",
+							results: topMatches,
+						},
+					]
 				: [],
-		[hasQuery, topMatches],
+		[hasQuery, tier, topMatches],
 	);
 	const resultsFor =
 		shownSearch.answer === "kept" ? shownSearch.query : undefined;
@@ -519,9 +527,10 @@ export function MailListHeader({
 			idleSlot: (
 				<>
 					<FilterSummary />
-					{makeFilterAction}
+					{tier !== "phone" && makeFilterAction}
 				</>
 			),
+			listEnd: tier === "phone" && makeFilterAction,
 			titleMeta: (
 				<>
 					{unreadCount === null ||

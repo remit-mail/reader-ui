@@ -129,6 +129,12 @@ function CollectionMessageListPane(
 	);
 }
 
+function CollectionListEnd() {
+	const { listEnd } = useListHeaderChrome();
+	const { isSelecting } = useThreadListSelection();
+	return !isSelecting && listEnd;
+}
+
 interface CollectionListProps {
 	collection: ThreadCollection;
 	/** What the list header and the empty state call the collection. */
@@ -375,6 +381,7 @@ export function CollectionList({
 					))}
 				</div>
 				{loadMore}
+				<CollectionListEnd />
 			</div>
 		</div>
 	);

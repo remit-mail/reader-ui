@@ -231,9 +231,12 @@ const ExpandedCard = ({
 		messageData?.envelope.from[0]?.flags?.blocked?.value === true;
 	const fromAddressId = messageData?.envelope.from[0]?.addressId;
 	const { accounts } = useMailContext();
-	const onlyToMe = messageData?.envelope.to.every(({ normalizedEmail }) =>
-		accounts.some(({ email }) => email.toLowerCase() === normalizedEmail),
-	);
+	const onlyToMe =
+		messageData &&
+		[...messageData.envelope.to, ...messageData.envelope.cc].every(
+			({ normalizedEmail }) =>
+				accounts.some(({ email }) => email.toLowerCase() === normalizedEmail),
+		);
 	const message = toThreadMessageData(threadMessage);
 
 	const autoMovedNode =
