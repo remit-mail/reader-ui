@@ -9,6 +9,7 @@ import {
 } from "@remit/ui";
 import { useEffect, useId, useRef, useState } from "react";
 import {
+	type CalendarTaskNow,
 	deviceTimeZone,
 	isoAtInZone,
 	isoOnClock,
@@ -60,13 +61,17 @@ interface TaskEdit {
 	fields: CalendarTaskFields;
 }
 
+/** Why a press did nothing. `changed` has the task as it is now. */
+type Reason =
+	| { kind: "changed"; now: RemitImapCalendarTaskResponse }
+	| { kind: "gone" }
+	| { kind: "failed"; message: string };
+
 interface Refusal {
 	press: "save" | "delete" | "mark";
 	/** The version it was sent over. */
 	over: RemitImapCalendarTaskResponse;
-	message: string;
-	/** The task as it is now, when it changed since `over`. */
-	now?: RemitImapCalendarTaskResponse;
+	reason: Reason;
 }
 
 /** The task the address names, in a popup beside its chip. */
@@ -76,7 +81,6 @@ export function CalendarTaskPopup({
 	calendarTaskId: string;
 }) {
 	const read = useCalendarTask(calendarTaskId);
-	const { closeToView } = useCalendarNavigation();
 	const headingId = useId();
 
 	if (read.kind === "loading") return null;
@@ -101,6 +105,12 @@ export function CalendarTaskPopup({
 				</div>
 			</CalendarPopover>
 		);
+	return <TaskGone />;
+}
+
+function TaskGone() {
+	const { closeToView } = useCalendarNavigation();
+	const headingId = useId();
 	return (
 		<CalendarPopover anchor={null} anchorKey="gone" labelledBy={headingId}>
 			<div className="flex flex-col gap-3 p-4">
@@ -125,7 +135,7 @@ function OpenTask({
 	readAgain,
 }: {
 	task: RemitImapCalendarTaskResponse;
-	readAgain: () => Promise<RemitImapCalendarTaskResponse | undefined>;
+	readAgain: () => Promise<CalendarTaskNow>;
 }) {
 	const { taskLists } = useCalendars();
 	const { closeToView } = useCalendarNavigation();
@@ -150,25 +160,44 @@ function OpenTask({
 		setEditing(next);
 	};
 
+	const reasonOf = async (
+		outcome: Exclude<TaskWriteOutcome, { kind: "written" }>,
+	): Promise<Reason> => {
+		if (outcome.kind === "refused")
+			return { kind: "failed", message: outcome.message };
+		const reading = readAgain();
+		// The calendar still has to lose it, but the answer is in already.
+		if (outcome.kind === "gone") return { kind: "gone" };
+		const now = await reading;
+		if (now === "gone") return { kind: "gone" };
+		if (now) return { kind: "changed", now };
+		return {
+			kind: "failed",
+			message:
+				"it has changed since you opened it, and the new version couldn't be read.",
+		};
+	};
+
 	/** What the press led to, or undefined once its refusal is on the screen. */
 	const settle = async (
 		press: Refusal["press"],
 		over: RemitImapCalendarTaskResponse,
 		write: Promise<TaskWriteOutcome | TaskDeleteOutcome>,
-		isDoneIn: (now: RemitImapCalendarTaskResponse) => boolean,
-	): Promise<TaskWriteOutcome | TaskDeleteOutcome | undefined> => {
+		isDoneIn: (reason: Reason) => boolean,
+	): Promise<{ task?: RemitImapCalendarTaskResponse } | undefined> => {
 		setRefusal(undefined);
 		setIsBusy(true);
 		const outcome = await write;
-		const now =
-			outcome.kind === "refused" && outcome.conflict
-				? await readAgain()
-				: undefined;
+		if (outcome.kind === "written" || outcome.kind === "deleted") {
+			setIsBusy(false);
+			return outcome.kind === "written" ? { task: outcome.task } : {};
+		}
+		const reason = await reasonOf(outcome);
 		setIsBusy(false);
-		if (outcome.kind !== "refused") return outcome;
 		// An earlier try can have worked while its answer got lost.
-		if (now && isDoneIn(now)) return { kind: "written", task: now };
-		setRefusal({ press, over, message: outcome.message, now });
+		if (isDoneIn(reason))
+			return reason.kind === "changed" ? { task: reason.now } : {};
+		setRefusal({ press, over, reason });
 	};
 
 	// Its retry keeps the version, because it sends the opposite of what that says.
@@ -178,7 +207,8 @@ function OpenTask({
 			"mark",
 			over,
 			updateTask(over, { completed }),
-			(now) => now.completed === completed,
+			(reason) =>
+				reason.kind === "changed" && reason.now.completed === completed,
 		);
 	};
 
@@ -197,32 +227,40 @@ function OpenTask({
 						? fields.dueDate
 						: isoAtInZone(fields.dueDate, fields.dueTime, deviceTimeZone()),
 			}),
-			(now) => isSame(fieldsOf(now), fields),
+			(reason) =>
+				reason.kind === "changed" && isSame(fieldsOf(reason.now), fields),
 		);
-		if (outcome?.kind !== "written") return;
+		const stored = outcome?.task;
+		if (!stored) return;
 		// What was typed while the save ran is not saved yet, so that stays.
 		setEditing(
 			(current) =>
 				current &&
-				(current.fields === fields ? null : { ...current, base: outcome.task }),
+				(current.fields === fields ? null : { ...current, base: stored }),
 		);
 	};
 
 	const remove = async (over: RemitImapCalendarTaskResponse) => {
-		const outcome = await settle("delete", over, deleteTask(over), () => false);
+		const outcome = await settle(
+			"delete",
+			over,
+			deleteTask(over),
+			// A form that is open still holds what was typed.
+			(reason) => reason.kind === "gone" && editing === null,
+		);
 		if (outcome) closeToView();
 	};
 
-	const retry = ({ press, over, now }: Refusal) => {
+	const retry = ({ press, over }: Refusal) => {
 		if (press === "mark") mark(over);
 		// The form hides the task, so there it's the last version it showed.
-		else if (press === "delete") void remove(editing ? (now ?? over) : task);
+		else if (press === "delete") void remove(editing ? over : task);
 		else if (editing) void save(editing);
 	};
 
-	const failureOf = (refused: Refusal) => {
+	const failureOf = (refused: Refusal, message: string) => {
 		const what = refused.press === "delete" ? "delete" : "save";
-		const text = `Couldn't ${what} the task: ${refused.message}`;
+		const text = `Couldn't ${what} the task: ${message}`;
 		return {
 			text,
 			reportHref: calendarEventReportHref(text),
@@ -231,15 +269,15 @@ function OpenTask({
 	};
 
 	const changedOf = (
-		refused: Refusal,
+		{ press, over }: Refusal,
 		now: RemitImapCalendarTaskResponse,
 	): CalendarTaskChanged => {
 		const undone = {
 			save: "what you typed isn't saved",
 			delete: "it isn't deleted",
-			mark: `it isn't marked ${refused.over.completed ? "not done" : "done"}`,
-		}[refused.press];
-		const isSave = refused.press === "save" && editing !== null;
+			mark: `it isn't marked ${over.completed ? "not done" : "done"}`,
+		}[press];
+		const isSave = press === "save" && editing !== null;
 		return {
 			text: `This task has changed since you opened it, so ${undone}. This is how it is now.`,
 			version: editing
@@ -255,8 +293,21 @@ function OpenTask({
 				: undefined,
 			onDiscardMine: isSave ? () => showEditing(null) : undefined,
 			// Mark done stands right below, for the task as it is now.
-			onRetry: refused.press === "delete" ? () => retry(refused) : undefined,
+			onDeleteAnyway: press === "delete" ? () => void remove(now) : undefined,
 		};
+	};
+
+	const reason = refusal?.reason;
+	if (reason?.kind === "gone" && editing === null) return <TaskGone />;
+
+	const changed = (): CalendarTaskChanged | undefined => {
+		if (refusal && reason?.kind === "changed")
+			return changedOf(refusal, reason.now);
+		if (reason?.kind === "gone")
+			return {
+				text: "This task was deleted or moved, so what you typed isn't saved.",
+				onDiscardMine: closeToView,
+			};
 	};
 
 	return (
@@ -285,8 +336,12 @@ function OpenTask({
 				onDelete={() => void remove(editing?.base ?? task)}
 				onClose={closeToView}
 				busy={isBusy}
-				failure={refusal && !refusal.now ? failureOf(refusal) : undefined}
-				changed={refusal?.now && changedOf(refusal, refusal.now)}
+				failure={
+					refusal && reason?.kind === "failed"
+						? failureOf(refusal, reason.message)
+						: undefined
+				}
+				changed={changed()}
 				failureRef={failureRef}
 			/>
 		</CalendarPopover>

@@ -20,7 +20,7 @@ export interface CalendarTaskFields {
 	description: string;
 }
 
-/** A press that did nothing, because the task has a newer version. */
+/** A press that did nothing, because the task has a newer version or is gone. */
 export interface CalendarTaskChanged {
 	/** What wasn't done: "so what you typed isn't saved". */
 	text: string;
@@ -31,10 +31,10 @@ export interface CalendarTaskChanged {
 	};
 	/** After a save: put what the form holds over the newer version. */
 	onSaveMine?: () => void;
-	/** After a save: leave the form for the newer version. */
+	/** After a save: let go of what the form holds. */
 	onDiscardMine?: () => void;
-	/** The same press again, on the newer version. */
-	onRetry?: () => void;
+	/** After a delete: delete the newer version. */
+	onDeleteAnyway?: () => void;
 }
 
 export interface CalendarTaskPopupCardProps {
@@ -69,7 +69,7 @@ const TOUCH = "min-h-11 desktop:min-h-7";
  * typed stays until the person chooses.
  */
 function TaskChangedAlert({
-	changed: { text, version, onSaveMine, onDiscardMine, onRetry },
+	changed: { text, version, onSaveMine, onDiscardMine, onDeleteAnyway },
 	focusRef,
 }: {
 	changed: CalendarTaskChanged;
@@ -82,8 +82,6 @@ function TaskChangedAlert({
 			tabIndex={-1}
 			className="outline-none"
 			title={text}
-			onRetry={onRetry}
-			retryLabel="Try again"
 		>
 			{version && (
 				<section
@@ -124,6 +122,16 @@ function TaskChangedAlert({
 					onClick={onDiscardMine}
 				>
 					Discard mine
+				</Button>
+			)}
+			{onDeleteAnyway && (
+				<Button
+					size="sm"
+					variant="secondary"
+					className={TOUCH}
+					onClick={onDeleteAnyway}
+				>
+					Delete anyway
 				</Button>
 			)}
 		</SeverityAlert>
@@ -170,7 +178,8 @@ export function CalendarTaskPopupCard({
 					size="icon-lg"
 					aria-label="Delete"
 					onClick={onDelete}
-					disabled={busy}
+					// A quick second press would delete a version nobody has read.
+					disabled={busy || changed?.onDeleteAnyway !== undefined}
 					className="text-muted-foreground"
 				>
 					<Trash className="size-4" />
@@ -254,7 +263,7 @@ export function CalendarTaskPopupCard({
 							onChange({ ...editing, description: event.target.value })
 						}
 					/>
-					{!changed?.onSaveMine && (
+					{!changed?.onDiscardMine && (
 						<div className="flex justify-end gap-2">
 							<Button
 								variant="outline"

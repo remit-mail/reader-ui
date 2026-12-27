@@ -454,7 +454,7 @@ export const Task: Story = {
 };
 
 /** Every write finds a newer version of the task, which the calendar reads next. */
-let storedTask = staffingTask;
+let storedTask: typeof staffingTask | undefined = staffingTask;
 const refuseWrite = () => {
 	storedTask = {
 		...staffingTask,
@@ -469,25 +469,49 @@ const refuseWrite = () => {
 		{ status: 412 },
 	);
 };
+/** Or it finds that the task is gone. */
+const missTask = () => {
+	storedTask = undefined;
+	return HttpResponse.json(
+		{ status: 404, message: "no task in this calendar" },
+		{ status: 404 },
+	);
+};
 const TASK_PATH = `/api/calendar-tasks/${staffingTask.calendarTaskId}`;
-const changedTask = {
-	beforeEach: () => {
-		storedTask = staffingTask;
-	},
-	parameters: {
-		msw: {
-			handlers: [
-				http.get("/api/calendar-tasks", () =>
-					HttpResponse.json({ items: [storedTask] }),
-				),
-				http.get(TASK_PATH, () => HttpResponse.json(storedTask)),
-				http.patch(TASK_PATH, refuseWrite),
-				http.delete(TASK_PATH, refuseWrite),
-				...taskHandlers,
-			],
+const taskThatAnswers = (write: () => Response) =>
+	({
+		beforeEach: () => {
+			storedTask = staffingTask;
 		},
-	},
-} satisfies Partial<Story>;
+		parameters: {
+			msw: {
+				handlers: [
+					http.get("/api/calendar-tasks", () =>
+						HttpResponse.json({ items: storedTask ? [storedTask] : [] }),
+					),
+					http.get(TASK_PATH, () =>
+						storedTask ? HttpResponse.json(storedTask) : missTask(),
+					),
+					http.patch(TASK_PATH, write),
+					http.delete(TASK_PATH, write),
+					...taskHandlers,
+				],
+			},
+		},
+	}) satisfies Partial<Story>;
+const changedTask = taskThatAnswers(refuseWrite);
+const goneTask = taskThatAnswers(missTask);
+
+/** The popup takes the focus back right after Edit, which would cut typing short. */
+const saveTypedTitle = async (card: ReturnType<typeof within>) => {
+	await userEvent.click(await card.findByRole("button", { name: "Edit" }));
+	const title = card.getByRole("textbox", { name: "Title" });
+	await fireEvent.change(title, {
+		target: { value: "Send staffing numbers to Sam" },
+	});
+	await userEvent.click(card.getByRole("button", { name: "Save" }));
+	return title;
+};
 
 /** What was typed stays in the form, with the newer version and the choice below it. */
 export const TaskChangedElsewhere: Story = {
@@ -496,11 +520,7 @@ export const TaskChangedElsewhere: Story = {
 	name: "Task changed elsewhere",
 	play: async () => {
 		const card = within(await screen.findByRole("dialog"));
-		await userEvent.click(await card.findByRole("button", { name: "Edit" }));
-		const title = card.getByRole("textbox", { name: "Title" });
-		await userEvent.clear(title);
-		await userEvent.type(title, "Send staffing numbers to Sam");
-		await userEvent.click(card.getByRole("button", { name: "Save" }));
+		const title = await saveTypedTitle(card);
 		const now = within(
 			await card.findByRole("region", { name: "The task now" }),
 		);
@@ -523,7 +543,7 @@ export const TaskChangedElsewhereOnPhone: Story = {
 	globals: { viewport: { value: "mobile", isRotated: false } },
 };
 
-/** The card shows the task as it is now, and "Try again" deletes that one. */
+/** The card shows the task as it is now, and the bin is off until "Delete anyway". */
 export const TaskChangedBeforeDelete: Story = {
 	...Task,
 	...changedTask,
@@ -532,8 +552,9 @@ export const TaskChangedBeforeDelete: Story = {
 		const card = within(await screen.findByRole("dialog"));
 		await userEvent.click(await card.findByRole("button", { name: "Delete" }));
 		await expect(
-			await card.findByRole("button", { name: "Try again" }),
+			await card.findByRole("button", { name: "Delete anyway" }),
 		).toBeInTheDocument();
+		await expect(card.getByRole("button", { name: "Delete" })).toBeDisabled();
 		await expect(
 			card.getByRole("heading", { name: "Send staffing and room numbers" }),
 		).toBeInTheDocument();
@@ -543,6 +564,55 @@ export const TaskChangedBeforeDelete: Story = {
 export const TaskChangedBeforeDeleteOnPhone: Story = {
 	...TaskChangedBeforeDelete,
 	name: "Task changed before Delete on a phone",
+	globals: { viewport: { value: "mobile", isRotated: false } },
+};
+
+/** What was typed stays, and the task leaves the calendar behind the card. */
+export const TaskGoneWhileTyping: Story = {
+	...Task,
+	...goneTask,
+	name: "Task deleted while typing",
+	play: async ({ canvasElement }) => {
+		const card = within(await screen.findByRole("dialog"));
+		const title = await saveTypedTitle(card);
+		await expect(
+			await card.findByText(/^This task was deleted or moved, so/),
+		).toBeInTheDocument();
+		await expect(title).toHaveValue("Send staffing numbers to Sam");
+		await waitFor(() =>
+			expect(
+				within(canvasElement).queryByRole("button", { name: /^Task: / }),
+			).toBeNull(),
+		);
+	},
+};
+
+export const TaskGoneWhileTypingOnPhone: Story = {
+	...TaskGoneWhileTyping,
+	name: "Task deleted while typing on a phone",
+	globals: { viewport: { value: "mobile", isRotated: false } },
+};
+
+export const TaskGoneBeforeMarkDone: Story = {
+	...Task,
+	...goneTask,
+	name: "Task deleted before Mark done",
+	play: async () => {
+		const card = within(await screen.findByRole("dialog"));
+		await userEvent.click(
+			await card.findByRole("button", { name: "Mark done" }),
+		);
+		await expect(
+			await screen.findByRole("heading", {
+				name: "This task was deleted or moved",
+			}),
+		).toBeInTheDocument();
+	},
+};
+
+export const TaskGoneBeforeMarkDoneOnPhone: Story = {
+	...TaskGoneBeforeMarkDone,
+	name: "Task deleted before Mark done on a phone",
 	globals: { viewport: { value: "mobile", isRotated: false } },
 };
 

@@ -46,13 +46,18 @@ export function useCalendarTasks(window: CalendarWindow, enabled = true) {
 	return { tasks, error, refetch };
 }
 
+/** The task as it is stored now, or undefined when it can't be read. */
+export type CalendarTaskNow =
+	| RemitImapCalendarTaskResponse
+	| "gone"
+	| undefined;
+
 export type CalendarTaskRead =
 	| { kind: "loading" }
 	| {
 			kind: "found";
 			task: RemitImapCalendarTaskResponse;
-			/** The task as it is stored now, or undefined when it can't be read. */
-			readAgain: () => Promise<RemitImapCalendarTaskResponse | undefined>;
+			readAgain: () => Promise<CalendarTaskNow>;
 	  }
 	| { kind: "gone" }
 	| { kind: "failed"; error: unknown; retry: () => void };
@@ -71,10 +76,11 @@ export function useCalendarTask(calendarTaskId: string): CalendarTaskRead {
 			kind: "found",
 			task: data,
 			readAgain: async () => {
-				// The grid draws the older version too.
+				// The grid draws the older version too, and this read is one of those.
 				invalidate();
-				const read = await refetch();
-				return read.isError ? undefined : read.data;
+				const read = await refetch({ cancelRefetch: false });
+				if (!read.isError) return read.data;
+				return getErrorStatus(read.error) === 404 ? "gone" : undefined;
 			},
 		};
 	if (error === null) return { kind: "loading" };
@@ -88,28 +94,36 @@ export function useCalendarTask(calendarTaskId: string): CalendarTaskRead {
 	};
 }
 
-/** On a conflict the task changed elsewhere, so the same write fails again. */
-interface TaskRefusal {
+interface TaskRefused {
 	kind: "refused";
 	message: string;
-	conflict: boolean;
 }
 
-export type TaskWriteOutcome =
-	| { kind: "written"; task: RemitImapCalendarTaskResponse }
-	| TaskRefusal;
+/** The task changed elsewhere, or is no longer there, so the same write fails again. */
+export type TaskOutdated = { kind: "conflict" } | { kind: "gone" };
 
-export type TaskDeleteOutcome = { kind: "deleted" } | TaskRefusal;
+interface TaskWritten {
+	kind: "written";
+	task: RemitImapCalendarTaskResponse;
+}
 
-const refused = (error: unknown): TaskRefusal => {
-	const conflict = getErrorStatus(error) === 412;
-	return {
-		kind: "refused",
-		conflict,
-		message: conflict
-			? "it has changed since you opened it, and the new version couldn't be read."
-			: formatErrorMessage(error),
-	};
+export type TaskWriteOutcome = TaskWritten | TaskOutdated | TaskRefused;
+
+export type TaskDeleteOutcome =
+	| { kind: "deleted" }
+	| TaskOutdated
+	| TaskRefused;
+
+const refused = (error: unknown): TaskRefused => ({
+	kind: "refused",
+	message: formatErrorMessage(error),
+});
+
+const outdatedOrRefused = (error: unknown): TaskOutdated | TaskRefused => {
+	const status = getErrorStatus(error);
+	if (status === 412) return { kind: "conflict" };
+	if (status === 404) return { kind: "gone" };
+	return refused(error);
 };
 
 type TaskRef = Pick<
@@ -146,7 +160,7 @@ export function useCalendarTaskWrites() {
 		(input: RemitImapCreateCalendarTaskInput) =>
 			create
 				.mutateAsync({ body: input })
-				.then((task): TaskWriteOutcome => ({ kind: "written", task }))
+				.then((task): TaskWritten => ({ kind: "written", task }))
 				.catch(refused),
 		[create],
 	);
@@ -160,7 +174,7 @@ export function useCalendarTaskWrites() {
 					body: patch,
 				})
 				.then((task): TaskWriteOutcome => ({ kind: "written", task }))
-				.catch(refused),
+				.catch(outdatedOrRefused),
 		[update],
 	);
 	const deleteTask = useCallback(
@@ -172,7 +186,7 @@ export function useCalendarTaskWrites() {
 					headers: { "If-Match": task.etag },
 				})
 				.then((): TaskDeleteOutcome => ({ kind: "deleted" }))
-				.catch(refused),
+				.catch(outdatedOrRefused),
 		[remove],
 	);
 	return {

@@ -145,16 +145,20 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 				throw new Error(`task ${calendarTaskId} is drawn but was not read`);
 			void updateTask(task, { completed: !task.completed }).then((outcome) => {
 				if (outcome.kind === "written") return;
-				const why = outcome.conflict
-					? "it changed while you were looking at it."
-					: outcome.message;
+				const why =
+					outcome.kind === "conflict"
+						? "it changed while you were looking at it."
+						: outcome.kind === "gone"
+							? "it was deleted or moved."
+							: outcome.message;
+				const isOutdated = outcome.kind !== "refused";
 				pushError({
 					title: "Couldn't save this task",
 					detail: `${task.summary}: ${why}`,
 					reportDetail: why,
 					target: calendarTaskId,
-					onRetry: outcome.conflict ? retry : () => toggle(calendarTaskId),
-					retryLabel: outcome.conflict ? "Reload the week" : undefined,
+					onRetry: isOutdated ? retry : () => toggle(calendarTaskId),
+					retryLabel: isOutdated ? "Reload the week" : undefined,
 				});
 			});
 		},

@@ -96,6 +96,7 @@ export {
 } from "./useCalendarSuggestions";
 export { type CalendarsResult, useCalendars } from "./useCalendars";
 export {
+	type CalendarTaskNow,
 	type CalendarTaskRead,
 	type TaskDeleteOutcome,
 	type TaskWriteOutcome,

@@ -90,6 +90,19 @@ export const SaveMeetsNewerVersion: Story = {
 	},
 };
 
+/** There is no newer version to show, and nothing to put the text in. */
+export const SaveMeetsDeletedTask: Story = {
+	name: "Save meets a task that is gone",
+	args: {
+		editing: typed,
+		changed: {
+			text: "This task was deleted or moved, so what you typed isn't saved.",
+			onDiscardMine: none,
+		},
+	},
+};
+
+/** The bin is off, so a quick second press can't delete what nobody has read. */
 export const DeleteMeetsNewerVersion: Story = {
 	name: "Delete meets a newer version",
 	args: {
@@ -97,7 +110,7 @@ export const DeleteMeetsNewerVersion: Story = {
 		dueText: version.dueText,
 		changed: {
 			text: "This task has changed since you opened it, so it isn't deleted. This is how it is now.",
-			onRetry: none,
+			onDeleteAnyway: none,
 		},
 	},
 };

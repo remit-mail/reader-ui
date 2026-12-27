@@ -1,4 +1,4 @@
-/** What a person typed in a task, or pressed on it, meets a newer version of it. */
+/** What a person typed in a task, or pressed on it, survives a refusal and a task that changed elsewhere. */
 import assert from "node:assert/strict";
 import { type TestContext, test } from "node:test";
 import { createElement } from "react";
@@ -44,8 +44,10 @@ const openTask = async (t: TestContext) => {
 		};
 	};
 	const answerTask = ({ method, headers, body }: HttpCall) => {
+		if (!server.stored)
+			return Response.json({ message: "no task" }, { status: 404 });
 		if (method === "GET") return server.stored;
-		if (headers["if-match"] !== server.stored?.etag)
+		if (headers["if-match"] !== server.stored.etag)
 			return Response.json({ message: "Precondition" }, { status: 412 });
 		if (method === "DELETE") server.stored = undefined;
 		else put(body ?? {});
@@ -67,6 +69,10 @@ const openTask = async (t: TestContext) => {
 		return { items: [] };
 	});
 	const dom = createDomHarness();
+	// Without its block the popup goes to the corner, which jsdom can't measure.
+	Object.assign(globalThis, {
+		DOMRect: { fromRect: () => dom.document.body.getBoundingClientRect() },
+	});
 	t.after(() => {
 		dom.close();
 		http.restore();
@@ -101,6 +107,13 @@ const openTask = async (t: TestContext) => {
 	/** The card draws what was read a tick later. */
 	const headed = (text: string) =>
 		dom.waitFor(() => heading() === text, `the heading ${text}`);
+	const closed = () =>
+		dom.waitFor(() => !dom.query('[role="dialog"]'), "the popup to close");
+	/** The block of the task in the week. */
+	const drawn = () =>
+		dom
+			.queryAll('[aria-label^="Task:"]')
+			.some((node) => !node.closest('[role="dialog"]'));
 	const newer = () =>
 		dom.query('section[aria-label="The task now"]')?.textContent ?? "";
 	const writes = () =>
@@ -121,6 +134,8 @@ const openTask = async (t: TestContext) => {
 		shows,
 		title,
 		headed,
+		closed,
+		drawn,
 		newer,
 		writes,
 	};
@@ -221,24 +236,40 @@ test("a save that worked while its answer got lost is not a newer version of som
 	assert.equal(task.button("Try again"), undefined);
 });
 
-test("Try again after a refused Delete deletes the task as it is now", async (t) => {
+test("Delete anyway deletes the newer version, and the bin is off until then", async (t) => {
 	const task = await openTask(t);
 	await task.shows("Mark done");
 	task.put({ summary: "Dinner" });
 	await task.press("Delete");
 	await task.shows(CHANGED);
 	await task.headed("Dinner");
+	assert.equal(task.button("Delete")?.disabled, true);
+	assert.equal(task.button("Try again"), undefined);
+	task.dom.click(task.button("Delete") as Element);
 	assert.equal(task.server.stored?.summary, "Dinner");
 
-	await task.press("Try again");
-	await task.dom.waitFor(
-		() => task.server.stored === undefined && !task.button("Try again"),
-		"the popup to close",
-	);
+	await task.press("Delete anyway");
+	await task.closed();
 	assert.deepEqual(task.writes(), [
 		["DELETE", "etag-1"],
 		["DELETE", "etag-2"],
 	]);
+});
+
+test("Try again after a Delete that got no answer uses the task as it is now", async (t) => {
+	const task = await openTask(t);
+	await task.shows("Mark done");
+	task.server.instead = ({ method }) =>
+		method === "DELETE" ? lostAnswer() : undefined;
+	task.put({ summary: "Dinner" });
+	await task.press("Delete");
+	await task.shows("Couldn't delete the task");
+	await task.dom.queryClient.invalidateQueries();
+	await task.headed("Dinner");
+	task.server.instead = () => undefined;
+	await task.press("Try again");
+	await task.closed();
+	assert.equal(task.server.stored, undefined);
 });
 
 test("a refused Delete in the form shows the newer version first and keeps what was typed", async (t) => {
@@ -251,6 +282,7 @@ test("a refused Delete in the form shows the newer version first and keeps what 
 	await task.shows("so it isn't deleted");
 	assert.equal(task.title(), "Lunch");
 	assert.match(task.newer(), /Dinner/);
+	assert.equal(task.button("Delete")?.disabled, true);
 
 	await task.press("Save");
 	await task.shows("so what you typed isn't saved");
@@ -281,4 +313,80 @@ test("Mark done keeps the version it was pressed on, and is not tried again on a
 	await task.press("Mark done");
 	await task.dom.waitFor(() => task.server.stored?.completed === true, "done");
 	assert.equal(task.server.stored?.summary, "Dinner");
+});
+
+for (const [name, status] of [
+	["Save", 404],
+	["Delete", 404],
+	// Changed when it was sent, and gone when it is read again.
+	["Save", 412],
+] as const) {
+	test(`${name} in the form of a task that is gone (${status}) keeps what was typed until Discard mine`, async (t) => {
+		const task = await openTask(t);
+		await task.dom.waitFor(task.drawn, "the block of the task");
+		await task.press("Edit");
+		task.dom.type(task.dom.byLabel("Title"), "Lunch");
+		task.server.stored = undefined;
+		task.server.instead = ({ method }) =>
+			method === "GET"
+				? undefined
+				: Response.json({ message: "Refused" }, { status });
+		await task.press(name);
+		await task.shows(
+			"This task was deleted or moved, so what you typed isn't saved.",
+		);
+		assert.equal(task.button("Try again"), undefined);
+		assert.equal(task.button("Save"), undefined);
+		await task.dom.waitFor(() => !task.drawn(), "the block to leave");
+		assert.equal(task.title(), "Lunch");
+
+		await task.press("Discard mine");
+		await task.closed();
+	});
+}
+
+test("Delete on a task that is gone closes the popup, and it leaves the calendar", async (t) => {
+	const task = await openTask(t);
+	await task.dom.waitFor(task.drawn, "the block of the task");
+	await task.shows("Mark done");
+	task.server.stored = undefined;
+	await task.press("Delete");
+	await task.closed();
+	await task.dom.waitFor(() => !task.drawn(), "the block to leave");
+});
+
+test("Mark done on a task that is gone says so, and it leaves the calendar", async (t) => {
+	const task = await openTask(t);
+	await task.dom.waitFor(task.drawn, "the block of the task");
+	await task.shows("Mark done");
+	task.server.stored = undefined;
+	await task.press("Mark done");
+	await task.headed("This task was deleted or moved");
+	await task.dom.waitFor(() => !task.drawn(), "the block to leave");
+	await task.press("Close");
+	await task.closed();
+});
+
+test("Try again on a refused save sends what the form holds by then", async (t) => {
+	const task = await openTask(t);
+	task.server.instead = ({ method }) =>
+		method === "PATCH" ? lostAnswer() : undefined;
+	await task.press("Edit");
+	task.dom.type(task.dom.byLabel("Title"), "Lunch");
+	const { stored } = task.server;
+	await task.press("Save");
+	await task.shows("Couldn't save the task");
+	assert.equal(task.title(), "Lunch");
+
+	// The server was busy, so it has done nothing yet.
+	task.server.stored = stored;
+	task.server.instead = () => undefined;
+	task.dom.type(task.dom.byLabel("Title"), "Dinner");
+	await task.press("Try again");
+	await task.dom.waitFor(() => task.title() === undefined, "the form to close");
+	assert.equal(task.button("Try again"), undefined);
+	assert.deepEqual(task.writes(), [
+		["PATCH", "etag-1", "Lunch"],
+		["PATCH", "etag-1", "Dinner"],
+	]);
 });
