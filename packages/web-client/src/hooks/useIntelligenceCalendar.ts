@@ -35,6 +35,7 @@ import {
 	slotsAsText,
 	suggestionDate,
 	suggestionWhen,
+	suggestionWindows,
 	toCalendarInvite,
 	toEventSuggestion,
 } from "../lib/calendar-suggestion";
@@ -152,7 +153,9 @@ export function useIntelligenceCalendar(
 		calendarIds: [],
 		enabled: date !== "",
 	});
-	const freeBusy = useCalendarFreeBusyWeeks(date === "" ? [] : [dayWindow]);
+	const freeBusy = useCalendarFreeBusyWeeks(
+		anchor ? suggestionWindows(anchor) : [],
+	);
 
 	const context = {
 		threadId: thread.threadId,
@@ -210,12 +213,7 @@ export function useIntelligenceCalendar(
 						calendars.find((calendar) => calendar.id === defaultCalendarId)
 							?.name ?? "Calendar",
 					color: colorByCalendarId[defaultCalendarId] ?? "cal-1",
-					clashes:
-						unchecked ??
-						clashesOver(
-							{ start: invitation.dtStart, end: invitation.dtEnd },
-							freeBusy.spans,
-						),
+					clashes: unchecked ?? clashesOver(invitation, freeBusy.spans),
 					rsvp: standing.rsvp,
 					busy: working.answering === invitation.suggestionId,
 					failure: inviteFailure,
@@ -233,7 +231,13 @@ export function useIntelligenceCalendar(
 
 	const day: CalendarDayEntry[] = dayEvents.instances
 		.filter(isDrawnInstance)
-		.filter((instance) => !instance.allDay)
+		.filter(
+			({ allDay, transparency, start, end }) =>
+				!allDay ||
+				(transparency === "Opaque" &&
+					start.slice(0, 10) <= date &&
+					date < end.slice(0, 10)),
+		)
 		.sort((a, b) => a.start.localeCompare(b.start))
 		.map((instance) => {
 			const event = toCalendarEventData(
@@ -243,7 +247,7 @@ export function useIntelligenceCalendar(
 			);
 			return {
 				event,
-				timeText: formatInstantClock(instance.start),
+				timeText: instance.allDay ? "" : formatInstantClock(instance.start),
 				color: colorByCalendarId[instance.calendarId] ?? "cal-1",
 			};
 		});

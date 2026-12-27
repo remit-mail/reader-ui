@@ -7,11 +7,13 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { isoAt, startOfDay } from "../hooks/calendar";
 import {
 	type CalendarSuggestion,
 	clashesOver,
 	inviteStanding,
 	slotOffersOn,
+	suggestionWindows,
 	toCalendarInvite,
 	toEventSuggestion,
 } from "./calendar-suggestion";
@@ -141,25 +143,105 @@ describe("toEventSuggestion", () => {
 
 describe("clashesOver", () => {
 	it("names every busy stretch the span runs into and nothing beside it", () => {
-		const clashes = clashesOver(
-			{ start: "2026-09-01T08:00:00+00:00", end: "2026-09-01T09:00:00+00:00" },
-			[
-				{
-					start: "2026-09-01T07:00:00+00:00",
-					end: "2026-09-01T08:00:00+00:00",
-				},
-				{
-					start: "2026-09-01T08:30:00+00:00",
-					end: "2026-09-01T09:30:00+00:00",
-				},
-				{
-					start: "2026-09-01T09:00:00+00:00",
-					end: "2026-09-01T10:00:00+00:00",
-				},
-			],
-		);
+		const clashes = clashesOver(suggestion(), [
+			{
+				start: "2026-09-01T07:00:00+00:00",
+				end: "2026-09-01T08:00:00+00:00",
+			},
+			{
+				start: "2026-09-01T08:30:00+00:00",
+				end: "2026-09-01T09:30:00+00:00",
+			},
+			{
+				start: "2026-09-01T09:00:00+00:00",
+				end: "2026-09-01T10:00:00+00:00",
+			},
+		]);
 		assert.equal(clashes.length, 1);
 		assert.match(clashes[0].label, /^Busy /);
+	});
+
+	const wholeSecond = {
+		start: startOfDay("2026-09-02"),
+		end: startOfDay("2026-09-03"),
+	};
+
+	it("says all day for a day that is booked from midnight to midnight", () => {
+		const [clash] = clashesOver(
+			suggestion({
+				dtStart: isoAt("2026-09-02", "10:00"),
+				dtEnd: isoAt("2026-09-02", "11:00"),
+			}),
+			[wholeSecond],
+		);
+		assert.equal(clash.label, "Busy all day");
+	});
+
+	it("names the day beside an invitation over several", () => {
+		const labels = clashesOver(
+			suggestion({
+				allDay: true,
+				dtStart: "2026-09-01T00:00:00+00:00",
+				dtEnd: "2026-09-04T00:00:00+00:00",
+			}),
+			[
+				wholeSecond,
+				{
+					start: isoAt("2026-09-03", "23:00"),
+					end: isoAt("2026-09-03", "23:30"),
+				},
+				{
+					start: isoAt("2026-09-04", "00:30"),
+					end: isoAt("2026-09-04", "01:00"),
+				},
+			],
+		).map(({ label }) => label);
+		assert.equal(labels.length, 2);
+		assert.match(labels[0], /\b2\b.*, all day$/);
+		assert.match(labels[1], /\b3\b.*, 23:00 – 23:30$/);
+	});
+
+	it("counts one event that two windows cut in half once", () => {
+		const labels = clashesOver(
+			suggestion({
+				allDay: true,
+				dtStart: "2026-09-01T00:00:00+00:00",
+				dtEnd: "2028-09-01T00:00:00+00:00",
+			}),
+			[
+				{ start: startOfDay("2027-08-30"), end: startOfDay("2027-09-01") },
+				{ start: startOfDay("2027-09-01"), end: startOfDay("2027-09-03") },
+			],
+		).map(({ label }) => label);
+		assert.equal(labels.length, 1);
+		assert.match(labels[0], /\b30\b.* – .*\b2\b.*, all day$/);
+	});
+});
+
+describe("suggestionWindows", () => {
+	const over = (dtStart: string, dtEnd: string) =>
+		suggestionWindows(suggestion({ allDay: true, dtStart, dtEnd }));
+
+	it("cuts more than a year into windows the server answers, without a gap", () => {
+		const windows = over(
+			"2026-09-01T00:00:00+00:00",
+			"2028-10-01T00:00:00+00:00",
+		);
+		assert.equal(windows.length, 3);
+		assert.equal(windows[0].from, startOfDay("2026-09-01"));
+		assert.equal(windows[2].to, startOfDay("2028-10-01"));
+		for (const [index, { from, to }] of windows.entries()) {
+			assert.ok(Date.parse(to) - Date.parse(from) <= 366 * 86_400_000);
+			if (index > 0) assert.equal(from, windows[index - 1].to);
+		}
+	});
+
+	it("doesn't send a request a year for an end in the year 9999", () => {
+		const windows = over(
+			"2026-09-01T00:00:00+00:00",
+			"9999-12-31T00:00:00+00:00",
+		);
+		assert.equal(windows.length, 1);
 	});
 });
 

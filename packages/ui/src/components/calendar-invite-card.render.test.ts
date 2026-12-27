@@ -172,13 +172,15 @@ describe("CalendarInviteCard", () => {
 		assert.doesNotMatch(html, /Dentist/);
 	});
 
-	it("says once that the calendars are being read, also during an answer", () => {
-		const html = render({
+	it("says once that the calendars are being read, and Saving during an answer", () => {
+		const reading = {
 			addBlocked: "Reading your calendars…",
 			clashes: "reading",
-			busy: true,
-		});
-		assert.equal(html.split("Reading your calendars").length, 2);
+		} as const;
+		assert.equal(render(reading).split("Reading your calendars").length, 2);
+		const saving = render({ ...reading, busy: true });
+		assert.match(saving, /Saving…/);
+		assert.doesNotMatch(saving, /Reading your calendars/);
 	});
 
 	it("points at no control that is not there for a superseded one", () => {

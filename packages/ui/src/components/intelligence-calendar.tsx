@@ -1,6 +1,8 @@
 import { type ReactNode, useState } from "react";
 import { CalendarDays, Reply } from "../icons.js";
 import { cn } from "../lib/cn.js";
+import { DESKTOP_MEDIA_QUERY } from "../lib/layout-breakpoints.js";
+import { useMatchMedia } from "../lib/use-match-media.js";
 import { CalendarEventChip } from "./calendar-event-chip.js";
 import { CalendarInviteCard } from "./calendar-invite-card.js";
 import { CalendarSlotOffers } from "./calendar-slot-offers.js";
@@ -157,6 +159,7 @@ export function IntelligenceCalendar({
 		addBlocked,
 	} = data;
 	const { onReviewSuggestion } = actions;
+	const isDesktop = useMatchMedia(DESKTOP_MEDIA_QUERY);
 	const [zoneChoices, setZoneChoices] = useState<Record<string, string>>({});
 	const picked = new Set(prose?.picked ?? []);
 	const nothingToSay =
@@ -218,6 +221,7 @@ export function IntelligenceCalendar({
 						onOfferOtherTimes={actions.onOfferOtherTimes}
 						onRemove={actions.onRemoveInvite}
 						onOpenNewer={actions.onOpenNewerInvite}
+						touch={!isDesktop}
 					/>
 				</IntelligenceSection>
 			)}

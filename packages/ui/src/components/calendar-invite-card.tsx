@@ -212,7 +212,7 @@ export function CalendarInviteCard({
 							so.
 						</p>
 						{onRemove && (
-							<div className={cn("mt-2 flex gap-2", touch && "flex-wrap")}>
+							<div className="mt-2 flex flex-wrap gap-2">
 								<Button
 									size={touch ? "default" : "sm"}
 									onClick={onRemove}
@@ -244,7 +244,7 @@ export function CalendarInviteCard({
 					{asking || (unchecked && rsvp === "declined") ? (
 						// Until an answer is in, the busy time can already hold this event.
 						<CalendarClashStrip
-							clashes={busy ? "reading" : clashes}
+							clashes={busy ? "saving" : clashes}
 							onCheckAgain={onCheckAgain}
 							steady
 						/>
@@ -270,7 +270,7 @@ export function CalendarInviteCard({
 			{!stale &&
 				(asking ? (
 					<div className="flex flex-col gap-2 border-t border-border pt-3">
-						<div className={cn("flex gap-2", touch && "flex-wrap")}>
+						<div className="flex flex-wrap gap-2">
 							<Button
 								size={touch ? "default" : "sm"}
 								onClick={onAdd}
@@ -317,7 +317,10 @@ export function CalendarInviteCard({
 								size={touch ? "default" : "sm"}
 								onClick={mute.onMute}
 								disabled={busy}
-								className={cn("self-start", touch && "min-h-11 w-full")}
+								className={cn(
+									"h-auto min-h-7 max-w-full self-start whitespace-normal wrap-anywhere",
+									touch && "min-h-11 w-full",
+								)}
 							>
 								<BellOff />
 								{`Stop offering invitations from ${mute.sender}`}
