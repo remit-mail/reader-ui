@@ -13,12 +13,23 @@ import {
  */
 const opened = new Map<string, string>();
 
+/**
+ * The folder each message was first seen in. A move or a delete that is refused
+ * changes `opened`, so that the next one works, but not this: mail that was opened
+ * outside Trash and is there by now stays there when it is deleted.
+ */
+const firstSeen = new Map<string, string>();
+
 type Placed = Pick<RemitImapThreadMessageResponse, "messageId" | "mailboxId">;
 
 /** Starts over with the row a conversation was opened from, or with nothing. */
 export const startOpenedFolders = (row?: Placed): void => {
 	opened.clear();
-	if (row) opened.set(row.messageId, row.mailboxId);
+	firstSeen.clear();
+	if (row) {
+		opened.set(row.messageId, row.mailboxId);
+		firstSeen.set(row.messageId, row.mailboxId);
+	}
 };
 
 /**
@@ -32,19 +43,30 @@ export const keepOpenedFolders = (
 	messages: readonly RemitImapThreadMessageResponse[],
 	saysMoved: (message: RemitImapThreadMessageResponse) => boolean,
 ): void => {
-	for (const message of messages)
-		if (
-			!opened.has(message.messageId) ||
+	for (const message of messages) {
+		const { messageId, mailboxId } = message;
+		const isSaid =
 			hasAbandonedMove(message) ||
 			hasAbandonedDelete(message) ||
-			saysMoved(message)
-		)
-			opened.set(message.messageId, message.mailboxId);
+			saysMoved(message);
+		if (isSaid || !opened.has(messageId)) opened.set(messageId, mailboxId);
+		if (isSaid || !firstSeen.has(messageId))
+			firstSeen.set(messageId, mailboxId);
+	}
 };
 
-/** For messages the app itself moved: they count from where they are next read. */
+/** For messages the app asked to move: they count from where they are next read. */
 export const forgetOpenedFolders = (messageIds: readonly string[]): void => {
 	for (const messageId of messageIds) opened.delete(messageId);
+};
+
+/** The app itself put these open messages in `mailboxId`, as the person asked. */
+export const filedByPerson = (
+	messageIds: readonly string[],
+	mailboxId: string,
+): void => {
+	for (const messageId of messageIds)
+		if (firstSeen.has(messageId)) firstSeen.set(messageId, mailboxId);
 };
 
 /**
@@ -53,14 +75,23 @@ export const forgetOpenedFolders = (messageIds: readonly string[]): void => {
  */
 export const asOpenedNow = (): typeof asOpened => {
 	const now = new Map(opened);
+	const firstNow = new Map(firstSeen);
 	return (message) => {
 		const placed = asOpened(message);
-		return { ...placed, mailboxId: now.get(placed.id) ?? placed.mailboxId };
+		return {
+			...placed,
+			mailboxId: now.get(placed.id) ?? placed.mailboxId,
+			openedIn: firstNow.get(placed.id) ?? placed.openedIn,
+		};
 	};
 };
 
-/** A message to move or delete, in the folder the person opened it in. */
+/**
+ * A message to move or delete, in the folder the person opened it in. `openedIn` is
+ * that folder too, also after a move or a delete that was refused.
+ */
 export const asOpened = ({ messageId, mailboxId }: Placed) => ({
 	id: messageId,
 	mailboxId: opened.get(messageId) ?? mailboxId,
+	openedIn: firstSeen.get(messageId) ?? mailboxId,
 });

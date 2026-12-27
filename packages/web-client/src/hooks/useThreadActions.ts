@@ -71,7 +71,6 @@ export const useThreadActions = ({
 	const resolvedAccountId = knownAccountId ?? mailboxAccountId;
 	const onConversation = useOnConversation();
 	const threadId = thread?.threadId ?? address?.threadId;
-	const messageId = thread?.messageId ?? address?.messageId;
 
 	const { deleteMessages } = useDeleteMessages({
 		mailboxId: resolvedMailboxId ?? "",
@@ -106,34 +105,36 @@ export const useThreadActions = ({
 	const deleteThread = useCallback(() => {
 		if (!threadId) return;
 		const asOpened = asOpenedNow();
+		// Nothing says yet where mail is that has still to load. The person sent it to
+		// Trash, so where it is there, it stays.
+		const openedIn = mailboxId ?? (thread ? asOpened(thread).openedIn : "");
 		void onConversation(
 			thread ?? { threadId },
 			"delete",
 			"Couldn't delete this conversation",
 			(messages) =>
 				deleteMessages(
-					messages.map((message) => ({
-						id: message.messageId,
-						accountId: message.accountId ?? resolvedAccountId,
-						mailboxId: message.mailboxId,
-						seenIn: asOpened(message).mailboxId,
-					})),
+					messages.map((message) => {
+						const opened = asOpened(message);
+						return {
+							id: message.messageId,
+							accountId: message.accountId ?? resolvedAccountId,
+							mailboxId: message.mailboxId,
+							seenIn: opened.mailboxId,
+							openedIn: opened.openedIn,
+						};
+					}),
 					false,
-					resolvedMailboxId ??
-						(
-							messages.find((message) => message.messageId === messageId) ??
-							messages.at(0)
-						)?.mailboxId,
+					openedIn,
 				),
 		);
 	}, [
 		thread,
 		threadId,
-		messageId,
 		onConversation,
 		deleteMessages,
 		resolvedAccountId,
-		resolvedMailboxId,
+		mailboxId,
 	]);
 
 	const moveThread = useCallback(

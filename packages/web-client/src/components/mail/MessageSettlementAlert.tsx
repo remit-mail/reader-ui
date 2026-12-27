@@ -10,6 +10,7 @@ import {
 	buildBugReportContext,
 	buildGitHubIssueUrl,
 } from "../../lib/bug-report";
+import { asOpened } from "../../lib/opened-folders";
 import { MoveToTrigger } from "./MoveToTrigger";
 
 /**
@@ -77,14 +78,10 @@ export function MessageSettlementAlert({
 				id: threadMessage.messageId,
 				mailboxId: threadMessage.mailboxId,
 				accountId: scopedAccountId,
+				openedIn: asOpened(threadMessage).openedIn,
 			},
 		]);
-	}, [
-		deleteMessages,
-		threadMessage.messageId,
-		threadMessage.mailboxId,
-		scopedAccountId,
-	]);
+	}, [deleteMessages, threadMessage, scopedAccountId]);
 
 	const onMoveAgain = useCallback(
 		(destinationMailboxId: string) => {

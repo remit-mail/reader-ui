@@ -168,12 +168,14 @@ export const MessageActionMenu = ({
 	};
 
 	const handleDelete = () => {
+		const opened = asOpened({ messageId, mailboxId });
 		void deleteMessages([
 			{
 				id: messageId,
 				mailboxId,
 				accountId: accountId ?? mailboxAccountId,
-				seenIn: asOpened({ messageId, mailboxId }).mailboxId,
+				seenIn: opened.mailboxId,
+				openedIn: opened.openedIn,
 			},
 		]);
 	};

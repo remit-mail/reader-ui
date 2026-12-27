@@ -60,6 +60,8 @@ interface PlacedTarget extends BulkActionTarget {
 	 * app knows it to be by now, which says whether the mail is in Trash already.
 	 */
 	seenIn?: string;
+	/** The folder the person first saw it in, also after a delete that was refused. */
+	openedIn?: string;
 }
 
 /** Mail to delete. A press can come before the folders, which say whose it is. */
@@ -265,14 +267,22 @@ export const useDeleteMessages = ({
 				return;
 			}
 			const trashByAccount = readTrashByAccount(queryClient);
-			// A conversation can hold a message from another folder that is already in
-			// Trash. That is where this delete sends mail, so it stays there.
-			const rows = targets.filter(
-				(target) =>
-					target.mailboxId === openedIn ||
-					target.mailboxId !== trashByAccount.get(target.accountId)?.mailboxId,
-			);
+			// Mail that was opened in another folder can be in Trash by now, and a
+			// conversation can hold a message that is. That is where this delete sends
+			// mail, so it stays there, and leaves the screen like the rest.
+			const staysInTrash = (target: PlacedTarget) =>
+				target.mailboxId === trashByAccount.get(target.accountId)?.mailboxId &&
+				(target.mailboxId !== openedIn ||
+					target.mailboxId !== (target.openedIn ?? openedIn));
+			const rows = targets.filter((target) => !staysInTrash(target));
+			const leaveInTrash = () => {
+				const left = targets.filter(staysInTrash).map(({ id }) => id);
+				if (left.length === 0) return;
+				solved("filed", left);
+				onAfterOptimisticRemove?.(left);
+			};
 			if (rows.length === 0) {
+				leaveInTrash();
 				invalidateThreadListQueries(
 					queryClient,
 					threadListCacheKeys([openedIn]),
@@ -289,6 +299,7 @@ export const useDeleteMessages = ({
 				// The folder on screen goes first: its row leaves at once.
 				const isOnScreen = (row: BulkActionTarget) =>
 					row.mailboxId === openedIn;
+				leaveInTrash();
 				void send(
 					rows
 						.map(fromSeen)
@@ -298,13 +309,15 @@ export const useDeleteMessages = ({
 			}
 			confirmDelete({
 				targets: rows,
-				onConfirm: () =>
+				onConfirm: () => {
+					leaveInTrash();
 					void send(
 						markErased(rows, readTrashByAccount(queryClient)).map(fromSeen),
-					),
+					);
+				},
 			});
 		},
-		[send, queryClient, confirmDelete],
+		[send, solved, queryClient, confirmDelete, onAfterOptimisticRemove],
 	);
 
 	/** `openedIn` is the folder the mail was opened in, where only that mail says it. */
