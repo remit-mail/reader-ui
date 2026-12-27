@@ -1,6 +1,11 @@
 import type { QuarantineReportSections } from "@remit/ui";
 import { getRuntimeConfig } from "../runtime-config";
-import { APP_BUILD_TIME, APP_SHORT_SHA, GITHUB_COMMIT_URL } from "./app-info";
+import {
+	APP_BUILD_TIME,
+	APP_RELEASE,
+	APP_SHORT_SHA,
+	RELEASE_URL,
+} from "./app-info";
 import { currentRoute } from "./client-error-beacon";
 import { getRecentErrors } from "./console-errors";
 import {
@@ -29,8 +34,9 @@ const TRUNCATION_MARKER =
 
 export interface BugReportContext {
 	appShortSha: string;
-	/** Commit URL for the build, or undefined for a local "dev" build (no link). */
-	appCommitUrl?: string;
+	/** The release and its page, when the host named one. */
+	appRelease?: string;
+	appReleaseUrl?: string;
 	appBuildTime: string;
 	userAgent: string;
 	viewport: string;
@@ -77,7 +83,8 @@ export interface BugReportSeed {
 export function buildBugReportContext(seed?: BugReportSeed): BugReportContext {
 	return {
 		appShortSha: APP_SHORT_SHA,
-		appCommitUrl: GITHUB_COMMIT_URL,
+		appRelease: APP_RELEASE,
+		appReleaseUrl: RELEASE_URL,
 		appBuildTime: APP_BUILD_TIME,
 		userAgent: navigator.userAgent,
 		viewport: `${window.innerWidth}×${window.innerHeight}`,
@@ -101,13 +108,13 @@ export function buildBugReportContext(seed?: BugReportSeed): BugReportContext {
 /**
  * The report is public, so every string in it is redacted here, whoever built
  * the context and whichever field it is in. It runs before the stack is cut to
- * fit, because half an email address no longer reads as one. The commit URL is
- * a build constant whose SHA would read as an id.
+ * fit, because half an email address no longer reads as one. The release's page is
+ * a build constant and stays.
  */
 function redactContext(ctx: BugReportContext): BugReportContext {
 	const { origin, search } = new URL(ctx.href);
 	const redacted = JSON.parse(JSON.stringify(ctx), (field, value) => {
-		if (typeof value !== "string" || field === "appCommitUrl") return value;
+		if (typeof value !== "string" || field === "appReleaseUrl") return value;
 		if (field === "path") return redactAddress(value);
 		if (field === "stack" || field === "componentStack")
 			return redactStack(value, origin);
@@ -134,9 +141,10 @@ function clockTime(iso: string): string {
 }
 
 function versionLine(ctx: BugReportContext): string {
-	const version = ctx.appCommitUrl
-		? `[\`${ctx.appShortSha}\`](${ctx.appCommitUrl})`
-		: `\`${ctx.appShortSha}\``;
+	const release = ctx.appRelease
+		? `[\`${ctx.appRelease}\`](${ctx.appReleaseUrl}) at `
+		: "";
+	const version = `${release}\`${ctx.appShortSha}\``;
 	return `- **Version**: ${version} built ${ctx.appBuildTime}`;
 }
 

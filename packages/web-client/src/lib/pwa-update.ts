@@ -76,16 +76,18 @@ export const observeServerBuild = (
 		void registration.update().catch(reportPwaWarning);
 };
 
-export const installPwaUpdateCoordinator = (
+/** Answers whether the browser took the worker. Without it, nothing here moves the
+ * tab to a new version, and the caller installs `installStaleBuildReload`. */
+export const installPwaUpdateCoordinator = async (
 	pendingWrites: () => boolean,
 	sink: Telemetry = noopTelemetry,
 	signal?: AbortSignal,
-): Promise<void> | undefined => {
+): Promise<boolean> => {
 	telemetry = sink;
 	registerUpdateBlocker(pendingWrites);
 	registerUpdateBlocker(holdsTypedText);
 	trackTypedText(signal);
-	if (!("serviceWorker" in navigator)) return;
+	if (!("serviceWorker" in navigator)) return false;
 	const sw = navigator.serviceWorker;
 	let reloaded = false;
 	let registered: ServiceWorkerRegistration | undefined;
@@ -190,16 +192,13 @@ export const installPwaUpdateCoordinator = (
 		recoverSafely();
 	};
 	let chunkFailed = false;
-	window.addEventListener(
-		"vite:preloadError",
-		(event) => {
-			event.preventDefault();
-			chunkFailed = true;
-			if (registered)
-				void registered.update().then(check).catch(reportPwaWarning);
-		},
-		{ signal },
-	);
+	const updateForChunk = (event: Event) => {
+		event.preventDefault();
+		chunkFailed = true;
+		if (registered)
+			void registered.update().then(check).catch(reportPwaWarning);
+	};
+	window.addEventListener("vite:preloadError", updateForChunk, { signal });
 	return sw
 		.register("/sw.js", { scope: "/", updateViaCache: "none" })
 		.then((registration) => {
@@ -263,6 +262,11 @@ export const installPwaUpdateCoordinator = (
 				},
 				{ signal },
 			);
+			return true;
 		})
-		.catch(reportPwaWarning);
+		.catch((error) => {
+			window.removeEventListener("vite:preloadError", updateForChunk);
+			reportPwaWarning(error);
+			return false;
+		});
 };

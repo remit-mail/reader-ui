@@ -6,8 +6,8 @@ const meta: Meta<typeof AppVersion> = {
 	component: AppVersion,
 	parameters: { layout: "padded" },
 	args: {
-		sha: "a1b2c3d",
-		commitUrl: "https://github.com/remit-mail/reader/commit/a1b2c3d4e5f6",
+		version: "v0.59.0",
+		releaseUrl: "https://github.com/remit-mail/reader/releases/tag/v0.59.0",
 		buildTime: "2024-06-12T10:30:00.000Z",
 	},
 };
@@ -18,7 +18,7 @@ type Story = StoryObj<typeof AppVersion>;
 export const Default: Story = {};
 
 export const DevBuild: Story = {
-	args: { sha: "dev", commitUrl: undefined },
+	args: { version: "dev", releaseUrl: undefined },
 };
 
 export const InAboutSection: Story = {

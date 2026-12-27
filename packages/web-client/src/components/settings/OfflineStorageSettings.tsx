@@ -18,6 +18,8 @@ import {
 	type OfflineRuntime,
 } from "../../lib/offline-runtime";
 import { refreshOff } from "../../lib/offline-store";
+import { useOfflineSupport } from "../../lib/offline-support";
+import { getRuntimeConfig } from "../../runtime-config";
 
 function OfflineToggle({
 	offline,
@@ -53,7 +55,10 @@ function OfflineToggle({
 
 export function OfflineStorageSettings() {
 	const runtime = getOfflineRuntime();
+	const supported = useOfflineSupport();
 	if (runtime) return <Storage runtime={runtime} />;
+	if (supported === undefined) return null;
+	if (!supported) return <OfflineUnavailable />;
 	return readOfflineChoice() === "no" ? (
 		<div className="border-b border-border pb-4 mb-4">
 			<OfflineToggle
@@ -62,6 +67,28 @@ export function OfflineStorageSettings() {
 			/>
 		</div>
 	) : null;
+}
+
+/** What this browser needs first. A failure that Remit can't explain stays quiet. */
+function OfflineUnavailable() {
+	const { t } = useTranslation("common", { useSuspense: false });
+	const missing = !window.isSecureContext
+		? t(
+				"offlineStorage.needsHttps",
+				"To read mail without a connection, this server needs https.",
+			)
+		: getRuntimeConfig().tlsMode === "internal" &&
+			t(
+				"offlineStorage.needsTrust",
+				"To read mail without a connection, this browser first has to trust the certificate of this server, which you can download below.",
+			);
+	return (
+		missing && (
+			<p className="border-b border-border pb-4 mb-4 text-dense text-muted-foreground">
+				{missing}
+			</p>
+		)
+	);
 }
 
 function Storage({ runtime }: { runtime: OfflineRuntime }) {
