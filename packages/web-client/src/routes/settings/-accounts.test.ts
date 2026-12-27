@@ -248,12 +248,15 @@ describe("a provider's sign-in on the accounts page (reader#1817)", () => {
 
 	test("the sign-in goes on its own, after a question, once nothing uses it", async () => {
 		const account = {
-			...appPassword(googleSignIn()),
+			...appPassword(googleSignIn({ openChanges: 2 })),
 			syncedServices: ["Mail" as const],
 		};
 		const dom = await mountAccounts(undefined, withGoogle(account));
 		dom.click(dom.byText("button", "Remove the sign-in with Google"));
-		assert.match(dom.text(), /Your Google calendars go from Remit/);
+		assert.match(
+			dom.text(),
+			/Your Google calendars go from Remit.* 2 calendar changes that Google doesn't have yet are lost/,
+		);
 		assert.deepEqual(http?.to(`/accounts/${account.accountId}/sign-in`), []);
 		dom.click(dom.byText("button", "Remove the sign-in"));
 		await settle(dom);
