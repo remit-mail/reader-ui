@@ -74,6 +74,7 @@ import {
 	type DraftData,
 	dropUnsavedEdits,
 	hasUnsavedEdits,
+	isAddressAt,
 	isChangedElsewhere,
 	isDraftGone,
 	isThatMail,
@@ -739,6 +740,8 @@ export const ComposeForm = ({
 	// what is on screen.
 	const placeRef = useRef(place);
 	placeRef.current = place;
+	const outboxMessageIdRef = useRef(outboxMessageId);
+	outboxMessageIdRef.current = outboxMessageId;
 
 	const handleSaveFailed = (
 		error: unknown,
@@ -1679,7 +1682,7 @@ export const ComposeForm = ({
 		const left = takeLeftText(openDraft);
 		if (!left) return;
 		// A new message that opens in its place goes on with the text.
-		const goesOn = location.pathname.endsWith(`/${place.name}`);
+		const goesOn = isAddressAt(place);
 		if (goesOn) keepAsNewMessage(openDraft, left.typed);
 		// The alert that was there said the rest, so only a text that waits is news.
 		rescue(
@@ -1707,11 +1710,10 @@ export const ComposeForm = ({
 	// the same address, and that one goes on with this message.
 	useEffect(
 		() => () => {
-			const here = `/${placeRef.current.name}`;
-			// Without an id it isn't the draft that the address goes on with.
-			const isStillHere = openDraft.id
-				? location.pathname.includes(here)
-				: location.pathname.endsWith(here);
+			// Its first save can have given it an id that isn't in the address yet.
+			const isStillHere = [outboxMessageIdRef.current, openDraft.id].some(
+				(id) => isAddressAt(placeRef.current, id),
+			);
 			if (!isStillHere) openDraft.isLeft = true;
 			if (openDraft.isLeft) whenLeftRef.current();
 		},

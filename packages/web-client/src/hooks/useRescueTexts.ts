@@ -11,6 +11,7 @@ import {
 	draftsWithKeptText,
 	freeKeptTexts,
 	hasKeptTexts,
+	isAddressAt,
 	keptMayBeSent,
 	NEW_MESSAGE,
 	nextTryAt,
@@ -31,10 +32,7 @@ const isLeftToSave = ({
 	mayBeSent,
 	place,
 }: WaitingText): boolean =>
-	!isOpen &&
-	!isSaving &&
-	!mayBeSent &&
-	!location.pathname.endsWith(`/${place}`);
+	!isOpen && !isSaving && !mayBeSent && !isAddressAt({ name: place });
 
 const firstRetryAt = (): number =>
 	Math.min(

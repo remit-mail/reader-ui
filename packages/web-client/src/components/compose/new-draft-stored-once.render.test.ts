@@ -89,7 +89,7 @@ let stored: Map<string, Mail>;
 /** The id of the draft that each key made. */
 let keys: Map<string, string>;
 let losesAnswers: boolean;
-/** How long remit takes to answer a new draft. */
+/** How long remit takes to answer a new draft or a file. */
 let answered: Promise<void>;
 /** The list has more pages, and the draft isn't on the first one. */
 let isListed: boolean;
@@ -159,6 +159,7 @@ const answer = async ({
 		return { items: isListed ? [...stored.values()] : [] };
 	const [, id] = /\/outbox\/([^/]+)/.exec(path) ?? [];
 	if (!id) return { items: [] };
+	if (path.endsWith("/attachments")) await answered;
 	const found = stored.get(id);
 	if (!found) return httpError(404, "Not found");
 	if (method === "DELETE") stored.delete(id);
@@ -504,6 +505,16 @@ describe("a repeated save of a draft that is gone", () => {
 		assert.deepEqual(isKept(), []);
 	});
 
+	test("takes its row out of Drafts", async () => {
+		savedBefore(text("Lunch on Friday"), mail("first", "Dinner"));
+		await open(COMPOSE);
+		await opens("Lunch on Friday");
+		await shows(/Dinner/);
+		stored.clear();
+		await shows(GONE);
+		await dom.waitFor(() => !/Dinner/.test(shown()), "the row to go");
+	});
+
 	test("says so when Send finds it, and sends nothing", async () => {
 		savedBefore(text("Lunch"), undefined);
 		await open(COMPOSE);
@@ -550,6 +561,37 @@ describe("an older draft with the same text, when the first save never arrived",
 			assert.deepEqual(subjects(), ["Lunch", "Lunch on Friday"]);
 			assert.equal(patches().length, 0);
 		});
+});
+
+test("makes a draft of a message that is left while its first save is lost, and leaves an older one with the same text alone", async () => {
+	savedBefore(text("Lunch"), undefined);
+	keys.clear();
+	stored.set("older", mail("older", "Lunch on Friday"));
+	let lose = () => {};
+	answered = new Promise((_, reject) => {
+		lose = () => reject(new TypeError("Failed to fetch"));
+	});
+	await open(COMPOSE);
+	await opens("Lunch");
+	await dom.waitFor(() => posts().length === 1, "the save", 4000);
+	// It never arrived.
+	stored.delete(keys.get(KEY) ?? "");
+	keys.clear();
+	typeSubject("Lunch on Friday");
+	await dom.waitFor(
+		() => openedDrafts(({ unanswered }) => unanswered === 2).length === 1,
+		"the second save",
+		4000,
+	);
+	await go("/mail/inbox");
+	answered = Promise.resolve();
+	lose();
+	await dom.waitFor(() => isKept().length === 0, "the save", 5000);
+	await dom.wait(100);
+
+	assert.deepEqual(subjects(), ["Lunch on Friday", "Lunch on Friday"]);
+	assert.deepEqual([...usedKeys()], [KEY]);
+	assert.equal(patches().length, 0);
 });
 
 test("discards its own draft, and not an older one with the same text", async () => {
@@ -604,6 +646,37 @@ test("starts a new message of its own after a jump between the composers of two 
 	await dom.wait(100);
 	assert.deepEqual(subjects(), ["Lunch", "Another draft", "Dinner"]);
 });
+
+for (const [where, to, next] of [
+	["another list's draft", "/mail/flagged/compose/other", "Another draft"],
+	["another list's new message", "/mail/flagged/compose", ""],
+] as const)
+	test(`saves the choice in From that waits for a file after a jump to ${where}`, async () => {
+		accountIds = ["acc-1", "acc-2"];
+		stored.set("first", mail("first", "Lunch"));
+		stored.set("other", mail("other", "Another draft"));
+		let release = () => {};
+		answered = new Promise((resolve) => {
+			release = resolve;
+		});
+		await open("/mail/inbox/compose/first");
+		await opens("Lunch");
+		attachFile();
+		await dom.waitFor(() => http.to("/attachments").length > 0, "the file");
+		const from = document.querySelector<HTMLElement>("#from-account-selector");
+		assert.ok(from);
+		dom.select(from, "acc-2@example.com");
+		await go(to);
+		await opens(next);
+		release();
+		await dom.waitFor(
+			() => stored.get("first")?.accountId === "acc-2",
+			"the other account",
+			6000,
+		);
+		assert.deepEqual(subjects(), ["Lunch", "Another draft"]);
+		assert.equal(stored.get("other")?.accountId, "acc-1");
+	});
 
 test("sends its own draft after the message is left, and not an older one with the same text", async () => {
 	savedBefore(text("Lunch"), undefined);
