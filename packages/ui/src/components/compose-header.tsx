@@ -98,7 +98,7 @@ export const ComposeHeader = ({
 					{summary || "…"}
 				</span>
 				{summaryFrom && (
-					<span className="max-w-1/2 shrink-0 truncate text-xs text-muted-foreground">
+					<span className="max-w-3/5 shrink-0 truncate text-xs text-muted-foreground">
 						From: {summaryFrom}
 					</span>
 				)}

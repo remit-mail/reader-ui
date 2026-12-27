@@ -357,6 +357,7 @@ export {
 	AccountHealthCard,
 	SenderFlagRow,
 	SettingsLayout,
+	SettingsMenuAction,
 	type SettingsNavItem,
 } from "./components/settings-screen.js";
 export {

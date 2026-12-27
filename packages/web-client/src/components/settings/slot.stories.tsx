@@ -88,3 +88,22 @@ export const AccountMenuWithoutHostSections: Story = {
 		).toEqual(["Sign out"]);
 	},
 };
+
+/** Where the desktop's top bar is missing, the menu holds what stands in it. */
+export const PhoneMenu: Story = {
+	args: { authProvider: signedInAs("alice@example.com") },
+	globals: { viewport: { value: "mobile", isRotated: false } },
+	play: async ({ canvasElement }) => {
+		const page = within(canvasElement.ownerDocument.body);
+		await userEvent.click(
+			await page.findByRole("button", { name: "Open settings menu" }),
+		);
+		const menu = within(await page.findByRole("dialog", { name: "Settings" }));
+		await expect(
+			menu.getByRole("button", { name: "Report a bug" }),
+		).toBeInTheDocument();
+		await expect(
+			menu.getByRole("button", { name: "Sign out" }),
+		).toBeInTheDocument();
+	},
+};

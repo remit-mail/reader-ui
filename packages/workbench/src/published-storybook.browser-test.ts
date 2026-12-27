@@ -546,7 +546,7 @@ describe("the Storybook build published under a path prefix", () => {
 				await drag(page, await centre(page, "heading", "Folders"), 250);
 				await gone();
 			};
-			const last = drawer.getByRole("button", { name: "Report a bug" });
+			const last = drawer.getByRole("link", { name: "Travel" });
 			const first = drawer.getByRole("link", { name: /^Unified inbox/ });
 
 			await last.waitFor();
@@ -571,9 +571,8 @@ describe("the Storybook build published under a path prefix", () => {
 			await opened();
 			await expectInView(first, true);
 
-			const travel = drawer.getByRole("link", { name: "Travel" });
-			await travel.scrollIntoViewIfNeeded();
-			await travel.tap();
+			await last.scrollIntoViewIfNeeded();
+			await last.tap();
 			await gone();
 			const place = page.getByRole("heading", { level: 1, name: "Travel" });
 			await place.waitFor();
