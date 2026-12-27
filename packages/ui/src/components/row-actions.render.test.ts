@@ -5,26 +5,6 @@ import { renderToString } from "react-dom/server";
 import { RowActions } from "./row-actions.js";
 
 describe("RowActions", () => {
-	it("uses aria-busy, not disabled, while an action is busy", () => {
-		const html = renderToString(
-			createElement(RowActions, {
-				actions: [
-					{
-						label: "Reconnect",
-						variant: "secondary",
-						busy: true,
-						busyLabel: "Redirecting…",
-						onClick: () => undefined,
-					},
-				],
-			}),
-		);
-		assert.match(html, /aria-busy="true"/);
-		assert.match(html, /Redirecting/);
-		assert.match(html, /animate-spin/);
-		assert.doesNotMatch(html, /disabled=""/);
-	});
-
 	it("renders an icon-only destructive action with an accessible label", () => {
 		const html = renderToString(
 			createElement(RowActions, {

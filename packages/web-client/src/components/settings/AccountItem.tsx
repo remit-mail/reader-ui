@@ -15,17 +15,15 @@ import { Trash } from "@remit/ui/icons";
 import { formatRelativeTime } from "../../lib/format";
 import {
 	hasMail,
-	isOldMicrosoft,
 	mailServerOf,
 	mailSignInOf,
-	offeredServicesOf,
+	notOfferedText,
 	providerOf,
+	SERVICES,
 	type SignInProvider,
 	type SignInTask,
-	signInOf,
 	signInTask,
 } from "../../lib/sign-in";
-import { lookOf } from "../sign-in/provider-looks";
 import { AccountCalendar } from "./AccountCalendar";
 import { AccountServices } from "./AccountServices";
 import { SpecialFolderPrompt } from "./SpecialFolderPrompt";
@@ -70,27 +68,12 @@ const checkedLabelOf = (
 	return relative ? `checked ${relative}` : "not checked yet";
 };
 
-/** What is wrong, when the sign-in with the provider isn't what ended. */
-const errorDetailOf = (
-	account: RemitImapAccountResponse,
-): string | undefined => {
-	// What the mail server said, when it said anything. Not every refusal that
-	// fences an account is one a new sign-in clears — "SmtpClientAuthentication is
-	// disabled" is a tenant setting — so the stored reason outranks the generic one.
-	if (account.connectionState === "reauth_required")
-		return account.lastError ?? "Re-authentication required";
-	return account.lastError;
-};
-
 export interface AccountItemProps {
 	account: RemitImapAccountResponse;
 	/** The server's list. */
 	providers: SignInProvider[];
 	/** The calendars that come from this account. */
 	calendars: RemitImapCalendarResponse[];
-	/** An old Microsoft account is on its way to Microsoft's page. */
-	reconnecting: boolean;
-	onReconnect: () => void;
 	onSignIn: (task: SignInTask) => void;
 	onEdit: () => void;
 	onChooseCalendars: () => void;
@@ -102,49 +85,28 @@ export function AccountItem({
 	account,
 	providers,
 	calendars,
-	reconnecting,
-	onReconnect,
 	onSignIn,
 	onEdit,
 	onChooseCalendars,
 	onRemove,
 }: AccountItemProps) {
-	const signIn = signInOf(account);
 	const mailSignIn = mailSignInOf(account);
-	const provider = signIn && providerOf(signIn, providers);
-	const offered =
-		mailSignIn && provider
-			? offeredServicesOf(account, mailSignIn, provider)
-			: [];
-	const signInAgain = () => {
-		if (provider) onSignIn(signInTask(provider, account));
-	};
-	const addService = (service: AccountService) => {
-		if (provider) onSignIn(signInTask(provider, account, [service]));
+	const provider = providerOf(account, providers);
+	const offered = SERVICES.filter((service) =>
+		[provider?.services, mailSignIn?.grantedServices].some((services) =>
+			services?.includes(service),
+		),
+	);
+	const signInFor = (added: AccountService[] = []) => {
+		if (provider) onSignIn(signInTask(provider, account, added));
 	};
 	const ended = account.signIn?.state === "Ended" ? account.signIn : undefined;
-	// The alert below the card says it, in place of the server's own words.
-	const mailEnded = Boolean(ended && mailSignIn);
 	// An import leaves it like this. It has an error only after a password failed.
 	const waitsForPassword = account.connectionState === "credentials_missing";
-	const errorDetail = mailEnded ? undefined : errorDetailOf(account);
-
-	const primaryAction = (): RowAction | undefined => {
-		if (!hasMail(account)) return undefined;
-		if (mailEnded) return { label: "Manage", onClick: onEdit };
-		if (mailSignIn && account.connectionState === "reauth_required")
-			return {
-				label: "Reconnect",
-				variant: "secondary",
-				busy: reconnecting,
-				busyLabel: "Redirecting…",
-				onClick: isOldMicrosoft(account) ? onReconnect : signInAgain,
-			};
-		if (errorDetail)
-			return { label: "Reconnect", variant: "secondary", onClick: onEdit };
-		return { label: "Manage", onClick: onEdit };
-	};
-	const action = primaryAction();
+	const action: RowAction =
+		account.lastError && !(ended && mailSignIn)
+			? { label: "Reconnect", variant: "secondary", onClick: onEdit }
+			: { label: "Manage", onClick: onEdit };
 
 	return (
 		<div className="space-y-2">
@@ -154,10 +116,12 @@ export function AccountItem({
 				connector={connectorOf(account)}
 				checkedLabel={checkedLabelOf(account, calendars)}
 				muted={Boolean(account.muted?.value)}
-				errorDetail={errorDetail}
+				// Not every refusal is one that a new sign-in clears: the admin of a
+				// mail server can turn sending off.
+				errorDetail={account.lastError}
 				trailing={
 					<RowActions
-						actions={action && [action]}
+						actions={hasMail(account) ? [action] : []}
 						destructive={{
 							label: "Remove account",
 							iconOnly: true,
@@ -171,14 +135,12 @@ export function AccountItem({
 				<FailureAlert
 					title={`${ended.name} ended the sign-in.`}
 					error={[
-						"Sign in again to go on.",
-						mailSignIn
-							? hasMail(account) && lookOf(ended.provider).ended
-							: "Your mail still works.",
+						provider ? "Sign in again to go on." : notOfferedText(ended.name),
+						!mailSignIn && "Your mail still works.",
 					]
 						.filter(Boolean)
 						.join(" ")}
-					onRetry={signInAgain}
+					onRetry={provider && (() => signInFor())}
 					retryLabel="Sign in again"
 				/>
 			)}
@@ -204,7 +166,7 @@ export function AccountItem({
 					account={account}
 					signIn={mailSignIn}
 					offered={offered}
-					onAddService={isOldMicrosoft(account) ? undefined : addService}
+					onAddService={(service) => signInFor([service])}
 					// Only a provider whose calendars arrive here has any to choose.
 					onChooseCalendars={
 						calendars.length > 0 ? onChooseCalendars : undefined

@@ -41,7 +41,6 @@ export const startOpenedFolders = (row?: Placed): void => {
  * its message off the screen for a moment. A message whose move or delete was
  * given up says so on screen, so it counts from the folder it is back in. So does
  * one whose card says that Remit moved it (`saysMoved`), from the folder it went to.
- * A copy that was given up doesn't count: its message never left its folder.
  *
  * `firstSeen` changes on a give-up only when the app made that move, and once: the
  * message can go on saying it after something else moved it.

@@ -2,19 +2,16 @@ import {
 	ACCOUNT_SERVICE_EMPTY_MESSAGE,
 	AccountServiceChoice,
 	Button,
-	cn,
 	FailureAlert,
 } from "@remit/ui";
 import { LoaderCircle } from "@remit/ui/icons";
 import { useState } from "react";
 import {
 	addedServicesOf,
-	mailSignInOf,
 	type SignInTask,
-	signInOf,
+	servicesText,
 } from "../../lib/sign-in";
 import { type Flow, FlowStep, useStepKeys } from "../onboarding/FlowStep";
-import { lookOf, pagesOf, servicesText } from "./provider-looks";
 import { useProviderSignIn } from "./useProviderSignIn";
 
 export interface ProviderSignInStepProps {
@@ -43,7 +40,7 @@ export function ProviderSignInStep({
 		provider,
 		initialError: wrong,
 		isDone: (candidate, before) => {
-			const signIn = signInOf(candidate);
+			const { signIn } = candidate;
 			// A person who adds an account can sign in to one that is here with an
 			// app password.
 			if (!account)
@@ -56,18 +53,16 @@ export function ProviderSignInStep({
 			return (
 				candidate.accountId === account.accountId &&
 				signIn?.state === "Active" &&
-				// The mail server can refuse an account whose sign-in still works.
-				!(
-					mailSignInOf(candidate) &&
-					candidate.connectionState === "reauth_required"
-				) &&
 				services.every((service) => signIn.grantedServices.includes(service))
 			);
 		},
 		onConnected,
 	});
 	const choose = !account && provider.services.length > 1;
-	const { button, notes } = lookOf(provider.key);
+	const pages = [
+		email ? `Choose ${email}.` : "Choose your account.",
+		...provider.look.pages,
+	];
 
 	const submit = () => {
 		setNothingTicked(services.length === 0);
@@ -86,8 +81,7 @@ export function ProviderSignInStep({
 					? "Choose what you want to use in Remit."
 					: services.includes("Mail")
 						? `Use your ${provider.name} ${servicesText(services)} in Remit.`
-						: (notes?.Calendar ??
-							`See and change your ${provider.name} events in Remit.`)
+						: `See and change your ${provider.name} events in Remit.`
 			}
 			actions={
 				<>
@@ -97,15 +91,21 @@ export function ProviderSignInStep({
 						</Button>
 					)}
 					<Button
-						variant={button ? "outline" : "default"}
-						className={cn(button?.className)}
+						variant="outline"
+						// Google's rules hold for every provider:
+						// https://developers.google.com/identity/branding-guidelines
+						className="border-[#747775] bg-white text-[#1f1f1f] hover:bg-[#f2f2f2] hover:text-[#1f1f1f] dark:border-[#8e918f] dark:bg-[#131314] dark:text-[#e3e3e3] dark:hover:bg-[#2a2a2c] dark:hover:text-[#e3e3e3]"
 						disabled={redirecting}
 						onClick={submit}
 					>
 						{redirecting ? (
 							<LoaderCircle className="animate-spin" />
 						) : (
-							button && <img src={button.logo} alt="" className="size-5" />
+							<img
+								src={`data:image/svg+xml,${encodeURIComponent(provider.look.logo)}`}
+								alt=""
+								className="size-5"
+							/>
 						)}
 						Sign in with {provider.name}
 					</Button>
@@ -118,7 +118,6 @@ export function ProviderSignInStep({
 					<AccountServiceChoice
 						offered={provider.services}
 						selected={services}
-						notes={notes}
 						onChange={(next) => {
 							setServices(next);
 							setNothingTicked(false);
@@ -130,7 +129,7 @@ export function ProviderSignInStep({
 					<div className="text-sm text-foreground">
 						<p>At {provider.name}:</p>
 						<ol className="mt-1 list-outside list-decimal space-y-1 pl-5">
-							{pagesOf(provider, services, email).map((page) => (
+							{pages.map((page) => (
 								<li key={page} className="wrap-anywhere">
 									{page}
 								</li>

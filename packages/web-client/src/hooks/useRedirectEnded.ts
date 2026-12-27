@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef } from "react";
-import { useReturnFromRedirect } from "./useReturnFromRedirect";
 
 /** How the redirect ended: this window came back, or it never left. */
 export type RedirectEnd = "returned" | "stalled";
@@ -31,7 +30,8 @@ export const redirectStallMessage = (providerName: string): string =>
  *
  * The listeners are on from mount and `markRedirectStarted` runs synchronously
  * on the line before `assign`, so nothing here depends on a render landing
- * first.
+ * first. The gate is the pair of refs, which a redirect arms and a hidden
+ * interval satisfies.
  *
  * A page restored from the back-forward cache — browser Back out of the
  * provider's consent screen — is a return leg on its own evidence. Without it a
@@ -73,8 +73,8 @@ export const useRedirectEnded = (
 			stopStallWatch();
 		};
 		const handleVisibility = () => {
-			if (document.visibilityState !== "hidden") return;
-			markHidden();
+			if (document.visibilityState === "hidden") markHidden();
+			if (document.visibilityState === "visible") settle();
 		};
 		const handlePageShow = (event: PageTransitionEvent) => {
 			if (!event.persisted) return;
@@ -94,11 +94,6 @@ export const useRedirectEnded = (
 			stopStallWatch();
 		};
 	}, [settle, stopStallWatch]);
-
-	// Always listening: the gate is the pair of refs above, which a redirect
-	// arms and a hidden interval satisfies, not whether this hook is mounted
-	// with a flag already flipped.
-	useReturnFromRedirect(true, settle);
 
 	return useCallback(() => {
 		armed.current = true;
