@@ -4,14 +4,15 @@
  * the version the one before it made, and what was pressed last counts.
  */
 import type { RemitImapCalendarTaskResponse } from "@remit/api-http-client/types.gen.ts";
-import { useCallback, useRef } from "react";
+import { useCallback } from "react";
 import {
 	type TaskUpdateOutcome,
 	useCalendarTaskWrites,
 } from "./useCalendarTasks";
 
-/** A tick that wasn't saved, with what was asked last. */
-type TickRefused = Exclude<TaskUpdateOutcome, { kind: "written" }> & {
+/** A tick that wasn't saved: what was asked last, and over which version. */
+export type TickRefused = Exclude<TaskUpdateOutcome, { kind: "written" }> & {
+	task: RemitImapCalendarTaskResponse;
 	completed: boolean;
 };
 
@@ -21,31 +22,35 @@ type TickTask = (
 	completed?: boolean,
 ) => Promise<TickRefused | undefined>;
 
+/**
+ * What was asked last, for each task with a tick on its way. It outlives the
+ * calendar's screen, because somebody can leave and be back before the answer.
+ */
+const asked = new Map<string, boolean>();
+
 export function useTaskTicks(): TickTask {
 	const { updateTask } = useCalendarTaskWrites();
-	/** What was asked last, for each task with a tick on its way. */
-	const asked = useRef(new Map<string, boolean>());
 
 	return useCallback(
 		async (task, completed) => {
 			const id = task.calendarTaskId;
-			const underway = asked.current.get(id);
+			const underway = asked.get(id);
 			let wanted = completed ?? !(underway ?? task.completed);
-			asked.current.set(id, wanted);
+			asked.set(id, wanted);
 			if (underway !== undefined) return;
 
 			for (let over = task; ; ) {
 				const sent = wanted;
 				const outcome = await updateTask(over, { completed: sent });
-				wanted = asked.current.get(id) ?? sent;
+				wanted = asked.get(id) ?? sent;
 				if (outcome.kind === "written" && wanted !== sent) {
 					over = outcome.task;
 					continue;
 				}
-				asked.current.delete(id);
+				asked.delete(id);
 				return outcome.kind === "written"
 					? undefined
-					: { ...outcome, completed: wanted };
+					: { ...outcome, task: over, completed: wanted };
 			}
 		},
 		[updateTask],

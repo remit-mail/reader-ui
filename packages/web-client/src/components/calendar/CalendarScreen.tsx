@@ -30,6 +30,7 @@ import {
 import {
 	calendarInstanceId,
 	deviceTimeZone,
+	type TickRefused,
 	useAgendaFreeTime,
 	useCalendars,
 	useSendsFollowUp,
@@ -138,11 +139,12 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 	const { errors, pushError } = useErrorBanners();
 	const toggleTask = useCallback(
 		(calendarTaskId: string) => {
-			const tick = async (completed?: boolean) => {
-				const task = storedTask(calendarTaskId);
+			const tick = async (last?: TickRefused) => {
+				// Its week can be let go or lose it while the banner of a failure stands.
+				const task = storedTask(calendarTaskId) ?? last?.task;
 				// It went a moment ago, and the calendar still has to lose it.
 				if (!task) return;
-				const outcome = await tickTask(task, completed);
+				const outcome = await tickTask(task, last?.completed);
 				if (!outcome) return;
 				const why = outcome.conflict
 					? "it changed while you were looking at it."
@@ -152,9 +154,8 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 					detail: `${task.summary}: ${why}`,
 					reportDetail: why,
 					target: calendarTaskId,
-					onRetry: outcome.conflict
-						? retry
-						: () => void tick(outcome.completed),
+					unsolved: { wanted: "ticked", ids: [calendarTaskId] },
+					onRetry: outcome.conflict ? retry : () => void tick(outcome),
 					retryLabel: outcome.conflict ? "Reload the week" : undefined,
 				});
 			};

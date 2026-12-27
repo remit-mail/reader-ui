@@ -26,6 +26,7 @@ import { type HttpCall, httpError, mockFetch } from "../../test-support/http";
 
 const ID = staffingTask.calendarTaskId;
 const TASK = `/calendar-tasks/${ID}`;
+const OTHER_WEEK = STORY_WEEK.replace(/[^/]+$/, "2026-01-07");
 const POPUP = `${STORY_WEEK}/task/${ID}`;
 
 const OVERTAKEN = () => httpError(409, "Other changes came in between.");
@@ -114,6 +115,7 @@ const open = async (
 	};
 	return {
 		dom,
+		go: (to: string) => router.navigate({ to }),
 		stored,
 		write,
 		named,
@@ -315,7 +317,7 @@ test("Try again on a tick sends what was pressed last, over the last version", a
 	assert.deepEqual(ticksOf(app), [true, false, false]);
 });
 
-test("Try again on a tick goes over what was saved since it failed", async (t) => {
+test("Try again on a tick goes over what was read since it failed", async (t) => {
 	let isRefusing = true;
 	const app = await open(t, STORY_WEEK, () =>
 		isRefusing ? httpError(503) : undefined,
@@ -323,11 +325,96 @@ test("Try again on a tick goes over what was saved since it failed", async (t) =
 	await app.press(TICK);
 	await app.shows("Try again");
 	isRefusing = false;
-	await app.press(TICK);
-	await app.dom.waitFor(() => app.stored.get(ID)?.etag === "v2", "the tick");
+	const renamed = { ...staffingTask, summary: "Renamed", etag: "elsewhere" };
+	app.stored.set(ID, renamed);
+	void app.dom.queryClient.invalidateQueries();
+	await app.shows("Renamed");
 	await app.press("Try again");
-	await app.dom.waitFor(() => app.stored.get(ID)?.etag === "v3", "the retry");
-	await app.dom.flush();
+	await app.dom.waitFor(() => app.stored.get(ID)?.completed === true, "on");
+	assert.ok(!app.dom.text().includes(TICK_FAILED));
+});
+
+/** Fails a tick and lets go of its week, the way an unused read goes after a while. */
+const failAndLeave = async (t: TestContext) => {
+	const server = { isRefusing: true };
+	const app = await open(t, STORY_WEEK, () =>
+		server.isRefusing ? httpError(503) : undefined,
+	);
+	await app.press(TICK);
+	await app.shows("Try again");
+	await app.go(OTHER_WEEK);
+	app.dom.queryClient.removeQueries({ type: "inactive" });
+	return { app, server };
+};
+
+test("Try again on a tick is sent when its week was let go, each time", async (t) => {
+	const { app, server } = await failAndLeave(t);
+	await app.press("Try again");
+	await app.dom.waitFor(() => app.writes().length === 2, "the second try");
+	server.isRefusing = false;
+	await app.press("Try again");
+	await app.dom.waitFor(() => app.stored.get(ID)?.completed === true, "on");
 	assert.deepEqual(ticksOf(app), [true, true, true]);
-	assert.ok(!app.dom.text().includes("it changed while"));
+	assert.ok(!app.dom.text().includes(TICK_FAILED));
+});
+
+test("Try again on a tick of a task that is gone says that it isn't saved", async (t) => {
+	const { app, server } = await failAndLeave(t);
+	server.isRefusing = false;
+	app.stored.delete(ID);
+	await app.press("Try again");
+	await app.dom.waitFor(() => app.writes().length === 2, "the second try");
+	await app.dom.waitFor(() => app.dom.text().includes(TICK_FAILED), "why not");
+});
+
+for (const [what, button] of [
+	["on the calendar", TICK],
+	["in the popup", "Mark done"],
+])
+	test(`a newer press ${what} takes down the Try again of an older one, also before it is saved`, async (t) => {
+		let isRefusing = true;
+		const { waiting, hold } = gate();
+		const app = await open(t, POPUP, () =>
+			isRefusing ? httpError(503) : hold(),
+		);
+		await app.press(TICK);
+		await app.shows("Try again");
+		isRefusing = false;
+		await app.press(button);
+		await app.dom.waitFor(() => waiting.length > 0, "the newer press");
+		assert.ok(!app.named("Try again"));
+		waiting.shift()?.();
+		await app.shows("Mark not done");
+		assert.ok(!app.dom.text().includes(TICK_FAILED));
+	});
+
+test("deleting a task takes down the Try again of its tick", async (t) => {
+	let isRefusing = true;
+	const app = await open(t, POPUP, () =>
+		isRefusing ? httpError(503) : undefined,
+	);
+	await app.press(TICK);
+	await app.shows("Try again");
+	isRefusing = false;
+	await app.press("Delete");
+	await app.dom.waitFor(() => app.named("Delete") === undefined, "the delete");
+	assert.ok(!app.named("Try again"));
+});
+
+test("the last press counts when the calendar was left before the first was saved", async (t) => {
+	const { waiting, hold } = gate();
+	const app = await open(t, STORY_WEEK, hold);
+	await app.press(TICK);
+	await app.dom.waitFor(() => waiting.length > 0, "the first tick");
+	await app.go("/settings");
+	await app.dom.waitFor(() => app.named(TICK) === undefined, "settings");
+	await app.go(STORY_WEEK);
+	await app.press(TICK);
+	assert.equal(waiting.length, 1);
+	waiting.shift()?.();
+	await app.dom.waitFor(() => waiting.length > 0, "the last press");
+	waiting.shift()?.();
+	await app.dom.waitFor(() => app.stored.get(ID)?.completed === false, "off");
+	assert.deepEqual(ticksOf(app), [true, false]);
+	assert.ok(!app.dom.text().includes(TICK_FAILED));
 });

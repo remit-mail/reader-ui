@@ -21,6 +21,7 @@ import type { CalendarTaskData } from "@remit/ui";
 import { formatErrorMessage } from "@remit/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
+import { useErrorBanners } from "../../components/ui/error-banner-context";
 import { getErrorStatus } from "../../lib/error-classifier";
 import { useInvalidateCalendarReads } from "./useCalendarWrites";
 import type { CalendarWindow } from "./window";
@@ -128,6 +129,7 @@ const AGAIN_AFTER_409 = {
 
 export function useCalendarTaskWrites() {
 	const queryClient = useQueryClient();
+	const { solved } = useErrorBanners();
 	const invalidate = useInvalidateCalendarReads();
 	const create = useMutation({
 		...calendarTaskOperationsCreateCalendarTaskMutation(),
@@ -137,6 +139,10 @@ export function useCalendarTaskWrites() {
 	const update = useMutation({
 		...calendarTaskDetailOperationsUpdateCalendarTaskMutation(),
 		...AGAIN_AFTER_409,
+		onMutate: ({ path, body }) => {
+			// The "Try again" of an earlier tick would undo this one.
+			if (body.completed !== undefined) solved("ticked", [path.calendarTaskId]);
+		},
 		onSuccess: (task) => {
 			// The next write is built on this version, so it can't wait for a read.
 			queryClient.setQueryData(
@@ -161,7 +167,10 @@ export function useCalendarTaskWrites() {
 	const remove = useMutation({
 		...calendarTaskDetailOperationsDeleteCalendarTaskMutation(),
 		...AGAIN_AFTER_409,
-		onSuccess: invalidate,
+		onSuccess: (_data, { path }) => {
+			solved("ticked", [path.calendarTaskId]);
+			invalidate();
+		},
 	});
 
 	const createTask = useCallback(
