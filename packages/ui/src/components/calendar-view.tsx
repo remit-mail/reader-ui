@@ -155,7 +155,8 @@ const CLASS_NAMES = {
 const PHONE_MONTH_CLASS_NAMES = {
 	...CLASS_NAMES,
 	event: cn(CLASS_NAMES.event, "min-h-11 text-sm"),
-	moreIndicator: "absolute inset-0 flex items-end justify-end rounded-none px-2.5 pb-9",
+	moreIndicator:
+		"absolute inset-0 flex items-end justify-end rounded-none px-2.5 pb-9",
 };
 
 const COMPACT_CLASS_NAMES = {
