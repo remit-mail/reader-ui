@@ -22,7 +22,7 @@ import {
 	makeThreadMessage,
 	makeUserSettings,
 } from "../../test-support/fixtures";
-import { type HttpMock, mockFetch } from "../../test-support/http";
+import { type HttpMock, httpError, mockFetch } from "../../test-support/http";
 import {
 	describedMessage,
 	settle,
@@ -41,8 +41,10 @@ const account = makeAccount({
 
 let harness: DomHarness | undefined;
 let http: HttpMock | undefined;
+let listFails = false;
 
 afterEach(() => {
+	listFails = false;
 	harness?.close();
 	harness = undefined;
 	http?.restore();
@@ -78,7 +80,8 @@ const mountInbox = async (mailboxOf: Record<string, string>) => {
 		if (opened)
 			return { items: left.filter(({ threadId }) => threadId === opened) };
 		if (path.includes("/messages/")) return describedMessage;
-		if (path.includes("/threads")) return { items: left };
+		if (path.includes("/threads"))
+			return listFails ? httpError(500) : { items: left };
 		return { items: [] };
 	});
 
@@ -179,5 +182,23 @@ describe("# in the unified inbox", () => {
 		await press(mounted, "#");
 		await mounted.waitFor(() => isListed(mounted, "msg-3"), "the next one");
 		assert.deepEqual(deleted, ["msg-1", "msg-2"]);
+	});
+
+	it("deletes nothing while an error has taken the place of the rows", async () => {
+		const { mounted, deleted } = await mountInbox({
+			"msg-1": INBOX,
+			"msg-2": INBOX,
+		});
+		await press(mounted, "j");
+		listFails = true;
+		await press(mounted, "#");
+		await mounted.waitFor(
+			() => mounted.text().includes("Couldn't load messages"),
+			"the list to fail",
+		);
+
+		await press(mounted, "#");
+		await mounted.wait(200);
+		assert.deepEqual(deleted, ["msg-1"]);
 	});
 });

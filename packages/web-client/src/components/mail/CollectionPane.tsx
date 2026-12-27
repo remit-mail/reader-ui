@@ -274,7 +274,10 @@ function CollectionPaneProvider({
 			// on it, so a shortcut can never reach a bulk action the bar would have
 			// reviewed. What comes back here is a verb aimed at the bare cursor.
 			delete: () => {
-				if (triage.listCommandsRef.current?.requestVerb("delete")) return;
+				const shownList = triage.listCommandsRef.current;
+				if (shownList?.requestVerb("delete")) return;
+				// No row shows the cursor, so only the open conversation can go.
+				if (!shownList && triageTarget?.threadId !== threadId) return;
 				triageActions.deleteThread();
 			},
 			toggleStar: triageActions.toggleStar,
