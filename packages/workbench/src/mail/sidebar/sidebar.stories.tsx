@@ -10,6 +10,7 @@ const meta: Meta<typeof NavSidebar> = {
 	args: {
 		accounts,
 		inboxUnseen: 7,
+		outboxToCheck: 2,
 		onSelectNav: () => undefined,
 	},
 	render: (args) => (

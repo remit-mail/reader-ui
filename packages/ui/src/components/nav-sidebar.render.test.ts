@@ -98,18 +98,18 @@ describe("NavSidebar", () => {
 		assert.match(html, /<a href="\/mail\/personal-travel"/);
 	});
 
-	it("renders an Outbox entry with its pending count when set", () => {
+	it("has one Outbox for all accounts, and says how many mails need a look", () => {
 		const html = renderToString(
 			createElement(NavSidebar, {
-				accounts: [{ ...accounts[0], outboxPending: 3 }],
+				accounts: [...accounts, { ...accounts[0], id: "acct-work" }],
+				outboxToCheck: 3,
 				selectedNavId: "outbox",
 				onSelectNav: () => undefined,
 				linkComponent: hrefLink,
 			}),
 		);
-		assert.match(html, /Outbox/);
-		assert.match(html, /<a href="\/mail\/outbox"/);
-		assert.match(html, /3/);
+		assert.equal(html.match(/<a href="\/mail\/outbox"/g)?.length, 1);
+		assert.match(html, /aria-label="Outbox, 3 to check"/);
 	});
 
 	it("shows the empty state when no accounts are configured", () => {

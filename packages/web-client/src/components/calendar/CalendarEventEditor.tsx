@@ -162,7 +162,6 @@ export function CalendarNewEventSidebar() {
 	const [pickedSender, setPickedSender] = useState<string | undefined>();
 	const [guestQuery, setGuestQuery] = useState("");
 	const guestSuggestions = useGuestSuggestions(guestQuery);
-	const { trackSends } = useCalendarSession();
 	const titleRef = useRef<HTMLInputElement>(null);
 	const failureRef = useRef<HTMLDivElement>(null);
 	const clock = deviceTimeZone();
@@ -260,7 +259,6 @@ export function CalendarNewEventSidebar() {
 		}).then((outcome) => {
 			if (outcome.kind === "created") {
 				dispatch({ type: "saved" });
-				trackSends(outcome.sends);
 				focusSaved(outcome.calendarObjectId);
 				leave();
 				return;
@@ -352,7 +350,6 @@ export function CalendarEditEventSidebar({
 	const [pickedSender, setPickedSender] = useState<string | undefined>();
 	const [guestQuery, setGuestQuery] = useState("");
 	const guestSuggestions = useGuestSuggestions(guestQuery);
-	const { trackSends } = useCalendarSession();
 	const titleRef = useRef<HTMLInputElement>(null);
 	const failureRef = useRef<HTMLDivElement>(null);
 	const goneId = useId();
@@ -500,7 +497,6 @@ export function CalendarEditEventSidebar({
 		).then((outcome) => {
 			if (outcome.kind === "written") {
 				dispatch({ type: "saved" });
-				trackSends(outcome.sends);
 				focusSaved(calendarObjectId);
 				leave();
 				return;

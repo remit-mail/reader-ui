@@ -164,7 +164,6 @@ import { useHoldUpdates } from "../../hooks/useHoldUpdates";
 import { useIsDesktop } from "../../hooks/useMediaQuery.js";
 import { useVisualViewport } from "../../hooks/useVisualViewport.js";
 import type { ComposeMode } from "./ComposeProvider";
-import { useCompose } from "./ComposeProvider";
 import { FromSelector } from "./FromSelector";
 
 /**
@@ -497,7 +496,6 @@ export const ComposeForm = ({
 }: ComposeFormProps) => {
 	// Keep the whole composition session stable, including debounced autosaves.
 	useHoldUpdates();
-	const { startSendPolling } = useCompose();
 	const { pushError, dismissError } = useErrorBanners();
 	const configureSmtp = useConfigureAccountSmtp();
 	const isDesktop = useIsDesktop();
@@ -2116,7 +2114,6 @@ export const ComposeForm = ({
 					}));
 					closeDraft(openDraft);
 					dropDraftFromOutboxList(queryClient, messageId);
-					startSendPolling(messageId);
 					if (!isOpen(openDraft)) return;
 					if (!isFilled || typedTextRef.current() === sentText) onClose();
 					else markDraftGone(openDraft);
@@ -2253,7 +2250,6 @@ export const ComposeForm = ({
 			isOpen,
 			closeDraft,
 			queryClient,
-			startSendPolling,
 			dismissRefusal,
 			reportRefusal,
 			onClose,

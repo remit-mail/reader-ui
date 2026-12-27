@@ -28,7 +28,7 @@ import {
 import { withoutLabelFolders } from "../../lib/label-folders";
 import { readLastAccount, writeLastAccount } from "../../lib/last-account";
 import { useMailContext } from "../../lib/mail-context";
-import { isOutboxListRow } from "../../lib/outbox-status";
+import { needsALook } from "../../lib/outbox-status";
 import {
 	labelIdOfNavId,
 	labelNavId,
@@ -154,11 +154,6 @@ function useMailNav(
 
 	const { mails } = useOutboxList();
 
-	const outboxPendingCount = useMemo(
-		() => mails.filter((item) => isOutboxListRow(item.status)).length,
-		[mails],
-	);
-
 	const navAccounts: NavAccount[] = useMemo(() => {
 		return accounts.map((account, i) => {
 			const allMailboxes = foldersByAccount[i];
@@ -182,9 +177,6 @@ function useMailNav(
 				email: account.email,
 				hierarchyDelimiter: allMailboxes[0]?.hierarchyDelimiter ?? "",
 				muted: Boolean(account.muted),
-				// Outbox is a shared singleton shown inside each account's section,
-				// matching existing sidebar behaviour.
-				outboxPending: outboxPendingCount,
 				status,
 				onRetry: () => void refetch(),
 				mailboxes: [...system, ...folders].map((mb) =>
@@ -195,7 +187,6 @@ function useMailNav(
 	}, [
 		accounts,
 		foldersByAccount,
-		outboxPendingCount,
 		translator,
 		labels,
 		isPending,
@@ -296,6 +287,7 @@ function useMailNav(
 		accounts: navAccounts,
 		labels: navLabels,
 		inboxUnseen,
+		outboxToCheck: mails.filter(needsALook).length,
 		selectedNavId,
 		onSelectNav: handleSelectNav,
 		linkComponent,

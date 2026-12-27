@@ -806,6 +806,7 @@ export const mailHandlers = (
 			const queued: RemitImapOutboxMessageResponse = {
 				...current,
 				status: "queued",
+				lastError: undefined,
 			};
 			outbox.set(id, queued);
 			return HttpResponse.json<RemitImapOutboxMessageResponse>(queued);

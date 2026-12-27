@@ -8,6 +8,7 @@ import {
 } from "../../auth/provider";
 import { AppPage } from "../../components/ui/ErrorBannerProvider";
 import { openedDrafts, updateOpenDraft } from "../../lib/open-draft";
+import { writeSeenUntil } from "../../lib/outbox-notice";
 import { noopTelemetry } from "../../lib/telemetry";
 import { clearTypedCalendar } from "../../lib/typed-calendar";
 import { createAppRouter } from "../../router";
@@ -40,8 +41,13 @@ const createStoryQueryClient = (): QueryClient =>
 		},
 	});
 
-/** Stories share a page, and text of the one before would be a draft in this one. */
-const forgetTexts = (): void => {
+/**
+ * Stories share a page. Text of the one before would be a draft in this one, and a
+ * notice that was closed there wouldn't show here.
+ */
+const forgetTheOneBefore = (): void => {
+	writeSeenUntil("notSent", 0);
+	writeSeenUntil("mayHaveBeenSent", 0);
 	for (const draft of openedDrafts(({ shownIn }) => shownIn === 0)) {
 		draft.cancelScheduled?.();
 		draft.cancelScheduled = undefined;
@@ -61,7 +67,7 @@ export function AppStory({
 }: AppStoryProps) {
 	const [queryClient] = useState(createStoryQueryClient);
 	const [router] = useState(() => {
-		forgetTexts();
+		forgetTheOneBefore();
 		authProvider.configure();
 		return createAppRouter(
 			queryClient,

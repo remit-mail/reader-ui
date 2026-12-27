@@ -12,7 +12,7 @@ export function ListHeader({
 	children?: ReactNode;
 }) {
 	return (
-		<header className="flex h-10 shrink-0 items-center gap-2 px-4">
+		<header className="flex min-h-10 shrink-0 items-center gap-2 px-4">
 			{searchField || (
 				<>
 					<h1 className="min-w-0 flex-1 truncate text-sm font-label">

@@ -10,6 +10,7 @@ import {
 	newsletterBacklog,
 	WORK,
 } from "../../mocks/story-frame/mail-world";
+import { notSent } from "../../mocks/story-frame/outbox-mails";
 
 const world = mailWorld();
 const fullWorld = mailWorld({
@@ -317,6 +318,9 @@ export const PhoneSearchFromTheOutbox: Story = {
 	tags: ["!dev"],
 	args: { url: "/mail/outbox" },
 	globals: phone,
+	parameters: {
+		msw: { handlers: mailHandlers(mailWorld({ outbox: [notSent] })) },
+	},
 	play: async () => {
 		await page().findByRole("heading", { level: 1, name: "Outbox" });
 		await userEvent.click(page().getByRole("button", { name: "Search" }));
@@ -330,8 +334,11 @@ export const PhoneSearchFromTheOutbox: Story = {
 
 /** An open outbox message has the bar and its own Back. */
 export const PhoneOutboxMessage: Story = {
-	args: { url: "/mail/outbox/draft/out-queued" },
+	args: { url: `/mail/outbox/draft/${notSent.outboxMessageId}` },
 	globals: phone,
+	parameters: {
+		msw: { handlers: mailHandlers(mailWorld({ outbox: [notSent] })) },
+	},
 	play: async () => {
 		await expect(
 			await page().findByRole("button", { name: "Back" }),
@@ -347,6 +354,9 @@ export const PhoneOutboxMessageGone: Story = {
 	tags: ["!dev"],
 	args: { url: "/mail/outbox/draft/sent-already" },
 	globals: phone,
+	parameters: {
+		msw: { handlers: mailHandlers(mailWorld({ outbox: [notSent] })) },
+	},
 	play: async () => {
 		await expect(
 			await page().findByRole("navigation", { name: "Main" }),

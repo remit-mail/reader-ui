@@ -16,8 +16,10 @@ export interface DrawerRowProps {
 	label: string;
 	/** A quiet word behind the label, such as the account an inbox belongs to. */
 	detail?: string;
-	/** Unread emails. Zero shows nothing. */
+	/** Unread emails, unless `countWord` says otherwise. Zero shows nothing. */
 	count?: number;
+	/** What a screen reader hears after the count. */
+	countWord?: string;
 	/** The place the reader is in. */
 	current?: boolean;
 	/** How many folders this one sits inside. */
@@ -36,6 +38,7 @@ export function DrawerRow({
 	label,
 	detail,
 	count,
+	countWord = "unread",
 	current = false,
 	depth = 0,
 	unavailable,
@@ -83,7 +86,7 @@ export function DrawerRow({
 			)}
 		</>
 	);
-	const name = [label, detail, unread ? `${count} unread` : undefined]
+	const name = [label, detail, unread ? `${count} ${countWord}` : undefined]
 		.filter(Boolean)
 		.join(", ");
 

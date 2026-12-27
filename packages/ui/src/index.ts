@@ -59,7 +59,6 @@ export { CalendarEventSidebar } from "./components/calendar-event-sidebar.js";
 export {
 	type CalendarAnswer,
 	CalendarEventGuests,
-	CalendarInvitationsNotSent,
 	CalendarReplyRow,
 	type CalendarSender,
 	CalendarSenderField,
@@ -263,7 +262,10 @@ export {
 	usePagePlace,
 } from "./components/notice-place.js";
 export { OutboxRow } from "./components/outbox-row.js";
-export type { OutboxStatus } from "./components/outbox-status-badge.js";
+export {
+	OutboxStatusBadge,
+	type OutboxWord,
+} from "./components/outbox-status-badge.js";
 export { OverflowMenu } from "./components/overflow-menu.js";
 export {
 	PageBanner,

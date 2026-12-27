@@ -41,6 +41,10 @@ export interface PushErrorInput {
 	/** What the retry acts on. Failures that read the same on two of them stay two. */
 	target?: string;
 	unsolved?: Unsolved;
+	/** Somebody closed it, or pressed its button. */
+	onClose?: () => void;
+	/** Nothing went wrong in remit, so there is nothing to report. */
+	isNoFault?: boolean;
 	/** The error whose detail and stack belong to this banner. */
 	error?: unknown;
 }
@@ -103,6 +107,7 @@ export const isMessageNotFoundError = (error: unknown): boolean => {
 export interface BannerEntry extends PageBannerEntry {
 	target?: string;
 	unsolved?: Unsolved;
+	onClose?: () => void;
 }
 
 const isSame = (one: BannerEntry, other: BannerEntry): boolean =>
@@ -160,5 +165,6 @@ export const buildEntry = (
 	retryLabel: input.retryLabel,
 	target: input.target,
 	unsolved: input.unsolved,
+	onClose: input.onClose,
 	reportHref,
 });

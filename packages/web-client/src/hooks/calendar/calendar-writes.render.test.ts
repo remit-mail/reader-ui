@@ -13,6 +13,7 @@ import {
 	mockFetch,
 } from "../../test-support/http";
 import { useCalendarData } from "../useCalendarData";
+import { outboxListOptions } from "../useOutboxList";
 import { type CalendarWrites, useCalendarWrites } from "./useCalendarWrites";
 
 const WORK = "11111111-1111-4111-8111-111111111111";
@@ -256,4 +257,24 @@ describe("a session that has lapsed", () => {
 	 * events draws a clear week, and a clear week is what a reader plans around
 	 * — they never learn their session ended, and neither does the app.
 	 */
+});
+
+describe("a change that sends mail", () => {
+	it("reads the Outbox again, and a change that sends none doesn't", async () => {
+		const { queryKey } = outboxListOptions();
+		const isRead = () =>
+			!harness?.queryClient.getQueryState(queryKey)?.isInvalidated;
+		let sends: unknown[] = [];
+		await mount(({ method }) =>
+			method === "DELETE" ? { sends } : { items: [] },
+		);
+		harness?.queryClient.setQueryData(queryKey, { items: [] });
+
+		await write((writes) => writes.deleteEvent(scopedWrite));
+		assert.ok(isRead());
+
+		sends = [{ outboxMessageId: "out-1", email: "ada@example.com" }];
+		await write((writes) => writes.deleteEvent(scopedWrite));
+		assert.ok(!isRead());
+	});
 });
