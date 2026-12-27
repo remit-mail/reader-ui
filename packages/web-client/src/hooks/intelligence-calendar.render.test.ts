@@ -33,6 +33,7 @@ import {
 	mockFetch,
 } from "../test-support/http";
 import { threadRouter } from "../test-support/thread-router";
+import { isoAt } from "./calendar";
 import { useIntelligenceCalendar } from "./useIntelligenceCalendar";
 
 const CALENDAR = "11111111-1111-4111-8111-111111111111";
@@ -252,6 +253,77 @@ describe("the invitation beside the open message", () => {
 			"the card to read back the accepted state",
 		);
 		assert.doesNotMatch(harness?.text() ?? "", /Nothing else is booked/);
+	});
+
+	it("checks an invitation over two days on both of them", async () => {
+		const second = isoAt("2026-09-02", "15:00");
+		await mount(({ path, url }) => {
+			if (path.endsWith("/calendars")) return { items: calendars };
+			if (path.endsWith("/calendar-suggestions"))
+				return {
+					items: [
+						{
+							...invitation("Pending"),
+							dtStart: isoAt("2026-09-01", "10:00"),
+							dtEnd: isoAt("2026-09-02", "17:00"),
+						},
+					],
+				};
+			const asked = new URL(url, "http://localhost").searchParams;
+			if (
+				path.endsWith("/calendar-free-busy") &&
+				Date.parse(asked.get("to") ?? "") > Date.parse(second)
+			)
+				return {
+					items: [{ start: second, end: isoAt("2026-09-02", "16:00") }],
+				};
+			return { items: [] };
+		});
+		await harness?.waitFor(
+			() => harness?.text().includes("This clashes with") === true,
+			"the clash on the second day",
+		);
+	});
+
+	it("lists what takes the whole day, and leaves out what doesn't", async () => {
+		const answering = server(() => "Accepted");
+		const allDay = (
+			summary: string,
+			day: string,
+			next: string,
+			transparency = "Opaque",
+		) => ({
+			calendarId: CALENDAR,
+			calendarObjectId: summary,
+			recurrenceId: "",
+			icalUid: summary,
+			summary,
+			start: `${day}T00:00:00+02:00`,
+			end: `${next}T00:00:00+02:00`,
+			allDay: true,
+			status: "Confirmed",
+			transparency,
+			zoneCertainty: "Local",
+			etag: "etag-1",
+			hasRecurrence: false,
+			participation: "Unscheduled",
+		});
+		await mount((call) =>
+			call.path.endsWith("/calendar-events")
+				? {
+						items: [
+							allDay("Moving house", "2026-08-31", "2026-09-02"),
+							allDay("Yesterday's fair", "2026-08-31", "2026-09-01"),
+							allDay("A birthday", "2026-09-01", "2026-09-02", "Transparent"),
+						],
+					}
+				: answering(call),
+		);
+		await harness?.waitFor(
+			() => harness?.text().includes("Moving house") === true,
+			"the event that takes the day",
+		);
+		assert.doesNotMatch(harness?.text() ?? "", /fair|birthday/);
 	});
 
 	it("offers no other times until the calendars were checked, and checks again when asked", async () => {
