@@ -16,6 +16,13 @@ import {
 } from "./request-breadcrumbs";
 import { installSession } from "./session";
 
+Object.defineProperties(navigator, {
+	locks: { value: locks },
+	storage: { value: { estimate: async () => ({ usage: 0 }) } },
+});
+Object.assign(globalThis, { indexedDB });
+const options = { sessionUrl: "/api/session" };
+
 const offlineApp = (runtime: OfflineRuntime) =>
 	createElement(
 		ErrorBannerProvider,
@@ -45,13 +52,8 @@ test("the path alone decides whether downloaded mail opens behind the sign-in ga
 });
 
 test("a session check that fails at startup opens the banner above the app", async (t) => {
-	Object.defineProperties(navigator, {
-		locks: { value: locks },
-		storage: { value: { estimate: async () => ({ usage: 0 }) } },
-	});
 	const originalChannel = globalThis.BroadcastChannel;
 	Object.assign(globalThis, {
-		indexedDB,
 		BroadcastChannel: class extends BroadcastChannel {
 			constructor(name: string) {
 				super(name);
@@ -59,7 +61,6 @@ test("a session check that fails at startup opens the banner above the app", asy
 			}
 		},
 	});
-	const options = { sessionUrl: "/api/session" };
 	installSession({
 		getToken: async () => null,
 		signOut: () => {},
@@ -130,27 +131,19 @@ test("a startup that fails says why, and its report holds no mail", async (t) =>
 		assert.doesNotMatch(report(), /ada|example\.com|Rent|lease/i);
 		assert.ok(!report().includes(accountId));
 	};
-	dom.render(
-		offlineApp({
-			attachReporter: () => () => {},
-			start: async () => {
-				throw new DOMException(
-					`Internal error opening ada@example.com ${accountId}`,
-					"UnknownError",
-				);
-			},
-			removeDownloadsAndReload: async () => {
-				throw new DOMException("", "QuotaExceededError");
-			},
-		} as unknown as OfflineRuntime),
+	let failure = new DOMException(
+		"Internal error opening backing store for indexedDB.open.",
+		"UnknownError",
 	);
+	t.mock.method(indexedDB, "databases", async () => {
+		throw failure;
+	});
+	dom.render(offlineApp(installOfflineRuntime(options)!));
 	await dom.waitFor(() => dom.text().includes("Internal error opening"));
-	assert.match(
-		report(),
-		/UnknownError: Internal error opening \{email\} \{id\}/,
-	);
+	assert.match(report(), /UnknownError: Internal error opening backing store/);
 	assertHoldsNoMail();
 
+	failure = new DOMException("", "QuotaExceededError");
 	dom.click(dom.byText("button", "Remove downloads and reload"));
 	await dom.waitFor(() => dom.text().includes("could not be removed"));
 	assert.match(dom.text(), /QuotaExceededError/);
