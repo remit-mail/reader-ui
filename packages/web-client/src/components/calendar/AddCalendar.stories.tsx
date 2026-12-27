@@ -99,13 +99,17 @@ const expectRefused = async (form: ReturnType<typeof within>) => {
 	await expect(form.getByLabelText("Calendar name")).toHaveValue("Family");
 	await expect(page().getAllByRole("alert")).toHaveLength(1);
 	await expectInView(alert);
+	await expectInView(form.getByRole("button", { name: "Close" }));
 };
 
 /** With a keyboard the cursor is back in the address, to correct it. */
 const expectAddressFocused = (form: ReturnType<typeof within>) =>
 	waitFor(() => expect(form.getByLabelText("Calendar address")).toHaveFocus());
 
-/** A field with the focus would raise the keyboard over the form. */
+/**
+ * A field with the focus would raise a phone's keyboard over the form, or take
+ * the keys that were meant for the calendar.
+ */
 const expectNoFieldFocused = () =>
 	expect(document.activeElement?.tagName).not.toBe("INPUT");
 
@@ -151,9 +155,26 @@ export const RefusedAfterClosing: Story = {
 	parameters: api(some, { subscribe: "refused", subscribeTakes: 2500 }),
 	play: async () => {
 		await closeEarly(await subscribe());
-		const form = await reopened();
-		await expectRefused(form);
-		await expectAddressFocused(form);
+		await expectRefused(await reopened());
+		await expectNoFieldFocused();
+	},
+};
+
+/** Closed by accident, for example with a press beside the panel. */
+export const ClosedAndOpened: Story = {
+	name: "Closed and opened again",
+	play: async () => {
+		const form = await openForm();
+		await userEvent.type(
+			form.getByLabelText("Calendar address"),
+			"https://calendar.example/family/basic.ics",
+		);
+		await userEvent.click(form.getByRole("button", { name: "Close" }));
+		await expectFormGone();
+		const again = await openForm();
+		await expect(again.getByLabelText("Calendar address")).toHaveValue(
+			"https://calendar.example/family/basic.ics",
+		);
 	},
 };
 
@@ -240,11 +261,12 @@ export const PhoneRefused: Story = {
 export const PhoneRefusedAfterClosing: Story = {
 	...RefusedAfterClosing,
 	name: "Phone, refused after closing the form",
-	play: async () => {
-		await closeEarly(await subscribe());
-		await expectRefused(await reopened());
-		await expectNoFieldFocused();
-	},
+	globals: phone,
+};
+
+export const PhoneClosedAndOpened: Story = {
+	...ClosedAndOpened,
+	name: "Phone, closed and opened again",
 	globals: phone,
 };
 

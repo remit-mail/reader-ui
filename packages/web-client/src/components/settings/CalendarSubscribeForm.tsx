@@ -4,7 +4,8 @@
  *
  * The server reads the feed before it creates anything, so a refusal here means
  * nothing was added. The address is the password to the calendar, so a refusal
- * is told in this form's own words, by its code.
+ * is told in this form's own words, by its code. What was typed stays until the
+ * calendar was added, wherever the form opens next.
  */
 import {
 	Button,
@@ -16,34 +17,26 @@ import {
 } from "@remit/ui";
 import { CalendarPlus } from "@remit/ui/icons";
 import type { TFunction } from "i18next";
-import {
-	type FormEvent,
-	type RefObject,
-	useEffect,
-	useId,
-	useRef,
-	useState,
-} from "react";
+import { type FormEvent, useEffect, useId, useRef } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { useHoldUpdates } from "../../hooks/useHoldUpdates";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
 import { codedApiErrorBody } from "../../lib/api";
 import { formatNumber } from "../../lib/format";
+import {
+	type TypedCalendar,
+	typeCalendar,
+	useTypedCalendar,
+} from "../../lib/typed-calendar";
 import { inlineLink } from "../../routing";
 
 export interface CalendarSubscribeFormProps {
 	isBusy: boolean;
 	/** The subscribe the server turned down. */
 	error: unknown;
-	/** What the form opens with: the request it was closed on. */
-	typed?: { displayName: string; subscriptionUrl?: string };
-	addressRef?: RefObject<HTMLInputElement | null>;
 	submitLabel: string;
 	busyLabel: string;
-	onSubscribe: (
-		request: { displayName: string; url: string },
-		onDone: () => void,
-	) => void;
+	onSubscribe: (request: TypedCalendar) => void;
 }
 
 /** What went wrong and what to do next. */
@@ -144,8 +137,6 @@ function GoogleSteps() {
 export function CalendarSubscribeForm({
 	isBusy,
 	error,
-	typed,
-	addressRef,
 	submitLabel,
 	busyLabel,
 	onSubscribe,
@@ -154,26 +145,25 @@ export function CalendarSubscribeForm({
 	const nameId = useId();
 	const urlId = useId();
 	const isDesktop = useIsDesktop();
-	const formAddress = useRef<HTMLInputElement>(null);
-	const address = addressRef ?? formAddress;
+	const address = useRef<HTMLInputElement>(null);
 	const refusal = useRef<HTMLDivElement>(null);
-	const [displayName, setDisplayName] = useState(typed?.displayName ?? "");
-	const [url, setUrl] = useState(typed?.subscriptionUrl ?? "");
+	const { displayName, url } = useTypedCalendar();
 	useHoldUpdates(displayName !== "" || url !== "");
+	const openedOn = useRef(error);
 
 	useEffect(() => {
 		if (!error) return;
-		// On a phone the keyboard would come up over the refusal.
-		if (isDesktop) address.current?.focus({ preventScroll: true });
+		// On a phone the keyboard would come up over the refusal. A form that opens
+		// on one can do so by itself, and a key meant for the page would end up in
+		// the address.
+		if (isDesktop && error !== openedOn.current)
+			address.current?.focus({ preventScroll: true });
 		refusal.current?.scrollIntoView({ block: "nearest" });
-	}, [error, isDesktop, address]);
+	}, [error, isDesktop]);
 
 	const submit = (event: FormEvent) => {
 		event.preventDefault();
-		onSubscribe({ displayName, url }, () => {
-			setDisplayName("");
-			setUrl("");
-		});
+		onSubscribe({ displayName, url });
 	};
 
 	return (
@@ -203,7 +193,7 @@ export function CalendarSubscribeForm({
 					value={url}
 					maxLength={2048}
 					disabled={isBusy}
-					onChange={(event) => setUrl(event.target.value)}
+					onChange={(event) => typeCalendar({ url: event.target.value })}
 					placeholder="https://calendar.google.com/calendar/ical/…/basic.ics"
 					autoComplete="off"
 					spellCheck={false}
@@ -226,7 +216,9 @@ export function CalendarSubscribeForm({
 					value={displayName}
 					maxLength={140}
 					disabled={isBusy}
-					onChange={(event) => setDisplayName(event.target.value)}
+					onChange={(event) =>
+						typeCalendar({ displayName: event.target.value })
+					}
 					placeholder={t("subscribeCalendar.nameExample", "Team rota")}
 					autoComplete="off"
 				/>
