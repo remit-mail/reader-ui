@@ -1,8 +1,9 @@
 import { Button, ConfirmPrompt, FailureAlert } from "@remit/ui";
-import { type FC, type ReactNode, useEffect, useState } from "react";
+import { type FC, type ReactNode, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { formatErrorDetail } from "../components/ui/error-banners";
+import { buildBugReportContext, buildGitHubIssueUrl } from "./bug-report";
 import type { OfflineChoice } from "./offline-choice";
 import type { OfflineRuntime } from "./offline-runtime";
 import { isAppPath } from "./pwa-protocol";
@@ -18,7 +19,7 @@ export const OfflineProvider = ({
 }) => {
 	const { pushError, clearAll } = useErrorBanners();
 	const { t } = useTranslation("common", { useSuspense: false });
-	const [startupFailed, setStartupFailed] = useState(false);
+	const [startupFailed, setStartupFailed] = useState<{ error: unknown }>();
 	useEffect(() => {
 		if (startupFailed) return;
 		return runtime.attachReporter((error) =>
@@ -34,11 +35,12 @@ export const OfflineProvider = ({
 		if (startupFailed) clearAll();
 	}, [startupFailed, clearAll]);
 	useEffect(() => {
-		void runtime.start().catch(() => setStartupFailed(true));
+		void runtime.start().catch((error) => setStartupFailed({ error }));
 	}, [runtime]);
 	if (startupFailed)
 		return (
 			<OfflineStartupFailure
+				error={startupFailed.error}
 				onRemove={() => runtime.removeDownloadsAndReload()}
 			/>
 		);
@@ -49,36 +51,63 @@ export const OfflineProvider = ({
 	);
 };
 
+/**
+ * The errors here come from the browser's storage or are the app's own words, so
+ * they hold no mail. The console's errors can quote a mail and stay out.
+ */
+const startupReportHref = (
+	title: string,
+	error: unknown,
+	startupError: unknown,
+): string =>
+	buildGitHubIssueUrl({
+		...buildBugReportContext({
+			title: `Bug: ${title}`,
+			errorMessage:
+				error === startupError
+					? String(error)
+					: `${error}\n\nAt startup: ${startupError}`,
+			stack: error instanceof Error ? error.stack : undefined,
+		}),
+		recentErrors: ["Left out, because they can quote a mail."],
+	});
+
 export function OfflineStartupFailure({
+	error: startupError,
 	onRemove,
 }: {
-	onRemove(): void | Promise<void>;
+	error: unknown;
+	onRemove(): Promise<void>;
 }) {
-	const [removeFailed, setRemoveFailed] = useState(false);
-	const remove = async () => {
-		try {
-			await onRemove();
-		} catch {
-			setRemoveFailed(true);
-		}
-	};
+	const [removeFailed, setRemoveFailed] = useState<{ error: unknown }>();
 	const { t } = useTranslation("common", { useSuspense: false });
+	const { error } = removeFailed ?? { error: startupError };
+	const title = removeFailed
+		? t(
+				"offlineStorage.removeFailed",
+				"Downloads could not be removed. Try again.",
+			)
+		: t(
+				"offlineStorage.startupFailed",
+				"Downloaded mail could not be opened. Remove downloads on this device to reopen the app.",
+			);
+	const reportHref = useMemo(
+		() => startupReportHref(title, error, startupError),
+		[title, error, startupError],
+	);
 	return (
 		<div className="mx-auto max-w-lg space-y-4 p-6">
 			<FailureAlert
-				title={
-					removeFailed
-						? t(
-								"offlineStorage.removeFailed",
-								"Downloads could not be removed. Try again.",
-							)
-						: t(
-								"offlineStorage.startupFailed",
-								"Downloaded mail could not be opened. Remove downloads on this device to reopen the app.",
-							)
-				}
+				title={title}
+				error={formatErrorDetail(error) ?? String(error)}
+				reportHref={reportHref}
 			/>
-			<Button variant="secondary" onClick={() => void remove()}>
+			<Button
+				variant="secondary"
+				onClick={() =>
+					void onRemove().catch((error) => setRemoveFailed({ error }))
+				}
+			>
 				{t("offlineStorage.removeAndReload", "Remove downloads and reload")}
 			</Button>
 		</div>

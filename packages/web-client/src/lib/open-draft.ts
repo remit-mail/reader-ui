@@ -71,6 +71,8 @@ export interface OpenDraft {
 	takenOut: Set<string>;
 	/** How many composers have it on screen. */
 	shownIn: number;
+	/** A composer has its text in the fields. One that is still reading it doesn't. */
+	isFilled: boolean;
 	/**
 	 * Where its composer has it open, and the files there. On the other side of
 	 * 1024 pixels another composer opens at the same address and goes on with them.
@@ -124,6 +126,7 @@ export const newOpenDraft = (id: string | undefined): OpenDraft => {
 		isBeingSent: false,
 		takenOut: new Set(readTakenOut(id)),
 		shownIn: 0,
+		isFilled: false,
 		openAt: undefined,
 		isLeft: false,
 		isClosed: false,
