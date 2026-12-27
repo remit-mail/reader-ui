@@ -10,7 +10,29 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Whether a pull request changes only docs. A filter on the trigger would keep
+  # the required check `ci` from reporting, and the pull request could not merge.
+  docs-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      result: ${{ steps.decide.outputs.result }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - id: decide
+        run: |
+          result=false
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            changed=$(git diff --no-renames --name-only HEAD^1 HEAD)
+            grep -qvE '\.md$|^docs/' <<<"$changed" || result=true
+          fi
+          echo "result=$result" >>"$GITHUB_OUTPUT"
+
   static:
+    needs: [docs-only]
+    if: needs['docs-only'].outputs.result != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -25,6 +47,8 @@ jobs:
       - run: npm run typecheck
 
   unit:
+    needs: [docs-only]
+    if: needs['docs-only'].outputs.result != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -37,6 +61,8 @@ jobs:
       - run: npm run test:run -w @remit/ui -w @remit/workbench
 
   web-client:
+    needs: [docs-only]
+    if: needs['docs-only'].outputs.result != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -78,6 +104,8 @@ jobs:
       - run: node packages/web-client/scripts/coverage-merge.mjs web-client-lcov/*.lcov
 
   stories:
+    needs: [docs-only]
+    if: needs['docs-only'].outputs.result != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -94,6 +122,8 @@ jobs:
       - run: npm run test:stories
 
   pack:
+    needs: [docs-only]
+    if: needs['docs-only'].outputs.result != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -106,15 +136,18 @@ jobs:
       - run: npm run release:dry-run
       - run: npm run check:web-client-consumer
 
-  # The one required check. A skipped or failed dependency fails it.
+  # The one required check. A failed dependency fails it, and so does a skipped
+  # one, unless the pull request changes only docs.
   ci:
-    needs: [static, unit, web-client, web-client-coverage, stories, pack]
+    needs: [docs-only, static, unit, web-client, web-client-coverage, stories, pack]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - env:
+          DOCS_ONLY: ${{ needs['docs-only'].outputs.result }}
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
           for result in $RESULTS; do
+            [ "$result" = skipped ] && [ "$DOCS_ONLY" = true ] && continue
             [ "$result" = success ] || { echo "::error::a required job ended $result: $RESULTS"; exit 1; }
           done
