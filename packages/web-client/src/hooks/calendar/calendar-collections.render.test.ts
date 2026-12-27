@@ -13,16 +13,15 @@ import {
 	httpError,
 	mockFetch,
 } from "../../test-support/http";
-import { useAddCalendarAttempt } from "./useAddCalendarAttempt";
+import {
+	type CreateCalendarVariables,
+	useAddCalendarAttempt,
+} from "./useAddCalendarAttempt";
 import {
 	type CalendarCollectionOutcome,
 	type CalendarCollectionWrites,
 	useCalendarCollectionWrites,
 } from "./useCalendarCollectionWrites";
-import {
-	type CreateCalendarVariables,
-	useCalendarSubscriptions,
-} from "./useCalendarSubscriptions";
 import { type CalendarsResult, useCalendars } from "./useCalendars";
 import { useDraftClashes } from "./useDraftClashes";
 
@@ -195,12 +194,10 @@ describe("subscribing to a calendar", () => {
 	for (const [how, answer] of Object.entries(refreshes)) {
 		it(`shows the new calendar when the listing ${how} afterwards`, async () => {
 			let listed: CalendarsResult | undefined;
-			let subscriptions:
-				| ReturnType<typeof useCalendarSubscriptions>
-				| undefined;
+			let adding: ReturnType<typeof useAddCalendarAttempt> | undefined;
 			const Probe = () => {
 				listed = useCalendars();
-				subscriptions = useCalendarSubscriptions();
+				adding = useAddCalendarAttempt(true);
 				return null;
 			};
 			const names = () => listed?.calendars.map(({ name }) => name) ?? [];
@@ -217,7 +214,7 @@ describe("subscribing to a calendar", () => {
 			await harness.waitFor(() => names().length === 1, "the calendars");
 
 			act(() =>
-				subscriptions?.subscribe({
+				adding?.subscribe({
 					displayName: "Rowing",
 					url: "https://calendar.example/a.ics",
 				}),
@@ -236,10 +233,10 @@ describe("subscribing to a calendar", () => {
 
 	it("shows it once when the listing had it before the create answered", async () => {
 		let listed: CalendarsResult | undefined;
-		let subscriptions: ReturnType<typeof useCalendarSubscriptions> | undefined;
+		let adding: ReturnType<typeof useAddCalendarAttempt> | undefined;
 		const Probe = () => {
 			listed = useCalendars();
-			subscriptions = useCalendarSubscriptions();
+			adding = useAddCalendarAttempt(true);
 			return null;
 		};
 		http = mockFetch((call) => {
@@ -253,7 +250,7 @@ describe("subscribing to a calendar", () => {
 		await harness.waitFor(() => listed?.isListed === true, "the calendars");
 
 		act(() =>
-			subscriptions?.subscribe({
+			adding?.subscribe({
 				displayName: "Rowing",
 				url: "https://calendar.example/a.ics",
 			}),

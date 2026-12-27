@@ -14,7 +14,7 @@
  */
 import { calendarFreeBusyOperationsListCalendarFreeBusyOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapCalendarFreeBusySpan } from "@remit/api-http-client/types.gen.ts";
-import { useQueries } from "@tanstack/react-query";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
 import {
 	calendarWindowError,
 	calendarWindowOptions,
@@ -39,13 +39,17 @@ export function useCalendarFreeBusyWeeks(
 	/** Asked again by itself: see `calendarWindowOptions`. */
 	staysCurrent = false,
 ): CalendarFreeBusyResult {
+	const queryClient = useQueryClient();
 	return useQueries({
-		queries: windows.map((window) => ({
-			...calendarFreeBusyOperationsListCalendarFreeBusyOptions({
+		queries: windows.map((window) => {
+			const options = calendarFreeBusyOperationsListCalendarFreeBusyOptions({
 				query: { from: window.from, to: window.to },
-			}),
-			...calendarWindowOptions(staysCurrent),
-		})),
+			});
+			return {
+				...options,
+				...calendarWindowOptions(queryClient, options.queryKey, staysCurrent),
+			};
+		}),
 		// The library keeps `spans` the same array until an answer changes it.
 		combine: (results) => ({
 			spans: results.flatMap((result) => result.data?.items ?? []),

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { type TestContext, test } from "node:test";
 import { act, createElement } from "react";
 import { REFUSAL_READ_AFTER } from "../../hooks/calendar/useAddCalendarAttempt";
+import { canUpdate } from "../../lib/pwa-update";
 import { noopTelemetry } from "../../lib/telemetry";
 import { clearTypedCalendar } from "../../lib/typed-calendar";
 import {
@@ -100,11 +101,13 @@ test("what was typed is there when the form opens again, and nowhere else", asyn
 	dom.type(address() as Element, url);
 	await press("Close");
 	await dom.waitFor(() => address() === null, "the form to close");
+	assert.ok(canUpdate(), "a closed form holds no update back");
 	await goTo(elsewhere);
 	await goTo(calendar);
 	await openForm();
 
 	assert.equal(address()?.value, url);
+	assert.ok(!canUpdate());
 	const written = JSON.stringify([
 		window.location.href,
 		window.history.state,
@@ -142,7 +145,9 @@ test("Settings says how the adding ended to somebody who left it meanwhile", asy
 	const app = await openApp(t, settings);
 	await app.add();
 	await app.goTo(elsewhere);
+	assert.ok(!canUpdate(), "the address is being read");
 	await app.refuse();
+	assert.ok(canUpdate());
 	await app.goTo(settings);
 	await app.dom.waitFor(app.refused, "the refusal");
 	assert.equal(app.address()?.value, url);

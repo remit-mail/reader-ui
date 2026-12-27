@@ -19,6 +19,7 @@ import { CalendarPlus } from "@remit/ui/icons";
 import type { TFunction } from "i18next";
 import { type FormEvent, useEffect, useId, useRef } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { useHoldUpdates } from "../../hooks/useHoldUpdates";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
 import { codedApiErrorBody } from "../../lib/api";
 import { formatNumber } from "../../lib/format";
@@ -147,6 +148,7 @@ export function CalendarSubscribeForm({
 	const address = useRef<HTMLInputElement>(null);
 	const refusal = useRef<HTMLDivElement>(null);
 	const { displayName, url } = useTypedCalendar();
+	useHoldUpdates(displayName !== "" || url !== "");
 	const openedOn = useRef(error);
 
 	useEffect(() => {

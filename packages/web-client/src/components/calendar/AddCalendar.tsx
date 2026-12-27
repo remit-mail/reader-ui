@@ -9,7 +9,6 @@ import { useEffect, useEffectEvent, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { selectCalendarIds, useCalendars } from "../../hooks/calendar";
 import { useAddCalendarAttempt } from "../../hooks/calendar/useAddCalendarAttempt";
-import { useHoldUpdates } from "../../hooks/useHoldUpdates";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
 import {
 	useBackClosesPanel,
@@ -128,7 +127,6 @@ export function AddCalendarPanel({
 	const { subscribe, attempt, forget, isUnread } =
 		useAddCalendarAttempt(isOpen);
 	const topRef = useRef<HTMLDivElement>(null);
-	useHoldUpdates(attempt !== undefined);
 
 	// A press meant for the calendar can land on a form that just opened by itself.
 	const close = () => {

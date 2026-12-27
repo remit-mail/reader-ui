@@ -5,7 +5,6 @@
  * the memory of this tab and nowhere else.
  */
 import { useSyncExternalStore } from "react";
-import { registerUpdateBlocker } from "./pwa-update";
 
 export interface TypedCalendar {
 	displayName: string;
@@ -15,7 +14,6 @@ export interface TypedCalendar {
 const NOTHING: TypedCalendar = { displayName: "", url: "" };
 let typed = NOTHING;
 const listeners = new Set<() => void>();
-registerUpdateBlocker(() => typed.displayName !== "" || typed.url !== "");
 
 export const typeCalendar = (change: Partial<TypedCalendar>): void => {
 	typed = { ...typed, ...change };

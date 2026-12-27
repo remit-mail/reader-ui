@@ -4,11 +4,11 @@ import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import type { RemitImapCalendarResponse } from "@remit/api-http-client/types.gen.ts";
 import { focusManager } from "@tanstack/react-query";
 import { act, createElement, type ReactElement } from "react";
+import { NetworkError } from "../../lib/network-error";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
-import { type HttpMock, mockFetch } from "../../test-support/http";
+import { type HttpMock, httpError, mockFetch } from "../../test-support/http";
 import { type CalendarData, useCalendarData } from "../useCalendarData";
 import { useCalendarEvent } from "./useCalendarEvent";
-import { CALENDAR_MISSED_INTERVAL } from "./useCalendarEvents";
 import {
 	CALENDAR_READ_POLL_INTERVAL,
 	CALENDAR_READ_WAIT,
@@ -25,7 +25,7 @@ let data: CalendarData | undefined;
 let club: Partial<RemitImapCalendarResponse>;
 let title: string;
 let added: Partial<RemitImapCalendarResponse>[];
-let answerEvents: () => Promise<void> | void;
+let answerEvents: () => Promise<void> | Response | void;
 let answerRefresh: () => { requestedAt: number };
 
 function Screen() {
@@ -113,8 +113,7 @@ beforeEach(() => {
 				transparency: "Opaque",
 			},
 		];
-		await answerEvents();
-		return { items };
+		return (await answerEvents()) ?? { items };
 	});
 	harness = createDomHarness();
 });
@@ -188,22 +187,40 @@ describe("a calendar somebody looks at", () => {
 		assert.equal(listings(), asked + 1);
 	});
 
-	it("asks again soon for a change it could not read", async () => {
+	it("tries again at once for a change it could not read", async () => {
 		await open();
 		await settled("the calendar to open", 1);
 
 		title = "Training, moved";
 		club = { ...club, subscriptionCheckedAt: 100, syncSequence: 2 };
 		answerEvents = () => {
-			throw new Error("offline");
+			answerEvents = () => {};
+			throw new NetworkError("offline");
 		};
 		await pass(CALENDAR_READ_POLL_INTERVAL);
-		await settled("the read that fails", 1);
+		await harness.waitFor(
+			() => drawn()?.[0] === "Training, moved",
+			"the change to show",
+			5_000,
+		);
+		assert.equal(asks(), 1);
+	});
+
+	it("leaves a refused read for the next minute", async () => {
+		await open();
+		await settled("the calendar to open", 1);
+
+		title = "Training, moved";
+		club = { ...club, subscriptionCheckedAt: 100, syncSequence: 2 };
+		answerEvents = () => httpError(429);
+		await pass(CALENDAR_READ_POLL_INTERVAL);
+		await settled("the read that is refused", 1);
+		assert.equal(weeks(), 2);
 		assert.deepEqual(drawn(), ["Training"]);
 
 		answerEvents = () => {};
-		await pass(CALENDAR_MISSED_INTERVAL);
-		await settled("the next try", 1);
+		await pass(CALENDAR_REFRESH_INTERVAL);
+		await settled("the second request", 2);
 		assert.deepEqual(drawn(), ["Training, moved"]);
 	});
 
