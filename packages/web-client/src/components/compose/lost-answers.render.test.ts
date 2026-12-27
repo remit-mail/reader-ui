@@ -1178,6 +1178,95 @@ it("says what to do next when a save got no answer", async () => {
 	);
 });
 
+for (const [what, other] of [
+	["another text", "Invoice for June"],
+	["an emptied field", ""],
+] as const)
+	it(`keeps a text that is back on the screen while ${what} waits to be saved`, async () => {
+		session = signedIn();
+		await mount(saved);
+		const writes = () => http.calls.filter(isWrite);
+		const answer = hold((call) => isWrite(call) && writes().length === 1);
+		harness.type(subject(), "Invoice for May");
+		await harness.waitFor(() => writes().length === 1, "the save", 4000);
+		harness.type(subject(), other);
+		await harness.wait(AUTOSAVE_MS);
+		harness.type(subject(), "Invoice for May");
+		answer();
+		await harness.waitFor(
+			() => stored.get(saved)?.subject === other,
+			"the save that waited",
+			1500,
+		);
+		saysNothing();
+		await harness.waitFor(() => writes().length === 3, "the last save", 4000);
+		leave();
+		await harness.wait(50);
+		onCall = () => undefined;
+		show({ isOpen: true, id: saved });
+		await harness.waitFor(
+			() => subject().value === "Invoice for May",
+			"the text",
+			2000,
+		);
+	});
+
+it("keeps nothing of a text that remit has when its Send is refused", async () => {
+	session = signedIn();
+	await mount(saved);
+	harness.type(subject(), "Invoice for May");
+	onCall = (call) => (isSend(call) ? httpError(400, "Refused.") : undefined);
+	press("Send");
+	await harness.waitFor(() => /Refused\./.test(harness.text()), "the refusal");
+	await harness.wait(AUTOSAVE_MS);
+	assert.equal(stored.get(saved)?.subject, "Invoice for May");
+	assert.deepEqual(
+		Object.keys(sessionStorage).filter((key) => /unsaved-draft/.test(key)),
+		[],
+	);
+});
+
+describe("a draft that another device sends", () => {
+	const typeWhileItGoes = async () => {
+		await mount(saved);
+		const mail = stored.get(saved);
+		assert.ok(mail);
+		mail.status = "queued";
+		harness.type(subject(), "Invoice for May");
+		await harness.waitFor(
+			() => /moved, sent or deleted somewhere else/.test(harness.text()),
+			"the alert",
+			4000,
+		);
+		mail.status = "failed";
+	};
+
+	it("has what was typed here once that Send fails, and no second draft", async () => {
+		await typeWhileItGoes();
+		harness.type(subject(), "Invoice for May and June");
+		await harness.waitFor(
+			() => stored.get(saved)?.subject === "Invoice for May and June",
+			"the save",
+			4000,
+		);
+		await harness.wait(50);
+		assert.doesNotMatch(harness.text(), /somewhere else/);
+		leave();
+		await harness.wait(AUTOSAVE_MS);
+		assert.deepEqual(drafts(), []);
+		assert.equal(stored.get(saved)?.subject, "Invoice for May and June");
+	});
+
+	it("doesn't get the text too when that is on its way to a new draft", async () => {
+		await typeWhileItGoes();
+		harness.type(subject(), "Invoice for May and June");
+		leave();
+		await harness.wait(AUTOSAVE_MS);
+		assert.deepEqual(drafts(), ["Invoice for May and June"]);
+		assert.equal(stored.get(saved)?.subject, "Invoice");
+	});
+});
+
 /**
  * The same draft is changed on another device. What is typed here and what was
  * typed there are both somebody's text, so neither replaces the other unasked.

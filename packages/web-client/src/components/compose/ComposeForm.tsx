@@ -1401,6 +1401,8 @@ export const ComposeForm = ({
 		): { typed: DraftData; others: DraftData[] } | undefined => {
 			const { leftWith: typed } = draft;
 			if (!typed) return undefined;
+			// The draft can be back, and then this text would be in both.
+			cancelScheduledSave(draft);
 			const others = draft.others.map(({ edits }) => edits);
 			draft.leftWith = undefined;
 			dropNotices(draft, "save", "send");
@@ -1408,7 +1410,7 @@ export const ComposeForm = ({
 			if (others.length > 0) setOtherTexts(draft, []);
 			return { typed, others };
 		},
-		[dropNotices, setOtherTexts],
+		[cancelScheduledSave, dropNotices, setOtherTexts],
 	);
 	/** Nobody knew that it was gone when it was left. */
 	const reportLeftGone = useCallback(
@@ -1705,9 +1707,19 @@ export const ComposeForm = ({
 						},
 		);
 	};
-	const whenLeftRef = useRef(whenLeft);
+	/** A choice in From that waits for a file, for the composer that opens here next. */
+	const keepChoice = () => {
+		const waits =
+			autosavesUnder !== selectedAccountId &&
+			selectedAccountId !== refusedAccountId;
+		if (!waits || openDraft.isBeingSent || openDraft.isGone) return;
+		const chosen = draftPayload(selectedAccountId, undefined, filesAreIn);
+		if (chosen) keepEdits(openDraft, chosen);
+	};
+	const onUnmountRef = useRef({ whenLeft, keepChoice });
 	// Once another draft is open, the fields are still those of the one before it.
-	if (fieldsDraft === openDraft) whenLeftRef.current = whenLeft;
+	if (fieldsDraft === openDraft)
+		onUnmountRef.current = { whenLeft, keepChoice };
 	// The next new message starts empty while this one is saved or sent, and gets
 	// this text back only when that fails. Another layout opens a new composer at
 	// the same address, and that one goes on with this message.
@@ -1721,7 +1733,9 @@ export const ComposeForm = ({
 			// The fields are empty when it is opened here again, and nobody emptied them.
 			filledDraftRef.current = undefined;
 			if (!isStillHere) openDraft.isLeft = true;
-			if (openDraft.isLeft) whenLeftRef.current();
+			const { whenLeft, keepChoice } = onUnmountRef.current;
+			if (openDraft.isLeft) whenLeft();
+			else keepChoice();
 		},
 		[openDraft],
 	);
@@ -2068,6 +2082,9 @@ export const ComposeForm = ({
 					halfway && !(await settledDraftId(openDraft))
 						? await saveImmediately(openDraft, halfway)
 						: undefined;
+				// That save has the text of the press, and nothing else has what came after.
+				if (made && openDraft.typedSince)
+					keepEdits(openDraft, JSON.parse(openDraft.typedSince));
 				const missing =
 					halfway && made?.outcome !== "failed"
 						? await addAllFiles(openDraft)

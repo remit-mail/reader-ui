@@ -78,7 +78,7 @@ export const useRescueTexts = (): void => {
 			// Somebody can have opened it since.
 			if (!draftsWithKeptText().includes(id)) continue;
 			dropNotices({ id, keptUnder: undefined }, "save", "send");
-			freeKeptTexts(id);
+			freeKeptTexts(id, { sent: mail === "gone" ? undefined : mail });
 		}
 		for (const { key } of waitingTexts()) {
 			// Somebody can have opened or deleted it during the save before.

@@ -329,6 +329,19 @@ for (const status of ["sending", "sent"]) {
 	});
 }
 
+test("makes no draft of a text that another device sent just like that", async () => {
+	keepUnsaved();
+	keepApart();
+	stored = new Map([
+		[id, { ...mail(id, "Lunch, unsaved"), status: "sending" }],
+	]);
+	await open("/mail/inbox");
+	await dom.waitFor(() => isKept().length === 0, "the texts to go", 5000);
+	await dom.wait(100);
+
+	assert.deepEqual(subjects(), ["Lunch, unsaved", "Put aside"]);
+});
+
 test("keeps the text of a sent mail that can't be read, until it can", async () => {
 	keepUnsaved();
 	stored = new Map([[id, { ...mail(id, "Lunch"), status: "sent" }]]);

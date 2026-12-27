@@ -81,11 +81,13 @@ let stored: Map<string, Stored>;
 /** Before remit answers to a new draft, and to the bytes of a file. */
 let onCreate: () => Promise<void>;
 let onUpload: () => Promise<void>;
+let accountIds: string[];
 
 beforeEach(() => {
 	stored = new Map();
 	onCreate = async () => undefined;
 	onUpload = async () => undefined;
+	accountIds = ["acc-1"];
 	sessionStorage.clear();
 });
 afterEach(async () => {
@@ -105,7 +107,11 @@ const open = async (width: number, at = "/mail/inbox/compose") => {
 		if (path === "/api/session")
 			return { partitionKey: "tenant", expiresAt: null };
 		if (path === "/config")
-			return makeConfig([makeAccount({ accountId: "acc-1" })]);
+			return makeConfig(
+				accountIds.map((accountId) =>
+					makeAccount({ accountId, email: `${accountId}@example.com` }),
+				),
+			);
 		if (path === "/settings") return makeUserSettings();
 		if (path === "/sidebar")
 			return makeSidebar([
@@ -362,6 +368,35 @@ for (const [from, to] of [
 		answer();
 		await dom.wait(100);
 		assert.deepEqual(files(), [["menu.txt", "attached"]]);
+		assert.deepEqual(drafts(), [LUNCH]);
+	});
+
+	test(`keeps the choice in From that waits for a file ${turn}`, async () => {
+		accountIds = ["acc-1", "acc-2"];
+		let answer = () => {};
+		onUpload = () =>
+			new Promise((resolve) => {
+				answer = resolve;
+			});
+		await open(from);
+		await write();
+		await address();
+		dom.select(field("#from-account-selector"), "acc-1@example.com");
+		await attach();
+		await dom.waitFor(() => files()[0]?.[1] === "uploading", "the upload");
+		dom.select(field("#from-account-selector"), "acc-2@example.com");
+		await cross(to);
+		await holdsTheMail();
+		assert.equal(
+			dom.selected(field("#from-account-selector")),
+			"acc-2@example.com",
+		);
+		answer();
+		await dom.waitFor(
+			() => stored.get("draft-1")?.accountId === "acc-2",
+			"the other account",
+			5000,
+		);
 		assert.deepEqual(drafts(), [LUNCH]);
 	});
 
