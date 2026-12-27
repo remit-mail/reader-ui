@@ -38,7 +38,7 @@ export const Segmented: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await expect(await canvas.findByText("Not yet sent (Remit)")).toBeVisible();
-		await expect(canvas.getByText("On the server")).toBeVisible();
+		await expect(await canvas.findByText("On the server")).toBeVisible();
 		await expect(canvas.getByText("Re: Q3 planning")).toBeVisible();
 		await expect(canvas.getByText("Re: Conference talk outline")).toBeVisible();
 	},

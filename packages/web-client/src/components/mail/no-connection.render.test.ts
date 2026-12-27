@@ -417,7 +417,12 @@ describe("Drafts and the Outbox", () => {
 
 		act(() => onlineManager.setOnline(true));
 		await reads(mounted, "draft-1");
-		assert.doesNotMatch(mounted.text(), /No connection/);
+		// The drafts on the mail server have an answer of their own.
+		await mounted.waitFor(
+			() => !mounted.text().includes("No connection"),
+			"the drafts on the server",
+			5_000,
+		);
 	});
 
 	for (const [list, url] of [
