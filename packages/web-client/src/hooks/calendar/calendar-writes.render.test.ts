@@ -122,7 +122,7 @@ const scopedWrite = {
 
 describe("creating an event", () => {
 	it("posts it and reads the week back, so the grid shows it", async () => {
-		await mount(() => ({ items: [] }));
+		await mount(() => ({ items: [], sends: [] }));
 		const before = listings();
 
 		const outcome = await write((writes) =>
@@ -151,7 +151,7 @@ describe("creating an event", () => {
 
 describe("editing one occurrence of a series", () => {
 	it("names the occurrence, the scope, and the version it was built on", async () => {
-		await mount(() => ({ items: [] }));
+		await mount(() => ({ items: [], sends: [] }));
 		await write((writes) =>
 			writes.updateEvent(scopedWrite, { summary: "Standup" }),
 		);
@@ -171,7 +171,7 @@ describe("editing one occurrence of a series", () => {
 	});
 
 	it("names the occurrence a whole-series edit was made from", async () => {
-		await mount(() => ({ items: [] }));
+		await mount(() => ({ items: [], sends: [] }));
 		await write((writes) =>
 			writes.updateEvent(
 				{ ...scopedWrite, scope: "all" },
@@ -192,7 +192,7 @@ describe("editing one occurrence of a series", () => {
 	});
 
 	it("makes the delete conditional on the same version", async () => {
-		await mount(() => ({ items: [] }));
+		await mount(() => ({ items: [], sends: [] }));
 		await write((writes) => writes.deleteEvent(scopedWrite));
 		const deleted = (http?.calls ?? []).find(
 			(call) => call.method === "DELETE",

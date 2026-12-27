@@ -116,6 +116,8 @@ export const SentNotFiled: Story = {
 export const PhoneDelete: Story = {
 	args: opened(mayHaveBeenSent),
 	globals: phone,
+	// Its own Outbox, because it loses a mail.
+	parameters: withOutbox(oneOfEach),
 	play: async () => {
 		const remove = await page().findByRole("button", { name: "Delete" });
 		await expect(remove.offsetHeight).toBeGreaterThanOrEqual(44);
