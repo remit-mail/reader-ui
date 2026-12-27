@@ -3,6 +3,7 @@ import {
 	CalendarEventGone,
 	CalendarEventSidebar,
 	type CalendarFailure,
+	ConfirmPrompt,
 	type EventDraft,
 	type RecurrenceScope,
 	RecurrenceScopePrompt,
@@ -43,7 +44,6 @@ import {
 import { useIsAddingCalendar } from "./AddCalendar";
 import { eventDraftOf, NEW_EVENT_CONFLICT } from "./CalendarQuickCreate";
 import { useCalendarSession } from "./CalendarSession";
-import { DiscardDraftPrompt } from "./DiscardDraftPrompt";
 
 const CONFLICT =
 	"This calendar changed while you were writing. Close the form and try again.";
@@ -100,9 +100,21 @@ function useFirstFocus(
 	}, [carriedFocus, titleRef, ready]);
 }
 
-/** Cancel, Close and Esc: a touched draft asks before it is thrown away. */
-function useSidebarClose(touched: boolean) {
+/** What Esc does while the form is open. */
+function useRequestClose(close: () => void) {
 	const { requestClose } = useCalendarSession();
+	const closeRef = useRef(close);
+	closeRef.current = close;
+	useEffect(() => {
+		requestClose.current = () => closeRef.current();
+		return () => {
+			requestClose.current = null;
+		};
+	}, [requestClose]);
+}
+
+/** Cancel, Close and Esc: changes to a stored event ask before they are thrown away. */
+function useSidebarClose(touched: boolean) {
 	const { closeToView } = useCalendarNavigation();
 	const [confirming, setConfirming] = useState(false);
 	const discarding = useRef(false);
@@ -120,23 +132,21 @@ function useSidebarClose(touched: boolean) {
 		}
 		closeToView();
 	};
-	const closeRef = useRef(close);
-	closeRef.current = close;
-	useEffect(() => {
-		requestClose.current = () => closeRef.current();
-		return () => {
-			requestClose.current = null;
-		};
-	}, [requestClose]);
+	useRequestClose(close);
 	const confirm = (
-		<DiscardDraftPrompt
+		<ConfirmPrompt
 			isOpen={confirming}
-			onDiscard={() => {
+			title="Discard draft?"
+			description="Your event has unsaved changes. Are you sure you want to discard them?"
+			confirmLabel="Discard"
+			cancelLabel="Keep editing"
+			destructive
+			onConfirm={() => {
 				discarding.current = true;
 				setConfirming(false);
 				closeToView();
 			}}
-			onKeep={() => setConfirming(false)}
+			onCancel={() => setConfirming(false)}
 		/>
 	);
 	const leave = () => {
@@ -150,7 +160,7 @@ export function CalendarNewEventSidebar() {
 	const { session, dispatch, focusSaved } = useCalendarSession();
 	const { date } = useCalendarAddress();
 	const bounds = useNewEventBounds();
-	const { setNewEventBounds } = useCalendarNavigation();
+	const { closeToView, setNewEventBounds } = useCalendarNavigation();
 	const {
 		calendars: all,
 		defaultCalendarId,
@@ -173,9 +183,6 @@ export function CalendarNewEventSidebar() {
 	});
 	const [problem, setProblem] = useState("");
 	const [failure, setFailure] = useState<SaveFailure | undefined>();
-	const [initial] = useState(() =>
-		session.mode === "sidebar" ? session.draft : undefined,
-	);
 	const urlRange = rangeFromSearch(bounds?.start, bounds?.end, date, clock);
 
 	useEffect(() => {
@@ -209,15 +216,7 @@ export function CalendarNewEventSidebar() {
 		});
 	}, [draft, fallbackCalendar, dispatch]);
 
-	const touched =
-		draft !== undefined &&
-		(extras.notes !== "" ||
-			extras.repeat !== "" ||
-			!extras.busy ||
-			draft.title !== (initial?.title ?? "") ||
-			draft.location !== (initial?.location ?? "") ||
-			draft.guests.length !== (initial?.guests.length ?? 0));
-	const { close, confirm, leave } = useSidebarClose(touched);
+	useRequestClose(closeToView);
 
 	if (!draft) return null;
 	const senderId =
@@ -260,7 +259,7 @@ export function CalendarNewEventSidebar() {
 			if (outcome.kind === "created") {
 				dispatch({ type: "saved" });
 				focusSaved(outcome.calendarObjectId);
-				leave();
+				closeToView();
 				return;
 			}
 			const text =
@@ -275,55 +274,52 @@ export function CalendarNewEventSidebar() {
 	};
 
 	return (
-		<>
-			<CalendarEventSidebar
-				heading="New event"
-				draft={eventDraft}
-				onChange={(next) => {
-					dispatch({
-						type: "change",
-						draft: {
-							range: rangeOfDraft(next),
-							title: next.title,
-							location: next.location,
-							calendarId: next.calendarId,
-							guests: next.guests,
-						},
-					});
-					setExtras((current) => ({
-						...current,
-						notes: next.notes,
-						repeat: next.repeat,
-					}));
-				}}
-				calendars={calendars}
-				calendarEditable
-				repeatEditable
-				timeZone={extras.timeZone}
-				timeZones={TIME_ZONES}
-				onTimeZone={(timeZone) =>
-					setExtras((current) => ({ ...current, timeZone }))
-				}
-				busy={extras.busy}
-				onBusy={(busy) => setExtras((current) => ({ ...current, busy }))}
-				guests={{
-					...guestSuggestions,
-					onQuery: setGuestQuery,
-					senders,
-					sender: senderId,
-					onSender: setPickedSender,
-					senderEditable: true,
-				}}
-				onSave={save}
-				onCancel={close}
-				saving={isWriting}
-				problem={problem}
-				failure={failure && { ...failure, onRetry: save }}
-				failureRef={failureRef}
-				titleRef={titleRef}
-			/>
-			{confirm}
-		</>
+		<CalendarEventSidebar
+			heading="New event"
+			draft={eventDraft}
+			onChange={(next) => {
+				dispatch({
+					type: "change",
+					draft: {
+						range: rangeOfDraft(next),
+						title: next.title,
+						location: next.location,
+						calendarId: next.calendarId,
+						guests: next.guests,
+					},
+				});
+				setExtras((current) => ({
+					...current,
+					notes: next.notes,
+					repeat: next.repeat,
+				}));
+			}}
+			calendars={calendars}
+			calendarEditable
+			repeatEditable
+			timeZone={extras.timeZone}
+			timeZones={TIME_ZONES}
+			onTimeZone={(timeZone) =>
+				setExtras((current) => ({ ...current, timeZone }))
+			}
+			busy={extras.busy}
+			onBusy={(busy) => setExtras((current) => ({ ...current, busy }))}
+			guests={{
+				...guestSuggestions,
+				onQuery: setGuestQuery,
+				senders,
+				sender: senderId,
+				onSender: setPickedSender,
+				senderEditable: true,
+			}}
+			onSave={save}
+			onCancel={closeToView}
+			saving={isWriting}
+			problem={problem}
+			failure={failure && { ...failure, onRetry: save }}
+			failureRef={failureRef}
+			titleRef={titleRef}
+		/>
 	);
 }
 

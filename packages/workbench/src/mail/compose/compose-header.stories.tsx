@@ -39,12 +39,14 @@ const Harness = ({
 	initialBcc,
 	initialSubject = "",
 	collapsed = false,
+	summaryFrom,
 }: {
 	initialTo?: AddressEntry[];
 	initialCc?: AddressEntry[];
 	initialBcc?: AddressEntry[];
 	initialSubject?: string;
 	collapsed?: boolean;
+	summaryFrom?: string;
 }) => {
 	const [to, setTo] = useState(initialTo);
 	const [cc, setCc] = useState(initialCc ?? []);
@@ -60,6 +62,7 @@ const Harness = ({
 				collapsed={isCollapsed}
 				onExpand={() => setIsCollapsed(false)}
 				summary={composeHeaderSummary({ to, cc, bcc, subject })}
+				summaryFrom={summaryFrom}
 				from={<FromRow email="alice@northwind.example" />}
 				to={
 					<ComposeAddressField
@@ -116,12 +119,13 @@ export const CollapsedExpandsOnPress: Story = {
 				{ email: "ada@northwind.example", displayName: "Ada Fennimore" },
 			]}
 			initialSubject="Re: Q3 planning"
+			summaryFrom="alice@northwind.example"
 		/>
 	),
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await userEvent.click(
-			canvas.getByRole("button", { name: "Show recipients and subject" }),
+			canvas.getByRole("button", { name: /Show recipients and subject/ }),
 		);
 		await expect(canvas.getByLabelText("To:")).toBeVisible();
 	},

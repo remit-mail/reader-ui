@@ -1,15 +1,12 @@
 /**
  * What the bar pulls up on a phone's mail list: every folder and label, and what
- * the desktop's sidebar and top bar hold there: Settings, the install offer, the
- * bug report and signing out.
+ * the desktop's sidebar holds there: Settings and the install offer.
  */
 
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
-import { buttonVariants, cn, DrawerRow, isPlainClick } from "@remit/ui";
-import { Bug, LogOut, Settings } from "@remit/ui/icons";
-import { useAuthProvider } from "../../auth/provider";
+import { buttonVariants, cn, isPlainClick } from "@remit/ui";
+import { Settings } from "@remit/ui/icons";
 import { useWarningsAttention } from "../../hooks/useWarningsAttention";
-import { openBugReport } from "../../lib/bug-report";
 import { NavLink, useLeavePanel } from "../../routing";
 import { InstallAppRow } from "../install/InstallApp";
 import { NavIconBadge } from "../NavIconBadge";
@@ -22,32 +19,10 @@ interface MailNavProps {
 }
 
 export function MailNav({ accounts, onClose }: MailNavProps) {
-	const { Account } = useAuthProvider();
 	return (
 		<MailDrawerAdapter
 			accounts={accounts}
-			footer={
-				<>
-					<InstallAppRow onInstall={onClose} />
-					<DrawerRow
-						icon={<Bug />}
-						label="Report a bug"
-						onClick={openBugReport}
-					/>
-					<Account>
-						{({ signOut }) => (
-							<DrawerRow
-								icon={<LogOut />}
-								label="Sign out"
-								onClick={() => {
-									onClose();
-									signOut();
-								}}
-							/>
-						)}
-					</Account>
-				</>
-			}
+			footer={<InstallAppRow onInstall={onClose} />}
 		/>
 	);
 }

@@ -113,6 +113,11 @@ export const AttachFiles: Story = {
 	},
 };
 
+/** A phone keeps the formatting row behind this button. */
+export const Formatting: Story = {
+	args: { onAttach: fn(), formatting: { isOpen: true, onToggle: fn() } },
+};
+
 export const MailOff: Story = {
 	tags: ["!dev"],
 	name: "Blocked — mail is off for this account",

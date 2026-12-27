@@ -10,6 +10,7 @@ import {
 	formatDatePreset,
 	formatDeleteToTrashTitle,
 	formatEmailDate,
+	formatEmailDateTime,
 	formatRelativeTime,
 } from "./format.js";
 
@@ -466,5 +467,30 @@ describe("deleteConfirmationCopy — the refusal", () => {
 		const copy = deleteConfirmationCopy(3, "unconfirmed");
 		assert.match(copy.description, /matched by name — nobody confirmed it/);
 		assert.ok(!copy.description.includes("undefined"));
+	});
+});
+
+describe("formatEmailDateTime", () => {
+	const now = new Date();
+	const at = (years: number, days: number): Date =>
+		new Date(
+			now.getFullYear() - years,
+			now.getMonth(),
+			now.getDate() - days,
+			9,
+			5,
+		);
+	const time = formatDatePreset(at(0, 0), "time");
+
+	test("today is only the time", () => {
+		assert.equal(formatEmailDateTime(at(0, 0)), time);
+	});
+
+	test("older mail is the list's own day with the time", () => {
+		assert.equal(formatEmailDateTime(at(0, 1)), `Yesterday, ${time}`);
+		assert.equal(
+			formatEmailDateTime(at(1, 0)),
+			`${formatDatePreset(at(1, 0), "medium")}, ${time}`,
+		);
 	});
 });

@@ -33,7 +33,7 @@ export const ListRowsSkeleton = () => (
 				key={i}
 				className="flex items-start gap-3 px-5 py-2.5"
 			>
-				<Skeleton className="mt-0.5 size-7 shrink-0 rounded-full" />
+				<Skeleton className="mt-0.5 size-7 shrink-0 rounded-full max-md:hidden" />
 				<div className="flex-1 space-y-1.5">
 					<div className="flex justify-between gap-2">
 						<Skeleton className="h-3.5 w-28" />

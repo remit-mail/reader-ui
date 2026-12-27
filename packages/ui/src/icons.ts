@@ -3,6 +3,7 @@ export { default as ArrowLeft } from "lucide-react/icons/arrow-left";
 export { default as ArrowRight } from "lucide-react/icons/arrow-right";
 export { default as AtSign } from "lucide-react/icons/at-sign";
 export { default as BadgeCheck } from "lucide-react/icons/badge-check";
+export { default as Baseline } from "lucide-react/icons/baseline";
 export { default as BellOff } from "lucide-react/icons/bell-off";
 export { default as Bold } from "lucide-react/icons/bold";
 export { default as BookPlus } from "lucide-react/icons/book-plus";

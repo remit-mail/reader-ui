@@ -219,12 +219,12 @@ describe("rowSelectIntent", () => {
 });
 
 describe("deriveIsMultiSelectMode", () => {
-	test("is the touch affordance, and only while something is ticked", () => {
-		assert.equal(deriveIsMultiSelectMode(0, false), false);
-		assert.equal(deriveIsMultiSelectMode(1, false), true);
+	test("is the touch affordance, and only while selecting", () => {
+		assert.equal(deriveIsMultiSelectMode(false, false), false);
+		assert.equal(deriveIsMultiSelectMode(true, false), true);
 	});
 
-	test("is never on at desktop widths, whatever the count", () => {
-		assert.equal(deriveIsMultiSelectMode(3, true), false);
+	test("is never on at desktop widths", () => {
+		assert.equal(deriveIsMultiSelectMode(true, true), false);
 	});
 });

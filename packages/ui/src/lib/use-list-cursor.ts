@@ -99,7 +99,7 @@ export const useListCursor = ({
 
 	const selection = useSelection();
 	const {
-		selectedCount,
+		isSelecting,
 		toggle: toggleCheck,
 		clearSelection: exitSelection,
 		selectRange,
@@ -107,10 +107,7 @@ export const useListCursor = ({
 		selectAll,
 	} = selection;
 
-	// The selection count is the only source of truth for whether the list is in
-	// multi-select mode (#115). A separate flag needs an effect to reconcile it
-	// back to the count, and across that render the two disagree.
-	const isMultiSelectMode = deriveIsMultiSelectMode(selectedCount, isDesktop);
+	const isMultiSelectMode = deriveIsMultiSelectMode(isSelecting, isDesktop);
 
 	// Set when a keyboard command moves the cursor. Real DOM focus then follows
 	// it onto the row once rendered, so the browser's own focus — and therefore

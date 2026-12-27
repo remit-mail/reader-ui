@@ -6,6 +6,7 @@ import {
 	type FilterSheetProps,
 	isNarrowing,
 } from "./filter-sheet.js";
+import { SEARCHING_OVER_FIELD, SearchingStatus } from "./kept-results.js";
 import { SearchBar } from "./search-bar.js";
 import type { SearchFieldSuggest } from "./search-chip-input.js";
 import type { SearchResult } from "./search-result-row.js";
@@ -41,6 +42,8 @@ export interface MobileSearchViewProps {
 	/** Grouped result sections (e.g. "Top matches"). */
 	sections?: SearchResultSection[];
 	loading?: boolean;
+	/** The answer to the search is on its way. */
+	searching?: boolean;
 	/** The query the results answer; see `SearchResultsProps`. */
 	resultsFor?: string;
 	/** The search failed; see `SearchResultsProps`. */
@@ -90,6 +93,7 @@ export function MobileSearchView({
 	onPickRecent,
 	sections,
 	loading,
+	searching = false,
 	resultsFor,
 	failure,
 	onSelectResult,
@@ -125,7 +129,7 @@ export function MobileSearchView({
 	return (
 		<article className="flex h-full w-full min-w-0 flex-col bg-background">
 			<header className="flex h-10 shrink-0 items-center gap-2 border-b border-border bg-card px-3">
-				<div className="min-w-0 flex-1">
+				<div className="relative min-w-0 flex-1">
 					<SearchBar
 						value={value}
 						onChange={onChange}
@@ -134,6 +138,10 @@ export function MobileSearchView({
 						showClearButton={false}
 						suggest={suggest}
 						submitOnEnter
+					/>
+					<SearchingStatus
+						searching={searching}
+						className={SEARCHING_OVER_FIELD}
 					/>
 				</div>
 				<Button

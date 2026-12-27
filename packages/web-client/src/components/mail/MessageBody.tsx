@@ -84,6 +84,8 @@ interface MessageBodyProps {
 	 * newsletter treatment or the plain-email normalization CSS.
 	 */
 	category?: EmailRenderCategory;
+	/** The email's own subject, which tells an answer from a forwarded email. */
+	subject?: string;
 	/**
 	 * Extra classes for the `.message-body` wrapper. `MessageCard` leaves this
 	 * unset: the kit's `ExpandedMessage` owns the gutter, and runs the sandboxed
@@ -91,6 +93,9 @@ interface MessageBodyProps {
 	 */
 	className?: string;
 }
+
+/** What mail programs put before the subject of an email they forward. */
+const FORWARDED = /^\s*(?:fwd?|wg|tr|rv|enc|doorst|i)\s*:/i;
 
 const LoadingSkeleton = () => (
 	<div className="space-y-2" role="status" aria-label="Loading message body">
@@ -116,6 +121,7 @@ export const MessageBody = ({
 	messageId,
 	fromAddressId,
 	category,
+	subject = "",
 	className,
 }: MessageBodyProps) => {
 	// "Load once" is a decision about one message. Reset it when the instance is
@@ -285,6 +291,7 @@ export const MessageBody = ({
 				text={renderedText}
 				isDark={isDark}
 				category={category}
+				isReply={!FORWARDED.test(subject)}
 				allowImages={allowImages}
 				loadExternalImage={proxyUrl ? loadExternalImage : undefined}
 				resolveCid={resolveCid}

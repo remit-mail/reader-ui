@@ -23,7 +23,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useNoConnection } from "../../hooks/useNoConnection";
 import { toDisplayCategory } from "../../lib/display-category";
 import { whyItFailed } from "../../lib/error-classifier";
-import { formatDatePreset } from "../../lib/format";
+import { formatDatePreset, formatEmailDateTime } from "../../lib/format";
+import { useMailContext } from "../../lib/mail-context";
 import {
 	isMessageGoneFromServerError,
 	isMessageNotFoundError,
@@ -116,6 +117,8 @@ interface MessageCardProps {
 	 * card shows no star and no menu of its own.
 	 */
 	mobile?: boolean;
+	/** The only email in its conversation. In one pane it then has nothing to fold for. */
+	alone?: boolean;
 	/**
 	 * Mobile only: opens the bar's drawer for this message. Left out for an email
 	 * that is alone in its conversation, and while the bar isn't there.
@@ -129,14 +132,18 @@ const CollapsedCard = ({
 	onToggle,
 	onToggleStar,
 	isStarPending,
+	mobile,
 }: {
 	threadMessage: RemitImapThreadMessageResponse;
 	isFocused?: boolean;
 	onToggle: () => void;
 	onToggleStar: () => void;
 	isStarPending?: boolean;
+	mobile?: boolean;
 }) => {
-	const date = formatDatePreset(threadMessage.sentDate, "datetime");
+	const date = mobile
+		? formatEmailDateTime(threadMessage.sentDate)
+		: formatDatePreset(threadMessage.sentDate, "datetime");
 	const message = toThreadMessageData(threadMessage);
 
 	return (
@@ -188,6 +195,7 @@ const ExpandedCard = ({
 	showRaw,
 	onToggleRaw,
 	mobile,
+	alone,
 	onMore,
 }: {
 	threadMessage: RemitImapThreadMessageResponse;
@@ -205,10 +213,13 @@ const ExpandedCard = ({
 	showRaw: boolean;
 	onToggleRaw: () => void;
 	mobile?: boolean;
+	alone?: boolean;
 	onMore?: () => void;
 }) => {
 	const checkAgain = useCheckAgain();
-	const date = formatDatePreset(threadMessage.sentDate, "long");
+	const date = mobile
+		? formatEmailDateTime(threadMessage.sentDate)
+		: formatDatePreset(threadMessage.sentDate, "long");
 	const isUnread = !threadMessage.isRead;
 	const isTrusted =
 		messageData?.envelope.from[0]?.flags?.trusted?.value === true;
@@ -219,6 +230,13 @@ const ExpandedCard = ({
 	const isBlocked =
 		messageData?.envelope.from[0]?.flags?.blocked?.value === true;
 	const fromAddressId = messageData?.envelope.from[0]?.addressId;
+	const { accounts } = useMailContext();
+	const onlyToMe =
+		messageData &&
+		[...messageData.envelope.to, ...messageData.envelope.cc].every(
+			({ normalizedEmail }) =>
+				accounts.some(({ email }) => email.toLowerCase() === normalizedEmail),
+		);
 	const message = toThreadMessageData(threadMessage);
 
 	const autoMovedNode =
@@ -237,7 +255,7 @@ const ExpandedCard = ({
 		<ExpandedMessage
 			message={message}
 			isFocused={mobile ? false : isFocused}
-			onHeaderClick={onToggle}
+			onHeaderClick={mobile && alone ? undefined : onToggle}
 			senderBadge={isTrusted && !isBlocked ? <TrustedSenderBadge /> : undefined}
 			trailing={
 				<span data-testid="message-date" className="text-xs text-faint">
@@ -249,6 +267,7 @@ const ExpandedCard = ({
 					<AddressList label="To" addresses={messageData.envelope.to} />
 				) : null
 			}
+			foldsTo={mobile ? (onlyToMe ? "folded" : "shown") : undefined}
 			indicators={
 				autoMovedNode || !mobile ? (
 					<div className="flex flex-wrap items-center gap-1.5 mt-0.5">
@@ -355,6 +374,15 @@ const ExpandedCard = ({
 						</div>
 					) : showRaw ? (
 						<div className="mt-3">
+							{mobile && (
+								<Button
+									variant="outline"
+									className="mb-3 min-h-11"
+									onClick={onToggleRaw}
+								>
+									Show formatted
+								</Button>
+							)}
 							<RawMessageView messageId={threadMessage.messageId} />
 						</div>
 					) : (
@@ -366,6 +394,7 @@ const ExpandedCard = ({
 								isTrusted={isTrusted}
 								isBlocked={isBlocked}
 								category={toDisplayCategory(threadMessage.category)}
+								subject={threadMessage.subject}
 							/>
 							<MessageAttachments
 								messageId={threadMessage.messageId}
@@ -392,6 +421,7 @@ export const MessageCard = ({
 	showRaw,
 	onToggleRaw,
 	mobile,
+	alone,
 	onMore,
 }: MessageCardProps) => {
 	const {
@@ -423,6 +453,7 @@ export const MessageCard = ({
 				onToggle={onToggle}
 				onToggleStar={onToggleStar}
 				isStarPending={isStarPending}
+				mobile={mobile}
 			/>
 		);
 	}
@@ -444,6 +475,7 @@ export const MessageCard = ({
 			showRaw={showRaw}
 			onToggleRaw={onToggleRaw}
 			mobile={mobile}
+			alone={alone}
 			onMore={onMore}
 		/>
 	);

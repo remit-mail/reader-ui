@@ -54,7 +54,10 @@ import {
 	useEventCalendarViewConfig,
 } from "./reui/event-calendar/event-calendar.js";
 import { EventCalendarContent } from "./reui/event-calendar/event-calendar-content.js";
-import { EVENT_CALENDAR_FADE_TRUNCATE } from "./reui/event-calendar/event-calendar-event.js";
+import {
+	EVENT_CALENDAR_FADE_TRUNCATE,
+	EventCalendarEvent,
+} from "./reui/event-calendar/event-calendar-event.js";
 import type { EventCalendarI18nOverrides } from "./reui/event-calendar/event-calendar-i18n.js";
 import {
 	spansMultipleDays,
@@ -70,6 +73,7 @@ import {
 	EventCalendarViewSwitcher,
 } from "./reui/event-calendar/event-calendar-nav.js";
 import { useNow } from "./reui/event-calendar/event-calendar-time-grid.js";
+import type { EventCalendarSegment } from "./reui/event-calendar/event-calendar-types.js";
 import { Button } from "./ui/button.js";
 import { Checkbox } from "./ui/checkbox.js";
 import { TooltipProvider } from "./ui/tooltip.js";
@@ -133,9 +137,12 @@ const zoneName = (timeZone: string, at: Date): string =>
 const NO_SLOTS = { selectSlot: false };
 
 const CLASS_NAMES = {
-	// The corner over the hours names the zone they are in.
+	// The corner over the hours names the zone they are in. A phone goes without
+	// this row in a day: the title has the date, and the zone is the phone's own.
 	timeGridHeader:
-		"[&>:first-child]:flex [&>:first-child]:items-center [&>:first-child]:justify-end [&>:first-child]:pe-2.5 [&>:first-child]:text-muted-foreground [&>:first-child]:before:content-(--calendar-zone)",
+		"in-data-[view=day]:max-md:hidden [&>:first-child]:flex [&>:first-child]:items-center [&>:first-child]:justify-end [&>:first-child]:pe-2.5 [&>:first-child]:text-muted-foreground [&>:first-child]:before:content-(--calendar-zone)",
+	allDaySection:
+		"max-md:not-has-data-[slot=event-calendar-all-day-bar-overlay]:hidden",
 	event: cn(
 		// A finger that starts on an event still scrolls; holding it lifts it.
 		"touch-pan-y",
@@ -145,6 +152,14 @@ const CLASS_NAMES = {
 		"has-data-tentative:border has-data-tentative:border-dashed has-data-tentative:border-(--ec-event-color) has-data-tentative:inset-ring-0",
 		"has-data-draft-block:border has-data-draft-block:border-dashed has-data-draft-block:border-primary has-data-draft-block:shadow-md",
 	),
+};
+
+/** In a phone's month, a day is one button that opens the list of its events. */
+const PHONE_MONTH_CLASS_NAMES = {
+	...CLASS_NAMES,
+	event: cn(CLASS_NAMES.event, "min-h-11 text-sm"),
+	moreIndicator:
+		"absolute inset-0 flex items-end justify-end rounded-none px-2.5 pb-9",
 };
 
 const COMPACT_CLASS_NAMES = {
@@ -550,6 +565,29 @@ function AgendaEmptyDays({
 	});
 }
 
+/** One dot for each event of a day, in its calendar's colour. */
+function DayDots({
+	segments,
+}: {
+	segments: EventCalendarSegment<CalendarEntry>[];
+}) {
+	return (
+		<span className="flex flex-wrap justify-end gap-1">
+			{segments.map(({ occurrence: { key, event } }) => (
+				<span
+					key={key}
+					aria-hidden
+					className="size-1.5 rounded-full"
+					style={{ backgroundColor: event.color }}
+				/>
+			))}
+			<span className="sr-only">
+				{segments.length === 1 ? "1 entry" : `${segments.length} entries`}
+			</span>
+		</span>
+	);
+}
+
 const renderEntry = (props: EventCalendarRenderEventProps<CalendarEntry>) => (
 	<EntryContent {...props} />
 );
@@ -602,6 +640,11 @@ export interface CalendarViewProps {
 	/** The zone every time is read and written in. */
 	timeZone: string;
 	views?: CalendarViewId[];
+	/**
+	 * A phone's screen: a day in the month is its dots, and the agenda lists what
+	 * is planned and nothing else.
+	 */
+	phone?: boolean;
 	density?: Density;
 	events: readonly CalendarEventData[];
 	tasks?: readonly CalendarTaskData[];
@@ -642,6 +685,7 @@ export function CalendarView({
 	date,
 	timeZone,
 	views = VIEWS,
+	phone = false,
 	density = "comfortable",
 	events,
 	tasks,
@@ -666,6 +710,7 @@ export function CalendarView({
 	className,
 }: CalendarViewProps) {
 	const [chips] = useState(createChips);
+	const dots = phone && view === "month";
 	const entries = useMemo(
 		() =>
 			calendarEntries({
@@ -742,7 +787,43 @@ export function CalendarView({
 				i18n={i18n}
 				events={entries}
 				selection={selection}
-				classNames={density === "compact" ? COMPACT_CLASS_NAMES : CLASS_NAMES}
+				classNames={
+					dots
+						? PHONE_MONTH_CLASS_NAMES
+						: density === "compact"
+							? COMPACT_CLASS_NAMES
+							: CLASS_NAMES
+				}
+				maxEventsPerCell={dots ? 0 : undefined}
+				renderMoreIndicator={
+					dots ? ({ segments }) => <DayDots segments={segments} /> : undefined
+				}
+				renderMoreContent={
+					dots && onOpenDay
+						? ({ day, segments }) => (
+								<>
+									<DayLink
+										day={day}
+										onOpen={onOpenDay}
+										href={dayHref}
+										className="flex min-h-11 items-center px-1 text-sm font-medium"
+									>
+										{format(toZoned(day, timeZone), "EEEE d MMMM", {
+											locale: calendarLocale,
+										})}
+									</DayLink>
+									<div className="flex max-h-64 flex-col gap-1 overflow-y-auto p-1">
+										{segments.map((segment) => (
+											<EventCalendarEvent
+												key={segment.occurrence.key}
+												segment={segment}
+											/>
+										))}
+									</div>
+								</>
+							)
+						: undefined
+				}
 				renderEvent={renderEntry}
 				renderAgendaEvent={(props) => {
 					const entry = props.occurrence.event.data;
@@ -751,7 +832,7 @@ export function CalendarView({
 						<AgendaContent
 							{...props}
 							now={now}
-							next={next}
+							next={phone ? Number.POSITIVE_INFINITY : next}
 							calendarName={
 								calendars.find(({ id }) => id === event?.calendarId)?.name ?? ""
 							}
@@ -769,13 +850,17 @@ export function CalendarView({
 				renderAgendaDayHeader={({ day, isToday }) => (
 					<AgendaDayHeader day={day} isToday={isToday} bookedByDate={booked} />
 				)}
-				renderAgendaEmptyDays={({ days }) => (
-					<AgendaEmptyDays
-						days={days}
-						bookedByDate={booked}
-						onPick={onPickRange}
-					/>
-				)}
+				renderAgendaEmptyDays={
+					phone
+						? undefined
+						: ({ days }) => (
+								<AgendaEmptyDays
+									days={days}
+									bookedByDate={booked}
+									onPick={onPickRange}
+								/>
+							)
+				}
 				renderDayHeader={
 					onOpenDay &&
 					(({ day, view: shown }) =>
@@ -789,15 +874,21 @@ export function CalendarView({
 				}
 				renderMonthCell={
 					onOpenDay &&
-					(({ day, defaultContent }) => (
+					(({ day, overflowCount, defaultContent }) => (
 						<>
 							{defaultContent}
-							<DayLink
-								day={day}
-								onOpen={onOpenDay}
-								href={dayHref}
-								className="absolute right-1 bottom-1 size-6 rounded-full"
-							/>
+							{/* A day with dots opens its list, which leads on to the day. */}
+							{!(dots && overflowCount > 0) && (
+								<DayLink
+									day={day}
+									onOpen={onOpenDay}
+									href={dayHref}
+									className={cn(
+										"absolute",
+										dots ? "inset-0" : "right-1 bottom-1 size-6 rounded-full",
+									)}
+								/>
+							)}
 						</>
 					))
 				}

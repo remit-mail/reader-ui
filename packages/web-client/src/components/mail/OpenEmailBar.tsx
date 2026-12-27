@@ -16,7 +16,7 @@ import { useFolderLabelTranslator } from "../../hooks/useFolderLabelTranslator";
 import { useAccountFolders } from "../../hooks/useSidebar";
 import { useToggleTrusted } from "../../hooks/useToggleTrusted";
 import { buildMailboxRoleMap } from "../../lib/folder-roles";
-import { formatDatePreset } from "../../lib/format";
+import { formatEmailDateTime } from "../../lib/format";
 import { useMailContext } from "../../lib/mail-context";
 import { buildMoveOptions, folderDelimiter } from "../../lib/move-options";
 import type { ReplyMode } from "../../routing";
@@ -51,14 +51,6 @@ interface OpenEmailBarProps {
 
 const senderOf = (email: Email) => email.fromName ?? email.fromEmail ?? "?";
 
-const timeOf = ({ sentDate }: Email) =>
-	formatDatePreset(
-		sentDate,
-		new Date(sentDate).toDateString() === new Date().toDateString()
-			? "time"
-			: "datetime",
-	);
-
 /** The bar at the foot of an open email on a phone, on this email's own data. */
 export function OpenEmailBar({
 	email,
@@ -75,6 +67,7 @@ export function OpenEmailBar({
 }: OpenEmailBarProps) {
 	const { accounts } = useMailContext();
 	const isBarsOwn = about.messageId === email.messageId;
+	const openDetails = isBarsOwn ? onDetails : undefined;
 
 	const onRemoved = useCloseRemovedThread(email.messageId);
 	const bar = useEmailActions(email, onRemoved);
@@ -108,7 +101,9 @@ export function OpenEmailBar({
 		<ReadingBar
 			from={senderOf(about)}
 			actsOn={
-				saysWhich ? { from: senderOf(email), at: timeOf(email) } : undefined
+				saysWhich
+					? { from: senderOf(email), at: formatEmailDateTime(email.sentDate) }
+					: undefined
 			}
 			onTrash={bar.trash}
 			inTrash={bar.inTrash}
@@ -158,13 +153,17 @@ export function OpenEmailBar({
 				}),
 				inSpam: own.inSpam,
 				onToggleSpam: closeAnd(own.toggleSpam),
-				onDetails: isBarsOwn && onDetails ? closeAnd(onDetails) : undefined,
-				trusted,
-				onToggleTrusted: sender
-					? closeAnd(() => toggleTrusted(sender.addressId, trusted))
-					: undefined,
-				raw: rawIds.has(about.messageId),
-				onToggleRaw: closeAnd(() => onToggleRaw(about.messageId)),
+				// The details hold the last two, for the email they know.
+				...(openDetails
+					? { onDetails: closeAnd(openDetails) }
+					: {
+							trusted,
+							onToggleTrusted: sender
+								? closeAnd(() => toggleTrusted(sender.addressId, trusted))
+								: undefined,
+							raw: rawIds.has(about.messageId),
+							onToggleRaw: closeAnd(() => onToggleRaw(about.messageId)),
+						}),
 			}}
 		/>
 	);

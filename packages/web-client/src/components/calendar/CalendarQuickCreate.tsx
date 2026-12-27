@@ -12,7 +12,6 @@ import {
 import {
 	type Dispatch,
 	type PointerEvent,
-	type RefObject,
 	useCallback,
 	useEffect,
 	useId,
@@ -70,7 +69,6 @@ export interface CalendarQuickCreateProps {
 	/** Carries the label of the field that had focus, so the sidebar can keep it. */
 	onMoreOptions: (focusedLabel: string) => void;
 	onSaved: (calendarObjectId: string) => void;
-	titleRef: RefObject<HTMLInputElement | null>;
 	/** On a phone the card sits in a sheet along the bottom. */
 	touch?: boolean;
 }
@@ -84,10 +82,10 @@ export function CalendarQuickCreate({
 	dispatch,
 	onMoreOptions,
 	onSaved,
-	titleRef,
 	touch = false,
 }: CalendarQuickCreateProps) {
 	const headingId = useId();
+	const titleRef = useRef<HTMLInputElement>(null);
 	const failureRef = useRef<HTMLDivElement>(null);
 	const [problem, setProblem] = useState("");
 	const {
@@ -193,22 +191,19 @@ export function CalendarQuickCreate({
 		else if (above < 0) grid.scrollTop += above;
 	}, [rangeKey, block, grid]);
 	// A ref, because the popover mounts the card after this component's effects.
-	const cardRef = useCallback(
-		(card: HTMLDivElement) => {
-			const remember = (event: FocusEvent) => {
-				if (
-					event.target instanceof HTMLElement &&
-					(event.target instanceof HTMLInputElement ||
-						isSelectTarget(event.target))
-				)
-					lastFocused.current = event.target;
-			};
-			card.addEventListener("focusin", remember);
-			titleRef.current?.focus();
-			return () => card.removeEventListener("focusin", remember);
-		},
-		[titleRef],
-	);
+	const cardRef = useCallback((card: HTMLDivElement) => {
+		const remember = (event: FocusEvent) => {
+			if (
+				event.target instanceof HTMLElement &&
+				(event.target instanceof HTMLInputElement ||
+					isSelectTarget(event.target))
+			)
+				lastFocused.current = event.target;
+		};
+		card.addEventListener("focusin", remember);
+		titleRef.current?.focus();
+		return () => card.removeEventListener("focusin", remember);
+	}, []);
 	useEffect(() => {
 		const field = lastFocused.current;
 		if (rangeKey === "" || !field || document.activeElement === field) return;
@@ -290,7 +285,7 @@ export function CalendarQuickCreate({
 	const card = (dragHandle?: {
 		onPointerDown: (event: PointerEvent<HTMLElement>) => void;
 	}) => (
-		<div ref={cardRef} onInput={() => dispatch({ type: "typed" })}>
+		<div ref={cardRef}>
 			<CalendarQuickCreateCard
 				headingId={headingId}
 				mode={mode}

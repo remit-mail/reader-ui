@@ -77,6 +77,8 @@ export interface RichTextEditorProps {
 	initialCaret?: ComposeCaret;
 	/** Pinned to the right of the toolbar strip. The mode toggle rides here. */
 	trailing?: React.ReactNode;
+	/** The strip is folded away; the composer's action bar brings it back. */
+	toolbarHidden?: boolean;
 	/**
 	 * BCP 47 tag of the language the message is being written in. Firefox picks
 	 * a dictionary from it among the ones the user installed; Chrome and Safari
@@ -976,6 +978,7 @@ export const RichTextEditor = ({
 	onSubmit,
 	initialCaret,
 	trailing,
+	toolbarHidden,
 	lang,
 	spellcheck,
 	insertion,
@@ -1007,7 +1010,7 @@ export const RichTextEditor = ({
 			    height of its own text. What is under the last line is the document, so
 			    a click there reaches it instead of an unfocusable parent. */}
 			<div className="flex shrink-0 grow flex-col">
-				<RichTextToolbar trailing={trailing} />
+				<RichTextToolbar trailing={trailing} hidden={toolbarHidden} />
 				<div ref={bodyRef} className="relative flex shrink-0 grow flex-col">
 					<RichTextPlugin
 						contentEditable={

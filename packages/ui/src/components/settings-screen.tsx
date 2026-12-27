@@ -25,6 +25,29 @@ export interface SettingsLayoutProps {
 	help?: ReactNode;
 	onSelect: (id: string) => void;
 	onBackToMail: () => void;
+	/** Rows below the categories in the sheet, where there is no top bar for them. */
+	menuFooter?: ReactNode;
+}
+
+const MENU_ROW_CLASS =
+	"flex h-11 w-full items-center gap-3 rounded-md px-3 text-left text-sm text-muted-foreground outline-none hover:bg-card/70 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=page]:bg-card aria-[current=page]:text-foreground aria-[current=page]:shadow-xs desktop:h-9";
+
+/** Something to do from the settings menu, as a row like the categories. */
+export function SettingsMenuAction({
+	icon,
+	label,
+	onClick,
+}: {
+	icon: ReactNode;
+	label: string;
+	onClick: () => void;
+}) {
+	return (
+		<button type="button" onClick={onClick} className={MENU_ROW_CLASS}>
+			{icon}
+			{label}
+		</button>
+	);
 }
 
 /**
@@ -41,6 +64,7 @@ export function SettingsLayout({
 	help,
 	onSelect,
 	onBackToMail,
+	menuFooter,
 }: SettingsLayoutProps) {
 	const [menuOpen, setMenuOpen] = useState(false);
 	const [helpOpen, setHelpOpen] = useState(false);
@@ -59,7 +83,7 @@ export function SettingsLayout({
 							if (!item.href) onSelect(item.id);
 							setMenuOpen(false);
 						}}
-						className="flex h-11 w-full items-center gap-3 rounded-md px-3 text-left text-sm text-muted-foreground outline-none hover:bg-card/70 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=page]:bg-card aria-[current=page]:text-foreground aria-[current=page]:shadow-xs desktop:h-9"
+						className={MENU_ROW_CLASS}
 					>
 						{item.icon}
 						{item.label}
@@ -143,6 +167,11 @@ export function SettingsLayout({
 				onClose={() => setMenuOpen(false)}
 			>
 				{categories}
+				{menuFooter && (
+					<div className="mt-3 grid gap-1 border-t border-border pt-3">
+						{menuFooter}
+					</div>
+				)}
 			</SidePanel>
 			<SidePanel
 				open={helpOpen}

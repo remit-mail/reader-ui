@@ -6,7 +6,7 @@
  * grid, and names New event as the page's action.
  */
 
-import { Button, cn, FailureAlert } from "@remit/ui";
+import { Button, cn, FailureAlert, type PrimaryAction } from "@remit/ui";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -17,10 +17,7 @@ import {
 	AppShellSkeleton,
 	ListRowsSkeleton,
 } from "../components/layout/AppShellSkeleton";
-import {
-	type PageAction,
-	SetPageAction,
-} from "../components/layout/page-action";
+import { SetPageAction } from "../components/layout/page-action";
 import { useOpeningSync } from "../hooks/useStaleAccountSync";
 import { configOptions } from "../lib/config-options";
 import { mailAccountsOf } from "../lib/sign-in";
@@ -57,7 +54,7 @@ function CalendarLayout() {
 		navigate({ to: "/onboarding", replace: true });
 	}, [hasNoAccounts, navigate]);
 
-	const [action, setAction] = useState<PageAction>();
+	const [action, setAction] = useState<PrimaryAction>();
 
 	return (
 		<AppFrame

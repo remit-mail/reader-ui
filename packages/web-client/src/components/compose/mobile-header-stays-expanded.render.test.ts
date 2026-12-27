@@ -200,8 +200,20 @@ describe("the phone compose header and the software keyboard", () => {
 		);
 	});
 
-	it("keeps To mounted when a reply brings the keyboard up over it", async () => {
+	it("starts a reply on one line, whose fields come on a tap", async () => {
 		await mount({ mode: "reply", keyboardOpen: false });
+
+		const collapsed = collapsedBar();
+		assert.match(collapsed?.textContent ?? "", /^To: .+From: /);
+		assert.equal(recipientInput(), null);
+
+		harness?.click(collapsed as HTMLElement);
+		await harness?.flush();
+		assert.ok(recipientInput());
+	});
+
+	it("keeps To mounted when it brings the keyboard up over itself", async () => {
+		await mount({ keyboardOpen: false });
 
 		const input = recipientInput();
 		assert.ok(input, "the rows are there while the keyboard is down");

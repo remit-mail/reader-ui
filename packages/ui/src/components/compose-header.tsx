@@ -5,16 +5,18 @@ import { Button } from "./ui/button.js";
 
 export interface ComposeHeaderProps {
 	/**
-	 * The software keyboard is up on a phone and the recipient rows would eat
-	 * the writing surface. The header collapses to one line of what is already
-	 * filled in.
+	 * The recipient rows would eat the writing surface: a phone's keyboard is up,
+	 * or a reply filled them in already. The header collapses to one line of what
+	 * they hold.
 	 */
 	collapsed?: boolean;
 	/** One line of what the collapsed header stands in for. */
 	summary?: string;
+	/** The address it goes out from. It keeps its place when the summary is long. */
+	summaryFrom?: string;
 	/**
 	 * Puts the recipient rows back. Required, because the collapsed line is the
-	 * only way back to Cc, Bcc and the subject while the keyboard is up, and a
+	 * only way to Cc, Bcc and the subject while the header is folded, and a
 	 * bar that looks pressable and is not is the failure this replaces.
 	 */
 	onExpand: () => void;
@@ -74,6 +76,7 @@ export const composeHeaderSummary = ({
 export const ComposeHeader = ({
 	collapsed = false,
 	summary = "",
+	summaryFrom,
 	onExpand,
 	from,
 	to,
@@ -88,13 +91,18 @@ export const ComposeHeader = ({
 			<button
 				type="button"
 				onClick={onExpand}
-				aria-label="Show recipients and subject"
 				className="flex min-h-11 w-full items-center gap-2 overflow-hidden border-b border-border px-3 py-1.5 text-left transition-colors hover:bg-muted"
 				data-testid="compose-header-collapsed"
 			>
 				<span className="truncate text-xs text-muted-foreground">
 					{summary || "…"}
 				</span>
+				{summaryFrom && (
+					<span className="max-w-3/5 shrink-0 truncate text-xs text-muted-foreground">
+						From: {summaryFrom}
+					</span>
+				)}
+				<span className="sr-only">Show recipients and subject</span>
 				<ChevronDown
 					className="ml-auto size-4 shrink-0 text-muted-foreground"
 					aria-hidden="true"

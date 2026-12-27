@@ -26,7 +26,8 @@ const SECTION_ROW_CAP = 6;
 
 export interface SearchResultSection {
 	id: string;
-	label: string;
+	/** Heads the section and folds it away. Omit it for a plain run of rows. */
+	label?: string;
 	results: SearchResult[];
 	/** Seed the section-collapse state — lets a story render the header-only view. */
 	initialCollapsed?: boolean;
@@ -118,8 +119,8 @@ export interface SearchResultsProps {
 	/** What the search covers. Defaults to the unscoped, global search. */
 	scope?: SearchScope;
 	/**
-	 * "Make this a filter" (RFC 038 D5) — offered above the results while a query
-	 * is active, opening the selection wizard on clauses derived from it. Omit to
+	 * "Make this a filter" (RFC 038 D5) — offered below the last result while a
+	 * query is active, opening the selection wizard on clauses derived from it. Omit to
 	 * drop the affordance; a `blockedReason` dims it and states what is missing (a
 	 * search of only non-clause facets has nothing to convert).
 	 */
@@ -152,8 +153,8 @@ export interface MakeFilterActionProps {
  * shown in more than one way: the read-only `SearchResults` panel, and a list
  * view whose own rows narrow to the query. The affordance belongs to the search,
  * not to either rendering, so the caller mounts it above whichever body is up and
- * it stays put when the body swaps. `SearchResults` renders it inline as a
- * convenience for callers that show only the panel.
+ * it stays put when the body swaps. `SearchResults` renders it below the last
+ * result for the phone, where it would cost the results their room.
  *
  * Nothing disables (#477 1.7). A query with nothing to convert dims the action
  * and leaves it pressable — pressing it is what brings the reason on screen,
@@ -167,7 +168,7 @@ export function MakeFilterAction({
 	const reasonId = useId();
 	const [nudged, setNudged] = useState(false);
 	return (
-		<div className="border-b border-border px-3 py-1.5">
+		<div className="border-border px-3 py-1.5 md:border-b">
 			<div className="flex items-center">
 				<Button
 					variant="ghost"
@@ -181,7 +182,7 @@ export function MakeFilterAction({
 					}}
 					aria-describedby={blockedReason ? reasonId : undefined}
 					className={cn(
-						"min-w-0 flex-1 justify-start px-1.75",
+						"min-w-0 flex-1 justify-start px-1.75 max-md:h-11",
 						blockedReason ? "text-faint opacity-55" : "text-primary",
 					)}
 				>
@@ -203,8 +204,8 @@ export function MakeFilterAction({
 }
 
 /**
- * One result section: a sticky header that collapses the section to just its
- * label + count, and a "Show N more" control that reveals rows past the cap.
+ * One result section: a sticky header, when it has a label, that collapses the
+ * section to just its label + count, and a "Show N more" control that reveals rows past the cap.
  * Always tappable — it never disables.
  */
 function CollapsibleResultSection({
@@ -230,25 +231,27 @@ function CollapsibleResultSection({
 
 	return (
 		<div>
-			<button
-				type="button"
-				aria-expanded={!collapsed}
-				onClick={() => setCollapsed((v) => !v)}
-				className="sticky top-0 z-10 flex h-12 w-full items-center gap-1.5 border-b border-border bg-muted px-3 text-left transition-colors hover:bg-card"
-			>
-				<span className="flex-1 text-xs font-semibold uppercase tracking-wider text-faint">
-					{section.label}
-				</span>
-				<span className="text-xs text-faint tabular-nums">
-					{section.results.length}
-				</span>
-				<ChevronDown
-					className={cn(
-						"size-3 shrink-0 text-faint transition-transform duration-200",
-						collapsed ? "rotate-0" : "rotate-180",
-					)}
-				/>
-			</button>
+			{section.label && (
+				<button
+					type="button"
+					aria-expanded={!collapsed}
+					onClick={() => setCollapsed((v) => !v)}
+					className="sticky top-0 z-10 flex h-12 w-full items-center gap-1.5 border-b border-border bg-muted px-3 text-left transition-colors hover:bg-card"
+				>
+					<span className="flex-1 text-xs font-semibold uppercase tracking-wider text-faint">
+						{section.label}
+					</span>
+					<span className="text-xs text-faint tabular-nums">
+						{section.results.length}
+					</span>
+					<ChevronDown
+						className={cn(
+							"size-3 shrink-0 text-faint transition-transform duration-200",
+							collapsed ? "rotate-0" : "rotate-180",
+						)}
+					/>
+				</button>
+			)}
 			{!collapsed && (
 				<>
 					{visible.map((result) => (
@@ -360,7 +363,6 @@ export function SearchResults({
 	if (loading || failure) {
 		return (
 			<div className="flex flex-col">
-				{filterAction}
 				{chips}
 				{loading ? (
 					<MessageListLoading />
@@ -427,7 +429,6 @@ export function SearchResults({
 	if (!hasResults) {
 		return (
 			<div className="flex flex-col">
-				{filterAction}
 				{chips}
 				<KeptResults stale={stale} className="flex flex-col">
 					{spamOffer}
@@ -454,13 +455,13 @@ export function SearchResults({
 					</Empty>
 					{footer}
 				</KeptResults>
+				{filterAction}
 			</div>
 		);
 	}
 
 	return (
 		<div className="flex flex-col">
-			{filterAction}
 			{chips}
 			<KeptResults stale={stale} className="flex flex-col">
 				{spamOffer}
@@ -478,6 +479,7 @@ export function SearchResults({
 					))}
 				{footer}
 			</KeptResults>
+			{filterAction}
 		</div>
 	);
 }

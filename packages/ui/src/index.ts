@@ -204,7 +204,11 @@ export {
 } from "./components/intelligence-panel.js";
 export type { PlacementIntel } from "./components/intelligence-placement.js";
 export { IntelligenceToggle } from "./components/intelligence-toggle.js";
-export { KeptResults, SearchingStatus } from "./components/kept-results.js";
+export {
+	KeptResults,
+	SEARCHING_OVER_FIELD,
+	SearchingStatus,
+} from "./components/kept-results.js";
 export { KeyboardShortcutsPanel } from "./components/keyboard-shortcuts-panel.js";
 export { LabelChip } from "./components/label-chip.js";
 export {
@@ -358,6 +362,7 @@ export {
 	AccountHealthCard,
 	SenderFlagRow,
 	SettingsLayout,
+	SettingsMenuAction,
 	type SettingsNavItem,
 } from "./components/settings-screen.js";
 export {

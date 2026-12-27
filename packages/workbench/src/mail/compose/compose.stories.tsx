@@ -219,6 +219,39 @@ export const Reply: Story = {
 	},
 };
 
+/** A reply knows who it goes to, so one line says it until a tap opens the fields. */
+export const PhoneReply: Story = {
+	globals: phone,
+	args: { url: `${messageUrl("lunch")}/reply` },
+	play: async () => {
+		const line = await page().findByRole("button", {
+			name: /^To: Ada Fennimore ?From: .+@.+Show recipients/,
+		});
+		await expect(page().queryByPlaceholderText("Subject")).toBeNull();
+		await userEvent.click(line);
+		await expect(await page().findByPlaceholderText("Subject")).toHaveValue(
+			`Re: ${LUNCH_SUBJECT}`,
+		);
+	},
+};
+
+/** The formatting row waits behind its button, and the text keeps focus. */
+export const PhoneFormatting: Story = {
+	globals: phone,
+	args: { url: `${messageUrl("lunch")}/reply` },
+	play: async () => {
+		const body = await page().findByTestId("compose-body");
+		await expect(page().queryByRole("button", { name: /^Bold/ })).toBeNull();
+		await userEvent.click(body);
+		await userEvent.click(page().getByRole("button", { name: "Formatting" }));
+		await expect(page().getByRole("button", { name: /^Bold/ })).toBeVisible();
+		await expect(
+			page().getByRole("button", { name: "Plain text" }),
+		).toBeVisible();
+		await expect(body).toHaveFocus();
+	},
+};
+
 const OFFERED_TIMES = "Thursday 11 June: 12:30 – 13:00, 15:00 – 15:30";
 
 export const ReplyWithOfferedTimes: Story = {
@@ -330,7 +363,7 @@ export const PhoneKeyboardUp: Story = {
 	beforeEach: raiseKeyboard,
 	play: async () => {
 		const expand = await page().findByRole("button", {
-			name: "Show recipients and subject",
+			name: /Show recipients and subject/,
 		});
 		await userEvent.click(expand);
 		const to = page().getByLabelText("To:");
@@ -338,7 +371,7 @@ export const PhoneKeyboardUp: Story = {
 		await userEvent.type(to, "grace@example.org");
 		await expect(page().getByLabelText("To:")).toHaveValue("grace@example.org");
 		await expect(
-			page().queryByRole("button", { name: "Show recipients and subject" }),
+			page().queryByRole("button", { name: /Show recipients and subject/ }),
 		).toBeNull();
 	},
 };

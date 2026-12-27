@@ -18,7 +18,12 @@ import type {
 } from "./app-shell-types.js";
 import { DrawerRow, drawerChipClass } from "./drawer-row.js";
 import { FailureAlert } from "./failure-alert.js";
-import { roleIcon, splitMailboxes } from "./nav-sidebar.js";
+import {
+	readOpen,
+	roleIcon,
+	splitMailboxes,
+	writeOpen,
+} from "./nav-sidebar.js";
 
 export interface PhoneDrawerProps {
 	accounts: NavAccount[];
@@ -33,7 +38,7 @@ export interface PhoneDrawerProps {
 	defaultAccountId?: string;
 	onSelectNav?: (id: string) => void;
 	linkComponent?: NavLinkComponent;
-	/** What comes last: installing, the bug report and signing out. */
+	/** What comes last: the offer to install. */
 	footer?: ReactNode;
 }
 
@@ -109,93 +114,136 @@ function AccountFolders({ account, ...goTo }: GoTo & { account: NavAccount }) {
 	);
 }
 
+/** The row that opens and folds what stands under it. */
+function FoldRow({
+	open,
+	onToggle,
+	current = false,
+	children,
+}: {
+	open: boolean;
+	onToggle: () => void;
+	/** The reader is in one of the places that the folded row hides. */
+	current?: boolean;
+	children: ReactNode;
+}) {
+	const Chevron = open ? ChevronDown : ChevronRight;
+	return (
+		<h3>
+			<button
+				type="button"
+				aria-expanded={open}
+				onClick={onToggle}
+				aria-current={current || undefined}
+				className={cn(
+					"flex min-h-12 w-full items-center gap-3 rounded-md px-3 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+					current
+						? "tint font-medium [--c:var(--fabric-accent)]"
+						: "text-muted-foreground active:bg-muted",
+				)}
+			>
+				<Chevron className="size-5 shrink-0" aria-hidden="true" />
+				{children}
+			</button>
+		</h3>
+	);
+}
+
 function Account({
 	account,
 	open,
 	onToggle,
 	...goTo
 }: GoTo & { account: NavAccount; open: boolean; onToggle: () => void }) {
-	const Chevron = open ? ChevronDown : ChevronRight;
 	return (
 		<section aria-label={account.label}>
-			<h3>
-				<button
-					type="button"
-					aria-expanded={open}
-					onClick={onToggle}
-					className="flex min-h-12 w-full items-center gap-3 rounded-md px-3 text-left text-sm text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:bg-muted"
-				>
-					<Chevron className="size-5 shrink-0" aria-hidden="true" />
-					<span className="min-w-0 flex-1 truncate">{account.label}</span>
-					{account.muted && (
-						<>
-							<BellOff className="size-4 shrink-0" aria-hidden="true" />
-							<span className="shrink-0">muted</span>
-						</>
-					)}
-				</button>
-			</h3>
+			<FoldRow open={open} onToggle={onToggle}>
+				<span className="min-w-0 flex-1 truncate">{account.label}</span>
+				{account.muted && (
+					<>
+						<BellOff className="size-4 shrink-0" aria-hidden="true" />
+						<span className="shrink-0">muted</span>
+					</>
+				)}
+			</FoldRow>
 			{open && <AccountFolders account={account} {...goTo} />}
 		</section>
 	);
 }
 
+const LABELS_OPEN_KEY = "remit.nav.drawer.";
+
+/** Every label behind one row, which this device keeps as the reader left it. */
 function LabelChips({
 	labels,
 	selectedNavId,
 	onSelectNav,
 	linkComponent,
 }: GoTo & { labels: NavLabel[] }) {
+	const [open, setOpen] = useState(() =>
+		readOpen(LABELS_OPEN_KEY, "labels", false),
+	);
 	return (
-		<section aria-label="Labels" className="pt-2 pb-3">
-			<h3 className="px-3 pt-1 pb-2 text-sm text-muted-foreground">Labels</h3>
-			<div className="flex flex-wrap gap-2 px-3">
-				{labels.map(({ id, name, color, unseen }) => {
-					const current = selectedNavId === id;
-					const unread = unseen !== undefined && unseen > 0;
-					const className = drawerChipClass(current);
-					const ariaLabel = unread ? `${name}, ${unseen} unread` : name;
-					const body = (
-						<>
-							<span
-								aria-hidden="true"
-								className={cn(
-									"size-2.5 shrink-0 rounded-full",
-									labelDotClass[isLabelColorValue(color) ? color : "Default"],
+		<section aria-label="Labels">
+			<FoldRow
+				open={open}
+				current={!open && labels.some(({ id }) => id === selectedNavId)}
+				onToggle={() => {
+					setOpen(!open);
+					writeOpen(LABELS_OPEN_KEY, "labels", !open);
+				}}
+			>
+				Labels
+			</FoldRow>
+			{open && (
+				<div className="flex flex-wrap gap-2 px-3 pb-3">
+					{labels.map(({ id, name, color, unseen }) => {
+						const current = selectedNavId === id;
+						const unread = unseen !== undefined && unseen > 0;
+						const className = drawerChipClass(current);
+						const ariaLabel = unread ? `${name}, ${unseen} unread` : name;
+						const body = (
+							<>
+								<span
+									aria-hidden="true"
+									className={cn(
+										"size-2.5 shrink-0 rounded-full",
+										labelDotClass[isLabelColorValue(color) ? color : "Default"],
+									)}
+								/>
+								<span className="truncate">{name}</span>
+								{unread && (
+									<span className="text-muted-foreground tabular-nums">
+										{unseen}
+									</span>
 								)}
-							/>
-							<span className="truncate">{name}</span>
-							{unread && (
-								<span className="text-muted-foreground tabular-nums">
-									{unseen}
-								</span>
-							)}
-						</>
-					);
-					return linkComponent ? (
-						<span key={id} className="contents">
-							{linkComponent({
-								navId: id,
-								className,
-								ariaLabel,
-								onClick: () => onSelectNav?.(id),
-								children: body,
-							})}
-						</span>
-					) : (
-						<button
-							key={id}
-							type="button"
-							aria-label={ariaLabel}
-							aria-current={current ? "page" : undefined}
-							onClick={() => onSelectNav?.(id)}
-							className={className}
-						>
-							{body}
-						</button>
-					);
-				})}
-			</div>
+							</>
+						);
+						return linkComponent ? (
+							<span key={id} className="contents">
+								{linkComponent({
+									navId: id,
+									className,
+									ariaLabel,
+									onClick: () => onSelectNav?.(id),
+									children: body,
+								})}
+							</span>
+						) : (
+							<button
+								key={id}
+								type="button"
+								aria-label={ariaLabel}
+								aria-current={current ? "page" : undefined}
+								onClick={() => onSelectNav?.(id)}
+								className={className}
+							>
+								{body}
+							</button>
+						);
+					})}
+				</div>
+			)}
 		</section>
 	);
 }
@@ -203,7 +251,7 @@ function LabelChips({
 /**
  * Every mail list a reader can open, as the phone's bottom drawer shows it. What
  * is opened most comes first: the unified inbox, each account's Inbox, Starred,
- * the Outbox and the labels. Then come the accounts: one row each, and last the one the
+ * the Outbox and one row for the labels. Then come the accounts: one row each, and last the one the
  * reader is in, open with every folder. Opening another closes it.
  */
 export function PhoneDrawer({

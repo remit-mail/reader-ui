@@ -42,6 +42,10 @@ export interface SelectionTopBarProps {
 	/** Names the surface while nothing is ticked — the mailbox, the unified inbox. */
 	title: string;
 	count: number;
+	/** Ticking has started, also while nothing is ticked yet. */
+	selecting?: boolean;
+	/** Starts ticking, from a button that only a phone shows: its rows have no checkbox. */
+	onSelect?: () => void;
 	/** Leaves selection, from the back arrow at the head of the bar. */
 	onCancel: () => void;
 	onDelete: () => void;
@@ -174,6 +178,8 @@ function SelectAllToggle({
 export function SelectionTopBar({
 	title,
 	count,
+	selecting: isSelecting = false,
+	onSelect,
 	onCancel,
 	onDelete,
 	onMove,
@@ -192,13 +198,17 @@ export function SelectionTopBar({
 	progress,
 	notice,
 }: SelectionTopBarProps) {
-	const selecting = count > 0 || isCounting;
-	const defaultLabel = selectAll?.checked
-		? `All ${formatCount(count)} loaded selected`
-		: `${formatCount(count)} ${count === 1 ? "message" : "messages"} selected`;
+	const selecting = isSelecting || count > 0 || isCounting;
+	const canAct = count > 0 && !isBusy && !isCounting;
+	const defaultLabel =
+		count === 0
+			? "Select messages"
+			: selectAll?.checked
+				? `All ${formatCount(count)} loaded selected`
+				: `${formatCount(count)} ${count === 1 ? "message" : "messages"} selected`;
 
 	const overflowItems: OverflowMenuItem[] = [];
-	if (onJunk && !isBusy && !isCounting) {
+	if (onJunk && canAct) {
 		overflowItems.push({
 			key: "junk",
 			label: "Junk",
@@ -206,7 +216,7 @@ export function SelectionTopBar({
 			onSelect: onJunk,
 		});
 	}
-	if (onMarkRead && !isBusy && !isCounting) {
+	if (onMarkRead && canAct) {
 		overflowItems.push({
 			key: "mark-read",
 			label: "Mark read",
@@ -214,7 +224,7 @@ export function SelectionTopBar({
 			onSelect: onMarkRead,
 		});
 	}
-	if (onCheckAgain && !isBusy && !isCounting) {
+	if (onCheckAgain && canAct) {
 		overflowItems.push({
 			key: "check-again",
 			label: "Check again",
@@ -270,7 +280,18 @@ export function SelectionTopBar({
 						{titleMeta}
 					</>
 				)}
-				{selecting && !isCounting && (
+				{!selecting && onSelect && (
+					<Button
+						variant="ghost"
+						size="lg"
+						onClick={onSelect}
+						disabled={selectAll?.disabled}
+						className="h-11 shrink-0 md:hidden"
+					>
+						Select
+					</Button>
+				)}
+				{count > 0 && !isCounting && (
 					<>
 						<Button
 							variant="ghost"
@@ -312,7 +333,7 @@ export function SelectionTopBar({
 				)}
 				{selecting && (
 					<OverflowMenu label="More actions" items={overflowItems}>
-						{!isBusy && !isCounting && overflowSlot}
+						{canAct && overflowSlot}
 					</OverflowMenu>
 				)}
 			</div>
