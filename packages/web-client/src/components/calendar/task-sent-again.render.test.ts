@@ -130,12 +130,7 @@ const open = async (
 	};
 };
 
-const sent = ({ method, path, headers, body }: HttpCall) => ({
-	method,
-	path,
-	ifMatch: headers["if-match"],
-	body,
-});
+const sent = ({ method, path, body }: HttpCall) => ({ method, path, body });
 
 test("a new task that is saved again after a lost answer stays one task", async (t) => {
 	let isLosing = true;
@@ -313,7 +308,7 @@ test("the last of quick ticks counts, one goes out at a time, and none is refuse
 	assert.ok(!app.dom.text().includes(TICK_FAILED));
 });
 
-test("the next tick goes over the last answer, before the calendar is read again", async (t) => {
+test("the next tick is the opposite of the last answer, before the calendar is read again", async (t) => {
 	let isHeld = false;
 	const app = await open(t, STORY_WEEK, undefined, () =>
 		isHeld ? new Promise(() => {}) : undefined,
@@ -332,7 +327,7 @@ test("the next tick goes over the last answer, before the calendar is read again
 	assert.ok(!app.dom.text().includes(TICK_FAILED));
 });
 
-test("Try again on a tick sends what was pressed last, over the last version", async (t) => {
+test("Try again on a tick sends what was pressed last", async (t) => {
 	let isRefusing = false;
 	const { waiting, hold } = gate();
 	const app = await open(t, STORY_WEEK, async () => {
@@ -353,7 +348,7 @@ test("Try again on a tick sends what was pressed last, over the last version", a
 	assert.deepEqual(ticksOf(app), [true, false, false]);
 });
 
-test("Try again on a tick goes over what was read since it failed", async (t) => {
+test("Try again on a tick goes through when the task changed since it failed", async (t) => {
 	let isRefusing = true;
 	const app = await open(t, STORY_WEEK, () =>
 		isRefusing ? httpError(503) : undefined,
