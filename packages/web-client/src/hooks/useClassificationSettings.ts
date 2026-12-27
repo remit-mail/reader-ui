@@ -1,6 +1,7 @@
 import {
 	configOperationsGetConfigQueryKey,
 	userSettingsOperationsClearClassificationProviderMutation,
+	userSettingsOperationsConnectOpenRouterMutation,
 	userSettingsOperationsGetUserSettingsOptions,
 	userSettingsOperationsTestClassificationProviderMutation,
 	userSettingsOperationsUpdateUserSettingsMutation,
@@ -12,7 +13,6 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
-import { postOpenRouterCode } from "../lib/open-router";
 
 const storeSettings =
 	(queryClient: QueryClient) => (settings: RemitImapUserSettingsResponse) => {
@@ -20,7 +20,12 @@ const storeSettings =
 			userSettingsOperationsGetUserSettingsOptions().queryKey,
 			settings,
 		);
-		// Whether an account's mail may go out is asked again for another provider.
+	};
+
+/** The accounts say whether their mail may go to the provider that is set. */
+const storeProvider =
+	(queryClient: QueryClient) => (settings: RemitImapUserSettingsResponse) => {
+		storeSettings(queryClient)(settings);
 		void queryClient.invalidateQueries({
 			queryKey: configOperationsGetConfigQueryKey(),
 		});
@@ -35,7 +40,13 @@ export const useSaveClassification = () => {
 	const queryClient = useQueryClient();
 	return useMutation({
 		...userSettingsOperationsUpdateUserSettingsMutation(),
-		onSuccess: storeSettings(queryClient),
+		onSuccess: (settings, { body }) => {
+			const store =
+				body.classificationBaseUrl === undefined
+					? storeSettings
+					: storeProvider;
+			store(queryClient)(settings);
+		},
 	});
 };
 
@@ -43,15 +54,15 @@ export const useClearClassification = () => {
 	const queryClient = useQueryClient();
 	return useMutation({
 		...userSettingsOperationsClearClassificationProviderMutation(),
-		onSuccess: storeSettings(queryClient),
+		onSuccess: storeProvider(queryClient),
 	});
 };
 
 export const useConnectOpenRouter = () => {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: postOpenRouterCode,
-		onSuccess: storeSettings(queryClient),
+		...userSettingsOperationsConnectOpenRouterMutation(),
+		onSuccess: storeProvider(queryClient),
 	});
 };
 

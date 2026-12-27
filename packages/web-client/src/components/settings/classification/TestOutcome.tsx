@@ -24,14 +24,15 @@ const FIELD_FIX_LABEL: Record<RemitImapClassificationField, string> = {
 export function TestOutcome({
 	result,
 	presetLabel,
-	onFix,
-	shown,
+	fix,
 }: {
 	result: RemitImapClassificationTestResponse;
 	presetLabel: string;
-	/** Without it no field of the form can put it right. */
-	onFix?: (field: RemitImapClassificationField) => void;
-	shown?: Record<RemitImapClassificationField, boolean>;
+	/** For a form with fields: which of them it shows, and the way to one. */
+	fix?: {
+		shown: Record<RemitImapClassificationField, boolean>;
+		onFix: (field: RemitImapClassificationField) => void;
+	};
 }) {
 	if (result.state === "Passed") {
 		return (
@@ -56,8 +57,8 @@ export function TestOutcome({
 				`${headline}. ${result.kind}. ${result.fix}`,
 			)}
 		>
-			{field !== undefined && shown?.[field] && (
-				<Button size="sm" variant="secondary" onClick={() => onFix?.(field)}>
+			{field !== undefined && fix?.shown[field] && (
+				<Button size="sm" variant="secondary" onClick={() => fix.onFix(field)}>
 					{FIELD_FIX_LABEL[field]}
 				</Button>
 			)}

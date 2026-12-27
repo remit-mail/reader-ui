@@ -5,6 +5,7 @@ import type {
 	RemitImapClassificationSettings,
 	RemitImapClassificationTestResponse,
 } from "@remit/api-http-client/types.gen.ts";
+import { ClassificationPresetId } from "@remit/domain-enums";
 import {
 	Button,
 	ButtonLink,
@@ -42,7 +43,6 @@ import {
 import {
 	canSignInAtOpenRouter,
 	isConnectedToOpenRouter,
-	OPEN_ROUTER,
 	OPEN_ROUTER_KEYS,
 } from "../../../lib/open-router";
 import {
@@ -103,7 +103,7 @@ function PresetForm({ preset, settings }: PresetFormProps) {
 
 	const keyInUse = hasKey(settings, preset);
 	const showKeyInput = preset.needsKey && (!keyInUse || replacing);
-	const isOpenRouter = preset.presetId === OPEN_ROUTER;
+	const isOpenRouter = preset.presetId === ClassificationPresetId.OpenRouter;
 	const shown: Record<RemitImapClassificationField, boolean> = {
 		ApiKey: preset.needsKey,
 		Model: !isOpenRouter,
@@ -374,8 +374,7 @@ function PresetForm({ preset, settings }: PresetFormProps) {
 				<TestOutcome
 					result={testResult}
 					presetLabel={preset.label}
-					onFix={fixField}
-					shown={shown}
+					fix={{ shown, onFix: fixField }}
 				/>
 			)}
 			{failure && <ClassificationFailureAlert failure={failure} />}
@@ -394,8 +393,10 @@ export function ProviderCard({
 	settings,
 	openRouter,
 }: ProviderCardProps) {
-	const offered = presets.some((entry) => entry.presetId === OPEN_ROUTER)
-		? OPEN_ROUTER
+	const offered = presets.some(
+		(entry) => entry.presetId === ClassificationPresetId.OpenRouter,
+	)
+		? ClassificationPresetId.OpenRouter
 		: undefined;
 	const [presetId, setPresetId] = useState(() =>
 		openRouter.returned && offered
@@ -410,11 +411,12 @@ export function ProviderCard({
 	const preset = presets.find((entry) => entry.presetId === presetId);
 	const from = switchingFrom(settings, presetId, presets);
 	const connected = isConnectedToOpenRouter(settings);
-	const signsIn = presetId === OPEN_ROUTER && canSignInAtOpenRouter();
+	const signsIn =
+		presetId === ClassificationPresetId.OpenRouter && canSignInAtOpenRouter();
 
 	const pick = (next: RemitImapClassificationPresetId) => {
 		setPresetId(next);
-		if (next !== OPEN_ROUTER) openRouter.pickedOther();
+		if (next !== ClassificationPresetId.OpenRouter) openRouter.pickedOther();
 	};
 
 	const onClear = () => {
@@ -448,7 +450,7 @@ export function ProviderCard({
 					Provider
 				</h2>
 				{settings.state !== "NotConfigured" &&
-					!(from && presetId === OPEN_ROUTER) && (
+					!(from && presetId === ClassificationPresetId.OpenRouter) && (
 						<ConfirmAction
 							label={connected ? "Disconnect" : "Clear"}
 							description={

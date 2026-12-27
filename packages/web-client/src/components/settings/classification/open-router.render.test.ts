@@ -6,8 +6,9 @@ import type {
 	RemitImapClassificationSettings,
 	RemitImapUserSettingsResponse,
 } from "@remit/api-http-client/types.gen.ts";
+import { ClassificationPresetId } from "@remit/domain-enums";
 import { createElement, StrictMode } from "react";
-import { OPEN_ROUTER, VERIFIER_KEY } from "../../../lib/open-router";
+import { VERIFIER_KEY } from "../../../lib/open-router";
 import { noopTelemetry } from "../../../lib/telemetry";
 import {
 	ACCOUNT,
@@ -28,7 +29,7 @@ const CODE = "made-up-code";
 const VERIFIER = "made-up-verifier-of-forty-three-characters-";
 
 const configured = (
-	presetId: "Mistral" | typeof OPEN_ROUTER,
+	presetId: "Mistral" | typeof ClassificationPresetId.OpenRouter,
 ): RemitImapClassificationConfigured =>
 	({
 		state: "Configured",
@@ -54,7 +55,7 @@ const settingsWith = (
 	defaultInvitationSenderChosen: false,
 	classificationPresets: (
 		[
-			[OPEN_ROUTER, "OpenRouter"],
+			[ClassificationPresetId.OpenRouter, "OpenRouter"],
 			["Mistral", "Mistral"],
 		] as const
 	).map(([presetId, label]) => ({
@@ -113,7 +114,7 @@ const open = async (
 						status: 400,
 						headers: { "Content-Type": "application/json" },
 					})
-				: settingsWith(configured(OPEN_ROUTER));
+				: settingsWith(configured(ClassificationPresetId.OpenRouter));
 		}
 		if (path === "/settings/classification-test")
 			return {

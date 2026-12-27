@@ -1,20 +1,17 @@
 /**
  * Ticking tasks on the calendar, where a person can press again before the
- * first press is saved. The presses on one task go out one at a time, each over
- * the version the one before it made, and what was pressed last counts.
+ * first press is saved. The presses on one task go out one at a time, and what was
+ * pressed last counts.
  */
 import type { RemitImapCalendarTaskResponse } from "@remit/api-http-client/types.gen.ts";
 import { useCallback } from "react";
-import {
-	type TaskUpdateOutcome,
-	useCalendarTaskWrites,
-} from "./useCalendarTasks";
+import { useCalendarTaskWrites } from "./useCalendarTasks";
 
-/** A tick that wasn't saved: what was asked last, and over which version. */
-export type TickRefused = Exclude<TaskUpdateOutcome, { kind: "written" }> & {
-	task: RemitImapCalendarTaskResponse;
+/** A tick that wasn't saved: why, and what was asked last. */
+interface TickRefused {
+	message: string;
 	completed: boolean;
-};
+}
 
 type TickTask = (
 	task: RemitImapCalendarTaskResponse,
@@ -39,18 +36,15 @@ export function useTaskTicks(): TickTask {
 			asked.set(id, wanted);
 			if (underway !== undefined) return;
 
-			for (let over = task; ; ) {
+			for (;;) {
 				const sent = wanted;
-				const outcome = await updateTask(over, { completed: sent });
+				const outcome = await updateTask(task, { completed: sent });
 				wanted = asked.get(id) ?? sent;
-				if (outcome.kind === "written" && wanted !== sent) {
-					over = outcome.task;
-					continue;
-				}
+				if (outcome.kind === "written" && wanted !== sent) continue;
 				asked.delete(id);
 				return outcome.kind === "written"
 					? undefined
-					: { ...outcome, task: over, completed: wanted };
+					: { message: outcome.message, completed: wanted };
 			}
 		},
 		[updateTask],

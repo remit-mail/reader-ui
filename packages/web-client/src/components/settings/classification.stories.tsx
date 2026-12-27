@@ -8,11 +8,15 @@ import type {
 	RemitImapUpdateUserSettingsInput,
 	RemitImapUserSettingsResponse,
 } from "@remit/api-http-client/types.gen.ts";
-import { ClassificationUnrunnableReason } from "@remit/domain-enums";
+import {
+	ClassificationFailureKind,
+	ClassificationPresetId,
+	ClassificationUnrunnableReason,
+} from "@remit/domain-enums";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type HttpHandler, HttpResponse, http } from "msw";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
-import { OPEN_ROUTER, VERIFIER_KEY } from "../../lib/open-router";
+import { VERIFIER_KEY } from "../../lib/open-router";
 import { AppStory } from "../../mocks/story-frame/AppStory";
 import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
 import {
@@ -26,7 +30,7 @@ import { googleSignIn } from "../../mocks/story-frame/sign-in-world";
 
 const PRESETS: RemitImapClassificationPreset[] = [
 	{
-		presetId: OPEN_ROUTER,
+		presetId: ClassificationPresetId.OpenRouter,
 		label: "OpenRouter",
 		group: "Hosted",
 		adapterShape: "DecisionApi",
@@ -175,7 +179,7 @@ const rejectedKey: RemitImapClassificationTestResponse = {
 
 const openRouterOn: RemitImapClassificationConfigured = {
 	...mistralOn,
-	presetId: OPEN_ROUTER,
+	presetId: ClassificationPresetId.OpenRouter,
 	model: "typesafe/jev-1.14",
 	baseUrl: "https://openrouter.ai/api",
 	usage: [pricedUsage(PERSONAL, 0), pricedUsage(WORK, 0)],
@@ -185,7 +189,7 @@ const noCredit = {
 	state: "Failed",
 	latencyMs: 280,
 	status: 402,
-	kind: "NoCredit" as string as "ProviderError",
+	kind: ClassificationFailureKind.NoCredit,
 	fix: "Add credit at the provider, then test again.",
 } satisfies RemitImapClassificationTestResponse;
 

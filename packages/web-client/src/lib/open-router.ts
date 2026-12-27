@@ -1,44 +1,10 @@
-import { client } from "@remit/api-http-client/client.gen.ts";
 import type {
 	RemitImapClassificationConfigured,
-	RemitImapClassificationPresetId,
 	RemitImapClassificationSettings,
-	RemitImapClassificationTestResponse,
-	RemitImapUserSettingsResponse,
 } from "@remit/api-http-client/types.gen.ts";
+import { ClassificationPresetId } from "@remit/domain-enums";
 import type { RouterHistory } from "@tanstack/react-router";
 import { codedApiErrorBody } from "./api";
-
-// The next four stand in for the generated client until the pins know OpenRouter
-// (remit-mail/reader#2159).
-export const OPEN_ROUTER =
-	"OpenRouter" as string as RemitImapClassificationPresetId;
-
-export const hasNoCredit = (
-	result: RemitImapClassificationTestResponse,
-): boolean =>
-	result.state === "Failed" && (result.kind as string) === "NoCredit";
-
-export interface ConnectOpenRouterInput {
-	code: string;
-	codeVerifier: string;
-}
-
-export const postOpenRouterCode = async (
-	body: ConnectOpenRouterInput,
-): Promise<RemitImapUserSettingsResponse> => {
-	const { data } = await client.post<
-		{ 200: RemitImapUserSettingsResponse },
-		unknown,
-		true
-	>({
-		url: "/settings/classification-provider/openrouter",
-		body,
-		headers: { "Content-Type": "application/json" },
-		throwOnError: true,
-	});
-	return data;
-};
 
 export const OPEN_ROUTER_KEYS = "https://openrouter.ai/settings/keys";
 export const OPEN_ROUTER_CREDITS = "https://openrouter.ai/settings/credits";
@@ -52,7 +18,8 @@ export const canSignInAtOpenRouter = (): boolean => window.isSecureContext;
 export const isConnectedToOpenRouter = (
 	settings: RemitImapClassificationSettings,
 ): settings is RemitImapClassificationConfigured =>
-	settings.state === "Configured" && settings.presetId === OPEN_ROUTER;
+	settings.state === "Configured" &&
+	settings.presetId === ClassificationPresetId.OpenRouter;
 
 const base64url = (bytes: Uint8Array): string =>
 	btoa(String.fromCharCode(...bytes))
