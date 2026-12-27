@@ -407,8 +407,7 @@ function PresetForm({ preset, settings }: PresetFormProps) {
 				<TestOutcome
 					result={testResult}
 					presetLabel={preset.label}
-					onFix={fixField}
-					shown={shown}
+					fix={{ shown, onFix: fixField }}
 				/>
 			)}
 			{failure && <ClassificationFailureAlert failure={failure} />}
