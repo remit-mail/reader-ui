@@ -494,6 +494,7 @@ export const ComposeForm = ({
 	const { startSendPolling } = useCompose();
 	const { pushError, dismissError } = useErrorBanners();
 	const configureSmtp = useConfigureAccountSmtp();
+	const isDesktop = useIsDesktop();
 
 	const [toAddresses, setToAddresses] = useState<AddressEntry[]>([]);
 	const [ccAddresses, setCcAddresses] = useState<AddressEntry[]>([]);
@@ -865,14 +866,11 @@ export const ComposeForm = ({
 	]);
 
 	/**
-	 * A text is about to fill the fields and would replace what is typed in them,
-	 * so until then they take none. That goes on when it can't be read: nothing
-	 * would save what is typed over a draft that nobody has seen.
+	 * The draft replaces what is in the fields when it arrives, so until then they
+	 * take no text. That goes on when it can't be read: what is typed then would
+	 * never be saved.
 	 */
-	const isLoading =
-		!draftLoaded &&
-		(outboxMessageId !== undefined ||
-			waitsForSession(draftPartitionKey, openDraft, place));
+	const isLoading = outboxMessageId !== undefined && !draftLoaded;
 
 	/** Puts a text in the fields. One that is not saved yet is written by autosave. */
 	const fillFields = useCallback((edits: DraftData, isSaved: boolean) => {
@@ -2680,7 +2678,12 @@ export const ComposeForm = ({
 						initialText={initialText}
 						onChange={handleBodyChange}
 						onSubmit={attemptSend}
-						initialCaret={mode === "new" ? "start" : undefined}
+						// A plain draft that arrives on a phone leaves the keyboard down.
+						initialCaret={
+							mode === "new" && (isDesktop || bodyMode === "rich")
+								? "start"
+								: undefined
+						}
 						onConversionError={pushError}
 						languages={accountLanguages}
 						initialLanguage={draftLanguage}

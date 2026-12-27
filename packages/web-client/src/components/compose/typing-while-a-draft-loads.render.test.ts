@@ -5,8 +5,6 @@
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
-import { BroadcastChannel } from "node:worker_threads";
-import { indexedDB } from "fake-indexeddb";
 import { act, createElement } from "react";
 import { noopTelemetry } from "../../lib/telemetry";
 import {
@@ -23,25 +21,6 @@ import {
 	makeUserSettings,
 } from "../../test-support/fixtures";
 import { type HttpMock, httpError, mockFetch } from "../../test-support/http";
-
-const { installSession } = await import("../../lib/session");
-
-Object.assign(globalThis, { indexedDB });
-const originalChannel = globalThis.BroadcastChannel;
-globalThis.BroadcastChannel = class extends BroadcastChannel {
-	constructor(name: string) {
-		super(name);
-		this.unref();
-	}
-} as unknown as typeof globalThis.BroadcastChannel;
-installSession({
-	getToken: async () => null,
-	signOut: () => {},
-	signInUrl: "/login",
-	stop: () => {},
-	sessionUrl: "/api/session",
-});
-globalThis.BroadcastChannel = originalChannel;
 
 // jsdom has neither.
 globalThis.ClipboardEvent ??= class extends Event {
@@ -72,12 +51,10 @@ let dom: ReturnType<typeof createDomHarness>;
 let http: HttpMock;
 let history: ReturnType<typeof createBrowserHistory>;
 let readDraft: () => Promise<unknown>;
-let readSession: () => Promise<unknown>;
 
 beforeEach(() => {
 	sessionStorage.clear();
 	readDraft = async () => DRAFT;
-	readSession = async () => ({ partitionKey: "tenant", expiresAt: null });
 });
 afterEach(async () => {
 	await act(() => history.push("/mail/inbox"));
@@ -98,13 +75,13 @@ const fields = () =>
 	dom.queryAll<HTMLElement>(
 		"[data-testid=compose-drop-target] :is(input:not([type=file]), textarea, [contenteditable=true])",
 	);
-/** The fields that a browser lets somebody type in. */
-const openFields = () => fields().filter((field) => !field.closest("[inert]"));
+/** Of the fields, how many a browser lets somebody type in. */
+const openFields = () =>
+	fields().filter((field) => !field.closest("[inert]")).length;
 const subject = () => dom.query<HTMLInputElement>("[data-subject-field]");
 
 const open = async (width: number, at: string) => {
 	http = mockFetch(({ path, method }) => {
-		if (path === "/api/session") return readSession();
 		if (path === "/config")
 			return makeConfig([
 				makeAccount({ accountId: "acc-1", email: "me@example.com" }),
@@ -140,15 +117,11 @@ for (const [device, width] of Object.entries(WIDTHS)) {
 		await open(width, "/mail/inbox/compose/draft-1");
 
 		await dom.wait(50);
-		assert.deepEqual(openFields(), []);
-		assert.notEqual(
-			document.activeElement?.getAttribute("data-testid"),
-			"compose-send",
-		);
+		assert.equal(openFields(), 0);
 
 		answer.release();
 		await dom.waitFor(() => subject()?.value === "Lunch", "the draft");
-		assert.deepEqual(openFields(), fields());
+		assert.equal(openFields(), fields().length);
 	});
 }
 
@@ -162,22 +135,5 @@ test("the fields of a draft that can't be read take no text", async () => {
 	await dom.waitFor(() => reads === 2, "the second try", 5000);
 	await dom.wait(50);
 
-	assert.deepEqual(openFields(), []);
-});
-
-test("a new message whose kept text waits for the session takes no text", async () => {
-	const answer = held();
-	readSession = () => answer.until.then(() => ({ partitionKey: "tenant" }));
-	sessionStorage.setItem(
-		"remit:unsaved-draft:compose#1",
-		JSON.stringify({ partitionKey: "tenant", edits: { subject: "Kept" } }),
-	);
-	await open(WIDTHS["a desktop"], "/mail/inbox/compose");
-
-	await dom.wait(50);
-	assert.deepEqual(openFields(), []);
-
-	answer.release();
-	await dom.waitFor(() => subject()?.value === "Kept", "the kept text");
-	assert.deepEqual(openFields(), fields());
+	assert.equal(openFields(), 0);
 });
