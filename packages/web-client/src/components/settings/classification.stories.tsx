@@ -222,7 +222,7 @@ const noCredit = {
 	state: "Failed",
 	latencyMs: 280,
 	status: 402,
-	kind: "NoCredit" as string as "ProviderError",
+	kind: "NoCredit",
 	fix: "Add credit at the provider, then test again.",
 } satisfies RemitImapClassificationTestResponse;
 

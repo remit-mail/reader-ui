@@ -1,6 +1,7 @@
 import {
 	configOperationsGetConfigQueryKey,
 	userSettingsOperationsClearClassificationProviderMutation,
+	userSettingsOperationsConnectOpenRouterMutation,
 	userSettingsOperationsGetUserSettingsOptions,
 	userSettingsOperationsTestClassificationProviderMutation,
 	userSettingsOperationsUpdateUserSettingsMutation,
@@ -12,7 +13,6 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
-import { postOpenRouterCode } from "../lib/open-router";
 
 const storeSettings =
 	(queryClient: QueryClient) => (settings: RemitImapUserSettingsResponse) => {
@@ -50,7 +50,7 @@ export const useClearClassification = () => {
 export const useConnectOpenRouter = () => {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: postOpenRouterCode,
+		...userSettingsOperationsConnectOpenRouterMutation(),
 		onSuccess: storeSettings(queryClient),
 	});
 };

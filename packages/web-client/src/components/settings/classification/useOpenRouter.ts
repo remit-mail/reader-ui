@@ -7,7 +7,6 @@ import {
 import { useRedirectEnded } from "../../../hooks/useRedirectEnded";
 import { draftFromSettings } from "../../../lib/classification";
 import {
-	hasNoCredit,
 	OPEN_ROUTER,
 	type OpenRouterReturn,
 	openRouterRefusal,
@@ -57,7 +56,8 @@ const startOf = (
 const noticeOf = (
 	result: RemitImapClassificationTestResponse,
 ): OpenRouterNotice => {
-	if (hasNoCredit(result)) return { kind: "NoCredit" };
+	if (result.state === "Failed" && result.kind === "NoCredit")
+		return { kind: "NoCredit" };
 	if (result.state === "Failed" && result.field === "ApiKey")
 		return { kind: "KeyRejected" };
 	return { kind: "Test", result };
@@ -104,7 +104,7 @@ export const useOpenRouter = (): OpenRouter => {
 		const ifCurrent = next();
 		// The answer is awaited here, because StrictMode takes a mutation started in
 		// an effect away from its hook.
-		void connect.mutateAsync({ code, codeVerifier: verifier }).then(
+		void connect.mutateAsync({ body: { code, codeVerifier: verifier } }).then(
 			({ classification }) => {
 				setStep("Idle");
 				ifCurrent(() => setFocus("Account"));
