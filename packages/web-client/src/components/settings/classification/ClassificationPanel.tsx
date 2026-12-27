@@ -24,12 +24,7 @@ import {
 	useClassificationSettings,
 	useSaveClassification,
 } from "../../../hooks/useClassificationSettings";
-import {
-	isCapped,
-	resetTime,
-	usageCost,
-	withSourceNote,
-} from "../../../lib/classification";
+import { isCapped, resetTime, usageCost } from "../../../lib/classification";
 import { ClassificationFailureAlert } from "./ClassificationFailureAlert";
 import { DailyLimitCard } from "./DailyLimitCard";
 import { ProviderCard } from "./ProviderCard";
@@ -52,10 +47,9 @@ const switchNote = (settings: RemitImapClassificationSettings): string => {
 	if (settings.state === "Unrunnable") {
 		return "The provider cannot run yet. Built-in rules label your mail.";
 	}
-	const base = settings.enabled
+	return settings.enabled
 		? "New mail goes to the model. A failed call falls back to built-in rules."
 		: "Provider saved. Built-in rules label your mail until you switch this on.";
-	return withSourceNote(base, settings.sources.enabled);
 };
 
 function UnrunnableNotice({

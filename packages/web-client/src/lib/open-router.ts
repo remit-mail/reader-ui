@@ -1,8 +1,8 @@
-import type { RemitImapClassificationSettings } from "@remit/api-http-client/types.gen.ts";
-import {
-	ClassificationPresetId,
-	ClassificationValueSource,
-} from "@remit/domain-enums";
+import type {
+	RemitImapClassificationConfigured,
+	RemitImapClassificationSettings,
+} from "@remit/api-http-client/types.gen.ts";
+import { ClassificationPresetId } from "@remit/domain-enums";
 import type { RouterHistory } from "@tanstack/react-router";
 import { codedApiErrorBody } from "./api";
 
@@ -17,10 +17,9 @@ export const canSignInAtOpenRouter = (): boolean => window.isSecureContext;
 
 export const isConnectedToOpenRouter = (
 	settings: RemitImapClassificationSettings,
-): boolean =>
+): settings is RemitImapClassificationConfigured =>
 	settings.state === "Configured" &&
-	settings.presetId === ClassificationPresetId.OpenRouter &&
-	settings.sources.apiKey === ClassificationValueSource.Saved;
+	settings.presetId === ClassificationPresetId.OpenRouter;
 
 const base64url = (bytes: Uint8Array): string =>
 	btoa(String.fromCharCode(...bytes))
