@@ -10,7 +10,8 @@ import { describe, it } from "node:test";
 import type { RemitImapDescribeMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import * as rules from "@remit/data-ports/quoted-message";
 import type { RichTextValue } from "@remit/ui";
-import { outgoingBody, quoteOriginal } from "./quoted-message";
+import type { ComposeBodyMode } from "@remit/ui/rich-text";
+import { outgoingBody, quoteFits, quoteOriginal } from "./quoted-message";
 
 const quoted = (...args: Parameters<typeof quoteOriginal>) => {
 	const original = quoteOriginal(...args);
@@ -178,19 +179,23 @@ describe("the body a send leaves with", () => {
 describe("the most a quote may take on this host", () => {
 	const body = { kind: "text" as const, content: "Schöne Grüße\n".repeat(50) };
 	const { text, html } = quoted(rules, "reply", envelope, body);
-	const size = Buffer.byteLength(
-		JSON.stringify({ textBody: text, htmlBody: html }),
-	);
-	const quoteOn = (quoteMaxBytes: number | undefined) => {
+	const sizeOf = (htmlBody: string) =>
+		Buffer.byteLength(JSON.stringify({ textBody: text, htmlBody }));
+	const fitsOn = (quoteMaxBytes: number | undefined, mode: ComposeBodyMode) => {
 		globalThis.__REMIT_CONFIG__ = { quoteMaxBytes };
-		const quote = quoteOriginal(rules, "reply", envelope, body);
+		const fits = quoteFits({ text, html }, mode);
 		globalThis.__REMIT_CONFIG__ = undefined;
-		return quote;
+		return fits;
 	};
 
-	it("leaves out a quote over it, and only that", () => {
-		assert.equal(quoteOn(size - 1), "too-large");
-		assert.notEqual(quoteOn(size), "too-large");
-		assert.notEqual(quoteOn(undefined), "too-large");
-	});
+	for (const [mode, size] of [
+		["rich", sizeOf(html)],
+		["plain", sizeOf("")],
+	] as const) {
+		it(`counts what a ${mode} draft sends of it`, () => {
+			assert.equal(fitsOn(size - 1, mode), false);
+			assert.equal(fitsOn(size, mode), true);
+			assert.equal(fitsOn(undefined, mode), true);
+		});
+	}
 });

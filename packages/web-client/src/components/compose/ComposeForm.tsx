@@ -151,6 +151,7 @@ import { mailSyncOffReason } from "./mail-sync-off-refusal.js";
 import {
 	outgoingBody,
 	type QuotedOriginal,
+	quoteFits,
 	quoteOriginal,
 } from "./quoted-message.js";
 import { RecipientEdits, type RecipientField } from "./recipient-edits";
@@ -1150,7 +1151,7 @@ export const ComposeForm = ({
 	 * the quote already in it, so the editor holds it and appending a second copy
 	 * would send the original twice.
 	 */
-	const quote = useMemo<QuotedOriginal | "too-large" | undefined>(() => {
+	const wholeQuote = useMemo<QuotedOriginal | "too-large" | undefined>(() => {
 		if (!isQuoting || !original || documentHoldsQuote || !quoteRules)
 			return undefined;
 		// A mail without a word in it is still passed on by who wrote it and when.
@@ -1173,6 +1174,16 @@ export const ComposeForm = ({
 		quoteRules,
 		quoteMode,
 	]);
+	// Apart from the quote itself, so a switch of mode only counts it again.
+	const quote = useMemo(
+		() =>
+			wholeQuote &&
+			wholeQuote !== "too-large" &&
+			!quoteFits(wholeQuote, bodyMode)
+				? "too-large"
+				: wholeQuote,
+		[wholeQuote, bodyMode],
+	);
 	const picturesLeftOut = useMemo(
 		() =>
 			isForwarding && !documentHoldsQuote && original && !quoteIsLoading

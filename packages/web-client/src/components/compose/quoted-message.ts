@@ -27,8 +27,16 @@ export type QuotedOriginal = QuotedBlock & Pick<QuoteRules, "textAboveQuote">;
  */
 const QUOTE_MEMORY_BYTES = 64 * 1024 * 1024;
 
-const bytesInDraft = ({ text, html }: QuotedBlock): number =>
-	new Blob([JSON.stringify({ textBody: text, htmlBody: html })]).size;
+/** Whether this host takes the quote, counted as a draft in this mode sends it. */
+export const quoteFits = (
+	{ text, html }: QuotedBlock,
+	bodyMode: ComposeBodyMode,
+): boolean => {
+	const { quoteMaxBytes } = getRuntimeConfig();
+	if (quoteMaxBytes === undefined) return true;
+	const sent = { textBody: text, htmlBody: bodyMode === "plain" ? "" : html };
+	return new Blob([JSON.stringify(sent)]).size <= quoteMaxBytes;
+};
 
 /** The original with its date in the reader's own language and time zone. */
 export const quoteOriginal = (
@@ -45,9 +53,6 @@ export const quoteOriginal = (
 			{ locale: getLocale() },
 			QUOTE_MEMORY_BYTES,
 		);
-		const { quoteMaxBytes } = getRuntimeConfig();
-		if (quoteMaxBytes !== undefined && bytesInDraft(block) > quoteMaxBytes)
-			return "too-large";
 		return { ...block, textAboveQuote: rules.textAboveQuote };
 	} catch (error) {
 		if (error instanceof UnrecoverableBodyError) return "too-large";

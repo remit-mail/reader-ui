@@ -52,7 +52,10 @@ export interface RemitRuntimeConfig {
 	tlsMode: TlsMode;
 	issuesUrl: string;
 	updateMode: UpdateMode;
-	/** The most a quote may take on this host, its text and HTML together as JSON. */
+	/**
+	 * The most a quote may take on this host, as JSON: its text alone in a plain
+	 * draft, its text and HTML together in a formatted one.
+	 */
 	quoteMaxBytes?: number;
 }
 

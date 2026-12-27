@@ -359,6 +359,41 @@ describe("a refused forward opened again (#248)", () => {
 		});
 	}
 
+	for (const mode of ["reply", "forward"] as const) {
+		it(`counts a ${mode} again when the person switches (#273)`, async () => {
+			// Between the text alone and the text with its HTML.
+			globalThis.__REMIT_CONFIG__ = { quoteMaxBytes: 1600 };
+			serve(withText, `${ORIGINAL}${" Bring a coat.".repeat(70)}`);
+			const words = composeQuoteMissingMessage(mode, "too-large");
+			const switchMode = async () => {
+				dom().click(dom().query('button[title="Plain text"]') as HTMLElement);
+				await saved();
+			};
+
+			await open({ mode, sourceMessage: withText });
+			assert.ok(dom().text().includes(words), "formatted, it is too large");
+			await write("plain");
+			assert.ok(!dom().text().includes(words), "in plain text it fits");
+			assert.match(String(stored.textBody), /^Have a look\.\n5 < 6\n\n/);
+			assert.match(String(stored.textBody), new RegExp(ORIGINAL));
+
+			await switchMode();
+			assert.ok(dom().text().includes(words), "it was not counted again");
+			assert.match(String(stored.htmlBody), /Have a look\..*5 &lt; 6/s);
+			assert.doesNotMatch(String(stored.htmlBody), /Thursday/);
+			assert.equal(
+				stored.missingOriginalId,
+				mode === "forward" ? "msg-1" : undefined,
+			);
+
+			await switchMode();
+			await pressSend();
+			assert.equal(copiesSent(), 1);
+			assert.match(String(sent[0].textBody), /^Have a look\.\s+5 < 6\n\n/);
+			assert.equal(sent[0].htmlBody, "");
+		});
+	}
+
 	it("goes out as a reply once the person makes it one", async () => {
 		serve(withoutText);
 		await open({ mode: "forward", sourceMessage: withoutText });
