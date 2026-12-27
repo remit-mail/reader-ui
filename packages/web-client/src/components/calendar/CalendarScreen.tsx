@@ -1,6 +1,4 @@
-import type { RemitImapCalendarSchedulingSend } from "@remit/api-http-client/types.gen.ts";
 import {
-	CalendarInvitationsNotSent,
 	type CalendarSlotPick,
 	CalendarView,
 	CalendarViewContent,
@@ -32,7 +30,6 @@ import {
 	deviceTimeZone,
 	useAgendaFreeTime,
 	useCalendars,
-	useSendsFollowUp,
 	useTaskTicks,
 } from "../../hooks/calendar";
 import { holdsTyped } from "../../hooks/calendar/draft-session";
@@ -41,7 +38,6 @@ import { useDraftSession } from "../../hooks/calendar/useDraftSession";
 import { useCalendarData } from "../../hooks/useCalendarData";
 import { useHoldUpdates } from "../../hooks/useHoldUpdates";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
-import { calendarEventReportHref } from "../../lib/calendar-report";
 import {
 	isoDate,
 	shownCalendarView,
@@ -157,12 +153,6 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 		},
 		[storedTask, tickTask, pushError],
 	);
-	const [sends, setSends] = useState<RemitImapCalendarSchedulingSend[]>([]);
-	const trackSends = useCallback(
-		(next: readonly RemitImapCalendarSchedulingSend[]) => setSends([...next]),
-		[],
-	);
-	const followUp = useSendsFollowUp(sends);
 	const moves = useEventMoves(
 		storedEvents,
 		calendars,
@@ -258,9 +248,8 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 			requestClose,
 			carriedFocus,
 			focusSaved,
-			trackSends,
 		}),
-		[session, dispatch, requestClose, carriedFocus, focusSaved, trackSends],
+		[session, dispatch, requestClose, carriedFocus, focusSaved],
 	);
 	const draft = useMemo(
 		() =>
@@ -322,37 +311,8 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 			: undefined;
 
 	const list = useCalendars();
-	const missedGuests = followUp.missed.map((send) => send.email);
-	// One notice at a time, and the app's banner goes first. The one that can't be
-	// closed comes last, so it holds nothing back.
-	const notice =
-		errors.length > 0 ? null : moves.banner ? (
-			moves.banner
-		) : followUp.missed.length > 0 ? (
-			<div className="p-2">
-				<CalendarInvitationsNotSent
-					missed={missedGuests}
-					onRetry={() => void followUp.retry()}
-					reportHref={calendarEventReportHref(
-						`Invitations not sent to ${missedGuests.join(", ")}`,
-					)}
-					onDismiss={() =>
-						setSends((current) =>
-							current.filter((send) => !followUp.missed.includes(send)),
-						)
-					}
-				/>
-			</div>
-		) : followUp.checkError !== null ? (
-			<div className="p-2">
-				<CalendarLoadFailed
-					title={`Couldn't check whether the messages to ${followUp.unchecked.join(", ")} went out`}
-					error={followUp.checkError}
-					onRetry={followUp.recheck}
-					compact
-				/>
-			</div>
-		) : null;
+	// One notice at a time, and the app's banner goes first.
+	const notice = errors.length > 0 ? null : moves.banner;
 
 	const readError = error ?? freeTime.error;
 	const body =

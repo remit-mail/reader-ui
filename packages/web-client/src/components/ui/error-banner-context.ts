@@ -32,7 +32,8 @@ export const ErrorBannerContext = createContext<
  * it is not a failure to report.
  */
 export const bannerReportHref = (input: PushErrorInput): string | undefined => {
-	if (input.action || (input.severity ?? "error") !== "error") return undefined;
+	if (input.action || input.isNoFault) return undefined;
+	if ((input.severity ?? "error") !== "error") return undefined;
 	const detail = input.reportDetail ?? input.detail;
 	return buildGitHubIssueUrl(
 		buildBugReportContext({

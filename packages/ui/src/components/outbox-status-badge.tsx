@@ -1,73 +1,45 @@
-import {
-	CircleAlert,
-	CircleCheckBig,
-	Clock,
-	LoaderCircle,
-	TriangleAlert,
-} from "../icons.js";
-import { cn } from "../lib/cn.js";
+import { CircleAlert, CircleCheckBig, TriangleAlert } from "../icons.js";
 import { Badge, type BadgeProps } from "./reui/badge.js";
 
 /**
- * The non-draft outbox states a row can show (drafts live in a separate view).
- * `unfiled` went out but has no copy in Sent. `unconfirmed` is a message remit
- * can't account for: it may or may not have gone out.
+ * What the app says about a mail after Send. `sentNotFiled` went out but has no copy
+ * in Sent. `mayHaveBeenSent` is a mail remit can't account for.
  */
-export type OutboxStatus =
-	| "queued"
-	| "sending"
+export type OutboxWord =
 	| "sent"
-	| "unfiled"
-	| "unconfirmed"
-	| "failed"
-	| "blocked";
+	| "notSent"
+	| "mayHaveBeenSent"
+	| "sentNotFiled";
 
-interface StatusConfig {
-	icon: typeof Clock;
-	label: string;
-	variant: BadgeProps["variant"];
-	spin?: boolean;
-}
-
-export const outboxStatusConfig: Record<OutboxStatus, StatusConfig> = {
-	queued: { icon: Clock, label: "Queued", variant: "warning-light" },
-	sending: {
-		icon: LoaderCircle,
-		label: "Sending…",
-		variant: "info-light",
-		spin: true,
-	},
+export const outboxWords: Record<
+	OutboxWord,
+	{ icon: typeof CircleAlert; label: string; variant: BadgeProps["variant"] }
+> = {
 	sent: { icon: CircleCheckBig, label: "Sent", variant: "success-light" },
-	unfiled: {
-		icon: TriangleAlert,
-		label: "Sent, not filed",
-		variant: "warning-light",
+	notSent: {
+		icon: CircleAlert,
+		label: "Not sent",
+		variant: "destructive-light",
 	},
-	unconfirmed: {
+	mayHaveBeenSent: {
 		icon: TriangleAlert,
 		label: "May have been sent",
 		variant: "warning-light",
 	},
-	failed: { icon: CircleAlert, label: "Failed", variant: "destructive-light" },
-	blocked: { icon: TriangleAlert, label: "Blocked", variant: "warning-light" },
+	sentNotFiled: {
+		icon: CircleCheckBig,
+		label: "Sent, not filed",
+		variant: "success-light",
+	},
 };
 
-export interface OutboxStatusBadgeProps {
-	status: OutboxStatus;
-	className?: string;
-}
-
-/** Status-tinted icon + label for an outbox message row. */
-export function OutboxStatusBadge({
-	status,
-	className,
-}: OutboxStatusBadgeProps) {
-	const config = outboxStatusConfig[status];
-	const Icon = config.icon;
+/** The word of a mail in the Outbox, in its row and in the opened mail. */
+export function OutboxStatusBadge({ word }: { word: OutboxWord }) {
+	const { icon: Icon, label, variant } = outboxWords[word];
 	return (
-		<Badge variant={config.variant} className={className}>
-			<Icon className={cn(config.spin && "animate-spin")} />
-			{config.label}
+		<Badge variant={variant}>
+			<Icon aria-hidden="true" />
+			{label}
 		</Badge>
 	);
 }

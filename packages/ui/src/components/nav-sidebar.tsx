@@ -7,6 +7,7 @@ import {
 	ChevronRight,
 	CircleAlert,
 	CirclePause,
+	Clock,
 	FileText,
 	Folder,
 	Inbox,
@@ -212,7 +213,7 @@ function NavItem({
 		<Tooltip>
 			<TooltipTrigger render={item} />
 			<TooltipContent side="right">
-				{count ? `${label} (${count} unread)` : label}
+				{title ?? (count ? `${label} (${count} unread)` : label)}
 			</TooltipContent>
 		</Tooltip>
 	);
@@ -489,24 +490,6 @@ function AccountNav({
 								/>
 							))}
 
-							{account.outboxPending !== undefined && (
-								<NavItem
-									navId="outbox"
-									linkComponent={linkComponent}
-									icon={<Send className="size-4" />}
-									label="Outbox"
-									ariaLabel="Outbox"
-									count={
-										account.outboxPending > 0
-											? account.outboxPending
-											: undefined
-									}
-									active={selectedNavId === "outbox"}
-									dimmed={account.muted}
-									onClick={() => onSelectNav?.("outbox")}
-								/>
-							)}
-
 							{nodes.length > 0 && (
 								<>
 									<button
@@ -603,6 +586,8 @@ export interface NavSidebarProps {
 	/** "inbox", "flagged", "outbox", a label's nav id or a mailbox id. */
 	selectedNavId: string;
 	inboxUnseen?: number;
+	/** The mails in the Outbox that need a look. */
+	outboxToCheck?: number;
 	onSelectNav?: (id: string) => void;
 	/**
 	 * Renders each navigation entry as a real anchor (router `<Link>`). Omit to
@@ -626,6 +611,7 @@ export function NavSidebar({
 	accounts,
 	selectedNavId,
 	inboxUnseen,
+	outboxToCheck = 0,
 	onSelectNav,
 	linkComponent,
 	labels = [],
@@ -634,6 +620,8 @@ export function NavSidebar({
 	const collapsed = useSidebarCollapsed();
 	const containerRef = useRef<HTMLElement>(null);
 	useRovingFocus({ containerRef, itemSelector: NAV_ITEM_SELECTOR });
+	const outboxName =
+		outboxToCheck > 0 ? `Outbox, ${outboxToCheck} to check` : "Outbox";
 
 	return (
 		<nav
@@ -677,6 +665,18 @@ export function NavSidebar({
 				ariaLabel="Starred"
 				active={selectedNavId === "flagged"}
 				onClick={() => onSelectNav?.("flagged")}
+			/>
+
+			<NavItem
+				navId="outbox"
+				linkComponent={linkComponent}
+				icon={<Clock className="size-4" />}
+				label="Outbox"
+				ariaLabel={outboxName}
+				title={outboxName}
+				count={outboxToCheck}
+				active={selectedNavId === "outbox"}
+				onClick={() => onSelectNav?.("outbox")}
 			/>
 
 			{!collapsed && accounts.length === 0 && (

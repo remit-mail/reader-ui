@@ -12,14 +12,10 @@
  *
  * On phone/tablet, use `<OutboxPane.Phone />` instead of the slot sub-views.
  */
-import {
-	outboxDetailOperationsSendOutboxMessageMutation,
-	outboxOperationsListOutboxMessagesQueryKey,
-} from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapOutboxMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import {
 	Button,
-	cn,
+	ConfirmPrompt,
 	Empty,
 	EmptyHeader,
 	EmptyMedia,
@@ -28,33 +24,30 @@ import {
 	MessageListError,
 	MessageListOffline,
 	OutboxRow,
-	type OutboxStatus,
+	OutboxStatusBadge,
 	type SearchFailure,
 	useRovingFocus,
 } from "@remit/ui";
 import {
 	ArrowLeft,
-	CircleAlert,
-	CircleCheckBig,
-	Clock,
 	Inbox,
-	LoaderCircle,
 	MailOpen,
-	Send,
-	TriangleAlert,
+	Pencil,
+	RotateCcw,
+	Trash,
 } from "@remit/ui/icons";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
 	createContext,
 	type ReactNode,
-	useCallback,
 	useContext,
 	useMemo,
 	useRef,
+	useState,
 } from "react";
 import { useDeleteDraft } from "../../hooks/useDeleteDraft";
 import { useOutboxList } from "../../hooks/useOutboxList";
 import { useSearchTokenContext } from "../../hooks/useSearchTokenContext";
+import { useSendAgain } from "../../hooks/useSendAgain";
 import { formatDate as formatLocaleDate, toDate } from "../../lib/format";
 import { useMailContext } from "../../lib/mail-context";
 import {
@@ -63,8 +56,8 @@ import {
 } from "../../lib/outbox-search";
 import {
 	isOutboxListRow,
-	outboxDisplayStatus,
-	showsLastError,
+	outboxWord,
+	recipientsOf,
 } from "../../lib/outbox-status";
 import { normalizeSearchQuery } from "../../lib/search-query";
 import { parseSearchTokens } from "../../lib/search-tokens";
@@ -73,8 +66,6 @@ import {
 	useEditDraft,
 	useOpenOutboxDraft,
 } from "../../routing";
-import { useErrorBanners } from "../ui/error-banner-context";
-import { buildMutationErrorBanner } from "../ui/error-banners";
 import { ListHeader } from "./ListHeader";
 import { MessageBody } from "./MessageBody";
 
@@ -82,46 +73,9 @@ import { MessageBody } from "./MessageBody";
 /* Helpers (shared between List, Reading, Phone sub-views)             */
 /* ------------------------------------------------------------------ */
 
-const STATUS_CONFIG: Record<
-	OutboxStatus,
-	{ icon: typeof Send; label: string; className: string }
-> = {
-	queued: {
-		icon: Clock,
-		label: "Queued",
-		className: "text-warning",
-	},
-	sending: {
-		icon: LoaderCircle,
-		label: "Sending…",
-		className: "text-link",
-	},
-	sent: {
-		icon: CircleCheckBig,
-		label: "Sent",
-		className: "text-success",
-	},
-	unfiled: {
-		icon: TriangleAlert,
-		label: "Sent, not filed",
-		className: "text-warning",
-	},
-	unconfirmed: {
-		icon: TriangleAlert,
-		label: "May have been sent",
-		className: "text-warning",
-	},
-	failed: {
-		icon: CircleAlert,
-		label: "Failed",
-		className: "text-destructive",
-	},
-	blocked: {
-		icon: TriangleAlert,
-		label: "Blocked",
-		className: "text-warning",
-	},
-};
+type Mail = RemitImapOutboxMessageResponse;
+
+const PHONE_BUTTON = "h-11 desktop:h-8";
 
 const formatDate = (timestamp: number): string => {
 	const date = toDate(timestamp);
@@ -133,13 +87,6 @@ const formatDate = (timestamp: number): string => {
 
 const formatDateFull = (timestamp: number): string =>
 	formatLocaleDate(timestamp, { dateStyle: "medium", timeStyle: "short" });
-
-const formatRecipients = (message: RemitImapOutboxMessageResponse): string => {
-	const recipients = message.toAddresses ?? [];
-	if (recipients.length === 0) return "No recipients";
-	if (recipients.length === 1) return recipients[0];
-	return `${recipients[0]} +${recipients.length - 1}`;
-};
 
 /**
  * What an empty outbox list says. A query that filtered everything out reads
@@ -257,156 +204,128 @@ function OutboxPaneProvider({
 }
 
 /* ------------------------------------------------------------------ */
-/* Row component                                                        */
-/* ------------------------------------------------------------------ */
-
-interface OutboxMessageRowProps {
-	message: RemitImapOutboxMessageResponse;
-	isSelected: boolean;
-	onSelect: () => void;
-}
-
-function OutboxMessageRow({
-	message,
-	isSelected,
-	onSelect,
-}: OutboxMessageRowProps) {
-	const queryClient = useQueryClient();
-	const editDraft = useEditDraft();
-	const { pushError } = useErrorBanners();
-
-	const invalidateOutbox = useCallback(() => {
-		queryClient.invalidateQueries({
-			queryKey: outboxOperationsListOutboxMessagesQueryKey(),
-		});
-	}, [queryClient]);
-
-	const retryMutation = useMutation({
-		...outboxDetailOperationsSendOutboxMessageMutation(),
-		onSuccess: invalidateOutbox,
-		onError: (error) => {
-			pushError(
-				buildMutationErrorBanner(
-					"Couldn't resend message",
-					"The message wasn't sent.",
-					error,
-				),
-			);
-		},
-	});
-
-	const deleteMutation = useDeleteDraft();
-
-	const status = outboxDisplayStatus(message);
-	if (!status || !STATUS_CONFIG[status]) return null;
-
-	const showError = showsLastError(message.status);
-
-	return (
-		<OutboxRow
-			recipients={formatRecipients(message)}
-			subject={message.subject || ""}
-			time={formatDate(message.sentAt ?? message.updatedAt)}
-			status={status}
-			error={showError ? (message.lastError ?? undefined) : undefined}
-			selected={isSelected}
-			onSelect={onSelect}
-			onRetry={
-				status === "failed"
-					? () =>
-							retryMutation.mutate({
-								path: { outboxMessageId: message.outboxMessageId },
-							})
-					: undefined
-			}
-			retrying={retryMutation.isPending}
-			onEdit={() => editDraft(message.outboxMessageId)}
-			onDelete={() => deleteMutation.mutate(message.outboxMessageId)}
-			deleting={deleteMutation.isPending}
-		/>
-	);
-}
-
-/* ------------------------------------------------------------------ */
 /* Detail component                                                     */
 /* ------------------------------------------------------------------ */
 
+/** What a person can do with a mail after Send. One that is on its way has nothing. */
+function OutboxMessageActions({ message }: { message: Mail }) {
+	const { onCloseMessage } = useOutboxPane();
+	const editDraft = useEditDraft();
+	const sendAgain = useSendAgain();
+	const remove = useDeleteDraft();
+	const [isAsking, setIsAsking] = useState(false);
+	const word = outboxWord(message);
+	if (word === "sent") return null;
+
+	return (
+		<div className="mt-3 flex flex-wrap gap-2">
+			{word === "notSent" && (
+				<Button
+					className={PHONE_BUTTON}
+					disabled={sendAgain.isPending}
+					onClick={() => sendAgain.mutate([message])}
+				>
+					<RotateCcw />
+					Send again
+				</Button>
+			)}
+			{word !== "sentNotFiled" && (
+				<Button
+					variant="secondary"
+					className={PHONE_BUTTON}
+					onClick={() => editDraft(message.outboxMessageId)}
+				>
+					<Pencil />
+					Edit as draft
+				</Button>
+			)}
+			<Button
+				variant="destructive"
+				className={PHONE_BUTTON}
+				disabled={remove.isPending}
+				onClick={() => setIsAsking(true)}
+			>
+				<Trash />
+				Delete
+			</Button>
+			<ConfirmPrompt
+				isOpen={isAsking}
+				title="Delete the only copy?"
+				confirmLabel="Delete"
+				destructive
+				onCancel={() => setIsAsking(false)}
+				onConfirm={() => {
+					setIsAsking(false);
+					remove.mutate(message.outboxMessageId, { onSuccess: onCloseMessage });
+				}}
+			/>
+		</div>
+	);
+}
+
+function Addresses({
+	label,
+	addresses,
+}: {
+	label: string;
+	addresses: readonly string[];
+}) {
+	if (addresses.length === 0) return null;
+	return (
+		<>
+			<dt>{label}</dt>
+			<dd className="wrap-anywhere">{addresses.join(", ")}</dd>
+		</>
+	);
+}
+
 interface OutboxMessageDetailProps {
-	message: RemitImapOutboxMessageResponse;
+	message: Mail;
 	onBack?: () => void;
 }
 
 function OutboxMessageDetail({ message, onBack }: OutboxMessageDetailProps) {
-	const status = outboxDisplayStatus(message);
-	const config = status ? STATUS_CONFIG[status] : undefined;
-	const StatusIcon = config?.icon ?? Send;
-	const sentLabel = message.sentAt
-		? formatDateFull(message.sentAt)
-		: formatDateFull(message.updatedAt);
-
+	const word = outboxWord(message);
 	return (
-		<div className="h-full overflow-y-auto pb-[var(--app-tab-bar,0px)] scroll-pb-[var(--app-tab-bar,0px)]">
+		<div className="h-full overflow-y-auto bg-card pb-[var(--app-tab-bar,0px)] scroll-pb-[var(--app-tab-bar,0px)]">
 			<div className="border-b border-border p-4">
 				{onBack && (
 					<Button
 						variant="ghost"
 						onClick={onBack}
-						className="-ml-2.75 mb-3 text-muted-foreground"
+						className="-mt-2 -ml-2.75 h-11 text-muted-foreground"
 					>
 						<ArrowLeft className="size-4" />
 						<span>Back</span>
 					</Button>
 				)}
-				<h1 className="text-xl font-semibold mb-3">
-					{message.subject || "(No subject)"}
+				<h1 className="mb-3 text-xl font-semibold wrap-anywhere">
+					{message.subject || "No subject"}
 				</h1>
-				<div className="space-y-1 text-dense">
-					<div className="flex gap-2">
-						<span className="text-muted-foreground shrink-0 w-12">From:</span>
-						<span className="text-foreground">
-							{message.fromName
+				<dl className="grid grid-cols-[3rem_1fr] gap-x-2 gap-y-1 text-dense [&_dt]:text-muted-foreground">
+					<Addresses
+						label="From:"
+						addresses={[
+							message.fromName
 								? `${message.fromName} <${message.fromAddress}>`
-								: message.fromAddress}
-						</span>
-					</div>
-					<div className="flex gap-2">
-						<span className="text-muted-foreground shrink-0 w-12">To:</span>
-						<span className="text-foreground">
-							{(message.toAddresses ?? []).join(", ")}
-						</span>
-					</div>
-					{message.ccAddresses && message.ccAddresses.length > 0 && (
-						<div className="flex gap-2">
-							<span className="text-muted-foreground shrink-0 w-12">Cc:</span>
-							<span className="text-foreground">
-								{message.ccAddresses.join(", ")}
-							</span>
-						</div>
-					)}
-					<div className="flex gap-2">
-						<span className="text-muted-foreground shrink-0 w-12">Date:</span>
-						<span className="text-foreground">{sentLabel}</span>
-					</div>
-					{config && (
-						<div className="flex flex-wrap items-center gap-2 pt-2">
-							<StatusIcon
-								className={cn(
-									"size-4",
-									config.className,
-									status === "sending" && "animate-spin",
-								)}
-							/>
-							<span className={cn("text-xs font-medium", config.className)}>
-								{config.label}
-							</span>
-							{showsLastError(message.status) && message.lastError && (
-								<span className="text-xs text-muted-foreground">
-									— {message.lastError}
-								</span>
-							)}
-						</div>
+								: message.fromAddress,
+						]}
+					/>
+					<Addresses label="To:" addresses={message.toAddresses} />
+					<Addresses label="Cc:" addresses={message.ccAddresses} />
+					<Addresses label="Bcc:" addresses={message.bccAddresses} />
+					<dt>Date:</dt>
+					<dd>{formatDateFull(message.updatedAt)}</dd>
+				</dl>
+				<div className="mt-4 grid justify-items-start gap-2">
+					<OutboxStatusBadge word={word} />
+					{word !== "sent" && message.lastError && (
+						<p className="max-w-prose text-dense wrap-anywhere">
+							{message.lastError}
+						</p>
 					)}
 				</div>
+				<OutboxMessageActions message={message} />
 			</div>
 			<div className="p-4">
 				<MessageBody html={message.htmlBody} text={message.textBody} />
@@ -473,16 +392,20 @@ function OutboxList() {
 
 	return (
 		<div className="flex h-full flex-col">
-			<OutboxListHeader count={messages.length} />
+			<OutboxListHeader messages={messages} />
 			<div
 				ref={listRef}
 				className="flex-1 overflow-y-auto pb-[var(--app-tab-bar,0px)] scroll-pb-[var(--app-tab-bar,0px)]"
 			>
 				{messages.map((message) => (
-					<OutboxMessageRow
+					<OutboxRow
 						key={message.outboxMessageId}
-						message={message}
-						isSelected={selectedMessageId === message.outboxMessageId}
+						recipients={recipientsOf(message)}
+						subject={message.subject || "No subject"}
+						time={formatDate(message.updatedAt)}
+						word={outboxWord(message)}
+						reason={message.lastError}
+						selected={selectedMessageId === message.outboxMessageId}
 						onSelect={() => onOpenMessage(message.outboxMessageId)}
 					/>
 				))}
@@ -491,12 +414,33 @@ function OutboxList() {
 	);
 }
 
-function OutboxListHeader({ count }: { count: number }) {
+/** With two or more mails that weren't sent, one button sends them all again. */
+function OutboxListHeader({ messages }: { messages: Mail[] }) {
+	const sendAgain = useSendAgain();
+	const notSent = messages.filter(
+		(message) => outboxWord(message) === "notSent",
+	);
 	return (
 		<ListHeader title="Outbox">
-			<span className="shrink-0 text-xs text-faint">
-				{count} {count === 1 ? "message" : "messages"}
-			</span>
+			{notSent.length > 1 ? (
+				<>
+					<span className="shrink-0 text-xs text-faint">
+						{notSent.length} not sent
+					</span>
+					<Button
+						className={`${PHONE_BUTTON} my-1`}
+						disabled={sendAgain.isPending}
+						onClick={() => sendAgain.mutate(notSent)}
+					>
+						<RotateCcw />
+						Send again
+					</Button>
+				</>
+			) : (
+				<span className="shrink-0 text-xs text-faint">
+					{messages.length} {messages.length === 1 ? "message" : "messages"}
+				</span>
+			)}
 		</ListHeader>
 	);
 }
@@ -509,7 +453,10 @@ function OutboxReading() {
 		<section className="flex h-full w-full min-w-0 flex-col">
 			<div className="min-h-0 flex-1 overflow-hidden">
 				{selectedMessage ? (
-					<OutboxMessageDetail message={selectedMessage} />
+					<OutboxMessageDetail
+						key={selectedMessage.outboxMessageId}
+						message={selectedMessage}
+					/>
 				) : (
 					<Empty className="h-full">
 						<EmptyHeader>

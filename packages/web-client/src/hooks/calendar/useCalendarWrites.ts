@@ -18,6 +18,7 @@ import {
 	calendarEventDetailOperationsDeleteCalendarEventMutation,
 	calendarEventDetailOperationsUpdateCalendarEventMutation,
 	calendarEventOperationsCreateCalendarEventMutation,
+	outboxOperationsListOutboxMessagesQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type {
 	RemitImapCalendarSchedulingSend,
@@ -41,17 +42,13 @@ const CALENDAR_QUERY_IDS = new Set([
 ]);
 
 export type CalendarWriteOutcome =
-	| { kind: "written"; sends: RemitImapCalendarSchedulingSend[] }
+	| { kind: "written" }
 	| { kind: "conflict" }
 	| { kind: "refused"; message: string };
 
 /** A create that lands names the resource it made, so the grid can focus it. */
 export type CalendarCreateOutcome =
-	| {
-			kind: "created";
-			calendarObjectId: string;
-			sends: RemitImapCalendarSchedulingSend[];
-	  }
+	| { kind: "created"; calendarObjectId: string }
 	| { kind: "conflict" }
 	| { kind: "refused"; message: string };
 
@@ -89,7 +86,7 @@ export interface CalendarWrites {
 	isWriting: boolean;
 }
 
-/** Everything a write invalidates: the windows, the resource, the busy spans. */
+/** What every write invalidates: the windows, the resource, the busy spans. */
 export function useInvalidateCalendarReads(): () => void {
 	const queryClient = useQueryClient();
 	return useCallback(() => {
@@ -112,19 +109,31 @@ const scopeQuery = ({ scope, recurrenceId }: ScopedWrite) =>
 	scope === undefined ? {} : { scope: SCOPES[scope], recurrenceId };
 
 export function useCalendarWrites(): CalendarWrites {
+	const queryClient = useQueryClient();
 	const invalidate = useInvalidateCalendarReads();
+	const onSuccess = ({
+		sends,
+	}: {
+		sends: RemitImapCalendarSchedulingSend[];
+	}) => {
+		invalidate();
+		if (sends.length === 0) return;
+		void queryClient.invalidateQueries({
+			queryKey: outboxOperationsListOutboxMessagesQueryKey(),
+		});
+	};
 
 	const create = useMutation({
 		...calendarEventOperationsCreateCalendarEventMutation(),
-		onSuccess: invalidate,
+		onSuccess,
 	});
 	const update = useMutation({
 		...calendarEventDetailOperationsUpdateCalendarEventMutation(),
-		onSuccess: invalidate,
+		onSuccess,
 	});
 	const remove = useMutation({
 		...calendarEventDetailOperationsDeleteCalendarEventMutation(),
-		onSuccess: invalidate,
+		onSuccess,
 	});
 
 	const createEvent = useCallback(
@@ -135,7 +144,6 @@ export function useCalendarWrites(): CalendarWrites {
 					(created): CalendarCreateOutcome => ({
 						kind: "created",
 						calendarObjectId: created.calendarObjectId,
-						sends: created.sends,
 					}),
 				)
 				.catch(
@@ -156,12 +164,7 @@ export function useCalendarWrites(): CalendarWrites {
 					headers: { "If-Match": write.etag },
 					body: patch,
 				})
-				.then(
-					(updated): CalendarWriteOutcome => ({
-						kind: "written",
-						sends: updated.sends,
-					}),
-				)
+				.then((): CalendarWriteOutcome => ({ kind: "written" }))
 				.catch(outcomeFor),
 		[update],
 	);
@@ -174,12 +177,7 @@ export function useCalendarWrites(): CalendarWrites {
 					query: { calendarId: write.calendarId, ...scopeQuery(write) },
 					headers: { "If-Match": write.etag },
 				})
-				.then(
-					(removed): CalendarWriteOutcome => ({
-						kind: "written",
-						sends: removed.sends,
-					}),
-				)
+				.then((): CalendarWriteOutcome => ({ kind: "written" }))
 				.catch(outcomeFor),
 		[remove],
 	);

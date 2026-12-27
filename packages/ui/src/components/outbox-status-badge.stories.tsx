@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
-	type OutboxStatus,
 	OutboxStatusBadge,
-	outboxStatusConfig,
+	type OutboxWord,
+	outboxWords,
 } from "./outbox-status-badge.js";
 
 const meta: Meta<typeof OutboxStatusBadge> = {
@@ -13,13 +13,13 @@ export default meta;
 
 type Story = StoryObj<typeof OutboxStatusBadge>;
 
-const STATUSES = Object.keys(outboxStatusConfig) as OutboxStatus[];
+const WORDS = Object.keys(outboxWords) as OutboxWord[];
 
 export const Every: Story = {
 	render: () => (
 		<div className="flex flex-wrap items-center gap-3 p-4">
-			{STATUSES.map((status) => (
-				<OutboxStatusBadge key={status} status={status} />
+			{WORDS.map((word) => (
+				<OutboxStatusBadge key={word} word={word} />
 			))}
 		</div>
 	),

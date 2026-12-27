@@ -29,7 +29,6 @@ Object.defineProperty(Range.prototype, "getBoundingClientRect", {
 });
 
 const AUTOSAVE_MS = 2200;
-const POLL_INTERVAL_MS = 2000;
 const DRAFT_ID = "draft-1";
 const OTHER_DRAFT_ID = "draft-2";
 const account = {
@@ -387,17 +386,4 @@ it("goes on with a file that was uploading when the draft was closed", async () 
 		() => rows()[0]?.[1] === "attached",
 		"the file is stored",
 	);
-});
-
-it("watches a failed message that is sent again until it settles", async () => {
-	files = [];
-	status = "failed";
-	await open();
-	harness.click(harness.byText("button", "Send"));
-	await harness.waitFor(() => status === "sending", "the send went out");
-	const before = reads;
-
-	await harness.wait(POLL_INTERVAL_MS + 200);
-
-	assert.ok(reads > before);
 });

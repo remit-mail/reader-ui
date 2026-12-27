@@ -35,6 +35,28 @@ export function useOpenOutboxDraft(): (outboxMessageId: string) => void {
 	);
 }
 
+/**
+ * Go to the Outbox from any other screen, on one mail or on the list. A search that
+ * was open there stays behind, because it could hide the mail.
+ */
+export function useGoToOutbox(): (outboxMessageId?: string) => void {
+	const navigate = useNavigate();
+
+	return useCallback(
+		(outboxMessageId?: string) => {
+			if (!outboxMessageId) {
+				navigate({ to: "/mail/outbox" });
+				return;
+			}
+			navigate({
+				to: "/mail/outbox/draft/$outboxMessageId",
+				params: { outboxMessageId },
+			});
+		},
+		[navigate],
+	);
+}
+
 /** Close it again, landing back on the outbox. */
 export function useCloseOutboxDraft(): () => void {
 	return useNavigateToBrowsedList();

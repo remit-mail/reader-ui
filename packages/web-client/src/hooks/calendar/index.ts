@@ -79,10 +79,8 @@ export {
 export { type CalendarJumpSearch, useCalendarJump } from "./useCalendarJump";
 export {
 	type CalendarSenders,
-	type SendsFollowUp,
 	useCalendarSenders,
 	useGuestSuggestions,
-	useSendsFollowUp,
 } from "./useCalendarScheduling";
 export {
 	type CalendarSuggestionAnswers,

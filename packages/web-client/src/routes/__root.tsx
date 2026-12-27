@@ -6,6 +6,7 @@ import { AppShellSkeleton } from "../components/layout/AppShellSkeleton";
 import { BulkRunProvider } from "../components/mail/BulkRunProvider";
 import { CheckAgainProvider } from "../components/mail/CheckAgainProvider";
 import { DeleteConfirmProvider } from "../components/mail/DeleteConfirmProvider";
+import { OutboxNotices } from "../components/mail/OutboxNotices";
 import { RoleAppointmentPromptProvider } from "../components/mail/RoleAppointmentPromptProvider";
 import { SelfUpdateOverlay } from "../components/self-update/SelfUpdateOverlay";
 import { FatalErrorOverlay } from "../components/ui/FatalErrorOverlay";
@@ -54,6 +55,7 @@ function RootLayout() {
 					<DeleteConfirmProvider>
 						<CheckAgainProvider>
 							<SelfUpdates>
+								<OutboxNotices />
 								<ComposeProvider>
 									<SkipLink />
 									<main
