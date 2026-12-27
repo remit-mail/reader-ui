@@ -190,7 +190,7 @@ export function toCalendarDescriptor(
 					sync: calendar.subscriptionEnabled ? "live" : "paused",
 					syncError: calendar.subscriptionError,
 				}
-			: {}),
+			: { readOnly: calendar.readOnly }),
 	};
 }
 

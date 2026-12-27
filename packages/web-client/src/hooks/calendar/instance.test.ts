@@ -2,10 +2,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { RemitImapCalendarEventInstance } from "@remit/api-http-client/types.gen.ts";
+import { GOOGLE_CALENDARS } from "../../mocks/story-frame/sign-in-world";
 import {
 	anchorZoneFor,
 	calendarJumpOf,
 	seriesOccurrenceOf,
+	toCalendarDescriptor,
 	toCalendarEventData,
 } from "./instance";
 
@@ -202,5 +204,16 @@ describe("the day a view moves to for an event it does not hold", () => {
 			calendarJumpOf(shuffled, "obj_3", "2034-03-01T00:00:00Z", "UTC"),
 			undefined,
 		);
+	});
+});
+
+describe("toCalendarDescriptor", () => {
+	it("lets nobody edit a connected calendar that is read-only at the provider", () => {
+		const [calendar] = GOOGLE_CALENDARS;
+		for (const readOnly of [true, false])
+			assert.equal(
+				toCalendarDescriptor({ ...calendar, readOnly }).readOnly,
+				readOnly,
+			);
 	});
 });

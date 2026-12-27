@@ -92,7 +92,11 @@ export {
 	usePendingCalendarSuggestion,
 	usePendingCalendarSuggestions,
 } from "./useCalendarSuggestions";
-export { type CalendarsResult, useCalendars } from "./useCalendars";
+export {
+	type CalendarsResult,
+	comesFromElsewhere,
+	useCalendars,
+} from "./useCalendars";
 export {
 	type CalendarTaskRead,
 	type TaskWriteOutcome,

@@ -1,9 +1,10 @@
 /**
  * The sign-in of an account with a provider, as every screen reads it. The
  * server's provider list and `account.signIn` say which providers there are, so
- * no screen tests for one. The two exceptions sit here: Microsoft's own button,
- * and a Microsoft account from a server that doesn't fill `signIn` yet. Both go
- * with remit-mail/reader#1817, task 37.
+ * no screen tests for one. The three exceptions sit here: Microsoft's own button,
+ * a Microsoft account from a server that doesn't fill `signIn` yet, and
+ * `bringsCalendars`, because Remit reads no Microsoft calendar yet. All go with
+ * remit-mail/reader#1817, task 37.
  */
 import type {
 	RemitImapAccountResponse,
@@ -90,12 +91,24 @@ export const mailAccountsOf = (
  * The services that are on through the sign-in. A password account lists its mail
  * alone, so what its sign-in brings is what the provider shares.
  */
-export const signedInServicesOf = (
+const signedInServicesOf = (
 	account: SignedInAccount & Pick<RemitImapAccountResponse, "syncedServices">,
 ): AccountService[] =>
 	mailSignInOf(account)
 		? account.syncedServices
 		: (account.signIn?.grantedServices ?? []);
+
+/** Its sign-in brings calendars that Remit reads. */
+export const bringsCalendars = (
+	account: SignedInAccount & Pick<RemitImapAccountResponse, "syncedServices">,
+): boolean => {
+	const signIn = signInOf(account);
+	return (
+		signIn?.state === "Active" &&
+		signIn.provider !== MICROSOFT.key &&
+		signedInServicesOf(account).includes("Calendar")
+	);
+};
 
 /** The provider that signed an account in, also when its button is gone. */
 export const providerOf = (
@@ -173,7 +186,7 @@ export const signInTask = (
 export const addedServicesOf = ({
 	account,
 	services,
-}: SignInTask): AccountService[] => {
+}: Pick<SignInTask, "account" | "services">): AccountService[] => {
 	const granted = (account && signInOf(account)?.grantedServices) ?? [];
 	return services.filter((service) => !granted.includes(service));
 };

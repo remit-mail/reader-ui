@@ -7,7 +7,12 @@ import {
 } from "@remit/ui";
 import { LoaderCircle } from "@remit/ui/icons";
 import { useState } from "react";
-import { mailSignInOf, type SignInTask, signInOf } from "../../lib/sign-in";
+import {
+	addedServicesOf,
+	mailSignInOf,
+	type SignInTask,
+	signInOf,
+} from "../../lib/sign-in";
 import { type Flow, FlowStep, useStepKeys } from "../onboarding/FlowStep";
 import { lookOf, pagesOf, servicesText } from "./provider-looks";
 import { useProviderSignIn } from "./useProviderSignIn";
@@ -37,9 +42,17 @@ export function ProviderSignInStep({
 	const { error, redirecting, start } = useProviderSignIn({
 		provider,
 		initialError: wrong,
-		isDone: (candidate, isNew) => {
-			if (!account) return isNew;
+		isDone: (candidate, before) => {
 			const signIn = signInOf(candidate);
+			// A person who adds an account can sign in to one that is here with an
+			// app password.
+			if (!account)
+				return (
+					addedServicesOf({
+						account: before,
+						services: signIn?.grantedServices ?? [],
+					}).length > 0
+				);
 			return (
 				candidate.accountId === account.accountId &&
 				signIn?.state === "Active" &&

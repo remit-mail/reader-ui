@@ -400,7 +400,7 @@ export function StepMicrosoftEmail({
 	const { error, redirecting, awaitingReturn, start } = useProviderSignIn({
 		provider: MICROSOFT,
 		initialError: refusal?.message,
-		isDone: (_account, isNew) => isNew,
+		isDone: (_account, before) => !before,
 		onConnected,
 	});
 
