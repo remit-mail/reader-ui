@@ -240,7 +240,8 @@ describe("AccountServices", () => {
 	it("switches the calendar of an app password account, and keeps the account", async () => {
 		const mounted = await mount(appPassword(googleSignIn()), () => undefined);
 		mounted.click(switchFor(mounted, "calendar"));
-		await mounted.waitFor(() => checked(mounted, "calendar") === "false");
+		assert.doesNotMatch(mounted.text(), /Remove the sign-in/);
+		await mounted.waitFor(() => /Remove the sign-in/.test(mounted.text()));
 		mounted.click(switchFor(mounted, "calendar"));
 		await mounted.waitFor(() => patches().length === 2, "the second save");
 		assert.deepEqual(

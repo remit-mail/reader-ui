@@ -245,4 +245,21 @@ describe("a provider's sign-in on the accounts page (reader#1817)", () => {
 		assert.match(dom.text(), /Gmail/);
 		assert.doesNotMatch(dom.text(), /Google/);
 	});
+
+	test("the sign-in goes on its own, after a question, once nothing uses it", async () => {
+		const account = {
+			...appPassword(googleSignIn()),
+			syncedServices: ["Mail" as const],
+		};
+		const dom = await mountAccounts(undefined, withGoogle(account));
+		dom.click(dom.byText("button", "Remove the sign-in with Google"));
+		assert.match(dom.text(), /Your Google calendars go from Remit/);
+		assert.deepEqual(http?.to(`/accounts/${account.accountId}/sign-in`), []);
+		dom.click(dom.byText("button", "Remove the sign-in"));
+		await settle(dom);
+		assert.equal(
+			http?.to(`/accounts/${account.accountId}/sign-in`)[0]?.method,
+			"DELETE",
+		);
+	});
 });

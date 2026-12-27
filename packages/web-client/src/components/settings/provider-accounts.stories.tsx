@@ -1,5 +1,6 @@
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { HttpResponse, http } from "msw";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { AppStory } from "../../mocks/story-frame/AppStory";
 import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
@@ -256,6 +257,57 @@ export const CalendarNotAddedYet: Story = {
 			page.getByText("Off. To turn it on, you sign in with Google."),
 		).toBeVisible();
 	},
+};
+
+export const CalendarRefused: Story = {
+	parameters: {
+		msw: {
+			handlers: [
+				http.patch("/api/accounts/:accountId", () =>
+					HttpResponse.json(
+						{ message: "The server refused the change. Try again later." },
+						{ status: 400 },
+					),
+				),
+				...having({
+					signInProviders: [GOOGLE_WITH_MAIL],
+					accounts: [mailAndCalendar({ syncedServices: ["Mail"] })],
+				}).msw.handlers,
+			],
+		},
+	},
+	play: async () => {
+		const { calendar } = await switchesOf(ALICE);
+		await userEvent.click(calendar);
+		await expect(
+			await page.findByText("Couldn't turn calendar on"),
+		).toBeVisible();
+		await expect(calendar).not.toBeChecked();
+	},
+};
+
+/** Nothing uses the sign-in any more, so Remit can forget it. */
+export const RemoveTheSignIn: Story = {
+	parameters: having({
+		accounts: [{ ...appPassword(googleSignIn()), syncedServices: ["Mail"] }],
+	}),
+	play: async () => {
+		await userEvent.click(
+			await page.findByRole("button", {
+				name: "Remove the sign-in with Google",
+			}),
+		);
+		await expect(
+			await page.findByText(
+				/^Your Google calendars go from Remit\. .* at Google\.$/,
+			),
+		).toBeVisible();
+	},
+};
+
+export const RemoveTheSignInPhone: Story = {
+	...RemoveTheSignIn,
+	globals: phone,
 };
 
 export const CalendarTurnedOff: Story = {

@@ -31,15 +31,6 @@ export const mailSignInOf = (
 ): RemitImapAccountSignIn | undefined =>
 	account.authType === "password" ? undefined : account.signIn;
 
-/**
- * False for an account that only ever shared its calendar. It has no folders,
- * no server settings and no sender. Mail that was turned off still counts.
- */
-export const hasMail = (account: SignedInAccount): boolean =>
-	!mailSignInOf(account) ||
-	account.syncedServices.includes("Mail") ||
-	Boolean(account.signIn?.grantedServices.includes("Mail"));
-
 /** What can go on without a new sign-in. An app password brings its mail. */
 export const sharedServicesOf = (
 	account: Pick<SignedInAccount, "authType" | "signIn">,
@@ -49,6 +40,14 @@ export const sharedServicesOf = (
 			(service === "Mail" && !mailSignInOf(account)) ||
 			account.signIn?.grantedServices.includes(service),
 	);
+
+/**
+ * False for an account that only ever shared its calendar. It has no folders,
+ * no server settings and no sender. Mail that was turned off still counts.
+ */
+export const hasMail = (account: SignedInAccount): boolean =>
+	account.syncedServices.includes("Mail") ||
+	sharedServicesOf(account).includes("Mail");
 
 /** The accounts the mail screens show. */
 export const mailAccountsOf = (
