@@ -35,7 +35,7 @@ import {
 	slotsAsText,
 	suggestionDate,
 	suggestionWhen,
-	suggestionWindow,
+	suggestionWindows,
 	toCalendarInvite,
 	toEventSuggestion,
 } from "../lib/calendar-suggestion";
@@ -154,7 +154,7 @@ export function useIntelligenceCalendar(
 		enabled: date !== "",
 	});
 	const freeBusy = useCalendarFreeBusyWeeks(
-		anchor ? [suggestionWindow(anchor)] : [],
+		anchor ? suggestionWindows(anchor) : [],
 	);
 
 	const context = {

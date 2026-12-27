@@ -3,7 +3,7 @@
  * takes its text already formatted and owns no clock, so the formatting lives
  * on this side of the seam.
  */
-import type { CalendarEventData } from "@remit/ui";
+import { type CalendarEventData, lastDayOf } from "@remit/ui";
 
 const DAY = new Intl.DateTimeFormat(undefined, {
 	weekday: "short",
@@ -43,13 +43,16 @@ export function formatCivilDay(date: string): string {
 export type CalendarSpan = Pick<CalendarEventData, "start" | "end" | "allDay">;
 
 /**
- * "Wed 10 June, 10:00 – 11:00", or the day alone when it runs all of it. An
+ * "Wed 10 June, 10:00 – 11:00", or the days alone when it runs all of them. An
  * all-day span is read off its civil date: parsed as an instant, it lands on
  * the day before anywhere west of UTC.
  */
 export function formatEventWhen(event: CalendarSpan): string {
-	if (event.allDay)
-		return `${formatCivilDay(event.start.slice(0, 10))}, all day`;
+	if (event.allDay) {
+		const first = formatCivilDay(event.start.slice(0, 10));
+		const last = formatCivilDay(lastDayOf(event));
+		return first === last ? `${first}, all day` : `${first} – ${last}, all day`;
+	}
 	const start = new Date(event.start);
 	const end = new Date(event.end);
 	const day = DAY.format(start);
