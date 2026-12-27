@@ -1,6 +1,7 @@
 import DOMPurify from "dompurify";
 import type { CidResolver } from "./cid-resolver.js";
 import { generateLayoutClampCSS } from "./email-layout-clamp.js";
+import { foldQuotedHtml, QUOTE_FOLD_CSS } from "./email-quote.js";
 
 export type { CidResolver } from "./cid-resolver.js";
 export { generateLayoutClampCSS } from "./email-layout-clamp.js";
@@ -18,6 +19,10 @@ export interface SanitizeOptions {
 	 * placeholder, that would mask a real backend mismatch.
 	 */
 	resolveCid?: CidResolver;
+	/** A missing picture keeps an empty block in its own shape, without words. */
+	skeletonImages?: boolean;
+	/** The older mail that this one quotes at its end waits behind one line. */
+	foldQuote?: boolean;
 }
 
 /**
@@ -325,6 +330,31 @@ const PLACEHOLDER_IMAGE =
   </svg>
 `);
 
+const pixels = (value: string | null): number | undefined => {
+	const size = /^\s*(\d+(?:\.\d+)?)\s*(?:px)?\s*$/i.exec(value ?? "")?.[1];
+	return size === undefined ? undefined : Number(size);
+};
+
+/**
+ * A block in the shape the mail gives its picture. The layout clamp sets
+ * `height: auto`, so the shape comes from the placeholder's own size. A picture
+ * without a height becomes a low strip.
+ */
+const skeletonFor = (image: HTMLImageElement): string => {
+	const width =
+		pixels(image.style.width) ??
+		pixels(image.getAttribute("width")) ??
+		pixels(image.style.maxWidth) ??
+		320;
+	const height =
+		pixels(image.style.height) ??
+		pixels(image.getAttribute("height")) ??
+		Math.min(width, 40);
+	return `data:image/svg+xml,${encodeURIComponent(
+		`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" rx="6" fill="#808080" fill-opacity=".2"/></svg>`,
+	)}`;
+};
+
 /**
  * Strip CSS constructs that double as injection vectors from an inline
  * `style="..."` value:
@@ -382,7 +412,11 @@ export const sanitizeStyleElementCss = (
 export const createEmailSanitizer = (options: SanitizeOptions = {}) => {
 	const blockedExternalImages = new Set<string>();
 	let canLoadBlockedImages = false;
-	const resolveImage = (src: string, inCss = false): string | undefined => {
+	const resolveImage = (
+		src: string,
+		placeholder: string,
+		inCss = false,
+	): string | undefined => {
 		if (!src.trim() || src.startsWith("#") || /^(?:cid|blob|data):/i.test(src))
 			return undefined;
 		if (!URL.canParse(src, document.baseURI)) return undefined;
@@ -395,9 +429,10 @@ export const createEmailSanitizer = (options: SanitizeOptions = {}) => {
 			return undefined;
 		}
 		if (!options.resolveExternalImage) return undefined;
-		return options.resolveExternalImage(target.href) ?? PLACEHOLDER_IMAGE;
+		return options.resolveExternalImage(target.href) ?? placeholder;
 	};
-	const resolveCssImage = (src: string) => resolveImage(src, true);
+	const resolveCssImage = (src: string) =>
+		resolveImage(src, PLACEHOLDER_IMAGE, true);
 	const purify = DOMPurify();
 
 	const config = {
@@ -415,16 +450,19 @@ export const createEmailSanitizer = (options: SanitizeOptions = {}) => {
 				sanitizeInlineStyle(node.getAttribute("style") || "", resolveCssImage),
 			);
 
+		const placeholder =
+			options.skeletonImages && node.tagName === "IMG"
+				? skeletonFor(node as HTMLImageElement)
+				: PLACEHOLDER_IMAGE;
+
 		// Rewrite every sanitized image candidate before it can reach the frame.
 		// CSS uses the same permission and resolver as image attributes. Only
 		// permitted images without a resolver keep their own addresses.
 		if (!options.allowExternalImages || options.resolveExternalImage) {
 			const resolve = (src: string): string => {
 				if (src.startsWith("#") || /^(?:cid|blob|data):/i.test(src)) return src;
-				const resolved = resolveImage(src);
-				return options.allowExternalImages
-					? (resolved ?? PLACEHOLDER_IMAGE)
-					: src;
+				const resolved = resolveImage(src, placeholder);
+				return options.allowExternalImages ? (resolved ?? placeholder) : src;
 			};
 			const svgImage = ["image", "feimage"].includes(
 				node.tagName.toLowerCase(),
@@ -513,7 +551,7 @@ export const createEmailSanitizer = (options: SanitizeOptions = {}) => {
 			}
 
 			if (!options.allowExternalImages) {
-				node.setAttribute("src", PLACEHOLDER_IMAGE);
+				node.setAttribute("src", placeholder);
 				node.setAttribute("alt", "[Blocked image]");
 				node.classList.add("blocked-image");
 			}
@@ -556,15 +594,20 @@ export const createEmailSanitizer = (options: SanitizeOptions = {}) => {
 		const hasAuthorBackground = detectAuthorBackground(html);
 		const hasAuthorSpacing = detectAuthorSpacing(html);
 
-		const sanitized = purify.sanitize(html, config);
+		const body = purify.sanitize(html, {
+			...config,
+			RETURN_DOM: true,
+		}) as HTMLElement;
+		if (options.foldQuote) foldQuotedHtml(body);
 
 		// Layout clamp always applies — it keeps wide author markup (fixed-width
 		// tables, oversized images, long URLs) from breaking out of the column
 		// and unlocking horizontal page scroll on mobile (#374). Independent of
 		// any color concerns because it touches layout only.
-		const layoutCss = generateLayoutClampCSS();
+		const layoutCss =
+			generateLayoutClampCSS() + (options.foldQuote ? QUOTE_FOLD_CSS : "");
 		return {
-			html: `<style>${layoutCss}</style>${sanitized}`,
+			html: `<style>${layoutCss}</style>${body.innerHTML}`,
 			hasAuthorBackground,
 			hasAuthorSpacing,
 			blockedExternalImageCount: blockedExternalImages.size,

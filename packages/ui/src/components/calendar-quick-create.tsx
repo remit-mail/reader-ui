@@ -62,7 +62,7 @@ export interface CalendarQuickCreateCardProps {
 	settingsLink: ReactNode;
 	/** The header drag, from the popover around the card. */
 	dragHandle?: { onPointerDown: (event: PointerEvent<HTMLElement>) => void };
-	/** A bottom sheet on a phone: thumb-sized controls, no drag header. */
+	/** A bottom sheet on a phone: thumb-sized controls, no drag header, and guests and the location only under More options. */
 	touch?: boolean;
 }
 
@@ -121,26 +121,29 @@ export function CalendarQuickCreateCard({
 				if (!noWritable && !saving && !blocked) onSave();
 			}}
 		>
-			<div
-				onPointerDown={dragHandle?.onPointerDown}
-				className={cn(
-					"flex items-center justify-between rounded-t-xl bg-muted px-2 py-1",
-					dragHandle && "cursor-grab",
-				)}
-			>
-				<GripHorizontal className="size-4 text-faint" aria-hidden="true" />
-				<h2 id={headingId} className="sr-only">
-					{isTask ? "New task" : "New event"}
-				</h2>
-			</div>
-			<div className="flex flex-col gap-3 p-4">
+			<h2 id={headingId} className="sr-only">
+				{isTask ? "New task" : "New event"}
+			</h2>
+			{!touch && (
+				<div
+					onPointerDown={dragHandle?.onPointerDown}
+					className={cn(
+						"flex items-center justify-between rounded-t-xl bg-muted px-2 py-1",
+						dragHandle && "cursor-grab",
+					)}
+				>
+					<GripHorizontal className="size-4 text-faint" aria-hidden="true" />
+				</div>
+			)}
+			<div className={cn("flex flex-col gap-3 p-4", touch && "pt-1")}>
 				<Input
 					ref={titleRef}
 					aria-label="Title"
 					placeholder="Add title"
 					value={title}
 					onChange={(event) => setTitle(event.target.value)}
-					className={touch ? "h-11" : ""}
+					// Beside the title is Close.
+					className={touch ? "h-11 w-[calc(100%-2.5rem)]" : ""}
 				/>
 				<Tabs value={mode} onValueChange={onMode}>
 					<TabsList aria-label="Kind">
@@ -229,14 +232,13 @@ export function CalendarQuickCreateCard({
 						)}
 					</div>
 				)}
-				{!isTask && (
+				{!isTask && !touch && (
 					<CalendarGuestsField
 						value={fields.guests}
 						onChange={(guests) => onChange({ ...fields, guests })}
 						suggestions={guestSuggestions}
 						pending={guestSuggestionsPending}
 						onQuery={onGuestQuery}
-						touch={touch}
 					/>
 				)}
 				{isTask ? (
@@ -249,7 +251,7 @@ export function CalendarQuickCreateCard({
 							onTaskChange({ ...taskFields, description: event.target.value })
 						}
 					/>
-				) : (
+				) : touch ? null : (
 					<Input
 						aria-label="Location"
 						placeholder="Add location"
@@ -257,7 +259,6 @@ export function CalendarQuickCreateCard({
 						onChange={(event) =>
 							onChange({ ...fields, location: event.target.value })
 						}
-						className={control}
 					/>
 				)}
 				{noWritable ? (
@@ -319,7 +320,7 @@ export function CalendarQuickCreateCard({
 				onClick={onClose}
 				className={cn(
 					"absolute top-0 right-1 text-muted-foreground hover:bg-card",
-					touch && "size-11",
+					touch && "top-1 size-11",
 				)}
 			>
 				<X className="size-4" />

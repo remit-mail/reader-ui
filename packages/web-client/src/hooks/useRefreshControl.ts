@@ -70,11 +70,12 @@ export interface UseRefreshControlOptions {
 export interface UseRefreshControlResult {
 	state: RefreshControlState;
 	errorMessage?: string;
-	refresh: () => void;
+	/** Settles with the run, and holds what went wrong if something did. */
+	refresh: () => Promise<string | undefined>;
 }
 
 /**
- * Drives the shared `RefreshButton` for one or more accounts: triggers a sync
+ * Drives the shared `RefreshButton`, or a phone's pull, for one or more accounts: triggers a sync
  * for each, waits for the server's own sync-status to settle — not just the
  * enqueue ack — then invalidates the queries the caller names.
  */
@@ -102,7 +103,7 @@ export const useRefreshControl = (
 		return () => clearTimeout(timer);
 	}, [state]);
 
-	const refresh = useCallback(() => {
+	const refresh = useCallback(async () => {
 		runRef.current?.abort();
 		const ids = accountIdsRef.current;
 		if (ids.length === 0) {
@@ -111,7 +112,7 @@ export const useRefreshControl = (
 			// why it did nothing, never sit as a dead button.
 			setState("error");
 			setErrorMessage("Nothing to refresh yet");
-			return;
+			return undefined;
 		}
 		const run = new AbortController();
 		runRef.current = run;
@@ -124,40 +125,39 @@ export const useRefreshControl = (
 			if (!run.signal.aborted) optionsRef.current.reload?.();
 		};
 
-		void (async () => {
-			const results = await Promise.all(
-				ids.map((accountId) =>
-					refreshOneAccount(
-						beginPress,
-						telemetry,
-						accountId,
-						run.signal,
-						showInbox,
-					),
+		const results = await Promise.all(
+			ids.map((accountId) =>
+				refreshOneAccount(
+					beginPress,
+					telemetry,
+					accountId,
+					run.signal,
+					showInbox,
 				),
-			);
-			if (run.signal.aborted) return;
+			),
+		);
+		if (run.signal.aborted) return undefined;
 
-			const enqueued = results
-				.filter((result) => result.enqueued)
-				.map((result) => result.accountId);
-			if (enqueued.length > 0) {
-				acknowledge(enqueued);
-			}
-			optionsRef.current.reload?.();
-			// The count can fail, or change when no folder does, as when a sender is
-			// muted. No poll sees that, so every press asks once. It waits its turn
-			// behind the answer that ended the press, to join what that asks for.
-			notifyManager.schedule(() => void refreshInboxUnread(queryClient));
+		const enqueued = results
+			.filter((result) => result.enqueued)
+			.map((result) => result.accountId);
+		if (enqueued.length > 0) {
+			acknowledge(enqueued);
+		}
+		optionsRef.current.reload?.();
+		// The count can fail, or change when no folder does, as when a sender is
+		// muted. No poll sees that, so every press asks once. It waits its turn
+		// behind the answer that ended the press, to join what that asks for.
+		notifyManager.schedule(() => void refreshInboxUnread(queryClient));
 
-			const failures = results.filter((result) => !result.ok);
-			if (failures.length === 0) {
-				setState("success");
-			} else {
-				setState("error");
-				setErrorMessage(failures[0]?.message);
-			}
-		})();
+		const failures = results.filter((result) => !result.ok);
+		if (failures.length === 0) {
+			setState("success");
+			return undefined;
+		}
+		setState("error");
+		setErrorMessage(failures[0]?.message);
+		return failures[0]?.message;
 	}, [acknowledge, beginPress, queryClient, telemetry]);
 
 	return { state, errorMessage, refresh };

@@ -89,7 +89,7 @@ export const PhoneSearchRecovers: Story = {
 		await userEvent.click(page.getByRole("button", { name: "Search" }));
 		await userEvent.type(page.getByLabelText("Search mail"), "planning");
 		await retryRecovers("Couldn't load messages", () =>
-			page.findByText("Top matches", {}, routeLoad),
+			page.findByRole("button", { name: "Make this a filter" }, routeLoad),
 		)?.(context);
 	},
 };

@@ -155,6 +155,16 @@ export const formatEmailDate = (date: Date | string | number): string => {
 };
 
 /**
+ * The list's date with its time: "10:42" today, then "Yesterday, 10:42",
+ * "Tuesday, 10:42", "Jan 17, 10:42" and "Jan 17, 2023, 10:42".
+ */
+export const formatEmailDateTime = (date: Date | string | number): string => {
+	const day = formatEmailDate(date);
+	const time = formatDatePreset(date, "time");
+	return day === time ? time : `${day}, ${time}`;
+};
+
+/**
  * Confirmation title for the move-to-Trash delete flow. Reflects that delete
  * moves messages to Trash (not a permanent delete) and pluralizes on count.
  * The count is always a concrete list of ids — every predicate delete ends on

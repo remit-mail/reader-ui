@@ -27,6 +27,8 @@ export interface PlainTextEditorProps {
 	onInserted?: (version: number) => void;
 	/** Pinned to the right of the toolbar strip. The mode toggle rides here. */
 	trailing?: ReactNode;
+	/** The strip is folded away; the composer's action bar brings it back. */
+	toolbarHidden?: boolean;
 	/**
 	 * BCP 47 tag of the language the message is being written in. Firefox picks
 	 * a dictionary from it among the ones the user installed; Chrome and Safari
@@ -69,6 +71,7 @@ export const PlainTextEditor = ({
 	onSubmit,
 	initialCaret,
 	trailing,
+	toolbarHidden,
 	lang,
 	insertion,
 	onInserted,
@@ -162,7 +165,10 @@ export const PlainTextEditor = ({
 
 	return (
 		<div className="flex shrink-0 grow flex-col">
-			<div className="sticky top-0 z-10 border-b border-border bg-background">
+			<div
+				hidden={toolbarHidden}
+				className="sticky top-0 z-10 border-b border-border bg-background"
+			>
 				<div className="flex items-center gap-2 px-3 py-1">
 					{/* `aria-pressed` on the toggle conveys the mode, not the fact that
 					    Markdown syntax is read here, so this line is the only way either

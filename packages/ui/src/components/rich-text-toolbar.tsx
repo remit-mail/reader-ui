@@ -75,9 +75,10 @@ export interface RichTextToolbarProps {
 	 * Shift+Tab out of the body reaches the toggle and two reach the chip.
 	 */
 	trailing?: React.ReactNode;
+	hidden?: boolean;
 }
 
-export const RichTextToolbar = ({ trailing }: RichTextToolbarProps) => {
+export const RichTextToolbar = ({ trailing, hidden }: RichTextToolbarProps) => {
 	const [editor] = useLexicalComposerContext();
 	const [state, setState] = useState<ToolbarState>(INITIAL_STATE);
 	const [linkDraft, setLinkDraft] = useState<string | null>(null);
@@ -161,7 +162,10 @@ export const RichTextToolbar = ({ trailing }: RichTextToolbarProps) => {
 	return (
 		// The toolbar and the body share one scroller, so twenty lines of typing
 		// would carry the toolbar off the top of the compose window with them.
-		<div className="sticky top-0 z-10 border-b border-border bg-background">
+		<div
+			hidden={hidden}
+			className="sticky top-0 z-10 border-b border-border bg-background"
+		>
 			<div className="flex items-center gap-2 px-3 py-1">
 				{/* The buttons narrow on a phone so that none is cut. Past their
 				    minimum the cluster scrolls, which takes `min-w-0`: without it the

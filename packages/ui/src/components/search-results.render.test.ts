@@ -41,7 +41,7 @@ describe("SearchResults", () => {
 		assert.match(html, /Load more/);
 	});
 
-	it("offers 'Make this a filter' above active results", () => {
+	it("offers 'Make this a filter' below the last result", () => {
 		const html = renderToString(
 			createElement(SearchResults, {
 				value: "invoice",
@@ -49,7 +49,7 @@ describe("SearchResults", () => {
 				makeFilter: { onClick: noop },
 			}),
 		);
-		assert.match(html, /Make this a filter/);
+		assert.match(html, /9:42.*Make this a filter/s);
 		assert.doesNotMatch(html, /disabled=""/);
 	});
 

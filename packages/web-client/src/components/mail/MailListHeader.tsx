@@ -18,8 +18,9 @@
  * that token's values once its name is committed.
  *
  * An active query owns the pane. `MakeFilterAction` takes the filter chrome's
- * place, and the pane mounts it itself so it is there for every search on every
- * view, whichever body is showing the results. A filter that is on still limits
+ * place, or on a phone stands below the last result, and the pane mounts it
+ * itself so it is there for every search on every view, whichever body is
+ * showing the results. A filter that is on still limits
  * the search, so `FilterSummary` stands above it.
  *
  * Results render as one section; an empty section drops out kit-side.
@@ -39,10 +40,12 @@ import {
 	type MakeFilterActionProps,
 	MobileSearchView,
 	makeFilterBlockedCopy,
+	SEARCHING_OVER_FIELD,
 	SearchBar,
 	type SearchCaretRequest,
 	type SearchFailure,
 	type SearchFieldSuggest,
+	SearchingStatus,
 	type SearchResult,
 	type SearchResultSection,
 	SearchResults,
@@ -172,10 +175,16 @@ const useHeaderSearch = (): HeaderSearchState => {
 	return search;
 };
 
-/** Reads whether a search is running itself, so the chrome stays the same object. */
+/**
+ * Reads whether a search is running itself, so the chrome stays the same object.
+ * On a phone it stands below the rows, and the field says it instead.
+ */
 function ListHeaderMakeFilter(props: MakeFilterActionProps) {
 	const { isSearching } = useHeaderSearch();
-	return <MakeFilterAction {...props} searching={isSearching} />;
+	const tier = useLayoutTier();
+	return (
+		<MakeFilterAction {...props} searching={isSearching && tier !== "phone"} />
+	);
 }
 
 /**
@@ -191,9 +200,10 @@ function ListHeaderMakeFilter(props: MakeFilterActionProps) {
 function ListHeaderSearchField() {
 	const search = useHeaderSearch();
 	const { searchInput, onSearchChange } = useMailContext();
+	const tier = useLayoutTier();
 	return (
 		<>
-			<div className="min-w-0 flex-1">
+			<div className="relative min-w-0 flex-1">
 				<SearchBar
 					value={searchInput}
 					onChange={onSearchChange}
@@ -204,6 +214,12 @@ function ListHeaderSearchField() {
 					suggest={search.suggest}
 					submitOnEnter={search.submitOnEnter}
 				/>
+				{tier === "phone" && (
+					<SearchingStatus
+						searching={search.isSearching}
+						className={SEARCHING_OVER_FIELD}
+					/>
+				)}
 			</div>
 			<Button
 				variant="ghost"
@@ -344,9 +360,16 @@ export function MailListHeader({
 	const sections = useMemo<SearchResultSection[]>(
 		() =>
 			hasQuery
-				? [{ id: "top", label: "Top matches", results: topMatches }]
+				? [
+						{
+							id: "top",
+							// A phone has no room for a heading over the only section.
+							label: tier === "phone" ? undefined : "Top matches",
+							results: topMatches,
+						},
+					]
 				: [],
-		[hasQuery, topMatches],
+		[hasQuery, tier, topMatches],
 	);
 	const resultsFor =
 		shownSearch.answer === "kept" ? shownSearch.query : undefined;
@@ -519,12 +542,14 @@ export function MailListHeader({
 			idleSlot: (
 				<>
 					<FilterSummary />
-					{makeFilterAction}
+					{tier !== "phone" && makeFilterAction}
 				</>
 			),
+			listEnd: tier === "phone" && makeFilterAction,
 			titleMeta: (
 				<>
-					{unreadCount === null ? null : (
+					{unreadCount === null ||
+					(tier === "phone" && unreadCount === 0) ? null : (
 						<span className="shrink-0 text-xs text-faint">
 							{unreadCount.toLocaleString()} unread
 						</span>
@@ -538,6 +563,7 @@ export function MailListHeader({
 		[
 			title,
 			unreadCount,
+			tier,
 			searchExpanded,
 			resultsPane,
 			makeFilterAction,
@@ -568,9 +594,8 @@ export function MailListHeader({
 							filter={searchFilter}
 							recentSearches={recentSearches}
 							onPickRecent={onSearchChange}
-							makeFilter={
-								makeFilter && { ...makeFilter, searching: isSearching }
-							}
+							makeFilter={makeFilter}
+							searching={isSearching}
 							sections={sections}
 							loading={searchLoading}
 							resultsFor={resultsFor}
