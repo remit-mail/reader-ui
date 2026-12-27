@@ -389,6 +389,18 @@ const keepOtherTexts = (
 	updateOpenDraft(draft, { others });
 };
 
+/** What was put aside before the session check answered is only in this page. */
+export const keepOtherTextsFor = (partitionKey: string): void => {
+	for (const key of keptKeys(OTHER_TEXTS)) {
+		const kept: KeptOthers = JSON.parse(readKept(key) ?? "");
+		if (kept.partitionKey === null)
+			writeKept(
+				key,
+				JSON.stringify({ ...kept, partitionKey } satisfies KeptOthers),
+			);
+	}
+};
+
 /** What remit has takes the place of the text here, which is kept apart by then. */
 export const takeRemitText = (
 	draft: OpenDraft,
@@ -964,7 +976,12 @@ export const useSaveDraft = ({
 			if (!draft.isClosed) writeTakenOut(outboxMessageId, draft.takenOut);
 			if (draft.others.length > 0) {
 				removeKept(others);
-				setOtherTexts(draft, draft.others);
+				// The save can be from before the session check answered.
+				keepOtherTexts(
+					draft,
+					partitionKey ?? checkedHere.get(others),
+					draft.others,
+				);
 			}
 			// Another composer can have looked for it under the old id.
 			updateOpenDraft(draft, { isGone: false });
@@ -975,7 +992,7 @@ export const useSaveDraft = ({
 			if (isOpen(draft) && !draft.isClosed)
 				onDraftCreatedRef.current(outboxMessageId);
 		},
-		[contentOf, isOpen, setOtherTexts],
+		[contentOf, isOpen, partitionKey],
 	);
 
 	/**

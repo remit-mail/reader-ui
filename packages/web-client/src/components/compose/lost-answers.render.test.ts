@@ -1575,6 +1575,72 @@ describe("a draft that was changed somewhere else", () => {
 		assert.match(harness.text(), /Subject: Invoice 2/);
 	});
 
+	describe("before the check of the session has answered", () => {
+		/** The page itself forgets everything on a refresh, and this stays. */
+		const afterRefresh = (id = saved): string[] =>
+			JSON.parse(
+				sessionStorage.getItem(`remit:other-draft-texts:${id}`) ??
+					'{"others":[]}',
+			).others.map(
+				({ edits }: { edits: { subject: string } }) => edits.subject,
+			);
+		const putAsideUnchecked = async () => {
+			let answer = () => {};
+			session = new Promise((resolve) => {
+				answer = () => resolve({ partitionKey: "tenant" });
+			});
+			await mount(saved);
+			changeElsewhere();
+			harness.type(subject(), "Invoice 2");
+			await harness.waitFor(() => CHANGED.test(harness.text()), "it", 4000);
+			press("Show other text");
+			press("Use this text");
+			assert.deepEqual(afterRefresh(), []);
+			return async () => {
+				answer();
+				await harness.wait(100);
+			};
+		};
+
+		it("keeps the other text for after a refresh once it answers", async () => {
+			const answerCheck = await putAsideUnchecked();
+			await answerCheck();
+			assert.deepEqual(afterRefresh(), ["Invoice 2"]);
+		});
+
+		it("keeps it when the draft was left before the answer", async () => {
+			const answerCheck = await putAsideUnchecked();
+			leave();
+			await answerCheck();
+			assert.deepEqual(afterRefresh(), ["Invoice 2"]);
+		});
+
+		it("keeps it when a From change under way gives the draft another id", async () => {
+			const answerCheck = await putAsideUnchecked();
+			const moved = `${saved}-moved`;
+			let answerSave = () => {};
+			const held = new Promise<void>((resolve) => {
+				answerSave = resolve;
+			});
+			onCall = (call) => {
+				if (!isWrite(call)) return;
+				return held.then(() => {
+					const mail = { ...message(moved, ""), ...call.body };
+					stored.delete(saved);
+					stored.set(moved, { ...mail, outboxMessageId: moved });
+					onCall = () => undefined;
+					return stored.get(moved);
+				});
+			};
+			harness.type(subject(), "Invoice 3");
+			await harness.waitFor(() => http.calls.some(isWrite), "the save", 4000);
+			await answerCheck();
+			answerSave();
+			await harness.wait(100);
+			assert.deepEqual(afterRefresh(moved), ["Invoice 2"]);
+		});
+	});
+
 	describe("and is gone by then", () => {
 		/** What was typed here is kept beside the text from the phone. */
 		const putAside = async () => {
