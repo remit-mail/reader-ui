@@ -23,6 +23,7 @@ import {
 	RouterProvider,
 } from "@tanstack/react-router";
 import { createElement } from "react";
+import { formatInstantClock } from "../lib/calendar-format";
 import { useOpenThread } from "../routing";
 import { createDomHarness, type DomHarness } from "../test-support/dom";
 import { makeThreadMessage } from "../test-support/fixtures";
@@ -33,7 +34,7 @@ import {
 	mockFetch,
 } from "../test-support/http";
 import { threadRouter } from "../test-support/thread-router";
-import { isoAt } from "./calendar";
+import { deviceTimeZone, isoAt, isoOnClock } from "./calendar";
 import { useIntelligenceCalendar } from "./useIntelligenceCalendar";
 
 const CALENDAR = "11111111-1111-4111-8111-111111111111";
@@ -573,6 +574,50 @@ describe("the invitation beside the open message", () => {
 			"the card to read back the accepted state",
 		);
 		assert.doesNotMatch(harness?.text() ?? "", /Nothing else is booked/);
+	});
+
+	describe("when its old version is still on the calendar", () => {
+		const oldVersion = {
+			icalUid: "uid-1",
+			start: "2026-09-01T08:00:00Z",
+			end: "2026-09-01T09:00:00Z",
+		};
+		const mountOver = (freeBusy: { items: object[]; events: object[] }) => {
+			const answering = server(() => "Accepted");
+			return mount((call) =>
+				call.path.endsWith("/calendar-free-busy") ? freeBusy : answering(call),
+			);
+		};
+
+		it("doesn't take that for a clash", async () => {
+			await mountOver({ items: [oldVersion], events: [oldVersion] });
+			await harness?.waitFor(
+				() => harness?.text().includes("Nothing else is booked") === true,
+				"the time to be checked",
+			);
+		});
+
+		it("still shows another meeting over it, with that meeting's own time", async () => {
+			const other = {
+				icalUid: "uid-2",
+				start: "2026-09-01T08:30:00Z",
+				end: "2026-09-01T10:00:00Z",
+			};
+			await mountOver({
+				items: [{ start: oldVersion.start, end: other.end }],
+				events: [oldVersion, other],
+			});
+			const clock = (iso: string) =>
+				formatInstantClock(isoOnClock(iso, deviceTimeZone()));
+			await harness?.waitFor(
+				() =>
+					harness
+						?.text()
+						.includes(`Busy ${clock(other.start)} – ${clock(other.end)}`) ===
+					true,
+				"the clash with the other meeting",
+			);
+		});
 	});
 
 	it("declines through the API", async () => {

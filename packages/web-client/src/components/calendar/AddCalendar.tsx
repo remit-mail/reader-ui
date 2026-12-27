@@ -9,7 +9,6 @@ import { useEffect, useEffectEvent, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { selectCalendarIds, useCalendars } from "../../hooks/calendar";
 import { useAddCalendarAttempt } from "../../hooks/calendar/useAddCalendarAttempt";
-import { useHoldUpdates } from "../../hooks/useHoldUpdates";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
 import {
 	useBackClosesPanel,
@@ -32,6 +31,12 @@ function useAddCalendar() {
 		hasAdded: collections.some(({ source }) => source === "Subscribed"),
 		open: () => setOpenPanel("add-calendar"),
 	};
+}
+
+/** The form lies over the calendar. An address can ask for it before the calendars are there. */
+export function useIsAddingCalendar(): boolean {
+	const { isListed } = useCalendars();
+	return useOpenPanel() === "add-calendar" && isListed;
 }
 
 /** Under the list of calendars, and an icon in the folded sidebar. */
@@ -103,7 +108,8 @@ export interface AddCalendarPanelProps {
 
 /**
  * The form in its panel. It can be closed while the address is still being
- * read: a refusal then opens it again, and a new calendar is ticked all the same.
+ * read: a refusal then opens it again, once, and a new calendar is ticked all
+ * the same.
  */
 export function AddCalendarPanel({
 	isBusyElsewhere,
@@ -116,16 +122,15 @@ export function AddCalendarPanel({
 	const setOpenPanel = useSetOpenPanel();
 	const { calendarIds } = useCalendarAddress();
 	const { setCalendarIds } = useCalendarNavigation();
-	const { calendars, isListed } = useCalendars();
-	const isOpen = asked && isListed;
-	const { subscribe, attempt, forget } = useAddCalendarAttempt();
+	const { calendars } = useCalendars();
+	const isOpen = useIsAddingCalendar();
+	const { subscribe, attempt, forget, isUnread } =
+		useAddCalendarAttempt(isOpen);
 	const topRef = useRef<HTMLDivElement>(null);
-	const addressRef = useRef<HTMLInputElement>(null);
-	useHoldUpdates(attempt !== undefined);
 
+	// A press meant for the calendar can land on a form that just opened by itself.
 	const close = () => {
-		if (attempt?.status !== "pending") forget();
-		setOpenPanel(undefined);
+		if (!isUnread()) setOpenPanel(undefined);
 	};
 	useBackClosesPanel(isOpen && !isDesktop, close);
 
@@ -136,7 +141,8 @@ export function AddCalendarPanel({
 		(isBusyElsewhere || (attempt?.status === "error" && errors.length > 0));
 	const outcome = waits ? undefined : attempt?.status;
 	const tell = useEffectEvent(() => {
-		if (outcome === "error" && !asked) setOpenPanel("add-calendar");
+		if (outcome === "error" && !asked && isUnread())
+			setOpenPanel("add-calendar");
 		if (outcome !== "success" || !attempt?.data) return;
 		const { calendarId } = attempt.data;
 		forget();
@@ -154,20 +160,24 @@ export function AddCalendarPanel({
 	// biome-ignore lint/correctness/useExhaustiveDependencies: an outcome is told once, when it comes
 	useEffect(() => tell(), [outcome]);
 
-	// A field that takes the focus raises a phone's keyboard, so there the form
-	// itself does. With a keyboard, a refusal starts at the address.
-	const refused = attempt?.status === "error" ? addressRef : undefined;
+	// A field that takes the focus raises a phone's keyboard, and a form that opens
+	// by itself would get the keys meant for the calendar. There the form itself does.
+	const focusesTop = !isDesktop || attempt?.status === "error";
 	return (
 		<SidePanel
 			open={isOpen}
 			onClose={close}
 			title={label}
-			initialFocus={isDesktop ? refused : topRef}
+			// The title and Close stay in view while the form scrolls to a refusal.
+			fill
+			initialFocus={focusesTop ? topRef : undefined}
 		>
-			<div ref={topRef} tabIndex={-1} className="outline-none">
+			<div
+				ref={topRef}
+				tabIndex={-1}
+				className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 outline-none"
+			>
 				<CalendarSubscribeForm
-					addressRef={addressRef}
-					typed={attempt?.variables?.body}
 					isBusy={attempt?.status === "pending"}
 					error={attempt?.error}
 					submitLabel={label}

@@ -9,6 +9,7 @@ import {
 import { AppPage } from "../../components/ui/ErrorBannerProvider";
 import { openedDrafts, updateOpenDraft } from "../../lib/open-draft";
 import { noopTelemetry } from "../../lib/telemetry";
+import { clearTypedCalendar } from "../../lib/typed-calendar";
 import { createAppRouter } from "../../router";
 import { SettingsProvider, type SettingsSlot } from "../../settings-slots";
 import "../../lib/i18n";
@@ -48,6 +49,7 @@ const forgetTexts = (): void => {
 	}
 	for (const id of draftsWithKeptText()) freeKeptTexts(id);
 	for (const { key } of waitingTexts()) dropWaitingText(key);
+	clearTypedCalendar();
 };
 
 export function AppStory({
