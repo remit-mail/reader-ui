@@ -404,7 +404,20 @@ describe("Drafts and the Outbox", () => {
 	const go = (to: string) => act(() => router.navigate({ to }));
 
 	it("Drafts says that there is no connection, and loads by itself", async () => {
-		const mounted = open("/mail/inbox", answer);
+		const mounted = open("/mail/inbox", (call) =>
+			call.path.endsWith(`/mailboxes/${DRAFTS}/threads`)
+				? {
+						items: [
+							makeThreadMessage({
+								messageId: "msg-2",
+								threadId: "thread-2",
+								mailboxId: DRAFTS,
+								subject: "Shed plans",
+							}),
+						],
+					}
+				: answer(call),
+		);
 		await reads(mounted, SUBJECT);
 		// It is asked for after the rows, and says which folder is Drafts.
 		await mounted.queryClient.fetchQuery(sidebarOptions());
@@ -417,6 +430,9 @@ describe("Drafts and the Outbox", () => {
 
 		act(() => onlineManager.setOnline(true));
 		await reads(mounted, "draft-1");
+		// The outbox can be read before the connection goes. The folder's own mail
+		// can't, so this is what ends the message.
+		await reads(mounted, "Shed plans");
 		assert.doesNotMatch(mounted.text(), /No connection/);
 	});
 
