@@ -1,6 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { delay, HttpResponse, http } from "msw";
-import { expect, fireEvent, userEvent, waitFor, within } from "storybook/test";
+import {
+	expect,
+	fireEvent,
+	fn,
+	userEvent,
+	waitFor,
+	within,
+} from "storybook/test";
 import { AppStory } from "@/mocks/story-frame/AppStory";
 import { mailHandlers } from "@/mocks/story-frame/mail-handlers";
 import {
@@ -234,16 +241,33 @@ export const PhoneSearchNothingFound: Story = {
 	globals: phone,
 };
 
+const searchAnswered = fn();
+
 /** The draft that was found opens, and Close leads back to the search. */
 export const PhoneSearchOpensADraft: Story = {
 	name: "Phone, search opens a draft",
 	tags: ["!dev"],
 	globals: phone,
+	parameters: {
+		msw: {
+			handlers: [
+				http.get("/api/mailboxes/:mailboxId/threads/search", async () => {
+					await delay(500);
+					searchAnswered();
+				}),
+				...mailHandlers(world),
+			],
+		},
+	},
 	play: async () => {
 		const page = await searchDrafts("q3");
+		// The server's drafts go at the first letter, but the list is drawn anew
+		// when the search is sent, and a row found before that leaves the page.
 		await waitFor(() =>
-			expect(page.queryByText("Re: Conference talk outline")).toBeNull(),
+			expect(page.queryByLabelText("Loading messages")).toBeNull(),
 		);
+		await expect(searchAnswered).toHaveBeenCalled();
+		await expect(page.queryByText("Re: Conference talk outline")).toBeNull();
 		await userEvent.click(page.getByRole("button", { name: /Q3 planning/ }));
 		await userEvent.click(await page.findByRole("button", { name: "Close" }));
 		await expect(await page.findByText("Re: Q3 planning")).toBeVisible();

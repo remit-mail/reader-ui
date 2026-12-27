@@ -29,6 +29,9 @@ export type QuarantineFailureStage = "BodyParse";
  * the defect without reading parser prose; anything it cannot name is
  * `UnreadableBody`, and the parser's own words stay in `failureMessage`, which
  * is shown on screen and never published.
+ *
+ * `TooLarge` is part of the API's type, but the server never lists such a
+ * message: there is no defect to report.
  */
 export type QuarantineFailureCode =
 	| "UnknownCharset"

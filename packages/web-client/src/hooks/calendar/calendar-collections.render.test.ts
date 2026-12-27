@@ -13,16 +13,15 @@ import {
 	httpError,
 	mockFetch,
 } from "../../test-support/http";
-import { useAddCalendarAttempt } from "./useAddCalendarAttempt";
+import {
+	type CreateCalendarVariables,
+	useAddCalendarAttempt,
+} from "./useAddCalendarAttempt";
 import {
 	type CalendarCollectionOutcome,
 	type CalendarCollectionWrites,
 	useCalendarCollectionWrites,
 } from "./useCalendarCollectionWrites";
-import {
-	type CreateCalendarVariables,
-	useCalendarSubscriptions,
-} from "./useCalendarSubscriptions";
 import { type CalendarsResult, useCalendars } from "./useCalendars";
 import { useDraftClashes } from "./useDraftClashes";
 
@@ -195,12 +194,10 @@ describe("subscribing to a calendar", () => {
 	for (const [how, answer] of Object.entries(refreshes)) {
 		it(`shows the new calendar when the listing ${how} afterwards`, async () => {
 			let listed: CalendarsResult | undefined;
-			let subscriptions:
-				| ReturnType<typeof useCalendarSubscriptions>
-				| undefined;
+			let adding: ReturnType<typeof useAddCalendarAttempt> | undefined;
 			const Probe = () => {
 				listed = useCalendars();
-				subscriptions = useCalendarSubscriptions();
+				adding = useAddCalendarAttempt(true);
 				return null;
 			};
 			const names = () => listed?.calendars.map(({ name }) => name) ?? [];
@@ -216,16 +213,12 @@ describe("subscribing to a calendar", () => {
 			harness.renderApp(createElement(Probe));
 			await harness.waitFor(() => names().length === 1, "the calendars");
 
-			let done = "";
 			act(() =>
-				subscriptions?.subscribe(
-					{ displayName: "Rowing", url: "https://calendar.example/a.ics" },
-					(calendarId) => {
-						done = calendarId;
-					},
-				),
+				adding?.subscribe({
+					displayName: "Rowing",
+					url: "https://calendar.example/a.ics",
+				}),
 			);
-			await harness.waitFor(() => done !== "", "the subscribe to be done");
 			await harness.waitFor(
 				() => listingReads() === 2,
 				"the listing to be asked for again",
@@ -235,17 +228,15 @@ describe("subscribing to a calendar", () => {
 				() => names().join() === "Work,Rowing",
 				"the calendars to be Work and Rowing",
 			);
-
-			assert.equal(done, "added");
 		});
 	}
 
 	it("shows it once when the listing had it before the create answered", async () => {
 		let listed: CalendarsResult | undefined;
-		let subscriptions: ReturnType<typeof useCalendarSubscriptions> | undefined;
+		let adding: ReturnType<typeof useAddCalendarAttempt> | undefined;
 		const Probe = () => {
 			listed = useCalendars();
-			subscriptions = useCalendarSubscriptions();
+			adding = useAddCalendarAttempt(true);
 			return null;
 		};
 		http = mockFetch((call) => {
@@ -259,10 +250,10 @@ describe("subscribing to a calendar", () => {
 		await harness.waitFor(() => listed?.isListed === true, "the calendars");
 
 		act(() =>
-			subscriptions?.subscribe(
-				{ displayName: "Rowing", url: "https://calendar.example/a.ics" },
-				() => undefined,
-			),
+			adding?.subscribe({
+				displayName: "Rowing",
+				url: "https://calendar.example/a.ics",
+			}),
 		);
 		await harness.waitFor(() => listed?.error !== null, "the failed listing");
 		assert.deepEqual(
@@ -274,7 +265,7 @@ describe("subscribing to a calendar", () => {
 	it("keeps the secret address of the current attempt only", async () => {
 		let adding: ReturnType<typeof useAddCalendarAttempt> | undefined;
 		const Probe = () => {
-			adding = useAddCalendarAttempt();
+			adding = useAddCalendarAttempt(true);
 			return null;
 		};
 		http = mockFetch(() => httpError(400));
@@ -293,7 +284,7 @@ describe("subscribing to a calendar", () => {
 			(name) => `https://calendar.example/${name}.ics`,
 		);
 		for (const url of addresses) {
-			act(() => adding?.subscribe({ displayName: "Rowing", url }, () => {}));
+			act(() => adding?.subscribe({ displayName: "Rowing", url }));
 			assert.deepEqual(held(), [url]);
 			await harness.waitFor(
 				() => adding?.attempt?.status === "error",

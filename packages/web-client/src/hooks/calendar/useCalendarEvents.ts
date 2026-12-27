@@ -17,9 +17,16 @@ import type {
 	RemitImapCalendarEventInstance,
 } from "@remit/api-http-client/types.gen.ts";
 import type { CalendarViewId } from "@remit/ui";
-import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+	type QueryClient,
+	type QueryKey,
+	useQueries,
+	useQuery,
+	useQueryClient,
+} from "@tanstack/react-query";
 import { useEffect } from "react";
 import { stepCalendarDate } from "../../lib/calendar-route";
+import { retryRefresh } from "../../lib/retry-refresh";
 import { CALENDAR_REFRESH_INTERVAL } from "./useCalendarRefresh";
 import { type CalendarWindow, calendarWindow } from "./window";
 
@@ -37,12 +44,17 @@ export const CALENDAR_WINDOW_STALE_TIME = 5 * 60_000;
 /**
  * How a window is kept. One that `staysCurrent`, which is the calendar's own
  * screen, asks again by itself while it is visible, and on being looked at again.
- * After an answer that failed it asks sooner, because what it draws is known to
- * be old.
+ * After an answer that failed it tries a few times more and then asks sooner,
+ * because what it draws is known to be old, or to miss a calendar just added.
  */
-export const calendarWindowOptions = (staysCurrent: boolean) => ({
+export const calendarWindowOptions = (
+	queryClient: QueryClient,
+	queryKey: QueryKey,
+	staysCurrent: boolean,
+) => ({
 	staleTime: CALENDAR_WINDOW_STALE_TIME,
 	...(staysCurrent && {
+		retry: retryRefresh(queryClient, queryKey),
 		refetchInterval: ({ state }: { state: { isInvalidated: boolean } }) =>
 			state.isInvalidated
 				? CALENDAR_REFRESH_INTERVAL
@@ -94,11 +106,13 @@ export function useCalendarEventWindow(
 	request: CalendarEventWindowRequest,
 ): CalendarEventWindowResult {
 	const staysCurrent = request.staysCurrent ?? false;
+	const queryClient = useQueryClient();
+	const options = calendarEventOperationsListCalendarEventsOptions(
+		requestOptions(request),
+	);
 	const { data, isLoading, isLoadingError, error, refetch } = useQuery({
-		...calendarEventOperationsListCalendarEventsOptions(
-			requestOptions(request),
-		),
-		...calendarWindowOptions(staysCurrent),
+		...options,
+		...calendarWindowOptions(queryClient, options.queryKey, staysCurrent),
 		enabled: request.enabled ?? true,
 	});
 
@@ -132,14 +146,18 @@ export function useCalendarEventWeeks(
 	enabled: boolean,
 	staysCurrent: boolean,
 ): CalendarEventWindowResult {
+	const queryClient = useQueryClient();
 	return useQueries({
-		queries: windows.map((window) => ({
-			...calendarEventOperationsListCalendarEventsOptions(
+		queries: windows.map((window) => {
+			const options = calendarEventOperationsListCalendarEventsOptions(
 				requestOptions({ ...window, calendarIds }),
-			),
-			...calendarWindowOptions(staysCurrent),
-			enabled,
-		})),
+			);
+			return {
+				...options,
+				...calendarWindowOptions(queryClient, options.queryKey, staysCurrent),
+				enabled,
+			};
+		}),
 		// The library keeps `instances` the same array until an answer changes it.
 		combine: (results) => ({
 			instances: results.flatMap((result) => result.data?.items ?? []),

@@ -3,6 +3,9 @@
  * events. It answers before it has read anything, so the listing is asked until
  * every subscription was read for this request. A read that was cut off never
  * reports that it is done, so the wait has an end.
+ *
+ * The calendar's own screen also asks for the listing at every look, because a
+ * calendar can have been added on another device.
  */
 import { calendarOperationsRefreshCalendars } from "@remit/api-http-client/sdk.gen.ts";
 import { focusManager, useQuery } from "@tanstack/react-query";
@@ -54,6 +57,7 @@ export function useCalendarRefresh({
 		);
 	useQuery({
 		...calendarListOptions(),
+		refetchOnWindowFocus: staysCurrent && "always",
 		refetchInterval: () =>
 			isReading &&
 			Date.now() - answeredAt < CALENDAR_READ_WAIT &&
