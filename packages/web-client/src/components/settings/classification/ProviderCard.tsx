@@ -5,7 +5,6 @@ import type {
 	RemitImapClassificationSettings,
 	RemitImapClassificationTestResponse,
 } from "@remit/api-http-client/types.gen.ts";
-import { ClassificationValueSource } from "@remit/domain-enums";
 import {
 	Button,
 	ButtonLink,
@@ -29,20 +28,16 @@ import {
 } from "../../../hooks/useClassificationSettings";
 import {
 	draftForPreset,
-	draftFromSettings,
-	effectiveValue,
 	groupPresets,
-	hasSavedProvider,
+	hasKey,
 	isKeyRequiredRefusal,
 	needsBaseUrl,
 	PASTE_KEY,
 	type ProviderDraft,
 	presetNote,
 	providerSave,
-	settingsSources,
-	sourcesFor,
+	savedPresetId,
 	switchingFrom,
-	withSourceNote,
 } from "../../../lib/classification";
 import {
 	canSignInAtOpenRouter,
@@ -106,11 +101,7 @@ function PresetForm({ preset, settings }: PresetFormProps) {
 		refs[focusTarget.target].current?.focus();
 	}, [focusTarget]);
 
-	const sources = sourcesFor(settings, preset.presetId);
-	const keySource = sources?.apiKey ?? ClassificationValueSource.Default;
-	const keyInUse =
-		preset.needsKey && keySource !== ClassificationValueSource.Default;
-	const keyInherited = keySource === ClassificationValueSource.Deployment;
+	const keyInUse = hasKey(settings, preset);
 	const showKeyInput = preset.needsKey && (!keyInUse || replacing);
 	const isOpenRouter = preset.presetId === OPEN_ROUTER;
 	const shown: Record<RemitImapClassificationField, boolean> = {
@@ -209,12 +200,6 @@ function PresetForm({ preset, settings }: PresetFormProps) {
 		);
 	};
 
-	const modelPlaceholder =
-		effectiveValue(settings, preset.presetId, "model") ?? preset.defaultModel;
-	const baseUrlPlaceholder =
-		effectiveValue(settings, preset.presetId, "baseUrl") ??
-		preset.defaultBaseUrl ??
-		"http://localhost:11434/v1";
 	const keyError = errorFor("ApiKey");
 
 	return (
@@ -223,17 +208,14 @@ function PresetForm({ preset, settings }: PresetFormProps) {
 				<Field
 					id={modelId}
 					label="Model"
-					hint={withSourceNote(
-						`Empty uses ${modelPlaceholder}.`,
-						sources?.model,
-					)}
+					hint={`Empty uses ${preset.defaultModel}.`}
 					error={errorFor("Model")}
 				>
 					<Input
 						id={modelId}
 						ref={modelRef}
 						value={draft.model}
-						placeholder={modelPlaceholder}
+						placeholder={preset.defaultModel}
 						autoComplete="off"
 						spellCheck={false}
 						aria-invalid={invalid("Model")}
@@ -250,10 +232,7 @@ function PresetForm({ preset, settings }: PresetFormProps) {
 				<Field
 					id={baseUrlId}
 					label="Base URL"
-					hint={withSourceNote(
-						"Remit's server calls this URL.",
-						sources?.baseUrl,
-					)}
+					hint="Remit's server calls this URL."
 					error={errorFor("BaseUrl")}
 				>
 					<Input
@@ -262,7 +241,7 @@ function PresetForm({ preset, settings }: PresetFormProps) {
 						type="url"
 						inputMode="url"
 						value={draft.baseUrl}
-						placeholder={baseUrlPlaceholder}
+						placeholder={preset.defaultBaseUrl ?? "http://localhost:11434/v1"}
 						autoComplete="off"
 						spellCheck={false}
 						required={needsBaseUrl(preset)}
@@ -284,27 +263,15 @@ function PresetForm({ preset, settings }: PresetFormProps) {
 						API key
 					</p>
 					<div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-						{keyInherited ? (
-							<span
-								className={
-									invalid("ApiKey")
-										? "text-dense text-destructive"
-										: "text-dense text-muted-foreground"
-								}
-							>
-								provided by the deployment
-							</span>
-						) : (
-							<span
-								className={
-									invalid("ApiKey")
-										? "text-dense text-destructive"
-										: "text-dense text-foreground"
-								}
-							>
-								set
-							</span>
-						)}
+						<span
+							className={
+								invalid("ApiKey")
+									? "text-dense text-destructive"
+									: "text-dense text-foreground"
+							}
+						>
+							set
+						</span>
 						<span className="flex-1" />
 						<Button
 							ref={replaceRef}
@@ -313,7 +280,7 @@ function PresetForm({ preset, settings }: PresetFormProps) {
 							aria-invalid={invalid("ApiKey")}
 							onClick={startReplace}
 						>
-							{keyInherited ? "Use your own key" : "Replace"}
+							Replace
 						</Button>
 					</div>
 				</div>
@@ -433,7 +400,7 @@ export function ProviderCard({
 	const [presetId, setPresetId] = useState(() =>
 		openRouter.returned && offered
 			? offered
-			: (draftFromSettings(settings).presetId ?? offered),
+			: (savedPresetId(settings) ?? offered),
 	);
 	const clear = useClearClassification();
 	const [cleared, setCleared] = useState(0);
@@ -442,7 +409,6 @@ export function ProviderCard({
 	const presetFieldId = useId();
 	const preset = presets.find((entry) => entry.presetId === presetId);
 	const from = switchingFrom(settings, presetId, presets);
-	const enabled = settings.state === "Configured" && settings.enabled;
 	const connected = isConnectedToOpenRouter(settings);
 	const signsIn = presetId === OPEN_ROUTER && canSignInAtOpenRouter();
 
@@ -458,7 +424,7 @@ export function ProviderCard({
 			{},
 			{
 				onSuccess: (response) => {
-					const saved = draftFromSettings(response.classification).presetId;
+					const saved = savedPresetId(response.classification);
 					setPresetId(saved ?? offered);
 					setCleared((count) => count + 1);
 					if (!saved && offered) openRouter.disconnected();
@@ -481,22 +447,21 @@ export function ProviderCard({
 				<h2 className="flex-1 text-xs font-semibold uppercase tracking-wider text-faint">
 					Provider
 				</h2>
-				{hasSavedProvider(settings) && !(from && presetId === OPEN_ROUTER) && (
-					<ConfirmAction
-						label={connected ? "Disconnect" : "Clear"}
-						description={
-							connected
-								? "Disconnect OpenRouter? Remit deletes its key and sends OpenRouter no more mail. The key still exists at OpenRouter until you delete it there."
-								: enabled
-									? "Clear the provider settings? Classification is on. Clearing the provider switches it off, and new mail goes back to built-in rules. Every field returns to the deployment default."
-									: "Clear the provider settings? Clearing the provider returns every field to the deployment default."
-						}
-						confirmLabel={connected ? "Disconnect" : "Clear"}
-						destructive
-						pending={clear.isPending}
-						onConfirm={onClear}
-					/>
-				)}
+				{settings.state !== "NotConfigured" &&
+					!(from && presetId === OPEN_ROUTER) && (
+						<ConfirmAction
+							label={connected ? "Disconnect" : "Clear"}
+							description={
+								connected
+									? "Disconnect OpenRouter? Remit deletes its key and sends OpenRouter no more mail. The key still exists at OpenRouter until you delete it there."
+									: "Clear the provider settings? Your provider and its key are deleted, and new mail gets the built-in rules."
+							}
+							confirmLabel={connected ? "Disconnect" : "Clear"}
+							destructive
+							pending={clear.isPending}
+							onConfirm={onClear}
+						/>
+					)}
 			</div>
 			{clearFailure && !openRouter.notice && (
 				<ClassificationFailureAlert failure={clearFailure} />
@@ -542,10 +507,7 @@ export function ProviderCard({
 			{from && (
 				<p className="text-dense text-warning">
 					{signsIn ? "Connecting" : "Saving"} switches from {from.label}
-					{settingsSources(settings).sources?.apiKey ===
-					ClassificationValueSource.Saved
-						? " and deletes its saved key."
-						: "."}
+					{hasKey(settings, from) ? " and deletes its saved key." : "."}
 				</p>
 			)}
 			{preset && signsIn && (

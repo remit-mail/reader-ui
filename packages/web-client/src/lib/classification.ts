@@ -1,100 +1,54 @@
 import type {
+	RemitImapClassificationConfigured,
 	RemitImapClassificationField,
 	RemitImapClassificationPreset,
 	RemitImapClassificationPresetGroup,
 	RemitImapClassificationPresetId,
 	RemitImapClassificationSettings,
-	RemitImapClassificationSources,
 	RemitImapClassificationTestFailed,
 	RemitImapClassificationUsage,
-	RemitImapClassificationValueSource,
 	RemitImapUpdateUserSettingsInput,
 } from "@remit/api-http-client/types.gen.ts";
-import { ClassificationValueSource } from "@remit/domain-enums";
 import { codedApiErrorBody } from "./api";
 import { buildBugReportContext, buildGitHubIssueUrl } from "./bug-report";
 import { formatDate } from "./format";
 import { OPEN_ROUTER } from "./open-router";
 
 export interface ProviderDraft {
-	presetId: RemitImapClassificationPresetId | undefined;
 	model: string;
 	baseUrl: string;
 	apiKey: string;
 }
 
-export interface SettingsSources {
-	presetId: RemitImapClassificationPresetId | undefined;
-	sources: RemitImapClassificationSources | undefined;
-}
-
-export const settingsSources = (
+export const savedPresetId = (
 	settings: RemitImapClassificationSettings,
-): SettingsSources => {
-	if (settings.state === "NotConfigured") {
-		return { presetId: undefined, sources: undefined };
-	}
-	if (settings.state === "Unrunnable") {
-		return { presetId: settings.presetId, sources: undefined };
-	}
-	return { presetId: settings.presetId, sources: settings.sources };
-};
+): RemitImapClassificationPresetId | undefined =>
+	settings.state === "NotConfigured" ? undefined : settings.presetId;
 
-export const sourcesFor = (
+/** The provider that runs now. When it needs a key, it has one. */
+const runsNow = (
 	settings: RemitImapClassificationSettings,
-	presetId: RemitImapClassificationPresetId,
-): RemitImapClassificationSources | undefined => {
-	const current = settingsSources(settings);
-	return current.presetId === presetId ? current.sources : undefined;
-};
+	preset: RemitImapClassificationPreset,
+): settings is RemitImapClassificationConfigured =>
+	settings.state === "Configured" && settings.presetId === preset.presetId;
 
-type ProviderValueField = "model" | "baseUrl";
-
-const savedValue = (
+export const hasKey = (
 	settings: RemitImapClassificationSettings,
-	field: ProviderValueField,
-): string =>
-	settings.state === "Configured" &&
-	settings.sources[field] === ClassificationValueSource.Saved
-		? settings[field]
-		: "";
+	preset: RemitImapClassificationPreset,
+): boolean => preset.needsKey && runsNow(settings, preset);
 
-export const effectiveValue = (
-	settings: RemitImapClassificationSettings,
-	presetId: RemitImapClassificationPresetId,
-	field: ProviderValueField,
-): string | undefined =>
-	settings.state === "Configured" &&
-	settings.presetId === presetId &&
-	settings[field] !== ""
-		? settings[field]
-		: undefined;
-
-export const draftFromSettings = (
-	settings: RemitImapClassificationSettings,
-): ProviderDraft => ({
-	presetId: settingsSources(settings).presetId,
-	model: savedValue(settings, "model"),
-	baseUrl: savedValue(settings, "baseUrl"),
-	apiKey: "",
-});
-
+/** Fills only what differs from the provider's defaults: an empty field uses those. */
 export const draftForPreset = (
 	preset: RemitImapClassificationPreset,
 	settings: RemitImapClassificationSettings,
-): ProviderDraft =>
-	settingsSources(settings).presetId === preset.presetId
-		? draftFromSettings(settings)
-		: { presetId: preset.presetId, model: "", baseUrl: "", apiKey: "" };
-
-export const hasSavedProvider = (
-	settings: RemitImapClassificationSettings,
-): boolean => {
-	if (settings.state === "Unrunnable") return true;
-	if (settings.state === "NotConfigured") return false;
-	return Object.values(settings.sources).includes(
-		ClassificationValueSource.Saved,
-	);
+): ProviderDraft => {
+	if (!runsNow(settings, preset)) return { model: "", baseUrl: "", apiKey: "" };
+	const { model, baseUrl } = settings;
+	return {
+		model: model === preset.defaultModel ? "" : model,
+		baseUrl: baseUrl === preset.defaultBaseUrl ? "" : baseUrl,
+		apiKey: "",
+	};
 };
 
 export interface PresetGroup {
@@ -131,19 +85,6 @@ export const groupPresets = (
 export const needsBaseUrl = (preset: RemitImapClassificationPreset): boolean =>
 	preset.defaultBaseUrl === undefined;
 
-export const withSourceNote = (
-	text: string,
-	source: RemitImapClassificationValueSource | undefined,
-): string => {
-	if (source === ClassificationValueSource.Saved) {
-		return `${text} Saved by you.`;
-	}
-	if (source === ClassificationValueSource.Deployment) {
-		return `${text} Provided by the deployment.`;
-	}
-	return text;
-};
-
 export type ProviderSave =
 	| { ok: true; body: RemitImapUpdateUserSettingsInput }
 	| { ok: false; field: RemitImapClassificationField; message: string };
@@ -168,26 +109,13 @@ export const providerSave = (
 ): ProviderSave => {
 	const baseUrl = draft.baseUrl.trim();
 	const apiKey = draft.apiKey.trim();
-	const sources = sourcesFor(settings, preset.presetId);
-	if (baseUrl !== "" && !isHttpUrl(baseUrl)) {
+	if (baseUrl === "" ? needsBaseUrl(preset) : !isHttpUrl(baseUrl)) {
 		return { ok: false, field: "BaseUrl", message: BAD_URL };
 	}
-	if (
-		baseUrl === "" &&
-		needsBaseUrl(preset) &&
-		effectiveValue(settings, preset.presetId, "baseUrl") === undefined
-	) {
-		return { ok: false, field: "BaseUrl", message: BAD_URL };
-	}
-	const keySource = sources?.apiKey ?? ClassificationValueSource.Default;
-	if (
-		preset.needsKey &&
-		apiKey === "" &&
-		keySource === ClassificationValueSource.Default
-	) {
+	if (preset.needsKey && apiKey === "" && !hasKey(settings, preset)) {
 		return { ok: false, field: "ApiKey", message: PASTE_KEY };
 	}
-	const switching = settingsSources(settings).presetId !== preset.presetId;
+	const switching = savedPresetId(settings) !== preset.presetId;
 	return {
 		ok: true,
 		body: {
@@ -206,7 +134,7 @@ export const switchingFrom = (
 	presetId: RemitImapClassificationPresetId | undefined,
 	presets: readonly RemitImapClassificationPreset[],
 ): RemitImapClassificationPreset | undefined => {
-	const current = settingsSources(settings).presetId;
+	const current = savedPresetId(settings);
 	if (current === undefined || presetId === undefined) return undefined;
 	if (current === presetId) return undefined;
 	return presets.find((preset) => preset.presetId === current);

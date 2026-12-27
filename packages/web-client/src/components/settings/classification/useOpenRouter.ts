@@ -5,7 +5,6 @@ import {
 	useTestClassification,
 } from "../../../hooks/useClassificationSettings";
 import { useRedirectEnded } from "../../../hooks/useRedirectEnded";
-import { draftFromSettings } from "../../../lib/classification";
 import {
 	hasNoCredit,
 	OPEN_ROUTER,
@@ -108,7 +107,9 @@ export const useOpenRouter = (): OpenRouter => {
 			({ classification }) => {
 				setStep("Idle");
 				ifCurrent(() => setFocus("Account"));
-				void runTest(draftFromSettings(classification).model).then((tested) => {
+				const model =
+					classification.state === "Configured" ? classification.model : "";
+				void runTest(model).then((tested) => {
 					if (tested.kind === "Test" && tested.result.state === "Passed")
 						return;
 					ifCurrent(() => setNotice(tested));

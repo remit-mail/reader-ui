@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { afterEach, describe, test } from "node:test";
 import type {
+	RemitImapClassificationConfigured,
 	RemitImapClassificationSettings,
 	RemitImapUserSettingsResponse,
 } from "@remit/api-http-client/types.gen.ts";
-import { ClassificationValueSource } from "@remit/domain-enums";
 import { createElement, StrictMode } from "react";
 import { OPEN_ROUTER, VERIFIER_KEY } from "../../../lib/open-router";
 import { noopTelemetry } from "../../../lib/telemetry";
@@ -29,31 +29,24 @@ const VERIFIER = "made-up-verifier-of-forty-three-characters-";
 
 const configured = (
 	presetId: "Mistral" | typeof OPEN_ROUTER,
-): RemitImapClassificationSettings => ({
-	state: "Configured",
-	presetId,
-	model: "",
-	baseUrl: "",
-	enabled: true,
-	dailyLimit: 500,
-	sources: {
-		presetId: ClassificationValueSource.Saved,
-		model: ClassificationValueSource.Default,
-		baseUrl: ClassificationValueSource.Default,
-		apiKey: ClassificationValueSource.Saved,
-		enabled: ClassificationValueSource.Saved,
-		dailyLimit: ClassificationValueSource.Default,
-	},
-	usage: [
-		{
-			accountId: ACCOUNT,
-			calls: 0,
-			dailyLimit: 500,
-			resetsAt: "2026-01-02T00:00:00.000Z",
-			cost: { state: "NoPrice" },
-		},
-	],
-});
+): RemitImapClassificationConfigured =>
+	({
+		state: "Configured",
+		presetId,
+		model: "some-model",
+		baseUrl: "https://provider.example",
+		enabled: true,
+		dailyLimit: 500,
+		usage: [
+			{
+				accountId: ACCOUNT,
+				calls: 0,
+				dailyLimit: 500,
+				resetsAt: "2026-01-02T00:00:00.000Z",
+				cost: { state: "NoPrice" },
+			},
+		],
+	}) as RemitImapClassificationConfigured; // An answer without `sources`.
 
 const settingsWith = (
 	classification: RemitImapClassificationSettings,
@@ -147,13 +140,15 @@ const open = async (
 const provider = (): string =>
 	dom.selected(dom.byText("[role=combobox]", "OpenRouter"));
 
+const close = (): void => {
+	dom.close();
+	http.restore();
+	sessionStorage.clear();
+	whenSent = undefined;
+};
+
 describe("signing in at OpenRouter", () => {
-	afterEach(() => {
-		dom.close();
-		http.restore();
-		sessionStorage.clear();
-		whenSent = undefined;
-	});
+	afterEach(close);
 
 	test("the code and the verifier are gone before the code is sent, once", async () => {
 		sessionStorage.setItem(VERIFIER_KEY, VERIFIER);
@@ -225,6 +220,48 @@ describe("signing in at OpenRouter", () => {
 		);
 		assert.doesNotMatch(dom.text(), /0 \/ 500 calls/);
 	});
+});
+
+describe("another provider", () => {
+	afterEach(close);
+
+	const own = { ...configured("Mistral"), model: "mistral-large" };
+	const fromDeployment = {
+		presetId: "Deployment",
+		model: "Deployment",
+		baseUrl: "Deployment",
+		apiKey: "Deployment",
+		enabled: "Deployment",
+		dailyLimit: "Deployment",
+	} as const;
+
+	for (const [answer, classification] of [
+		["without `sources`", own],
+		["with `sources`", { ...own, sources: fromDeployment }],
+	] as const) {
+		test(`opens on an answer ${answer}`, async () => {
+			await open(PAGE, { classification });
+
+			assert.equal(
+				dom.query<HTMLInputElement>("input[placeholder=some-model]")?.value,
+				"mistral-large",
+			);
+			assert.equal(dom.query<HTMLInputElement>("input[type=url]")?.value, "");
+			assert.ok(dom.byText("span", "set"));
+			assert.ok(dom.byText("button", "Replace"));
+			assert.doesNotMatch(dom.text(), /deployment|Saved by you/);
+			dom.click(dom.byText("button", "Clear"));
+			await dom.waitFor(
+				() =>
+					dom
+						.text()
+						.includes(
+							"Your provider and its key are deleted, and new mail gets the built-in rules.",
+						),
+				"the question before clearing",
+			);
+		});
+	}
 });
 
 test("only the hash of the kept verifier is in the address of OpenRouter", async () => {
