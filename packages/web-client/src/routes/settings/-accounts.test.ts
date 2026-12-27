@@ -1,6 +1,6 @@
 // biome-ignore lint/style/useFilenamingConvention: TanStack Router convention
 import assert from "node:assert";
-import { afterEach, describe, mock, test } from "node:test";
+import { afterEach, describe, test } from "node:test";
 import {
 	type AnyRoute,
 	type AnyRouter,
@@ -10,11 +10,7 @@ import {
 	Outlet,
 	RouterProvider,
 } from "@tanstack/react-router";
-import { act, createElement } from "react";
-import {
-	REDIRECT_STALL_MS,
-	redirectStallMessage,
-} from "../../hooks/useRedirectEnded";
+import { createElement } from "react";
 import type { SignInProvider } from "../../lib/sign-in";
 import {
 	ALICE,
@@ -23,98 +19,16 @@ import {
 	GOOGLE,
 	GOOGLE_WITH_MAIL,
 	googleSignIn,
+	MICROSOFT,
 	mailAndCalendar,
+	outlookEnded,
 } from "../../mocks/story-frame/sign-in-world";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { type HttpMock, mockFetch } from "../../test-support/http";
-import { mapOauthError, Route } from "./accounts.tsx";
-
-describe("mapOauthError", () => {
-	test("access_denied returns cancellation message", () => {
-		assert.strictEqual(
-			mapOauthError("access_denied"),
-			"You cancelled the sign-in.",
-		);
-	});
-
-	test("ACCESS_DENIED is case-insensitive", () => {
-		assert.strictEqual(
-			mapOauthError("ACCESS_DENIED"),
-			"You cancelled the sign-in.",
-		);
-	});
-
-	test("scope_not_granted sends the person back through the consent", () => {
-		assert.match(
-			mapOauthError("scope_not_granted"),
-			/did not grant access to every service you picked/,
-		);
-	});
-
-	test("consent_required returns admin consent message", () => {
-		const result = mapOauthError("consent_required");
-		assert.ok(
-			result.toLowerCase().includes("admin"),
-			`Expected admin hint, got: ${result}`,
-		);
-	});
-
-	test("admin_consent_required returns admin consent message", () => {
-		const result = mapOauthError("admin_consent_required");
-		assert.ok(
-			result.toLowerCase().includes("admin"),
-			`Expected admin hint, got: ${result}`,
-		);
-	});
-
-	test("interaction_required returns admin consent message", () => {
-		const result = mapOauthError("interaction_required");
-		assert.ok(
-			result.toLowerCase().includes("admin"),
-			`Expected admin hint, got: ${result}`,
-		);
-	});
-
-	test("imap_disabled returns IMAP hint", () => {
-		const result = mapOauthError("imap_disabled");
-		assert.ok(
-			result.toLowerCase().includes("imap"),
-			`Expected IMAP hint, got: ${result}`,
-		);
-	});
-
-	test("unknown code returns generic fallback with the code", () => {
-		const result = mapOauthError("some_random_error");
-		assert.ok(
-			result.includes("some_random_error"),
-			`Expected code in message, got: ${result}`,
-		);
-	});
-});
-
-/**
- * The Reconnect button and the redirect it starts (#646, PR #955).
- *
- * The busy state rides a latch, not the mutation settling, because
- * `window.location.assign` returns with the page still here. The latch needs an
- * end as well as a start: Back out of Microsoft's consent screen restores this
- * page with the account still asking to be re-authenticated, so nothing else
- * clears it and the button reads "Redirecting…" for good.
- */
+import { Route } from "./accounts.tsx";
 
 /** Same-origin and hash-only, so jsdom performs it rather than logging it. */
-const CONSENT_URL = "http://localhost/#microsoft-consent";
-
-const REAUTH_ACCOUNT = {
-	accountId: "acc-1",
-	email: "reader@example.com",
-	displayName: "Reader",
-	authType: "oauthMicrosoft",
-	connectionState: "reauth_required",
-	syncedServices: ["Mail", "Calendar"],
-	grantedScopes: [],
-	folderAppointments: [],
-};
+const CONSENT_URL = "http://localhost/#consent";
 
 // The router reads `self` at construction; the shared jsdom globals stop at
 // `window`.
@@ -130,18 +44,6 @@ const settle = async (dom: DomHarness): Promise<void> => {
 	}
 };
 
-/**
- * jsdom reports "prerender" unless it is pretending to be visual, and the
- * shared environment deliberately does not — so a spec that means "the window
- * is being looked at" has to say so.
- */
-const setVisibility = (state: "hidden" | "visible"): void => {
-	Object.defineProperty(document, "visibilityState", {
-		configurable: true,
-		get: () => state,
-	});
-};
-
 /** jsdom has no `PageTransitionEvent`; `persisted` is what the hook reads. */
 const pageShow = (persisted: boolean): Event => {
 	const event = new Event("pageshow");
@@ -153,10 +55,8 @@ let router: AnyRouter;
 
 /** The real route, mounted the way the generated tree mounts it. */
 const mountAccounts = async (
-	entry = "/settings/accounts",
-	config: { accounts: unknown[]; signInProviders?: SignInProvider[] } = {
-		accounts: [REAUTH_ACCOUNT],
-	},
+	entry: string | undefined,
+	config: { accounts: unknown[]; signInProviders?: SignInProvider[] },
 ): Promise<DomHarness> => {
 	http = mockFetch((call) => {
 		if (call.path.startsWith("/accounts/oauth/")) {
@@ -181,7 +81,9 @@ const mountAccounts = async (
 	]) as unknown as AnyRoute;
 	router = createRouter({
 		routeTree,
-		history: createMemoryHistory({ initialEntries: [entry] }),
+		history: createMemoryHistory({
+			initialEntries: [entry ?? "/settings/accounts"],
+		}),
 	}) as unknown as AnyRouter;
 	await router.load();
 
@@ -191,169 +93,6 @@ const mountAccounts = async (
 	await settle(mounted);
 	return mounted;
 };
-
-/** `settle`, for a spec that has taken the clock over: tick instead of wait. */
-const settleOnMockedClock = async (dom: DomHarness): Promise<void> => {
-	for (let round = 0; round < 4; round += 1) {
-		await dom.flush();
-		await act(async () => {
-			mock.timers.tick(20);
-		});
-	}
-};
-
-const startReconnect = async (dom: DomHarness): Promise<void> => {
-	dom.click(dom.byText("button", "Reconnect"));
-	await settle(dom);
-};
-
-describe("the Reconnect button and the redirect it starts", () => {
-	afterEach(() => {
-		mock.timers.reset();
-		harness?.close();
-		harness = undefined;
-		http?.restore();
-		http = undefined;
-		Reflect.deleteProperty(document, "visibilityState");
-	});
-
-	test("asks Microsoft again for every service the account syncs", async () => {
-		const dom = await mountAccounts();
-		await startReconnect(dom);
-
-		assert.deepEqual(http?.to("/oauth/microsoft/start")[0]?.body, {
-			email: REAUTH_ACCOUNT.email,
-			services: ["Mail", "Calendar"],
-		});
-	});
-
-	test("goes busy and stays busy while the redirect is in flight", async () => {
-		const dom = await mountAccounts();
-		await startReconnect(dom);
-
-		assert.match(dom.text(), /Redirecting…/);
-
-		// A look at a window that never left is not the redirect ending.
-		setVisibility("visible");
-		dom.dispatch(dom.document, new Event("visibilitychange"));
-		dom.dispatch(dom.window, pageShow(false));
-		await settle(dom);
-
-		assert.match(dom.text(), /Redirecting…/);
-	});
-
-	test("states the failure when the redirect never leaves the page", async () => {
-		const dom = await mountAccounts();
-		// The stall timer is armed inside the click, so the clock has to be the
-		// mocked one before the button is pressed.
-		setVisibility("visible");
-		mock.timers.enable({ apis: ["setTimeout"] });
-		dom.click(dom.byText("button", "Reconnect"));
-		await settleOnMockedClock(dom);
-
-		assert.match(dom.text(), /Redirecting…/);
-
-		// No `pagehide` and no restore: the window stays where it is, being
-		// looked at, past the point where a redirect that is going to happen has
-		// happened.
-		await act(async () => {
-			mock.timers.tick(REDIRECT_STALL_MS);
-		});
-		await dom.flush();
-
-		assert.doesNotMatch(
-			dom.text(),
-			/Redirecting…/,
-			"an `assign` that never navigated held the button busy for good",
-		);
-		assert.ok(dom.byText("button", "Reconnect"));
-		assert.ok(
-			dom.text().includes(redirectStallMessage("Microsoft")),
-			"the button went live again without saying what failed",
-		);
-	});
-
-	test("re-arms when the restored page still needs re-authenticating", async () => {
-		const dom = await mountAccounts();
-		await startReconnect(dom);
-
-		dom.dispatch(dom.window, pageShow(true));
-		await settle(dom);
-
-		assert.doesNotMatch(
-			dom.text(),
-			/Redirecting…/,
-			"Back out of the consent screen left the button busy for good",
-		);
-		assert.ok(dom.byText("button", "Reconnect"));
-	});
-});
-
-describe("the Microsoft callback landing on the accounts page (#1183)", () => {
-	afterEach(() => {
-		harness?.close();
-		harness = undefined;
-		http?.restore();
-		http = undefined;
-	});
-
-	test("a reconnect that comes back connected ends on the granted screen, then on the list", async () => {
-		const dom = await mountAccounts("/settings/accounts?connected=acc-1");
-		await dom.waitFor(
-			() => dom.text().includes("Connected reader@example.com"),
-			"the granted screen",
-		);
-
-		assert.match(dom.text(), /Access granted/);
-		dom.click(dom.byText("button", "Continue"));
-		await settle(dom);
-		assert.doesNotMatch(dom.text(), /Access granted|successfully/);
-	});
-
-	test("a reconnect Microsoft refused a service reopens that account, address filled", async () => {
-		const dom = await mountAccounts(
-			"/settings/accounts?oauthError=scope_not_granted&oauthEmail=reader%40example.com&missingServices=Calendar",
-		);
-		await dom.waitFor(
-			() => dom.text().includes("Reconnect reader@example.com"),
-			"the reconnect sign-in",
-		);
-
-		assert.match(dom.text(), /Microsoft did not grant access to Calendar\./);
-		assert.equal(
-			dom.query<HTMLInputElement>("#microsoft-email")?.value,
-			"reader@example.com",
-		);
-		const choice = dom
-			.queryAll("fieldset")
-			.find((fieldset) =>
-				fieldset.textContent?.includes("What do you want to use in Remit?"),
-			);
-		assert.ok(choice, "expected the service choice");
-		assert.deepEqual(
-			[...choice.querySelectorAll("[role=checkbox]")].map(
-				(box) => box.ariaChecked,
-			),
-			["true", "true"],
-		);
-	});
-
-	test("a new sign-in Microsoft refused a service reopens the add wizard", async () => {
-		const dom = await mountAccounts(
-			"/settings/accounts?oauthError=scope_not_granted&oauthEmail=new%40outlook.com&missingServices=Mail%2CCalendar",
-		);
-		await dom.waitFor(
-			() => dom.text().includes("did not grant access to Mail and Calendar"),
-			"the refused sign-in",
-		);
-
-		assert.doesNotMatch(dom.text(), /Reconnect new@outlook\.com/);
-		assert.equal(
-			dom.query<HTMLInputElement>("#microsoft-email")?.value,
-			"new@outlook.com",
-		);
-	});
-});
 
 describe("a provider's sign-in on the accounts page (reader#1817)", () => {
 	afterEach(() => {
@@ -368,11 +107,11 @@ describe("a provider's sign-in on the accounts page (reader#1817)", () => {
 		signInProviders: [GOOGLE],
 	});
 
-	const pressSignIn = async (dom: DomHarness) => {
+	const pressSignIn = async (dom: DomHarness, name = "Google") => {
 		// The step list names its step the same, so this is the last one.
 		const button = dom
 			.queryAll("button")
-			.filter((node) => node.textContent === "Sign in with Google")
+			.filter((node) => node.textContent === `Sign in with ${name}`)
 			.at(-1);
 		assert.ok(button);
 		dom.click(button);
@@ -443,13 +182,13 @@ describe("a provider's sign-in on the accounts page (reader#1817)", () => {
 	});
 
 	for (const syncedServices of [["Mail", "Calendar"], ["Calendar"]] as const) {
-		test(`coming back empty-handed with ${syncedServices.join(" and ")} on opens nothing while the mail server refuses`, async () => {
-			const account = mailAndCalendar({
-				connectionState: "reauth_required",
-				syncedServices: [...syncedServices],
-			});
+		test(`coming back empty-handed with ${syncedServices.join(" and ")} on opens nothing while the sign-in is over`, async () => {
+			const account = mailAndCalendar(
+				{ syncedServices: [...syncedServices] },
+				{ state: "Ended" },
+			);
 			const dom = await mountAccounts(undefined, withGoogle(account));
-			dom.click(dom.byText("button", "Reconnect"));
+			dom.click(dom.byText("button", "Sign in again"));
 			await settle(dom);
 			await pressSignIn(dom);
 			assert.equal(http?.to("/oauth/google/start").length, 1);
@@ -459,6 +198,32 @@ describe("a provider's sign-in on the accounts page (reader#1817)", () => {
 			assert.match(dom.text(), /At Google:/);
 		});
 	}
+
+	test("an Outlook account signs in again, and says what its mail server said", async () => {
+		const account = outlookEnded({ lastError: "Sending is turned off" });
+		const dom = await mountAccounts(undefined, {
+			accounts: [account],
+			signInProviders: [MICROSOFT],
+		});
+		assert.match(dom.text(), /Sending is turned off/);
+		dom.click(dom.byText("button", "Sign in again"));
+		await settle(dom);
+		await pressSignIn(dom, "Microsoft");
+		assert.deepEqual(http?.to("/oauth/microsoft/start")[0]?.body, {
+			email: account.email,
+			services: ["Mail"],
+			accountId: account.accountId,
+		});
+	});
+
+	test("nobody is sent to a provider that this Remit doesn't offer", async () => {
+		const dom = await mountAccounts(undefined, withGoogle(outlookEnded()));
+		assert.match(
+			dom.text(),
+			/Nobody can sign in with Microsoft on this Remit yet\./,
+		);
+		assert.doesNotMatch(dom.text(), /Sign in again/);
+	});
 
 	test("a Gmail account with an app password adds its calendar, and keeps its mail", async () => {
 		const account = appPassword();

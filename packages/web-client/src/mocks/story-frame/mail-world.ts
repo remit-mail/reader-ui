@@ -33,7 +33,7 @@ import {
 
 export interface MailWorld {
 	accounts: RemitImapAccountResponse[];
-	/** The providers a person can sign in with, besides Microsoft's own button. */
+	/** The providers a person can sign in with. */
 	signInProviders: RemitImapSignInProvider[];
 	mailboxes: RemitImapMailboxResponse[];
 	labels: RemitImapLabelResponse[];

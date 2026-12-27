@@ -37,17 +37,3 @@ export const Reconnect: Story = {
 		},
 	},
 };
-
-export const Reconnecting: Story = {
-	args: {
-		actions: [
-			{
-				label: "Reconnect",
-				variant: "secondary",
-				busy: true,
-				busyLabel: "Redirecting…",
-				onClick: () => undefined,
-			},
-		],
-	},
-};

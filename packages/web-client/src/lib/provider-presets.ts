@@ -7,8 +7,6 @@ export interface ProviderPreset {
 	imap: ServerSettings;
 	smtp: ServerSettings;
 	passwordHelp: { text: string; url: string };
-	/** The key of the provider whose sign-in belongs to this mail server. */
-	signInProvider?: string;
 }
 
 export const PROVIDER_PRESETS: ProviderPreset[] = [
@@ -66,7 +64,6 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
 			text: "Gmail requires an app password, not your Google password. First turn on 2-Step Verification for your Google Account, then create an app password under Security → 2-Step Verification → App passwords.",
 			url: APP_PASSWORD_URLS["gmail.com"],
 		},
-		signInProvider: "google",
 	},
 ];
 

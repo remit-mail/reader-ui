@@ -19,8 +19,6 @@ export interface ProviderSignIn {
 	error: string | null;
 	/** The window is about to leave. */
 	redirecting: boolean;
-	/** The window left, and nothing here knows how that ended. */
-	awaitingReturn: boolean;
 	start: (request: OAuthStartRequest) => void;
 }
 
@@ -53,7 +51,6 @@ export const useProviderSignIn = ({
 	onConnected: (accountId: string) => void;
 }): ProviderSignIn => {
 	const [error, setError] = useState<string | null>(initialError ?? null);
-	const [awaitingReturn, setAwaitingReturn] = useState(false);
 	const [preparing, setPreparing] = useState(false);
 	// The account read is in flight across a step the person can leave — Escape
 	// and Back both unmount it — and it ends in a redirect that would take the
@@ -79,7 +76,6 @@ export const useProviderSignIn = ({
 		// A redirect that never took the window says nothing about the account, so
 		// there is nothing to read the config for — only a failure to state.
 		if (end === "stalled") {
-			setAwaitingReturn(false);
 			setError(redirectStallMessage(provider.name));
 			return;
 		}
@@ -113,7 +109,6 @@ export const useProviderSignIn = ({
 			// until this window has been away and come back.
 			if (!mounted.current) return;
 			markRedirectStarted();
-			setAwaitingReturn(true);
 			window.location.assign(data.authorizationUrl);
 		},
 		onError: (err) => {
@@ -146,5 +141,5 @@ export const useProviderSignIn = ({
 		});
 	};
 
-	return { error, redirecting, awaitingReturn, start };
+	return { error, redirecting, start };
 };

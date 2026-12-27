@@ -1,12 +1,12 @@
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
 import { ConfirmPrompt } from "@remit/ui";
-import { hasMail, signInOf } from "../../lib/sign-in";
+import { hasMail, providerOf, type SignInProvider } from "../../lib/sign-in";
 import { inlineLink } from "../../routing";
-import { lookOf } from "../sign-in/provider-looks";
 
 /** Asks before an account goes, and says only what it has in Remit. */
 export function RemoveAccountPrompt({
 	account,
+	providers,
 	hasCalendars,
 	isBusy,
 	onConfirm,
@@ -14,20 +14,23 @@ export function RemoveAccountPrompt({
 }: {
 	/** Absent while nothing is asked. */
 	account: RemitImapAccountResponse | undefined;
+	/** The server's list. */
+	providers: SignInProvider[];
 	/** Calendars that come from this account are in Remit. */
 	hasCalendars: boolean;
 	isBusy: boolean;
 	onConfirm: () => void;
 	onCancel: () => void;
 }) {
-	const signIn = account && signInOf(account);
+	const signIn = account?.signIn;
 	const mail = account && hasMail(account);
 	const goes = !mail
 		? "Its calendars go"
 		: hasCalendars
 			? "Its mail and calendars go"
 			: "Its mail goes";
-	const appsUrl = signIn && lookOf(signIn.provider).appsUrl;
+	const appsUrl =
+		account && providerOf(account, providers)?.look.connectedAppsUrl;
 	return (
 		<ConfirmPrompt
 			isOpen={!!account}

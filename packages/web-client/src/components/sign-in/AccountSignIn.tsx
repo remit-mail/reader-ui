@@ -12,7 +12,10 @@ export function AccountSignIn({
 	onClose: () => void;
 	onConnected: (accountId: string) => void;
 }) {
-	const added = addedServicesOf(task);
+	// After an import the services are on, and the provider hasn't given them yet.
+	const added = addedServicesOf(task).filter(
+		(service) => !task.account?.syncedServices.includes(service),
+	);
 	const title =
 		added.length > 0
 			? `Add ${task.provider.name} ${added.join(" and ")}`

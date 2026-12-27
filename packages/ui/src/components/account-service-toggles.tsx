@@ -24,8 +24,6 @@ export interface AccountServiceTogglesProps {
 	enabled: AccountService[];
 	/** Services the provider shares already. The others cost a sign-in. */
 	consented: AccountService[];
-	/** What a service does at this provider, where the usual lines aren't true. */
-	notes?: Partial<Record<AccountService, string>>;
 	/** Holds every control still while the host has a change in flight. */
 	disabled?: boolean;
 	/** What a person can do with the calendar while it is on. */
@@ -50,7 +48,6 @@ export function AccountServiceToggles({
 	offered,
 	enabled,
 	consented,
-	notes,
 	disabled = false,
 	calendarActions,
 	onRequestChange,
@@ -80,8 +77,7 @@ export function AccountServiceToggles({
 									<p className="font-medium">{row.label}</p>
 								)}
 								<p id={`${id}-note`} className="text-muted-foreground">
-									{notes?.[row.id] ??
-										(on || !shared ? row.description : OFF[row.id])}
+									{on || !shared ? row.description : OFF[row.id]}
 								</p>
 							</div>
 							{shared && (
