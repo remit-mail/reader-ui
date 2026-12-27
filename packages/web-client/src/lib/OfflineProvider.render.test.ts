@@ -7,8 +7,13 @@ import { renderToString } from "react-dom/server";
 import { ErrorBannerProvider } from "../components/ui/ErrorBannerProvider";
 import { createDomHarness } from "../test-support/dom";
 import { mockFetch } from "../test-support/http";
+import { recordError } from "./console-errors";
 import { OfflineProvider } from "./OfflineProvider";
 import { installOfflineRuntime, type OfflineRuntime } from "./offline-runtime";
+import {
+	__resetRequestBreadcrumbs,
+	recordRequest,
+} from "./request-breadcrumbs";
 import { installSession } from "./session";
 
 const offlineApp = (runtime: OfflineRuntime) =>
@@ -99,4 +104,59 @@ test("a startup that fails is the only notice on the page", async (t) => {
 		dom.text().includes("Downloaded mail could not be opened"),
 	);
 	assert.equal(dom.queryAll('[role="alert"]').length, 1);
+});
+
+test("a startup that fails says why, and its report holds no mail", async (t) => {
+	const accountId = "0a1b2c3d4e5f6g7h8i9j0k1l2";
+	recordError('Fatal: "Rent for May" with lease-ada.pdf was not saved');
+	recordRequest({
+		input: `/api/accounts/${accountId}/mailboxes?from=ada@example.com`,
+		response: new Response(null, { status: 503 }),
+		durationMs: 5,
+	});
+	const dom = createDomHarness({ viewportWidth: 390 });
+	t.after(() => {
+		dom.close();
+		__resetRequestBreadcrumbs();
+	});
+	const report = () => {
+		const link = dom.query<HTMLAnchorElement>('a[href*="/issues/new"]')!;
+		assert.equal(link.textContent, "Report an issue");
+		const { searchParams } = new URL(link.href);
+		return `${searchParams.get("title")}\n${searchParams.get("body")}`;
+	};
+	const assertHoldsNoMail = () => {
+		assert.match(report(), /503/);
+		assert.doesNotMatch(report(), /ada|example\.com|Rent|lease/i);
+		assert.ok(!report().includes(accountId));
+	};
+	dom.render(
+		offlineApp({
+			attachReporter: () => () => {},
+			start: async () => {
+				throw new DOMException(
+					`Internal error opening ada@example.com ${accountId}`,
+					"UnknownError",
+				);
+			},
+			removeDownloadsAndReload: async () => {
+				throw new DOMException("", "QuotaExceededError");
+			},
+		} as unknown as OfflineRuntime),
+	);
+	await dom.waitFor(() => dom.text().includes("Internal error opening"));
+	assert.match(
+		report(),
+		/UnknownError: Internal error opening \{email\} \{id\}/,
+	);
+	assertHoldsNoMail();
+
+	dom.click(dom.byText("button", "Remove downloads and reload"));
+	await dom.waitFor(() => dom.text().includes("could not be removed"));
+	assert.match(dom.text(), /QuotaExceededError/);
+	assert.match(
+		report(),
+		/QuotaExceededError\n\nAt startup: UnknownError: Internal error/,
+	);
+	assertHoldsNoMail();
 });
