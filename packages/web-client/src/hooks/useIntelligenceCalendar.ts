@@ -195,6 +195,11 @@ export function useIntelligenceCalendar(
 				? ("failed" as const)
 				: undefined;
 
+	// An accepted older version of the invitation holds its time until this one is
+	// answered, and doesn't clash with it.
+	const booked =
+		freeBusy.events?.filter(({ icalUid }) => icalUid !== invitation?.icalUid) ??
+		freeBusy.spans;
 	const standing = invitation ? inviteStanding(invitation) : undefined;
 	// Only while the card has "Offer other times": an answer that keeps the
 	// invitation, or waves it away, closes them.
@@ -213,7 +218,7 @@ export function useIntelligenceCalendar(
 						calendars.find((calendar) => calendar.id === defaultCalendarId)
 							?.name ?? "Calendar",
 					color: colorByCalendarId[defaultCalendarId] ?? "cal-1",
-					clashes: unchecked ?? clashesOver(invitation, freeBusy.spans),
+					clashes: unchecked ?? clashesOver(invitation, booked),
 					rsvp: standing.rsvp,
 					busy: working.answering === invitation.suggestionId,
 					failure: inviteFailure,

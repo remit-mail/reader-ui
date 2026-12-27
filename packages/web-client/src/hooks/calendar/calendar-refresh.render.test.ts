@@ -4,8 +4,9 @@ import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import type { RemitImapCalendarResponse } from "@remit/api-http-client/types.gen.ts";
 import { focusManager } from "@tanstack/react-query";
 import { act, createElement, type ReactElement } from "react";
+import { NetworkError } from "../../lib/network-error";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
-import { type HttpMock, mockFetch } from "../../test-support/http";
+import { type HttpMock, httpError, mockFetch } from "../../test-support/http";
 import { type CalendarData, useCalendarData } from "../useCalendarData";
 import { useCalendarEvent } from "./useCalendarEvent";
 import {
@@ -23,7 +24,8 @@ let http: HttpMock;
 let data: CalendarData | undefined;
 let club: Partial<RemitImapCalendarResponse>;
 let title: string;
-let answerEvents: () => Promise<void> | void;
+let added: Partial<RemitImapCalendarResponse>[];
+let answerEvents: () => Promise<void> | Response | void;
 let answerRefresh: () => { requestedAt: number };
 
 function Screen() {
@@ -78,6 +80,7 @@ beforeEach(() => {
 		syncSequence: 1,
 	};
 	title = "Training";
+	added = [];
 	answerEvents = () => {};
 	answerRefresh = () => ({ requestedAt: 100 });
 	http = mockFetch(async ({ path }) => {
@@ -93,6 +96,7 @@ beforeEach(() => {
 						timezone: "Europe/Amsterdam",
 						...club,
 					},
+					...added,
 				],
 			};
 		if (!path.endsWith("/calendar-events")) return { items: [] };
@@ -109,8 +113,7 @@ beforeEach(() => {
 				transparency: "Opaque",
 			},
 		];
-		await answerEvents();
-		return { items };
+		return (await answerEvents()) ?? { items };
 	});
 	harness = createDomHarness();
 });
@@ -184,17 +187,35 @@ describe("a calendar somebody looks at", () => {
 		assert.equal(listings(), asked + 1);
 	});
 
-	it("asks again within a minute for a change it could not read", async () => {
+	it("tries again at once for a change it could not read", async () => {
 		await open();
 		await settled("the calendar to open", 1);
 
 		title = "Training, moved";
 		club = { ...club, subscriptionCheckedAt: 100, syncSequence: 2 };
 		answerEvents = () => {
-			throw new Error("offline");
+			answerEvents = () => {};
+			throw new NetworkError("offline");
 		};
 		await pass(CALENDAR_READ_POLL_INTERVAL);
-		await settled("the read that fails", 1);
+		await harness.waitFor(
+			() => drawn()?.[0] === "Training, moved",
+			"the change to show",
+			5_000,
+		);
+		assert.equal(asks(), 1);
+	});
+
+	it("leaves a refused read for the next minute", async () => {
+		await open();
+		await settled("the calendar to open", 1);
+
+		title = "Training, moved";
+		club = { ...club, subscriptionCheckedAt: 100, syncSequence: 2 };
+		answerEvents = () => httpError(429);
+		await pass(CALENDAR_READ_POLL_INTERVAL);
+		await settled("the read that is refused", 1);
+		assert.equal(weeks(), 2);
 		assert.deepEqual(drawn(), ["Training"]);
 
 		answerEvents = () => {};
@@ -270,6 +291,23 @@ describe("a calendar that needs no reading", () => {
 		await pass(CALENDAR_REFRESH_INTERVAL);
 		assert.equal(asks(), 1);
 		assert.equal(listings(), looked, "nor does it wait for the read");
+	});
+
+	it("shows a calendar from another device to somebody who comes back", async () => {
+		club = { syncSequence: 1, source: "UserCreated" };
+		await open();
+		await settled("the calendar to open", 0);
+		await act(async () => focusManager.setFocused(false));
+
+		added = [
+			{ calendarId: "added", displayName: "Rowing", source: "Subscribed" },
+		];
+		title = "Regatta";
+		await act(async () => focusManager.setFocused(true));
+		await harness.waitFor(
+			() => data?.calendars.length === 2 && drawn()?.[0] === "Regatta",
+			"the calendar and its events",
+		);
 	});
 
 	for (const [who, calendar] of Object.entries({

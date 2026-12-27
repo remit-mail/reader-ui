@@ -13,8 +13,11 @@
  * escalates rather than being drawn as a clear diary.
  */
 import { calendarFreeBusyOperationsListCalendarFreeBusyOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
-import type { RemitImapCalendarFreeBusySpan } from "@remit/api-http-client/types.gen.ts";
-import { useQueries } from "@tanstack/react-query";
+import type {
+	RemitImapCalendarFreeBusyEvent,
+	RemitImapCalendarFreeBusySpan,
+} from "@remit/api-http-client/types.gen.ts";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
 import {
 	calendarWindowError,
 	calendarWindowOptions,
@@ -23,6 +26,8 @@ import type { CalendarWindow } from "./window";
 
 export interface CalendarFreeBusyResult {
 	spans: RemitImapCalendarFreeBusySpan[];
+	/** What `spans` is merged from. An older server doesn't say. */
+	events: RemitImapCalendarFreeBusyEvent[] | undefined;
 	/** True until every window has answered, and while a failed one is asked again. */
 	isLoading: boolean;
 	error: unknown;
@@ -39,16 +44,23 @@ export function useCalendarFreeBusyWeeks(
 	/** Asked again by itself: see `calendarWindowOptions`. */
 	staysCurrent = false,
 ): CalendarFreeBusyResult {
+	const queryClient = useQueryClient();
 	return useQueries({
-		queries: windows.map((window) => ({
-			...calendarFreeBusyOperationsListCalendarFreeBusyOptions({
+		queries: windows.map((window) => {
+			const options = calendarFreeBusyOperationsListCalendarFreeBusyOptions({
 				query: { from: window.from, to: window.to },
-			}),
-			...calendarWindowOptions(staysCurrent),
-		})),
+			});
+			return {
+				...options,
+				...calendarWindowOptions(queryClient, options.queryKey, staysCurrent),
+			};
+		}),
 		// The library keeps `spans` the same array until an answer changes it.
 		combine: (results) => ({
 			spans: results.flatMap((result) => result.data?.items ?? []),
+			events: results.every((result) => result.data?.events)
+				? results.flatMap((result) => result.data?.events ?? [])
+				: undefined,
 			isLoading: results.some(
 				(result) =>
 					result.isPending ||
