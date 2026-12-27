@@ -86,46 +86,6 @@ export const CalendarNeedsConsent: Story = {
 	},
 };
 
-const microsoft = {
-	providerName: "Microsoft",
-	offered: bothServices,
-	notes: { Calendar: "Remit doesn't show Microsoft events yet." },
-	onRequestChange: () => {},
-};
-
-/**
- * A service that does something else at this provider says so itself: while it
- * is on, while it is off, and before it is added.
- */
-export const OwnNote: Story = {
-	render: () => (
-		<div className="space-y-6">
-			<AccountServiceToggles
-				{...microsoft}
-				enabled={bothServices}
-				consented={bothServices}
-			/>
-			<AccountServiceToggles
-				{...microsoft}
-				enabled={["Mail"]}
-				consented={bothServices}
-			/>
-			<AccountServiceToggles
-				{...microsoft}
-				enabled={["Mail"]}
-				consented={["Mail"]}
-			/>
-		</div>
-	),
-	play: async ({ canvasElement }) => {
-		await expect(
-			within(canvasElement).getAllByText(
-				"Remit doesn't show Microsoft events yet.",
-			),
-		).toHaveLength(3);
-	},
-};
-
 /**
  * Pressing a running service asks to switch it off. Nothing moves on screen:
  * the host raises the confirmation and owns the change.

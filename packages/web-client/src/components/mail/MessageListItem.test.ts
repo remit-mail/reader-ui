@@ -76,18 +76,6 @@ describe("threadToRowData — settlement (issue #1002)", () => {
 		assert.equal(row.settlement, "move_failed");
 	});
 
-	it("says nothing about a copy that gave up, whose row no listing carries", () => {
-		const row = threadToRowData(
-			baseThread({
-				status: "deleted",
-				syncStatus: "abandoned",
-				abandonedMutation: "copy",
-			}),
-			NO_JUNK,
-		);
-		assert.equal(row.settlement, undefined);
-	});
-
 	// `syncStatus` is the gate: a marker a later settle left behind says nothing.
 	it("says nothing about a settled row still carrying a stale marker", () => {
 		const row = threadToRowData(

@@ -9,11 +9,9 @@ import { CalendarDays, CalendarOff, CalendarPlus } from "@remit/ui/icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
 	hasMail,
-	mailServerOf,
 	mailSignInOf,
 	type SignInProvider,
 	type SignInTask,
-	signInOf,
 	signInTask,
 } from "../../lib/sign-in";
 
@@ -57,12 +55,14 @@ export function AccountCalendar({
 			),
 	});
 
-	const signIn = signInOf(account);
+	const { signIn } = account;
 	const usesPassword = !mailSignInOf(account);
 	if (!signIn) {
-		const key = mailServerOf(account)?.signInProvider;
-		const provider = providers.find((one) => one.key === key);
-		if (!usesPassword || !provider?.services.includes("Calendar")) return null;
+		const provider = providers.find(
+			({ services, imapHosts }) =>
+				services.includes("Calendar") && imapHosts.includes(account.imapHost),
+		);
+		if (!usesPassword || !provider) return null;
 		return (
 			<section className="rounded-md border border-border bg-card px-3 py-3">
 				<Button

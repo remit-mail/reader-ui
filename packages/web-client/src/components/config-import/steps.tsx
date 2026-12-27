@@ -24,7 +24,6 @@ import {
 	FileBraces,
 	FolderClock,
 	Inbox,
-	Info,
 	KeyRound,
 	LoaderCircle,
 	TriangleAlert,
@@ -41,6 +40,7 @@ import {
 	type SectionResult,
 	verdictVariant,
 } from "../../lib/config-import";
+import { notOfferedText } from "../../lib/sign-in";
 import { type Flow, FlowStep } from "../onboarding/FlowStep";
 
 export const IMPORT_STEPS: WizardStep[] = [
@@ -371,6 +371,8 @@ export interface ImportedAccount {
 	displayName: string;
 	/** The provider it signs in with. Absent when it has a password. */
 	provider?: string;
+	/** Nobody can sign in with that provider here. */
+	notOffered?: boolean;
 	server: string;
 	state: CredentialState;
 	/** What went wrong on the last attempt, and the likely fix. */
@@ -386,12 +388,9 @@ function credentialBadge(state: CredentialState): ReactNode {
 
 export function AccountCredentialsList({
 	accounts,
-	busyAccountId,
 	onOpen,
 }: {
 	accounts: ImportedAccount[];
-	/** The account whose OAuth redirect is in flight. */
-	busyAccountId?: string;
 	onOpen?: (account: ImportedAccount) => void;
 }) {
 	return (
@@ -427,32 +426,26 @@ export function AccountCredentialsList({
 								)}
 							>
 								{account.failure ??
-									(account.provider
-										? `Config files never carry a sign-in. Sign in with ${account.provider} again to use this account.`
-										: "Config files never carry passwords. Enter this mailbox's password to start syncing.")}
+									(!account.provider
+										? "Config files never carry passwords. Enter this mailbox's password to start syncing."
+										: account.notOffered
+											? notOfferedText(account.provider)
+											: `Config files never carry a sign-in. Sign in with ${account.provider} again to use this account.`)}
 							</p>
 						)}
 					</div>
-					{account.state !== "entered" && (
-						<Button
-							size="sm"
-							disabled={busyAccountId === account.accountId}
-							onClick={() => onOpen?.(account)}
-						>
-							{busyAccountId === account.accountId ? (
-								<LoaderCircle className="size-3.5 animate-spin" />
-							) : account.provider ? (
+					{account.state !== "entered" && !account.notOffered && (
+						<Button size="sm" onClick={() => onOpen?.(account)}>
+							{account.provider ? (
 								<Inbox className="size-3.5" />
 							) : (
 								<KeyRound className="size-3.5" />
 							)}
-							{busyAccountId === account.accountId
-								? "Redirecting…"
-								: account.provider
-									? "Reconnect"
-									: account.state === "failed"
-										? "Try again"
-										: "Enter password"}
+							{account.provider
+								? "Reconnect"
+								: account.state === "failed"
+									? "Try again"
+									: "Enter password"}
 						</Button>
 					)}
 				</li>
@@ -465,8 +458,6 @@ export function StepCredentialsOverview({
 	flow,
 	accounts,
 	readFailure,
-	busyAccountId,
-	error,
 	onOpen,
 	onNext,
 }: {
@@ -474,8 +465,6 @@ export function StepCredentialsOverview({
 	accounts: ImportedAccount[] | undefined;
 	/** Why they could not be read. */
 	readFailure?: { error: unknown; onRetry: () => void };
-	busyAccountId?: string;
-	error?: string;
 	onOpen?: (account: ImportedAccount) => void;
 } & StepNav) {
 	const outstanding = accounts?.filter(
@@ -501,7 +490,6 @@ export function StepCredentialsOverview({
 			}
 		>
 			<div className="space-y-4">
-				{error && <FailureAlert title={error} />}
 				{accounts && !connected && (
 					<SeverityAlert
 						severity="warning"
@@ -510,11 +498,7 @@ export function StepCredentialsOverview({
 					/>
 				)}
 				{accounts ? (
-					<AccountCredentialsList
-						accounts={accounts}
-						busyAccountId={busyAccountId}
-						onOpen={onOpen}
-					/>
+					<AccountCredentialsList accounts={accounts} onOpen={onOpen} />
 				) : readFailure ? (
 					<FailureAlert title="Couldn't load accounts" {...readFailure} />
 				) : (
@@ -523,65 +507,6 @@ export function StepCredentialsOverview({
 						Loading the accounts…
 					</div>
 				)}
-			</div>
-		</FlowStep>
-	);
-}
-
-export function StepAccountReconnectMicrosoft({
-	flow,
-	account,
-	position,
-	total,
-	error,
-	busy = false,
-	onBack,
-	onNext,
-}: {
-	account: ImportedAccount;
-	position: number;
-	total: number;
-	error?: string;
-	busy?: boolean;
-} & StepNav) {
-	return (
-		<FlowStep
-			flow={flow}
-			title={`Reconnect ${account.address}`}
-			subtitle={`Account ${position} of ${total} · Microsoft 365`}
-			actions={
-				<>
-					<Button variant="secondary" onClick={onBack}>
-						Back
-					</Button>
-					<Button disabled={busy} onClick={onNext}>
-						{busy && <LoaderCircle className="size-3.5 animate-spin" />}
-						{busy ? "Redirecting…" : "Sign in with Microsoft"}
-					</Button>
-				</>
-			}
-		>
-			<div className="space-y-4">
-				{error && <FailureAlert title={error} />}
-				<Alert role="status">
-					<Info aria-hidden="true" />
-					<AlertDescription>
-						A config file never carries an OAuth token — one only works for the
-						instance it was granted to. Signing in here mints a fresh one for
-						this instance.
-					</AlertDescription>
-				</Alert>
-				<div className="rounded-md border border-border px-3 py-2.5">
-					<p className="text-dense text-foreground">{account.displayName}</p>
-					<p className="mt-0.5 text-xs text-faint">
-						{account.address} · {account.server}
-					</p>
-				</div>
-				<p className="text-xs text-faint">
-					You will be sent to Microsoft and returned here. If your organisation
-					requires admin approval, the sign-in stops there and this account
-					keeps waiting.
-				</p>
 			</div>
 		</FlowStep>
 	);

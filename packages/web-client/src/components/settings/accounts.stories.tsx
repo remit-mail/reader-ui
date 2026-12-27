@@ -5,6 +5,7 @@ import { AppStory } from "../../mocks/story-frame/AppStory";
 import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
 import { mailWorld, NOW } from "../../mocks/story-frame/mail-world";
 import { signedInAs } from "../../mocks/story-frame/session";
+import { mailAndCalendar } from "../../mocks/story-frame/sign-in-world";
 import { makeAccount } from "../../test-support/fixtures";
 
 const accounts = [
@@ -190,35 +191,6 @@ export const AccountsLoading: Story = {
 		const canvas = within(canvasElement);
 		await expect(
 			await canvas.findByRole("status", { name: "Loading accounts" }),
-		).toBeVisible();
-	},
-};
-
-export const AccountsOauthSuccess: Story = {
-	name: "Accounts — OAuth success",
-	args: { url: "/settings/accounts?connected=acc-personal" },
-	play: async () => {
-		const canvas = within(document.body);
-		await expect(
-			await canvas.findByRole("heading", { name: /^Connected / }),
-		).toBeVisible();
-		await expect(canvas.getByText(/Access granted/)).toBeVisible();
-		await userEvent.click(
-			canvas.getByRole("button", { name: /Go to inbox|Continue/ }),
-		);
-		await waitFor(() =>
-			expect(canvas.queryByText(/Access granted/)).toBeNull(),
-		);
-	},
-};
-
-export const AccountsOauthError: Story = {
-	name: "Accounts — OAuth error",
-	args: { url: "/settings/accounts?oauthError=consent_required" },
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
-		await expect(
-			await canvas.findByText(/admin needs to approve Remit/),
 		).toBeVisible();
 	},
 };
@@ -595,18 +567,7 @@ export const StopSyncing: Story = {
 		msw: {
 			handlers: mailHandlers(
 				mailWorld({
-					accounts: [
-						makeAccount({
-							accountId: "acc-microsoft",
-							authType: "oauthMicrosoft",
-							syncedServices: ["Mail", "Calendar"],
-							grantedScopes: [
-								"https://outlook.office.com/IMAP.AccessAsUser.All",
-								"https://outlook.office.com/SMTP.Send",
-								"https://graph.microsoft.com/Calendars.Read",
-							],
-						}),
-					],
+					accounts: [mailAndCalendar()],
 				}),
 			),
 		},

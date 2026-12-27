@@ -4,8 +4,8 @@
  * The walk is: pick a file, dry-run it (`mode: validate`, which writes nothing
  * and returns the report an apply would), read the per-item verdicts, settle a
  * 409 against a non-empty instance, apply, then hand over the credentials the
- * file deliberately does not carry — a password for a password account, a fresh
- * Microsoft grant for an OAuth one. The folders IMAP has not produced yet are
+ * file deliberately does not carry — a password for a password account, a new
+ * sign-in with its provider for any other. The folders IMAP has not produced yet are
  * named at the end, because they are waiting rather than lost.
  *
  * The step is component state and not URL state. The picked file is a `File`
@@ -19,7 +19,6 @@ import {
 	configOperationsGetConfigOptions,
 	configOperationsGetConfigQueryKey,
 	configOperationsImportConfigMutation,
-	oAuthOperationsOauthStartMutation,
 	syncOperationsTriggerSyncMutation,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type {
@@ -32,11 +31,6 @@ import { Server } from "@remit/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
 import { useHoldUpdates } from "../../hooks/useHoldUpdates";
-import {
-	redirectStallMessage,
-	useRedirectEnded,
-} from "../../hooks/useRedirectEnded";
-import { useReturnFromRedirect } from "../../hooks/useReturnFromRedirect";
 import type { SecurityMode } from "../../lib/autodiscovery";
 import {
 	type ConfigDocument,
@@ -53,10 +47,9 @@ import {
 import { whyItFailed } from "../../lib/error-classifier";
 import { invalidateSidebar } from "../../lib/sidebar";
 import {
-	MICROSOFT,
 	mailSignInOf,
 	providerOf,
-	signInProvidersOf,
+	type SignInProvider,
 	signInTask,
 } from "../../lib/sign-in";
 import {
@@ -74,7 +67,6 @@ import {
 	type ChosenFile,
 	IMPORT_STEPS,
 	type ImportedAccount,
-	StepAccountReconnectMicrosoft,
 	StepChooseFile,
 	StepCredentialsOverview,
 	StepDryRunReport,
@@ -161,6 +153,7 @@ const sendsAsBefore = (
  */
 const asImportedAccount = (
 	account: RemitImapAccountResponse,
+	providers: SignInProvider[],
 	failure: string | undefined,
 	verified: boolean,
 ): ImportedAccount => {
@@ -175,6 +168,7 @@ const asImportedAccount = (
 		address: account.email,
 		displayName: account.displayName?.trim() || account.email,
 		provider: signIn?.name,
+		notOffered: signIn && !providerOf(account, providers),
 		server: account.imapHost && `${account.imapHost}:${account.imapPort}`,
 		state: failure ? "failed" : waiting ? "needed" : "entered",
 		failure,
@@ -228,12 +222,6 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 	const [accountFailures, setAccountFailures] = useState<
 		Record<string, string>
 	>({});
-	const [overviewError, setOverviewError] = useState<string | undefined>(
-		undefined,
-	);
-	const [reconnectingAccountId, setReconnectingAccountId] = useState<
-		string | null
-	>(null);
 	const [importedFolders, setImportedFolders] = useState<PendingFolder[]>([]);
 
 	/** As they were before the import, to tell what it changed. */
@@ -263,11 +251,18 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 				.map((account) =>
 					asImportedAccount(
 						account,
+						config?.signInProviders ?? [],
 						accountFailures[account.accountId],
 						verifiedAccountIds.includes(account.accountId),
 					),
 				),
-		[needingCredentials, accountsById, accountFailures, verifiedAccountIds],
+		[
+			needingCredentials,
+			accountsById,
+			config,
+			accountFailures,
+			verifiedAccountIds,
+		],
 	);
 
 	const activeAccount = activeAccountId
@@ -294,29 +289,6 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 		networkMode: "always",
 	});
 	const triggerSync = useMutation(syncOperationsTriggerSyncMutation());
-	// No meta: `POST /oauth/microsoft/start` declares no refusal. It answers 5xx
-	// when the tenant secret is missing, which must reach the fatal page rather
-	// than a wizard banner, and a transport failure is soft already — which is
-	// the failure the reconnect screen's own error line renders.
-	const oauthStart = useMutation(oAuthOperationsOauthStartMutation());
-
-	// Microsoft hands the finished sign-in back to whichever window the platform
-	// picks, which need not be this one. Every return to this window re-reads the
-	// accounts, so a row states what the server says rather than what this window
-	// last saw.
-	useReturnFromRedirect(reconnectingAccountId !== null, () => {
-		queryClient.invalidateQueries({
-			queryKey: configOperationsGetConfigQueryKey(),
-		});
-		setReconnectingAccountId(null);
-	});
-
-	const markRedirectStarted = useRedirectEnded((end) => {
-		setReconnectingAccountId(null);
-		if (end === "stalled")
-			setOverviewError(redirectStallMessage(MICROSOFT.name));
-	});
-
 	const handleChoose = useCallback((picked: File) => {
 		setDragging(false);
 		setReadingFile(true);
@@ -420,7 +392,6 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 	const openAccount = useCallback(
 		(account: ImportedAccount) => {
 			setActiveAccountId(account.accountId);
-			setOverviewError(undefined);
 			if (account.provider) {
 				setStep("account-oauth");
 				return;
@@ -490,35 +461,6 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 		triggerSync,
 		updateAccount,
 	]);
-
-	const startReconnect = useCallback(() => {
-		if (!activeAccount) return;
-		setReconnectingAccountId(activeAccount.accountId);
-		oauthStart.mutate(
-			{
-				path: { provider: MICROSOFT.key },
-				body: { email: activeAccount.email },
-			},
-			{
-				onSuccess: (data) => {
-					markRedirectStarted();
-					window.location.assign(data.authorizationUrl);
-				},
-				onError: (cause: unknown) => {
-					setReconnectingAccountId(null);
-					setAccountFailures((failures) => ({
-						...failures,
-						[activeAccount.accountId]: errorText(
-							cause,
-							"Microsoft sign-in could not be started.",
-						),
-					}));
-					setActiveAccountId(null);
-					setStep("credentials");
-				},
-			},
-		);
-	}, [activeAccount, markRedirectStarted, oauthStart]);
 
 	const handleChangeCredentials = useCallback(
 		(username: string, password: string, smtpPassword: string) =>
@@ -663,8 +605,6 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 							? { error: configError, onRetry: () => void readConfigAgain() }
 							: undefined
 					}
-					busyAccountId={reconnectingAccountId ?? undefined}
-					error={overviewError}
 					onOpen={openAccount}
 					// No way back: the apply has run, and the step behind this one is the
 					// dry run whose primary action would apply the same file again to an
@@ -736,38 +676,21 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 				/>
 			);
 
-		case "account-oauth":
-			if (!activeAccount) {
+		case "account-oauth": {
+			const provider =
+				activeAccount && providerOf(activeAccount, config?.signInProviders);
+			if (!provider) {
 				return <StepMissingAccount onBack={() => onDone("abandoned")} />;
 			}
-			if (activeAccount.signIn)
-				return (
-					<ProviderSignInStep
-						flow={flow}
-						task={signInTask(
-							providerOf(activeAccount.signIn, signInProvidersOf(config)),
-							activeAccount,
-						)}
-						onBack={backToAccounts}
-						onConnected={backToAccounts}
-					/>
-				);
 			return (
-				<StepAccountReconnectMicrosoft
+				<ProviderSignInStep
 					flow={flow}
-					account={asImportedAccount(
-						activeAccount,
-						accountFailures[activeAccount.accountId],
-						verifiedAccountIds.includes(activeAccount.accountId),
-					)}
-					position={activePosition}
-					total={needingCredentials.length}
-					error={accountFailures[activeAccount.accountId]}
-					busy={reconnectingAccountId === activeAccount.accountId}
+					task={signInTask(provider, activeAccount)}
 					onBack={backToAccounts}
-					onNext={startReconnect}
+					onConnected={backToAccounts}
 				/>
 			);
+		}
 
 		case "folders":
 			return (

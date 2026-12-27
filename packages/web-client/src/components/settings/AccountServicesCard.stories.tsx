@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
-import { lookOf } from "../sign-in/provider-looks";
 import { AccountServicesCard } from "./AccountServicesCard";
 
 const meta: Meta<typeof AccountServicesCard> = {
@@ -8,11 +7,10 @@ const meta: Meta<typeof AccountServicesCard> = {
 	component: AccountServicesCard,
 	parameters: { layout: "padded" },
 	args: {
-		providerName: "Microsoft",
+		providerName: "Google",
 		offered: ["Mail", "Calendar"],
 		enabled: ["Mail"],
 		consented: ["Mail", "Calendar"],
-		notes: lookOf("microsoft").notes,
 		disabled: false,
 		refusal: null,
 		onRequestChange: () => {},
@@ -31,7 +29,7 @@ export const CalendarNeedsSignIn: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await expect(
-			canvas.getByRole("button", { name: "Add Microsoft Calendar" }),
+			canvas.getByRole("button", { name: "Add Google Calendar" }),
 		).toBeVisible();
 	},
 };
@@ -51,8 +49,7 @@ export const CalendarRefused: Story = {
 		refusal: {
 			service: "Calendar",
 			intent: "on",
-			message:
-				"Couldn't open Microsoft's sign-in page. Check your connection, and anything blocking redirects, then try again.",
+			message: "The server refused the change. Try again later.",
 		},
 	},
 	play: async ({ canvasElement }) => {

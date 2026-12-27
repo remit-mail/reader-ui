@@ -47,7 +47,7 @@ const configured = (
 				cost: { state: "NoPrice" },
 			},
 		],
-	}) as RemitImapClassificationConfigured; // An answer without `sources`.
+	}) as RemitImapClassificationConfigured;
 
 const settingsWith = (
 	classification: RemitImapClassificationSettings,
@@ -227,42 +227,28 @@ describe("another provider", () => {
 	afterEach(close);
 
 	const own = { ...configured("Mistral"), model: "mistral-large" };
-	const fromDeployment = {
-		presetId: "Deployment",
-		model: "Deployment",
-		baseUrl: "Deployment",
-		apiKey: "Deployment",
-		enabled: "Deployment",
-		dailyLimit: "Deployment",
-	} as const;
+	test("opens on its model, with its key kept back", async () => {
+		await open(PAGE, { classification: own });
 
-	for (const [answer, classification] of [
-		["without `sources`", own],
-		["with `sources`", { ...own, sources: fromDeployment }],
-	] as const) {
-		test(`opens on an answer ${answer}`, async () => {
-			await open(PAGE, { classification });
-
-			assert.equal(
-				dom.query<HTMLInputElement>("input[placeholder=some-model]")?.value,
-				"mistral-large",
-			);
-			assert.equal(dom.query<HTMLInputElement>("input[type=url]")?.value, "");
-			assert.ok(dom.byText("span", "set"));
-			assert.ok(dom.byText("button", "Replace"));
-			assert.doesNotMatch(dom.text(), /deployment|Saved by you/);
-			dom.click(dom.byText("button", "Clear"));
-			await dom.waitFor(
-				() =>
-					dom
-						.text()
-						.includes(
-							"Your provider and its key are deleted, and new mail gets the built-in rules.",
-						),
-				"the question before clearing",
-			);
-		});
-	}
+		assert.equal(
+			dom.query<HTMLInputElement>("input[placeholder=some-model]")?.value,
+			"mistral-large",
+		);
+		assert.equal(dom.query<HTMLInputElement>("input[type=url]")?.value, "");
+		assert.ok(dom.byText("span", "set"));
+		assert.ok(dom.byText("button", "Replace"));
+		assert.doesNotMatch(dom.text(), /deployment|Saved by you/);
+		dom.click(dom.byText("button", "Clear"));
+		await dom.waitFor(
+			() =>
+				dom
+					.text()
+					.includes(
+						"Your provider and its key are deleted, and new mail gets the built-in rules.",
+					),
+			"the question before clearing",
+		);
+	});
 });
 
 test("only the hash of the kept verifier is in the address of OpenRouter", async () => {

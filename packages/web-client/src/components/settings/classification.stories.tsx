@@ -2,7 +2,6 @@ import type {
 	RemitImapClassificationConfigured,
 	RemitImapClassificationPreset,
 	RemitImapClassificationSettings,
-	RemitImapClassificationSources,
 	RemitImapClassificationTestResponse,
 	RemitImapClassificationUsage,
 	RemitImapUpdateUserSettingsInput,
@@ -112,16 +111,6 @@ const localUsage = (
 	cost: { state: "NoPrice" },
 });
 
-/** The type has it until the server that drops it is on npm. The page never reads it. */
-const sources: RemitImapClassificationSources = {
-	presetId: "Saved",
-	model: "Saved",
-	baseUrl: "Saved",
-	apiKey: "Saved",
-	enabled: "Saved",
-	dailyLimit: "Saved",
-};
-
 const mistral: RemitImapClassificationConfigured = {
 	state: "Configured",
 	presetId: "Mistral",
@@ -129,7 +118,6 @@ const mistral: RemitImapClassificationConfigured = {
 	baseUrl: "https://api.mistral.ai/v1",
 	enabled: false,
 	dailyLimit: 500,
-	sources,
 	usage: [pricedUsage(PERSONAL, 0), pricedUsage(WORK, 0)],
 };
 
@@ -152,7 +140,6 @@ const local: RemitImapClassificationConfigured = {
 	baseUrl: "http://gpu-box.lan:11434/v1",
 	enabled: true,
 	dailyLimit: 500,
-	sources,
 	usage: [localUsage(PERSONAL, 31), localUsage(WORK, 12)],
 };
 

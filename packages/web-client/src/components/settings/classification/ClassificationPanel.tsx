@@ -80,7 +80,7 @@ const namesOf =
 		return account?.displayName?.trim() || account?.email || accountId;
 	};
 
-/** Mail of a Google account goes nowhere until its person says yes to the provider. */
+/** The mail of some sign-ins goes nowhere until their person says yes. */
 const isHeldBack = (account: RemitImapAccountResponse): boolean =>
 	account.signIn?.outsideClassification === "NotAsked" ||
 	account.signIn?.outsideClassification === "Refused";
@@ -105,9 +105,9 @@ function UsageRows({
 	accounts: RemitImapAccountResponse[];
 }) {
 	const nameOf = namesOf(accounts);
-	const heldBack = accounts
-		.filter(isHeldBack)
-		.map(({ accountId }) => accountId);
+	const heldBack = accounts.filter(isHeldBack);
+	const signInNameOf = (accountId: string) =>
+		heldBack.find((account) => account.accountId === accountId)?.signIn?.name;
 	return (
 		<dl className="space-y-2">
 			{rows.map((usage) => (
@@ -118,9 +118,10 @@ function UsageRows({
 					<dt className="min-w-0 truncate text-dense text-foreground">
 						{nameOf(usage.accountId)}
 					</dt>
-					{preset && heldBack.includes(usage.accountId) ? (
+					{preset && signInNameOf(usage.accountId) ? (
 						<dd className="text-xs text-muted-foreground">
-							Not sent to {preset.label}. Google mail needs your yes first.
+							Not sent to {preset.label}. {signInNameOf(usage.accountId)} mail
+							needs your yes first.
 						</dd>
 					) : (
 						<dd className="text-right text-dense text-muted-foreground">
