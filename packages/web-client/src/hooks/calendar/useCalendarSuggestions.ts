@@ -167,15 +167,12 @@ export interface CalendarSuggestionAnswers {
 
 export function useCalendarSuggestionAnswers(): CalendarSuggestionAnswers {
 	const queryClient = useQueryClient();
-	const onSuccess = useCallback(
-		() => {
-			void queryClient.invalidateQueries({
-				queryKey: calendarChangeOperationsListOpenCalendarChangesQueryKey(),
-			});
-			return invalidateAnswered(queryClient);
-		},
-		[queryClient],
-	);
+	const onSuccess = useCallback(() => {
+		void queryClient.invalidateQueries({
+			queryKey: calendarChangeOperationsListOpenCalendarChangesQueryKey(),
+		});
+		return invalidateAnswered(queryClient);
+	}, [queryClient]);
 
 	const accept = useMutation({
 		...calendarSuggestionActionOperationsAcceptCalendarSuggestionMutation(),
