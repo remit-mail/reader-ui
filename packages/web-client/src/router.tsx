@@ -1,7 +1,12 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { createRouter, type RouterHistory } from "@tanstack/react-router";
+import {
+	createBrowserHistory,
+	createRouter,
+	type RouterHistory,
+} from "@tanstack/react-router";
 import { ListRowsSkeleton } from "./components/layout/AppShellSkeleton";
 import { setRouteSource } from "./lib/client-error-beacon";
+import { takeCodeFromAddress } from "./lib/open-router";
 import { recordRoute } from "./lib/route-breadcrumbs";
 import { stringifySearch } from "./lib/search-params";
 import type { Telemetry } from "./lib/telemetry";
@@ -14,8 +19,9 @@ export interface RouterContext {
 export const createAppRouter = (
 	queryClient: QueryClient,
 	telemetry: Telemetry,
-	history?: RouterHistory,
+	history: RouterHistory = createBrowserHistory(),
 ) => {
+	takeCodeFromAddress(history);
 	const router = createRouter({
 		routeTree,
 		context: { queryClient },

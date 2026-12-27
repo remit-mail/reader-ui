@@ -10,7 +10,10 @@ import type {
 	RemitImapClassificationValueSource,
 	RemitImapUpdateUserSettingsInput,
 } from "@remit/api-http-client/types.gen.ts";
-import { ClassificationValueSource } from "@remit/domain-enums";
+import {
+	ClassificationPresetId,
+	ClassificationValueSource,
+} from "@remit/domain-enums";
 import { codedApiErrorBody } from "./api";
 import { buildBugReportContext, buildGitHubIssueUrl } from "./bug-report";
 import { formatDate } from "./format";
@@ -231,7 +234,12 @@ export const classificationReportHref = (
 	);
 
 export const presetNote = (preset: RemitImapClassificationPreset): string => {
-	const key = preset.needsKey ? "Needs an API key." : "No key needed.";
+	const key =
+		preset.presetId === ClassificationPresetId.OpenRouter
+			? "New mail goes to OpenRouter, and you pay OpenRouter."
+			: preset.needsKey
+				? "Needs an API key."
+				: "No key needed.";
 	if (preset.price.state !== "Priced") return key;
 	const price = new Intl.NumberFormat("en", {
 		style: "currency",
