@@ -8,11 +8,11 @@
  * page, still finds out how it ended when they are back. It is held in memory
  * only, and only the current attempt is, because it holds the secret address.
  */
-import { calendarOperationsListCalendarsQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import {
-	calendarOperationsCreateCalendar,
-	type Options,
-} from "@remit/api-http-client/sdk.gen.ts";
+	calendarOperationsCreateCalendarMutation,
+	calendarOperationsListCalendarsQueryKey,
+} from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import type { Options } from "@remit/api-http-client/sdk.gen.ts";
 import type {
 	CalendarOperationsCreateCalendarData,
 	CalendarOperationsListCalendarsResponse,
@@ -26,7 +26,6 @@ import {
 	useQueryClient,
 } from "@tanstack/react-query";
 import { useEffect, useEffectEvent, useRef } from "react";
-import { holdUpdates } from "../../lib/pwa-update";
 import {
 	clearTypedCalendar,
 	type TypedCalendar,
@@ -66,16 +65,9 @@ export function useAddCalendarAttempt(isFormShown: boolean) {
 	const invalidateReads = useInvalidateCalendarReads();
 	const listKey = calendarOperationsListCalendarsQueryKey();
 	const { mutate, reset } = useMutation({
+		...calendarOperationsCreateCalendarMutation(),
 		...ours,
 		gcTime: Number.POSITIVE_INFINITY,
-		mutationFn: (variables: CreateCalendarVariables) =>
-			holdUpdates(async () => {
-				const { data } = await calendarOperationsCreateCalendar({
-					...variables,
-					throwOnError: true,
-				});
-				return data;
-			}),
 		onSuccess: async (created) => {
 			// A listing asked for before the create would answer without it.
 			await queryClient.cancelQueries({ queryKey: listKey });

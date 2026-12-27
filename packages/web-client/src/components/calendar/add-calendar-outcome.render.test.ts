@@ -145,9 +145,7 @@ test("Settings says how the adding ended to somebody who left it meanwhile", asy
 	const app = await openApp(t, settings);
 	await app.add();
 	await app.goTo(elsewhere);
-	assert.ok(!canUpdate(), "the address is being read");
 	await app.refuse();
-	assert.ok(canUpdate());
 	await app.goTo(settings);
 	await app.dom.waitFor(app.refused, "the refusal");
 	assert.equal(app.address()?.value, url);
