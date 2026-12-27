@@ -647,6 +647,18 @@ test("starts a new message of its own after a jump between the composers of two 
 	assert.deepEqual(subjects(), ["Lunch", "Another draft", "Dinner"]);
 });
 
+test("saves a message that was left also when the timer for it goes off before the clock gets there", async (t) => {
+	losesAnswers = true;
+	await write("Lunch");
+	await shows(/Couldn't save draft/);
+	losesAnswers = false;
+	await go("/mail/inbox");
+	const now = Date.now;
+	t.mock.method(Date, "now", () => now() - 60_000);
+	await dom.waitFor(() => isKept().length === 0, "the save", 5000);
+	assert.deepEqual(subjects(), ["Lunch"]);
+});
+
 for (const [where, to, next] of [
 	["another list's draft", "/mail/flagged/compose/other", "Another draft"],
 	["another list's new message", "/mail/flagged/compose", ""],
