@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Trash } from "../icons.js";
+import { AccountServiceToggles } from "./account-service-toggles.js";
 import { RowActions } from "./row-actions.js";
 import { AccountHealthCard } from "./settings-screen.js";
 
@@ -44,6 +45,22 @@ export const WithError: Story = {
 
 export const LongAddress: Story = {
 	args: { email: "alice.tan.with.a.long.name@department.northwind.example" },
+};
+
+/** What belongs to this account alone stands in its own card. */
+export const WithSwitches: Story = {
+	args: {
+		connector: "Google",
+		children: (
+			<AccountServiceToggles
+				providerName="Google"
+				offered={["Mail", "Calendar"]}
+				enabled={["Mail", "Calendar"]}
+				consented={["Mail", "Calendar"]}
+				onRequestChange={() => undefined}
+			/>
+		),
+	},
 };
 
 export const OneButton: Story = {

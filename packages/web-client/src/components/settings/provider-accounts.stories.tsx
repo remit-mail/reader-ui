@@ -1,5 +1,6 @@
+import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import { AppStory } from "../../mocks/story-frame/AppStory";
 import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
 import { type MailWorld, mailWorld } from "../../mocks/story-frame/mail-world";
@@ -42,6 +43,24 @@ const desktop = { viewport: { value: "desktop", isRotated: false } };
 const phone = { viewport: { value: "mobile", isRotated: false } };
 
 const page = within(document.body);
+
+/** What a person can see and press now, without scrolling. */
+const isInSight = (element: HTMLElement): boolean => {
+	const { left, top, width, height } = element.getBoundingClientRect();
+	const atCentre = document.elementFromPoint(
+		left + width / 2,
+		top + height / 2,
+	);
+	return atCentre !== null && element.contains(atCentre);
+};
+
+const switchesOf = async (email: string) => {
+	const card = within(await page.findByRole("region", { name: email }));
+	return {
+		mail: card.getByRole("switch", { name: "Mail" }),
+		calendar: card.getByRole("switch", { name: "Calendar" }),
+	};
+};
 
 export const CalendarOnly: Story = {
 	parameters: having({ accounts: [calendarOnly()], mailboxes: [] }),
@@ -91,16 +110,23 @@ export const CalendarOnlyWithoutMail: Story = {
 export const AppPassword: Story = {
 	parameters: having({ accounts: [appPassword()], calendars: [] }),
 	play: async () => {
+		const { mail, calendar } = await switchesOf(ALICE);
+		await expect(mail).toBeChecked();
+		await expect(calendar).not.toBeChecked();
 		await expect(
-			await page.findByRole("button", { name: "Add Google Calendar" }),
+			page.getByText("Off. To turn it on, you sign in with Google."),
 		).toBeVisible();
 	},
 };
 
+export const AppPasswordPhone: Story = { ...AppPassword, globals: phone };
+
 export const AppPasswordAndCalendar: Story = {
 	parameters: having({ accounts: [appPassword(googleSignIn())] }),
 	play: async () => {
-		await expect(await page.findByText("Google Calendar")).toBeVisible();
+		const { mail, calendar } = await switchesOf(ALICE);
+		await expect(mail).toBeChecked();
+		await expect(calendar).toBeChecked();
 		await expect(page.getByRole("button", { name: "Manage" })).toBeVisible();
 	},
 };
@@ -133,22 +159,6 @@ export const SignInEndedWithMail: Story = {
 			await page.findByText("Sign in again to go on."),
 		).toBeVisible();
 		await expect(page.queryByRole("button", { name: "Reconnect" })).toBeNull();
-	},
-};
-
-export const StopUsingTheCalendar: Story = {
-	parameters: having({
-		accounts: [appPassword(googleSignIn())],
-	}),
-	play: async () => {
-		await userEvent.click(
-			await page.findByRole("button", { name: "Stop using it" }),
-		);
-		await expect(
-			await page.findByText(
-				/^Your Google calendars go from Remit\. .* at Google\.$/,
-			),
-		).toBeVisible();
 	},
 };
 
@@ -194,6 +204,41 @@ export const MailAndCalendarPhone: Story = {
 	globals: phone,
 };
 
+const toConfirm = (account: RemitImapAccountResponse) => ({
+	...account,
+	folderAppointments: account.folderAppointments.map(({ role }) => ({
+		role,
+		source: "Proposed" as const,
+	})),
+});
+
+/**
+ * Every account can also ask about its folders. That question used to stand
+ * between an account and its switches, and pushed them off a phone's screen.
+ */
+export const AmongOtherQuestions: Story = {
+	name: "Mail and calendar, while each account asks about its folders",
+	parameters: having({
+		signInProviders: [GOOGLE_WITH_MAIL],
+		accounts: [mailAndCalendar(), ...mailWorld().accounts].map(toConfirm),
+	}),
+	play: async () => {
+		const { mail, calendar } = await switchesOf(ALICE);
+		await waitFor(() => expect(isInSight(mail)).toBe(true));
+		await expect(isInSight(calendar)).toBe(true);
+		const [question] = page.getAllByText(/^Confirm special folders/);
+		await expect(calendar.getBoundingClientRect().bottom).toBeLessThan(
+			question.getBoundingClientRect().top,
+		);
+	},
+};
+
+export const AmongOtherQuestionsPhone: Story = {
+	...AmongOtherQuestions,
+	name: "Mail and calendar, while each account asks about its folders — phone",
+	globals: phone,
+};
+
 export const CalendarNotAddedYet: Story = {
 	parameters: having({
 		signInProviders: [GOOGLE_WITH_MAIL],
@@ -206,10 +251,10 @@ export const CalendarNotAddedYet: Story = {
 		calendars: [],
 	}),
 	play: async () => {
+		await expect((await switchesOf(ALICE)).calendar).not.toBeChecked();
 		await expect(
-			await page.findByRole("button", { name: "Add Google Calendar" }),
+			page.getByText("Off. To turn it on, you sign in with Google."),
 		).toBeVisible();
-		await expect(page.queryByRole("switch", { name: "Calendar" })).toBeNull();
 	},
 };
 

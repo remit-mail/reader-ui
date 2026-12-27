@@ -228,7 +228,9 @@ describe("a provider's sign-in on the accounts page (reader#1817)", () => {
 	test("a Gmail account with an app password adds its calendar, and keeps its mail", async () => {
 		const account = appPassword();
 		const dom = await mountAccounts(undefined, withGoogle(account));
-		dom.click(dom.byText("button", "Add Google Calendar"));
+		const calendar = dom.queryAll('[role="switch"]')[1];
+		assert.ok(calendar, "expected a switch for the calendar");
+		dom.click(calendar);
 		await settle(dom);
 		await pressSignIn(dom);
 		assert.deepEqual(http?.to("/oauth/google/start")[0]?.body, {
@@ -242,19 +244,5 @@ describe("a provider's sign-in on the accounts page (reader#1817)", () => {
 		const dom = await mountAccounts(undefined, { accounts: [appPassword()] });
 		assert.match(dom.text(), /Gmail/);
 		assert.doesNotMatch(dom.text(), /Google/);
-	});
-
-	test("its calendar goes on its own, after a question", async () => {
-		const account = appPassword(googleSignIn());
-		const dom = await mountAccounts(undefined, withGoogle(account));
-		dom.click(dom.byText("button", "Stop using it"));
-		assert.match(dom.text(), /Your Google calendars go from Remit/);
-		assert.deepEqual(http?.to(`/accounts/${account.accountId}/sign-in`), []);
-		dom.click(dom.byText("button", "Stop using it"));
-		await settle(dom);
-		assert.equal(
-			http?.to(`/accounts/${account.accountId}/sign-in`)[0]?.method,
-			"DELETE",
-		);
 	});
 });

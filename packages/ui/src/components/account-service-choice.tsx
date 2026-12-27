@@ -6,6 +6,7 @@ import {
 	FieldContent,
 	FieldDescription,
 	FieldLabel,
+	FieldTitle,
 } from "./ui/field.js";
 
 /** One service an account can use. Mirrors the set the account endpoints take. */
@@ -85,25 +86,29 @@ export function AccountServiceChoice({
 	return (
 		<fieldset>
 			<legend className="sr-only">What do you want to use in Remit?</legend>
-			<div className="divide-y divide-border">
-				{rows.map((row) => (
-					<Field key={row.id} orientation="horizontal" className="py-2.5">
-						<Checkbox
-							id={`${groupId}-${row.id}`}
-							aria-describedby={`${groupId}-${row.id}-note`}
-							checked={selected.includes(row.id)}
-							onCheckedChange={(checked) => toggle(row.id, checked)}
-						/>
-						<FieldContent>
-							<FieldLabel htmlFor={`${groupId}-${row.id}`}>
-								{row.label}
-							</FieldLabel>
-							<FieldDescription id={`${groupId}-${row.id}-note`}>
-								{row.description}
-							</FieldDescription>
-						</FieldContent>
-					</Field>
-				))}
+			<div className="space-y-2">
+				{rows.map((row) => {
+					const id = `${groupId}-${row.id}`;
+					return (
+						<FieldLabel key={row.id} htmlFor={id} className="bg-card">
+							<Field orientation="horizontal">
+								<Checkbox
+									id={id}
+									aria-labelledby={`${id}-title`}
+									aria-describedby={`${id}-note`}
+									checked={selected.includes(row.id)}
+									onCheckedChange={(checked) => toggle(row.id, checked)}
+								/>
+								<FieldContent>
+									<FieldTitle id={`${id}-title`}>{row.label}</FieldTitle>
+									<FieldDescription id={`${id}-note`}>
+										{row.description}
+									</FieldDescription>
+								</FieldContent>
+							</Field>
+						</FieldLabel>
+					);
+				})}
 			</div>
 			{refusal}
 		</fieldset>

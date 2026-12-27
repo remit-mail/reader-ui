@@ -70,7 +70,11 @@ import {
 } from "../../lib/autodiscovery.js";
 import { getPresetById, presetIdForEmail } from "../../lib/provider-presets.js";
 import { invalidateSidebar } from "../../lib/sidebar";
-import type { SignInProvider, SignInTask } from "../../lib/sign-in";
+import {
+	newAccountTask,
+	type SignInProvider,
+	type SignInTask,
+} from "../../lib/sign-in";
 import { ProviderSelect } from "../ProviderSelect";
 import { computeSmtpAutoFill } from "../settings/account-form-helpers.js";
 import { ProviderSignInStep } from "../sign-in/ProviderSignInStep";
@@ -1114,7 +1118,7 @@ export function OnboardingWizard({
 					onSelect={setPicked}
 					onContinue={() => {
 						setPicked(connector);
-						setTask(provider && { provider, services: provider.services });
+						setTask(provider && newAccountTask(provider));
 						setStep(path[activeStep + 1]);
 					}}
 					onBack={goBack}

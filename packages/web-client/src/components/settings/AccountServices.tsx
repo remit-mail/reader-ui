@@ -2,20 +2,18 @@ import {
 	accountDetailOperationsUpdateAccountMutation,
 	configOperationsGetConfigQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
-import type {
-	RemitImapAccountResponse,
-	RemitImapAccountSignIn,
-} from "@remit/api-http-client/types.gen.ts";
+import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
 import {
 	type AccountService,
 	type AccountServiceIntent,
+	Button,
 	formatErrorMessage,
 } from "@remit/ui";
+import { CalendarDays } from "@remit/ui/icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { invalidateSidebar } from "../../lib/sidebar";
-import { SERVICES } from "../../lib/sign-in";
-import { ChooseCalendars } from "./AccountCalendar";
+import { SERVICES, sharedServicesOf } from "../../lib/sign-in";
 import {
 	type AccountServiceRefusal,
 	AccountServicesCard,
@@ -29,9 +27,16 @@ const withService = (
 		(candidate) => candidate === service || services.includes(candidate),
 	);
 
+export const ChooseCalendars = ({ onClick }: { onClick: () => void }) => (
+	<Button variant="secondary" className="h-11 desktop:h-8" onClick={onClick}>
+		<CalendarDays />
+		Choose calendars
+	</Button>
+);
+
 export interface AccountServicesProps {
 	account: RemitImapAccountResponse;
-	signIn: RemitImapAccountSignIn;
+	providerName: string;
 	offered: AccountService[];
 	/** Asks for a service that the provider doesn't share yet. */
 	onAddService: (service: AccountService) => void;
@@ -41,13 +46,14 @@ export interface AccountServicesProps {
 
 export function AccountServices({
 	account,
-	signIn,
+	providerName,
 	offered,
 	onAddService,
 	onChooseCalendars,
 	onRemoveAccount,
 }: AccountServicesProps) {
 	const queryClient = useQueryClient();
+	const shared = sharedServicesOf(account);
 	const [refusal, setRefusal] = useState<AccountServiceRefusal | null>(null);
 
 	const save = useMutation({
@@ -96,7 +102,7 @@ export function AccountServices({
 				);
 			return;
 		}
-		if (!signIn.grantedServices.includes(service)) {
+		if (!shared.includes(service)) {
 			onAddService(service);
 			return;
 		}
@@ -105,14 +111,18 @@ export function AccountServices({
 
 	return (
 		<AccountServicesCard
-			providerName={signIn.name}
+			providerName={providerName}
 			offered={offered}
 			enabled={enabled}
-			consented={signIn.grantedServices}
+			consented={shared}
 			disabled={save.isPending}
 			refusal={refusal}
 			calendarActions={
-				onChooseCalendars && <ChooseCalendars onClick={onChooseCalendars} />
+				onChooseCalendars && (
+					<div className="mt-2">
+						<ChooseCalendars onClick={onChooseCalendars} />
+					</div>
+				)
 			}
 			onRequestChange={requestChange}
 		/>

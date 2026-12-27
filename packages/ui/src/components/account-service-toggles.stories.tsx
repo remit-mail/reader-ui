@@ -72,17 +72,19 @@ export const MailOff: Story = {
 };
 
 /**
- * The provider doesn't share the calendar yet. That takes a sign-in, so there is
- * a button and no switch.
+ * The provider doesn't share the calendar yet. That takes a sign-in, and the
+ * line under it says so.
  */
 export const CalendarNeedsConsent: Story = {
 	render: () => <Toggles enabled={["Mail"]} consented={["Mail"]} />,
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await expect(
-			canvas.getByRole("button", { name: "Add Google Calendar" }),
+			canvas.getByRole("switch", { name: "Calendar" }),
+		).not.toBeChecked();
+		await expect(
+			canvas.getByText("Off. To turn it on, you sign in with Google."),
 		).toBeVisible();
-		await expect(canvas.queryByRole("switch", { name: "Calendar" })).toBeNull();
 	},
 };
 

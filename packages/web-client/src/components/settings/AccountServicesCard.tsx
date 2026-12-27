@@ -52,7 +52,7 @@ export function AccountServicesCard({
 	onRequestChange,
 }: AccountServicesCardProps) {
 	return (
-		<section className="space-y-2 rounded-md border border-border bg-card px-3 py-3">
+		<div className="space-y-2">
 			<AccountServiceToggles
 				providerName={providerName}
 				offered={offered}
@@ -69,6 +69,6 @@ export function AccountServicesCard({
 					reportHref={reportHref(refusal)}
 				/>
 			)}
-		</section>
+		</div>
 	);
 }
