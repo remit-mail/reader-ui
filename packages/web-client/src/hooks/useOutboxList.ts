@@ -8,22 +8,20 @@ import {
 	queryOptions,
 	useQuery,
 } from "@tanstack/react-query";
-import { getErrorStatus, whyItFailed } from "../lib/error-classifier";
+import { whyItFailed } from "../lib/error-classifier";
 import { listPages } from "../lib/list-pages";
 import { useNoConnection } from "./useNoConnection";
 
-type Status = RemitImapOutboxMessageResponse["status"];
-
 /** In one list, because a mail that moves between two lists can be in neither. */
-const NOT_SENT: Status[] = Object.values(OutboxMessageStatus).filter(
+const NOT_SENT = Object.values(OutboxMessageStatus).filter(
 	(status) => status !== OutboxMessageStatus.sent,
 );
 
-const loadOutbox = async (signal: AbortSignal, status?: Status[]) => {
+const loadOutbox = async (signal: AbortSignal) => {
 	const items: RemitImapOutboxMessageResponse[] = [];
 	const pages = listPages(async (continuationToken) => {
 		const { data } = await outboxOperationsListOutboxMessages({
-			query: { continuationToken, status },
+			query: { continuationToken, status: NOT_SENT },
 			signal,
 			throwOnError: true,
 		});
@@ -33,13 +31,6 @@ const loadOutbox = async (signal: AbortSignal, status?: Status[]) => {
 	return { items };
 };
 
-/** A server that doesn't know `status` refuses it. It gives sent mail too. */
-const loadNotSent = (signal: AbortSignal) =>
-	loadOutbox(signal, NOT_SENT).catch((error: unknown) => {
-		if (getErrorStatus(error) !== 400) throw error;
-		return loadOutbox(signal);
-	});
-
 /**
  * Every mail written in remit that isn't sent, of every account. One that is
  * missing isn't gone for sure: it can be sent.
@@ -47,7 +38,7 @@ const loadNotSent = (signal: AbortSignal) =>
 export const outboxListOptions = () =>
 	queryOptions({
 		queryKey: outboxOperationsListOutboxMessagesQueryKey(),
-		queryFn: ({ signal }) => loadNotSent(signal),
+		queryFn: ({ signal }) => loadOutbox(signal),
 	});
 
 const NO_MAILS: RemitImapOutboxMessageResponse[] = [];
