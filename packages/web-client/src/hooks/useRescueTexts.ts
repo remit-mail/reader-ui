@@ -63,7 +63,7 @@ export const useRescueTexts = (): void => {
 		enabled: false,
 	});
 
-	const rescue = async () => {
+	const rescue = async (now: number) => {
 		if (!hasKeptTexts()) return;
 		const partitionKey = await checkSession().then(
 			(session) => session?.partitionKey,
@@ -84,7 +84,7 @@ export const useRescueTexts = (): void => {
 			// Somebody can have opened or deleted it during the save before.
 			const text = waitingTexts().find((text) => text.key === key);
 			if (!text || !isLeftToSave(text)) continue;
-			if (nextTryAt(text.failure) > Date.now()) continue;
+			if (nextTryAt(text.failure) > now) continue;
 			const draft = newOpenDraft(undefined);
 			draft.isLeft = true;
 			draft.keptUnder = key;
@@ -95,11 +95,11 @@ export const useRescueTexts = (): void => {
 	const rescueRef = useRef(rescue);
 	rescueRef.current = rescue;
 	const lastRef = useRef<Promise<void>>(Promise.resolve());
-	const runNext = useCallback(() => {
-		lastRef.current = lastRef.current.then(() => rescueRef.current());
+	const runNext = useCallback((now: number) => {
+		lastRef.current = lastRef.current.then(() => rescueRef.current(now));
 	}, []);
 	useEffect(() => {
-		if (dataUpdatedAt > 0) runNext();
+		if (dataUpdatedAt > 0) runNext(Date.now());
 	}, [dataUpdatedAt, runNext]);
 	const retryAt = useSyncExternalStore(watchOpenDrafts, firstRetryAt);
 	const isOnline = useSyncExternalStore(onlineManager.subscribe, () =>
@@ -107,7 +107,8 @@ export const useRescueTexts = (): void => {
 	);
 	useEffect(() => {
 		if (!isOnline || retryAt === Number.POSITIVE_INFINITY) return;
-		const timer = setTimeout(runNext, retryAt - Date.now());
+		// It can go off before the clock gets there, and nothing would set it again.
+		const timer = setTimeout(() => runNext(retryAt), retryAt - Date.now());
 		return () => clearTimeout(timer);
 	}, [isOnline, retryAt, runNext]);
 };
