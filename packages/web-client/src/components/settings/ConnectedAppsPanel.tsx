@@ -95,9 +95,11 @@ function ConnectedAppsList({ apps }: { apps: readonly ConnectedApp[] }) {
 	const disconnect = useDisconnectApp();
 	return (
 		<div className="space-y-4">
-			<p className="text-dense text-muted-foreground">
-				These apps can use your mail. Disconnecting one signs it out at once.
-			</p>
+			{apps.length > 0 && (
+				<p className="text-dense text-muted-foreground">
+					These apps can use your mail. Disconnecting one signs it out at once.
+				</p>
+			)}
 			{disconnect.isError && (
 				<FailureAlert
 					ref={focusOutcome}

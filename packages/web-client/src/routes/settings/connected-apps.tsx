@@ -8,11 +8,7 @@ export const Route = createFileRoute("/settings/connected-apps")({
 
 function ConnectedAppsSettings() {
 	return (
-		<SettingsPage
-			activeId="connected-apps"
-			title="Connected apps"
-			description="Assistants and other apps that can use your mail."
-		>
+		<SettingsPage activeId="connected-apps" title="Connected apps">
 			<ConnectedAppsPanel />
 		</SettingsPage>
 	);
