@@ -77,6 +77,7 @@ export { CalendarSheet } from "./components/calendar-sheet.js";
 export { CalendarSidePane } from "./components/calendar-side-pane.js";
 export { CalendarSuggestionList } from "./components/calendar-suggestion-list.js";
 export {
+	type CalendarTaskChanged,
 	type CalendarTaskFields,
 	CalendarTaskPopupCard,
 } from "./components/calendar-task-popup.js";

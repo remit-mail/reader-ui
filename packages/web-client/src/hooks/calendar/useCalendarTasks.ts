@@ -17,7 +17,7 @@ import type {
 } from "@remit/api-http-client/types.gen.ts";
 import type { CalendarTaskData } from "@remit/ui";
 import { formatErrorMessage } from "@remit/ui";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { getErrorStatus } from "../../lib/error-classifier";
 import { useInvalidateCalendarReads } from "./useCalendarWrites";
@@ -48,19 +48,35 @@ export function useCalendarTasks(window: CalendarWindow, enabled = true) {
 
 export type CalendarTaskRead =
 	| { kind: "loading" }
-	| { kind: "found"; task: RemitImapCalendarTaskResponse }
+	| {
+			kind: "found";
+			task: RemitImapCalendarTaskResponse;
+			/** The task as it is stored now, or undefined when it can't be read. */
+			readAgain: () => Promise<RemitImapCalendarTaskResponse | undefined>;
+	  }
 	| { kind: "gone" }
 	| { kind: "failed"; error: unknown; retry: () => void };
 
 /** One task by its id, the way the popup opens it from the address. */
 export function useCalendarTask(calendarTaskId: string): CalendarTaskRead {
+	const invalidate = useInvalidateCalendarReads();
 	const { data, error, refetch } = useQuery({
 		...calendarTaskDetailOperationsGetCalendarTaskOptions({
 			path: { calendarTaskId },
 		}),
 		retry: false,
 	});
-	if (data) return { kind: "found", task: data };
+	if (data)
+		return {
+			kind: "found",
+			task: data,
+			readAgain: async () => {
+				// The grid draws the older version too.
+				invalidate();
+				const read = await refetch();
+				return read.isError ? undefined : read.data;
+			},
+		};
 	if (error === null) return { kind: "loading" };
 	if (getErrorStatus(error) === 404) return { kind: "gone" };
 	return {
@@ -72,18 +88,26 @@ export function useCalendarTask(calendarTaskId: string): CalendarTaskRead {
 	};
 }
 
-export type TaskWriteOutcome =
-	| { kind: "written" }
-	/** On a conflict the task changed elsewhere, so the same write fails again. */
-	| { kind: "refused"; message: string; conflict: boolean };
+/** On a conflict the task changed elsewhere, so the same write fails again. */
+interface TaskRefusal {
+	kind: "refused";
+	message: string;
+	conflict: boolean;
+}
 
-const refused = (error: unknown): TaskWriteOutcome => {
+export type TaskWriteOutcome =
+	| { kind: "written"; task: RemitImapCalendarTaskResponse }
+	| TaskRefusal;
+
+export type TaskDeleteOutcome = { kind: "deleted" } | TaskRefusal;
+
+const refused = (error: unknown): TaskRefusal => {
 	const conflict = getErrorStatus(error) === 412;
 	return {
 		kind: "refused",
 		conflict,
 		message: conflict
-			? "This task changed while you were looking at it. Close it and open it again."
+			? "it has changed since you opened it, and the new version couldn't be read."
 			: formatErrorMessage(error),
 	};
 };
@@ -94,6 +118,7 @@ type TaskRef = Pick<
 >;
 
 export function useCalendarTaskWrites() {
+	const queryClient = useQueryClient();
 	const invalidate = useInvalidateCalendarReads();
 	const create = useMutation({
 		...calendarTaskOperationsCreateCalendarTaskMutation(),
@@ -101,7 +126,16 @@ export function useCalendarTaskWrites() {
 	});
 	const update = useMutation({
 		...calendarTaskDetailOperationsUpdateCalendarTaskMutation(),
-		onSuccess: invalidate,
+		onSuccess: (task) => {
+			// The next write is built on this version, so it can't wait for a read.
+			queryClient.setQueryData(
+				calendarTaskDetailOperationsGetCalendarTaskOptions({
+					path: { calendarTaskId: task.calendarTaskId },
+				}).queryKey,
+				task,
+			);
+			invalidate();
+		},
 	});
 	const remove = useMutation({
 		...calendarTaskDetailOperationsDeleteCalendarTaskMutation(),
@@ -112,7 +146,7 @@ export function useCalendarTaskWrites() {
 		(input: RemitImapCreateCalendarTaskInput) =>
 			create
 				.mutateAsync({ body: input })
-				.then((): TaskWriteOutcome => ({ kind: "written" }))
+				.then((task): TaskWriteOutcome => ({ kind: "written", task }))
 				.catch(refused),
 		[create],
 	);
@@ -125,7 +159,7 @@ export function useCalendarTaskWrites() {
 					headers: { "If-Match": task.etag },
 					body: patch,
 				})
-				.then((): TaskWriteOutcome => ({ kind: "written" }))
+				.then((task): TaskWriteOutcome => ({ kind: "written", task }))
 				.catch(refused),
 		[update],
 	);
@@ -137,7 +171,7 @@ export function useCalendarTaskWrites() {
 					query: { calendarId: task.calendarId },
 					headers: { "If-Match": task.etag },
 				})
-				.then((): TaskWriteOutcome => ({ kind: "written" }))
+				.then((): TaskDeleteOutcome => ({ kind: "deleted" }))
 				.catch(refused),
 		[remove],
 	);

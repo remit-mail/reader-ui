@@ -453,6 +453,99 @@ export const Task: Story = {
 	},
 };
 
+/** Every write finds a newer version of the task, which the calendar reads next. */
+let storedTask = staffingTask;
+const refuseWrite = () => {
+	storedTask = {
+		...staffingTask,
+		etag: "etag-2",
+		summary: "Send staffing and room numbers",
+		description: "Priya needs the rooms as well, before noon.",
+		due: `${STORY_DATE}T11:00:00+02:00`,
+		dueAt: `${STORY_DATE}T09:00:00Z`,
+	};
+	return HttpResponse.json(
+		{ status: 412, message: "Precondition failed" },
+		{ status: 412 },
+	);
+};
+const TASK_PATH = `/api/calendar-tasks/${staffingTask.calendarTaskId}`;
+const changedTask = {
+	beforeEach: () => {
+		storedTask = staffingTask;
+	},
+	parameters: {
+		msw: {
+			handlers: [
+				http.get("/api/calendar-tasks", () =>
+					HttpResponse.json({ items: [storedTask] }),
+				),
+				http.get(TASK_PATH, () => HttpResponse.json(storedTask)),
+				http.patch(TASK_PATH, refuseWrite),
+				http.delete(TASK_PATH, refuseWrite),
+				...taskHandlers,
+			],
+		},
+	},
+} satisfies Partial<Story>;
+
+/** What was typed stays in the form, with the newer version and the choice below it. */
+export const TaskChangedElsewhere: Story = {
+	...Task,
+	...changedTask,
+	name: "Task changed elsewhere",
+	play: async () => {
+		const card = within(await screen.findByRole("dialog"));
+		await userEvent.click(await card.findByRole("button", { name: "Edit" }));
+		const title = card.getByRole("textbox", { name: "Title" });
+		await userEvent.clear(title);
+		await userEvent.type(title, "Send staffing numbers to Sam");
+		await userEvent.click(card.getByRole("button", { name: "Save" }));
+		const now = within(
+			await card.findByRole("region", { name: "The task now" }),
+		);
+		await expect(
+			now.getByText("Send staffing and room numbers"),
+		).toBeInTheDocument();
+		await expect(title).toHaveValue("Send staffing numbers to Sam");
+		for (const name of ["Save mine", "Discard mine"]) {
+			const choice = card.getByRole("button", { name });
+			await waitFor(() => expect(choice).toBeVisible());
+			const { bottom } = choice.getBoundingClientRect();
+			await expect(bottom).toBeLessThanOrEqual(window.innerHeight);
+		}
+	},
+};
+
+export const TaskChangedElsewhereOnPhone: Story = {
+	...TaskChangedElsewhere,
+	name: "Task changed elsewhere on a phone",
+	globals: { viewport: { value: "mobile", isRotated: false } },
+};
+
+/** The card shows the task as it is now, and "Try again" deletes that one. */
+export const TaskChangedBeforeDelete: Story = {
+	...Task,
+	...changedTask,
+	name: "Task changed before Delete",
+	play: async () => {
+		const card = within(await screen.findByRole("dialog"));
+		await userEvent.click(await card.findByRole("button", { name: "Delete" }));
+		await expect(
+			await card.findByRole("button", { name: "Try again" }),
+		).toBeInTheDocument();
+		await expect(
+			card.getByRole("heading", { name: "Send staffing and room numbers" }),
+		).toBeInTheDocument();
+	},
+};
+
+export const TaskChangedBeforeDeleteOnPhone: Story = {
+	...TaskChangedBeforeDelete,
+	name: "Task changed before Delete on a phone",
+	globals: { viewport: { value: "mobile", isRotated: false } },
+};
+
 /**
  * The heading of an open card has the focus, and closing gives it to the block,
  * unless somebody has moved on to a new event.

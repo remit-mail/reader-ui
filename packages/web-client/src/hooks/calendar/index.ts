@@ -97,6 +97,7 @@ export {
 export { type CalendarsResult, useCalendars } from "./useCalendars";
 export {
 	type CalendarTaskRead,
+	type TaskDeleteOutcome,
 	type TaskWriteOutcome,
 	toTaskData,
 	useCalendarTask,

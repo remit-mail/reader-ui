@@ -1,8 +1,8 @@
 import type { RemitImapCalendarTaskResponse } from "@remit/api-http-client/types.gen.ts";
 import {
 	Button,
-	type CalendarFailure,
 	CalendarPopover,
+	type CalendarTaskChanged,
 	type CalendarTaskFields,
 	CalendarTaskPopupCard,
 	useCalendarChip,
@@ -12,11 +12,13 @@ import {
 	deviceTimeZone,
 	isoAtInZone,
 	isoOnClock,
+	type TaskDeleteOutcome,
 	type TaskWriteOutcome,
 	useCalendars,
 	useCalendarTask,
 	useCalendarTaskWrites,
 } from "../../hooks/calendar";
+import { useHoldUpdates } from "../../hooks/useHoldUpdates";
 import { calendarEventReportHref } from "../../lib/calendar-report";
 import { useCalendarNavigation } from "../../routing";
 import { CalendarLoadFailed } from "./CalendarLoadFailed";
@@ -33,6 +35,40 @@ const dueText = (due: string, allDay: boolean): string => {
 	return allDay ? `Due ${day}` : `Due ${day} · ${due.slice(11, 16)}`;
 };
 
+const shownDue = ({ allDay, due }: RemitImapCalendarTaskResponse): string =>
+	allDay ? due : isoOnClock(due, deviceTimeZone());
+
+const dueOf = (task: RemitImapCalendarTaskResponse): string =>
+	dueText(shownDue(task), task.allDay);
+
+const fieldsOf = (task: RemitImapCalendarTaskResponse): CalendarTaskFields => ({
+	title: task.summary,
+	dueDate: shownDue(task).slice(0, 10),
+	dueTime: task.allDay ? "" : shownDue(task).slice(11, 16),
+	description: task.description,
+});
+
+const isSame = (one: CalendarTaskFields, other: CalendarTaskFields): boolean =>
+	one.title === other.title &&
+	one.dueDate === other.dueDate &&
+	one.dueTime === other.dueTime &&
+	one.description === other.description;
+
+interface TaskEdit {
+	/** The version the person started from, or chose to put theirs over. */
+	base: RemitImapCalendarTaskResponse;
+	fields: CalendarTaskFields;
+}
+
+interface Refusal {
+	press: "save" | "delete" | "mark";
+	/** The version it was sent over. */
+	over: RemitImapCalendarTaskResponse;
+	message: string;
+	/** The task as it is now, when it changed since `over`. */
+	now?: RemitImapCalendarTaskResponse;
+}
+
 /** The task the address names, in a popup beside its chip. */
 export function CalendarTaskPopup({
 	calendarTaskId,
@@ -45,7 +81,13 @@ export function CalendarTaskPopup({
 
 	if (read.kind === "loading") return null;
 	if (read.kind === "found")
-		return <OpenTask key={calendarTaskId} task={read.task} />;
+		return (
+			<OpenTask
+				key={calendarTaskId}
+				task={read.task}
+				readAgain={read.readAgain}
+			/>
+		);
 	if (read.kind === "failed")
 		return (
 			<CalendarPopover anchor={null} anchorKey="failed" labelledBy={headingId}>
@@ -78,80 +120,143 @@ export function CalendarTaskPopup({
 	);
 }
 
-function OpenTask({ task }: { task: RemitImapCalendarTaskResponse }) {
+function OpenTask({
+	task,
+	readAgain,
+}: {
+	task: RemitImapCalendarTaskResponse;
+	readAgain: () => Promise<RemitImapCalendarTaskResponse | undefined>;
+}) {
 	const { taskLists } = useCalendars();
 	const { closeToView } = useCalendarNavigation();
-	const { updateTask, deleteTask, isWriting } = useCalendarTaskWrites();
+	const { updateTask, deleteTask } = useCalendarTaskWrites();
 	const headingId = useId();
 	const failureRef = useRef<HTMLDivElement>(null);
-	const [editing, setEditing] = useState<CalendarTaskFields | null>(null);
-	// Without a retry of its own it is the form's, which sends what that holds.
-	const [failure, setFailure] = useState<
-		(Omit<CalendarFailure, "onRetry"> & { retry?: () => void }) | undefined
-	>();
+	const [editing, setEditing] = useState<TaskEdit | null>(null);
+	const [refusal, setRefusal] = useState<Refusal | undefined>();
+	const [isBusy, setIsBusy] = useState(false);
 	const { calendarTaskId } = task;
 	const anchor = useCalendarChip(calendarTaskId);
 
 	useFocusBack(anchor);
+	useHoldUpdates(editing !== null);
 
 	useEffect(() => {
-		if (failure) failureRef.current?.focus();
-	}, [failure]);
+		if (refusal) failureRef.current?.focus();
+	}, [refusal]);
 
-	const clock = deviceTimeZone();
-	const shownDue = task.allDay ? task.due : isoOnClock(task.due, clock);
-	const fields: CalendarTaskFields = {
-		title: task.summary,
-		dueDate: shownDue.slice(0, 10),
-		dueTime: task.allDay ? "" : shownDue.slice(11, 16),
-		description: task.description,
-	};
-
-	const showEditing = (next: CalendarTaskFields | null) => {
-		setFailure(undefined);
+	const showEditing = (next: TaskEdit | null) => {
+		setRefusal(undefined);
 		setEditing(next);
 	};
 
-	const settle =
-		(onWritten: () => void, retry?: () => void) =>
-		(outcome: TaskWriteOutcome) => {
-			if (outcome.kind === "written") {
-				onWritten();
-				return;
-			}
-			const text = `Couldn't save the task: ${outcome.message}`;
-			setFailure({ text, reportHref: calendarEventReportHref(text), retry });
+	/** What the press led to, or undefined once its refusal is on the screen. */
+	const settle = async (
+		press: Refusal["press"],
+		over: RemitImapCalendarTaskResponse,
+		write: Promise<TaskWriteOutcome | TaskDeleteOutcome>,
+		isDoneIn: (now: RemitImapCalendarTaskResponse) => boolean,
+	): Promise<TaskWriteOutcome | TaskDeleteOutcome | undefined> => {
+		setRefusal(undefined);
+		setIsBusy(true);
+		const outcome = await write;
+		const now =
+			outcome.kind === "refused" && outcome.conflict
+				? await readAgain()
+				: undefined;
+		setIsBusy(false);
+		if (outcome.kind !== "refused") return outcome;
+		// An earlier try can have worked while its answer got lost.
+		if (now && isDoneIn(now)) return { kind: "written", task: now };
+		setRefusal({ press, over, message: outcome.message, now });
+	};
+
+	// Its retry keeps the version, because it sends the opposite of what that says.
+	const mark = (over: RemitImapCalendarTaskResponse) => {
+		const completed = !over.completed;
+		void settle(
+			"mark",
+			over,
+			updateTask(over, { completed }),
+			(now) => now.completed === completed,
+		);
+	};
+
+	const save = async (edit: TaskEdit) => {
+		const { base, fields } = edit;
+		setEditing(edit);
+		const outcome = await settle(
+			"save",
+			base,
+			updateTask(base, {
+				summary: fields.title,
+				description: fields.description,
+				allDay: fields.dueTime === "",
+				due:
+					fields.dueTime === ""
+						? fields.dueDate
+						: isoAtInZone(fields.dueDate, fields.dueTime, deviceTimeZone()),
+			}),
+			(now) => isSame(fieldsOf(now), fields),
+		);
+		if (outcome?.kind !== "written") return;
+		// What was typed while the save ran is not saved yet, so that stays.
+		setEditing(
+			(current) =>
+				current &&
+				(current.fields === fields ? null : { ...current, base: outcome.task }),
+		);
+	};
+
+	const remove = async (over: RemitImapCalendarTaskResponse) => {
+		const outcome = await settle("delete", over, deleteTask(over), () => false);
+		if (outcome) closeToView();
+	};
+
+	const retry = ({ press, over, now }: Refusal) => {
+		if (press === "mark") mark(over);
+		// The form hides the task, so there it's the last version it showed.
+		else if (press === "delete") void remove(editing ? (now ?? over) : task);
+		else if (editing) void save(editing);
+	};
+
+	const failureOf = (refused: Refusal) => {
+		const what = refused.press === "delete" ? "delete" : "save";
+		const text = `Couldn't ${what} the task: ${refused.message}`;
+		return {
+			text,
+			reportHref: calendarEventReportHref(text),
+			onRetry: () => retry(refused),
 		};
-
-	const toggle = () => {
-		setFailure(undefined);
-		void updateTask(task, { completed: !task.completed }).then(
-			settle(() => {}, toggle),
-		);
 	};
 
-	const save = () => {
-		if (editing === null) return;
-		setFailure(undefined);
-		void updateTask(task, {
-			summary: editing.title,
-			description: editing.description,
-			allDay: editing.dueTime === "",
-			due:
-				editing.dueTime === ""
-					? editing.dueDate
-					: isoAtInZone(editing.dueDate, editing.dueTime, clock),
-		}).then(
-			// What was typed while the save ran is not saved yet, so that stays.
-			settle(() =>
-				setEditing((current) => (current === editing ? null : current)),
-			),
-		);
-	};
-
-	const remove = () => {
-		setFailure(undefined);
-		void deleteTask(task).then(settle(closeToView, remove));
+	const changedOf = (
+		refused: Refusal,
+		now: RemitImapCalendarTaskResponse,
+	): CalendarTaskChanged => {
+		const undone = {
+			save: "what you typed isn't saved",
+			delete: "it isn't deleted",
+			mark: `it isn't marked ${refused.over.completed ? "not done" : "done"}`,
+		}[refused.press];
+		const isSave = refused.press === "save" && editing !== null;
+		return {
+			text: `This task has changed since you opened it, so ${undone}. This is how it is now.`,
+			version: editing
+				? {
+						title: now.summary,
+						description: now.description,
+						dueText: dueOf(now),
+						completed: now.completed,
+					}
+				: undefined,
+			onSaveMine: isSave
+				? () => void save({ ...editing, base: now })
+				: undefined,
+			onDiscardMine: isSave ? () => showEditing(null) : undefined,
+			// Mark done stands right below, for the task as it is now.
+			onRetry: refused.press === "delete" ? () => retry(refused) : undefined,
+		};
 	};
 
 	return (
@@ -163,22 +268,25 @@ function OpenTask({ task }: { task: RemitImapCalendarTaskResponse }) {
 			<CalendarTaskPopupCard
 				headingId={headingId}
 				headingRef={focusOnMount}
-				fields={fields}
-				dueText={dueText(shownDue, task.allDay)}
+				fields={fieldsOf(task)}
+				dueText={dueOf(task)}
 				listName={
 					taskLists.find((list) => list.id === task.calendarId)?.name ?? "Tasks"
 				}
 				completed={task.completed}
-				editing={editing}
-				onEdit={() => showEditing(fields)}
-				onChange={setEditing}
+				editing={editing?.fields ?? null}
+				onEdit={() => showEditing({ base: task, fields: fieldsOf(task) })}
+				onChange={(fields) =>
+					setEditing((current) => current && { ...current, fields })
+				}
 				onCancel={() => showEditing(null)}
-				onToggle={toggle}
-				onSave={save}
-				onDelete={remove}
+				onToggle={() => mark(task)}
+				onSave={() => editing && void save(editing)}
+				onDelete={() => void remove(editing?.base ?? task)}
 				onClose={closeToView}
-				busy={isWriting}
-				failure={failure && { ...failure, onRetry: failure.retry ?? save }}
+				busy={isBusy}
+				failure={refusal && !refusal.now ? failureOf(refusal) : undefined}
+				changed={refusal?.now && changedOf(refusal, refusal.now)}
 				failureRef={failureRef}
 			/>
 		</CalendarPopover>

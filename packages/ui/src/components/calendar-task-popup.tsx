@@ -5,6 +5,7 @@ import {
 	type CalendarFailure,
 	CalendarFailureBlock,
 } from "./calendar-event-popup.js";
+import { SeverityAlert } from "./failure-alert.js";
 import { Button } from "./ui/button.js";
 import { Input } from "./ui/input.js";
 import { Textarea } from "./ui/textarea.js";
@@ -17,6 +18,23 @@ export interface CalendarTaskFields {
 	/** `HH:MM`, empty for a task due on a day. */
 	dueTime: string;
 	description: string;
+}
+
+/** A press that did nothing, because the task has a newer version. */
+export interface CalendarTaskChanged {
+	/** What wasn't done: "so what you typed isn't saved". */
+	text: string;
+	/** The newer version, while the form stands in its place. */
+	version?: Pick<CalendarTaskFields, "title" | "description"> & {
+		dueText: string;
+		completed: boolean;
+	};
+	/** After a save: put what the form holds over the newer version. */
+	onSaveMine?: () => void;
+	/** After a save: leave the form for the newer version. */
+	onDiscardMine?: () => void;
+	/** The same press again, on the newer version. */
+	onRetry?: () => void;
 }
 
 export interface CalendarTaskPopupCardProps {
@@ -38,7 +56,78 @@ export interface CalendarTaskPopupCardProps {
 	onClose: () => void;
 	busy?: boolean;
 	failure?: CalendarFailure;
+	changed?: CalendarTaskChanged;
+	/** On the failure or the newer version, whichever is shown. */
 	failureRef?: Ref<HTMLDivElement>;
+}
+
+/** The buttons of this alert are for a thumb on a phone. */
+const TOUCH = "min-h-11 desktop:min-h-7";
+
+/**
+ * The newer version stands beside the form and not in its place, so what was
+ * typed stays until the person chooses.
+ */
+function TaskChangedAlert({
+	changed: { text, version, onSaveMine, onDiscardMine, onRetry },
+	focusRef,
+}: {
+	changed: CalendarTaskChanged;
+	focusRef?: Ref<HTMLDivElement>;
+}) {
+	return (
+		<SeverityAlert
+			severity="warning"
+			ref={focusRef}
+			tabIndex={-1}
+			className="outline-none"
+			title={text}
+			onRetry={onRetry}
+			retryLabel="Try again"
+		>
+			{version && (
+				<section
+					aria-label="The task now"
+					// biome-ignore lint/a11y/noNoninteractiveTabindex: it scrolls, so the keyboard has to reach it
+					tabIndex={0}
+					className="max-h-40 w-full overflow-y-auto rounded-md border border-border px-2 py-1.5 text-foreground"
+				>
+					<p className="font-medium">
+						{version.title === "" ? "(No title)" : version.title}
+					</p>
+					<p className="text-muted-foreground">
+						{version.dueText}
+						{version.completed && " · Done"}
+					</p>
+					<p className="whitespace-pre-wrap">
+						{version.description === ""
+							? "(No description)"
+							: version.description}
+					</p>
+				</section>
+			)}
+			{onSaveMine && (
+				<Button
+					size="sm"
+					variant="secondary"
+					className={TOUCH}
+					onClick={onSaveMine}
+				>
+					Save mine
+				</Button>
+			)}
+			{onDiscardMine && (
+				<Button
+					size="sm"
+					variant="secondary"
+					className={TOUCH}
+					onClick={onDiscardMine}
+				>
+					Discard mine
+				</Button>
+			)}
+		</SeverityAlert>
+	);
 }
 
 /** A task's popup: title, due date, list and description, with Mark done, Edit and Delete. */
@@ -59,6 +148,7 @@ export function CalendarTaskPopupCard({
 	onClose,
 	busy = false,
 	failure,
+	changed,
 	failureRef,
 }: CalendarTaskPopupCardProps) {
 	return (
@@ -69,6 +159,7 @@ export function CalendarTaskPopupCard({
 						variant="ghost"
 						size="lg"
 						onClick={onEdit}
+						disabled={busy}
 						className="text-primary"
 					>
 						Edit
@@ -163,24 +254,27 @@ export function CalendarTaskPopupCard({
 							onChange({ ...editing, description: event.target.value })
 						}
 					/>
-					<div className="flex justify-end gap-2">
-						<Button
-							variant="outline"
-							size="lg"
-							onClick={onCancel}
-							disabled={busy}
-						>
-							Cancel
-						</Button>
-						<Button size="lg" type="submit" disabled={busy}>
-							Save
-						</Button>
-					</div>
+					{!changed?.onSaveMine && (
+						<div className="flex justify-end gap-2">
+							<Button
+								variant="outline"
+								size="lg"
+								onClick={onCancel}
+								disabled={busy}
+							>
+								Cancel
+							</Button>
+							<Button size="lg" type="submit" disabled={busy}>
+								Save
+							</Button>
+						</div>
+					)}
 				</form>
 			)}
 			{failure && (
 				<CalendarFailureBlock failure={failure} focusRef={failureRef} />
 			)}
+			{changed && <TaskChangedAlert changed={changed} focusRef={failureRef} />}
 			{editing === null && (
 				<div className="flex justify-end px-2">
 					<Button
