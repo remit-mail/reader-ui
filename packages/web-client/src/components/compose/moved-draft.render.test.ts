@@ -84,13 +84,11 @@ let moved = false;
 let goneAtSend = false;
 let openDraft: (id: string) => void;
 let goBack: () => void;
-let stored: { textBody?: string; htmlBody?: string } = {};
 
 afterEach(() => {
 	harness.close();
 	http.restore();
 	window.sessionStorage.clear();
-	stored = {};
 });
 
 function Composer() {
@@ -123,7 +121,7 @@ const mount = () => {
 			return { ...saved, outboxMessageId: "draft-b", subject: "Copy" };
 		if (!call.path.includes("/draft-")) return {};
 		if (goneAtSend && call.path.endsWith("/send")) return gone();
-		return moved ? gone() : { ...saved, ...stored };
+		return moved ? gone() : saved;
 	});
 	harness = createDomHarness();
 	harness.renderApp(
@@ -274,40 +272,18 @@ it("closes on a gone draft that is opened after another one was typed in", async
 	assert.equal(notice(), "");
 });
 
-const sentDrafts = {
-	"a plain draft": {},
-	"a draft in another language": {
-		textBody: "Tot morgen.",
-		htmlBody: '<div lang="nl"><p>Tot morgen.</p></div>',
-	},
-	"a draft without a language": {
-		textBody: "Zullen we morgen om tien uur afspreken?",
-		htmlBody: "<p>Zullen we morgen om tien uur afspreken?</p>",
-	},
-	"a draft with a quote": {
-		textBody: "Fine by me.\n\n> Are we still on?",
-		htmlBody:
-			'<div lang="en"><p>Fine by me.</p><blockquote type="cite"><p>Are we <b>still</b> on?</p></blockquote></div>',
-	},
-};
-for (const [name, body] of Object.entries(sentDrafts)) {
-	it(`closes on Back after a send, when ${name} is still in the cache`, async () => {
-		stored = body;
-		await open();
-		type(typed);
-		await pressSend();
-		assert.equal(closed, 1);
+it("closes on Back after a send", async () => {
+	await open();
+	type(typed);
+	await pressSend();
+	assert.equal(closed, 1);
 
-		goBack();
-		await harness.waitFor(() => subject() !== undefined, "the form to open");
-		// The composer guesses a language 400 ms after it opens.
-		for (let step = 0; step < 6; step += 1) await harness.wait(100);
-		moved = true;
-		await harness.waitFor(() => closed === 2, "the composer to close", 4000);
-		assert.equal(subject(), undefined);
-		assert.equal(
-			hasUnsavedEdits(newOpenDraft("draft-a"), { name: "compose" }),
-			false,
-		);
-	});
-}
+	moved = true;
+	goBack();
+	await harness.waitFor(() => closed === 2, "the composer to close", 4000);
+	assert.equal(subject(), undefined);
+	assert.equal(
+		hasUnsavedEdits(newOpenDraft("draft-a"), { name: "compose" }),
+		false,
+	);
+});

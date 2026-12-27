@@ -1,78 +1,52 @@
 import assert from "node:assert/strict";
-import { describe, test } from "node:test";
-import {
-	isOutboxListRow,
-	outboxDisplayStatus,
-	showsLastError,
-} from "./outbox-status.js";
+import { describe, it } from "node:test";
+import { mayHaveBeenSent, notSent } from "../mocks/story-frame/outbox-mails.js";
+import { needsALook, outboxWord, recipientsOf } from "./outbox-status.js";
 
-describe("outboxDisplayStatus", () => {
-	test("returns null for draft", () => {
-		assert.equal(outboxDisplayStatus({ status: "draft" }), null);
+const sentAt = 1_750_000_000_000;
+
+describe("the word of a mail, and whether it counts beside Outbox", () => {
+	const cases = [
+		[{ status: "queued" }, "sent", false],
+		[{ status: "sending" }, "sent", false],
+		[{ status: "failed" }, "notSent", true],
+		[{ status: "blocked" }, "notSent", true],
+		[{ status: "failed", mayHaveArrived: false }, "notSent", true],
+		// An earlier attempt may have delivered it.
+		[{ status: "failed", mayHaveArrived: true }, "mayHaveBeenSent", true],
+		[{ status: "blocked", mayHaveArrived: true }, "mayHaveBeenSent", true],
+		[{ status: "unfiled" }, "mayHaveBeenSent", true],
+		[{ status: "unfiled", mayHaveArrived: true }, "mayHaveBeenSent", true],
+		// The server says it of every unfiled mail, also of one that went out.
+		[{ status: "unfiled", sentAt }, "sentNotFiled", false],
+		[
+			{ status: "unfiled", sentAt, mayHaveArrived: true },
+			"sentNotFiled",
+			false,
+		],
+	] as const;
+	for (const [mail, word, counts] of cases)
+		it(`${JSON.stringify(mail)} is ${word}`, () => {
+			assert.equal(outboxWord(mail), word);
+			assert.equal(needsALook({ ...notSent, ...mail }), counts);
+		});
+
+	it("doesn't count a draft that may have arrived before it was edited", () => {
+		const draft = {
+			...notSent,
+			status: "draft",
+			mayHaveArrived: true,
+		} as const;
+		assert.equal(needsALook(draft), false);
 	});
+});
 
-	test("an unfiled message that went out stays unfiled", () => {
+describe("recipientsOf", () => {
+	it("counts everybody in To, Cc and Bcc", () => {
+		assert.equal(recipientsOf(notSent), "jonas@example.org");
 		assert.equal(
-			outboxDisplayStatus({ status: "unfiled", sentAt: 1_750_000_000_000 }),
-			"unfiled",
+			recipientsOf({ ...mayHaveBeenSent, bccAddresses: ["ken@example.org"] }),
+			"amara@example.org\u00a0+2",
 		);
-	});
-
-	test("an unfiled message without a sent time is unconfirmed", () => {
-		assert.equal(outboxDisplayStatus({ status: "unfiled" }), "unconfirmed");
-	});
-
-	test("every other status shows as it is, with or without a sent time", () => {
-		for (const status of [
-			"queued",
-			"sending",
-			"sent",
-			"failed",
-			"blocked",
-		] as const) {
-			assert.equal(outboxDisplayStatus({ status }), status);
-			assert.equal(
-				outboxDisplayStatus({ status, sentAt: 1_750_000_000_000 }),
-				status,
-			);
-		}
-	});
-});
-
-describe("showsLastError", () => {
-	test("sent must NOT surface an error — never show an error subtitle on success (issue #192)", () => {
-		assert.equal(showsLastError("sent"), false);
-	});
-
-	test("failed and blocked surface their error", () => {
-		assert.equal(showsLastError("failed"), true);
-		assert.equal(showsLastError("blocked"), true);
-	});
-
-	test("unfiled surfaces its reason — the row exists only to carry it", () => {
-		assert.equal(showsLastError("unfiled"), true);
-	});
-
-	test("queued and sending carry no error", () => {
-		assert.equal(showsLastError("queued"), false);
-		assert.equal(showsLastError("sending"), false);
-	});
-});
-
-describe("isOutboxListRow", () => {
-	test("hides draft and sent rows", () => {
-		assert.equal(isOutboxListRow("draft"), false);
-		assert.equal(isOutboxListRow("sent"), false);
-	});
-
-	test("shows queued, sending, failed, blocked", () => {
-		assert.equal(isOutboxListRow("queued"), true);
-		assert.equal(isOutboxListRow("sending"), true);
-		assert.equal(isOutboxListRow("failed"), true);
-		assert.equal(isOutboxListRow("blocked"), true);
-	});
-
-	test("keeps an unfiled row listed — it is the only copy the user has", () => {
-		assert.equal(isOutboxListRow("unfiled"), true);
 	});
 });

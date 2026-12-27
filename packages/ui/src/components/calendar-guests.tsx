@@ -7,7 +7,6 @@ import {
 	CalendarFailureBlock,
 } from "./calendar-event-popup.js";
 import type { CalendarAttendee, RsvpState } from "./calendar-types.js";
-import { FailureAlert } from "./failure-alert.js";
 import { SuggestCombobox } from "./suggest-combobox.js";
 import { Button } from "./ui/button.js";
 import { ComboboxInput } from "./ui/combobox.js";
@@ -323,33 +322,5 @@ export function CalendarReplyRow({
 			</fieldset>
 			{failure && <CalendarFailureBlock failure={failure} />}
 		</div>
-	);
-}
-
-export interface CalendarInvitationsNotSentProps {
-	/** The guests whose invitation, update or cancellation did not go out. */
-	missed: readonly string[];
-	onRetry: () => void;
-	reportHref: string;
-	onDismiss: () => void;
-}
-
-/** The event is saved; these guests were not reached. */
-export function CalendarInvitationsNotSent({
-	missed,
-	onRetry,
-	reportHref,
-	onDismiss,
-}: CalendarInvitationsNotSentProps) {
-	if (missed.length === 0) return null;
-	const names = missed.join(", ");
-	return (
-		<FailureAlert
-			title={`Saved, but the ${missed.length === 1 ? "invitation" : "invitations"} to ${names} didn't go out.`}
-			onRetry={onRetry}
-			retryLabel="Try again"
-			reportHref={reportHref}
-			onDismiss={onDismiss}
-		/>
 	);
 }

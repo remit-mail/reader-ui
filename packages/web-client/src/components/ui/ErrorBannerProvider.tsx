@@ -48,7 +48,13 @@ export const ErrorBannerProvider = ({ children }: { children: ReactNode }) => {
 	return (
 		<ErrorBannerContext.Provider value={value}>
 			<NoticePlaces>
-				<PageBanner entries={errors} onDismiss={dismissError} />
+				<PageBanner
+					entries={errors}
+					onDismiss={(id) => {
+						errors.find((entry) => entry.id === id)?.onClose?.();
+						dismissError(id);
+					}}
+				/>
 				{children}
 			</NoticePlaces>
 		</ErrorBannerContext.Provider>

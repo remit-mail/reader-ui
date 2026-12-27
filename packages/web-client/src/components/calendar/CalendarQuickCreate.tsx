@@ -40,7 +40,6 @@ import type {
 import { calendarEventReportHref } from "../../lib/calendar-report";
 import { inlineLink, NavLink, useBackCloses } from "../../routing";
 import { useIsAddingCalendar } from "./AddCalendar";
-import { useCalendarSession } from "./CalendarSession";
 
 /** What stays free between a new event's block and the sheet, in pixels. */
 const BLOCK_GAP = 16;
@@ -103,7 +102,6 @@ export function CalendarQuickCreate({
 	const { defaultSenderId } = useCalendarSenders();
 	const [guestQuery, setGuestQuery] = useState("");
 	const guestSuggestions = useGuestSuggestions(guestQuery);
-	const calendarSession = useCalendarSession();
 	const { draft } = session;
 	const [mode, setMode] = useState<QuickCreateMode>("event");
 	const [taskFields, setTaskFields] = useState<QuickTaskFields>({
@@ -275,7 +273,6 @@ export function CalendarQuickCreate({
 			(outcome) => {
 				if (outcome.kind === "created") {
 					dispatch({ type: "saved" });
-					calendarSession.trackSends(outcome.sends);
 					onSaved(outcome.calendarObjectId);
 					return;
 				}

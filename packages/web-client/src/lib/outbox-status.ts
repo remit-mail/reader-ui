@@ -2,39 +2,29 @@ import type {
 	RemitImapOutboxMessageResponse,
 	RemitImapOutboxMessageStatus,
 } from "@remit/api-http-client/types.gen.ts";
-import type { OutboxStatus } from "@remit/ui";
+import type { OutboxWord } from "@remit/ui";
+
+type Mail = RemitImapOutboxMessageResponse;
 
 /**
- * The status an outbox message shows, or null for a draft (drafts live in a
- * separate view).
+ * What the app says about a mail in the Outbox. For the person it is sent as soon
+ * as remit took it over.
  *
- * The API's `unfiled` has two meanings, and `sentAt` tells them apart: with it
- * the message went out and only its copy in Sent is missing, without it remit
- * can't account for the message.
+ * An `unfiled` mail with `sentAt` went out for sure, and only its copy in Sent is
+ * missing. That comes first, because the server says `mayHaveArrived` of every
+ * `unfiled` mail. It says it also when an earlier attempt can have delivered a mail
+ * whose last attempt failed. A server from before that field has only `unfiled`.
  */
-export const outboxDisplayStatus = ({
+export const outboxWord = ({
 	status,
 	sentAt,
-}: Pick<
-	RemitImapOutboxMessageResponse,
-	"status" | "sentAt"
->): OutboxStatus | null => {
-	if (status === "draft") return null;
-	if (status === "unfiled" && !sentAt) return "unconfirmed";
-	return status;
+	mayHaveArrived,
+}: Pick<Mail, "status" | "sentAt" | "mayHaveArrived">): OutboxWord => {
+	if (status === "unfiled" && sentAt) return "sentNotFiled";
+	if (mayHaveArrived || status === "unfiled") return "mayHaveBeenSent";
+	if (status === "failed" || status === "blocked") return "notSent";
+	return "sent";
 };
-
-/**
- * Whether a status carries a `lastError` worth surfacing in the UI.
- *
- * Critically: `sent` is NOT included. A successful send must never display
- * a stale lastError — that is the contradictory "green check + 'SMTP not
- * configured'" UI bug from issue #192. `unfiled` is: the message was
- * sent but not filed, or may have been sent, and the reason is the whole
- * point of the row still being there.
- */
-export const showsLastError = (status: RemitImapOutboxMessageStatus): boolean =>
-	status === "failed" || status === "blocked" || status === "unfiled";
 
 /**
  * Whether the outbox list view should render this row.
@@ -49,6 +39,27 @@ export const isOutboxListRow = (
 	status: RemitImapOutboxMessageStatus,
 ): boolean => status !== "draft" && status !== "sent";
 
+/** It wasn't sent, or nobody knows. These count in the number beside Outbox. */
+export const needsALook = (mail: Mail): boolean => {
+	if (!isOutboxListRow(mail.status)) return false;
+	const word = outboxWord(mail);
+	return word === "notSent" || word === "mayHaveBeenSent";
+};
+
 /** Remit took the mail over. In every other status it is still the person's to send. */
 export const remitHasMail = (status: RemitImapOutboxMessageStatus): boolean =>
 	status !== "draft" && status !== "failed" && status !== "blocked";
+
+/** The first address, and how many more people may have the mail. */
+export const recipientsOf = ({
+	toAddresses,
+	ccAddresses,
+	bccAddresses,
+}: Pick<Mail, "toAddresses" | "ccAddresses" | "bccAddresses">): string => {
+	const [first = "No recipients", ...others] = [
+		...toAddresses,
+		...ccAddresses,
+		...bccAddresses,
+	];
+	return others.length > 0 ? `${first}\u00a0+${others.length}` : first;
+};

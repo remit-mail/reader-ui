@@ -7,6 +7,8 @@ import {
 	messageUrl,
 } from "@/mocks/story-frame/compose-world";
 import { mailHandlers } from "@/mocks/story-frame/mail-handlers";
+import { mailWorld } from "@/mocks/story-frame/mail-world";
+import { notSent, oneOfEach } from "@/mocks/story-frame/outbox-mails";
 
 const world = composeWorld();
 
@@ -24,11 +26,6 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const page = () => within(document.body);
-
-const rows = (): HTMLElement[] =>
-	Array.from(document.querySelectorAll<HTMLElement>("[data-list-row]"));
-
-const unsent = ["Design review notes", "Re: contract"];
 
 const composeAndSearch = async () => {
 	await userEvent.click(await page().findByRole("button", { name: "Compose" }));
@@ -81,29 +78,17 @@ export const ComposeOnThePhone: Story = {
 
 export const EditADraftFromTheOutbox: Story = {
 	tags: ["!dev"],
-	args: { url: "/mail/outbox" },
+	args: { url: `/mail/outbox/draft/${notSent.outboxMessageId}` },
+	parameters: {
+		msw: { handlers: mailHandlers(mailWorld({ outbox: oneOfEach })) },
+	},
 	play: async () => {
-		await page().findByText("Design review notes");
-		const edits = page().getAllByRole("button", { name: "Edit as draft" });
-		const [first] = edits;
-		if (!first) throw new Error("no outbox row offers Edit as draft");
-		let row: HTMLElement = first;
-		while (
-			row.parentElement &&
-			within(row.parentElement).queryAllByRole("button", {
-				name: "Edit as draft",
-			}).length === 1
-		)
-			row = row.parentElement;
-		const subject = unsent.find((candidate) =>
-			row.textContent?.includes(candidate),
+		await userEvent.click(
+			await page().findByRole("button", { name: "Edit as draft" }),
 		);
-		await userEvent.click(first);
-
 		const field = await page().findByPlaceholderText("Subject");
-		await waitFor(() => expect(field).toHaveValue(subject));
-		const others = unsent.filter((candidate) => candidate !== subject);
-		await expect(page().getByText(others[0] ?? "")).toBeVisible();
+		await waitFor(() => expect(field).toHaveValue("Design review notes"));
+		await expect(page().getByText("Signed lease")).toBeVisible();
 	},
 };
 

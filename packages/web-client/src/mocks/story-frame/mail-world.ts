@@ -401,79 +401,6 @@ const remitDrafts: RemitImapOutboxMessageResponse[] = [
 	}),
 ];
 
-export const outboxInEveryStatus: RemitImapOutboxMessageResponse[] = [
-	outboxMessage({
-		id: "queued",
-		accountId: WORK,
-		to: "ada@acme.example",
-		subject: "Re: Q3 planning",
-		body: "Thursday it is.",
-		status: "queued",
-		ago: 2 * MINUTE,
-	}),
-	outboxMessage({
-		id: "sending",
-		accountId: WORK,
-		to: "team@acme.example",
-		subject: "Weekly update",
-		body: "Highlights from this week.",
-		status: "sending",
-		ago: 3 * MINUTE,
-	}),
-	outboxMessage({
-		id: "sent",
-		accountId: WORK,
-		to: "grace@example.org",
-		subject: "Invoice #1042",
-		body: "Paid, thanks.",
-		status: "sent",
-		ago: 16 * MINUTE,
-		sentAgo: 16 * MINUTE,
-	}),
-	outboxMessage({
-		id: "unfiled",
-		accountId: PERSONAL,
-		to: "amara@example.org",
-		subject: "Signed lease",
-		body: "Signed and attached.",
-		status: "unfiled",
-		ago: 22 * MINUTE,
-		sentAgo: 22 * MINUTE,
-		lastError: "Sent, but not filed: this account has no Sent folder",
-	}),
-	outboxMessage({
-		id: "unconfirmed",
-		accountId: PERSONAL,
-		to: "amara@example.org",
-		subject: "Moving date",
-		body: "The first of the month works for us.",
-		status: "unfiled",
-		ago: 28 * MINUTE,
-		lastError:
-			"Sending stopped before the result was stored, so this message may already have been delivered. Check with the recipient before sending it again.",
-	}),
-	outboxMessage({
-		id: "failed",
-		accountId: WORK,
-		to: "jonas@example.org",
-		subject: "Design review notes",
-		body: "Notes from today.",
-		status: "failed",
-		ago: 34 * MINUTE,
-		lastError: "SMTP connection timed out",
-	}),
-	outboxMessage({
-		id: "blocked",
-		accountId: PERSONAL,
-		to: "ken@example.org",
-		subject: "Re: contract",
-		body: "Looks good to me.",
-		status: "blocked",
-		ago: DAY,
-		lastError: "No SMTP server configured for this account",
-	}),
-];
-
 export const newsletterBacklog = (
 	count: number,
 ): RemitImapThreadMessageResponse[] =>
@@ -521,7 +448,7 @@ export const mailWorld = (overrides: Partial<MailWorld> = {}): MailWorld => ({
 	),
 	labels: [],
 	threads: [...inboxThreads, ...serverDrafts],
-	outbox: [...remitDrafts, ...outboxInEveryStatus],
+	outbox: remitDrafts,
 	quarantine: [],
 	syncWarnings: [],
 	syncWarningsTotal: 0,
