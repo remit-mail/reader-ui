@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import type { CidResolver } from "../lib/cid-resolver.js";
 import { cn } from "../lib/cn.js";
+import { splitQuotedText } from "../lib/email-quote.js";
 import {
 	classifyEmailRenderTreatment,
 	type EmailRenderCategory,
@@ -9,6 +10,7 @@ import { createEmailSanitizer } from "../lib/email-sanitizer.js";
 import { PHONE_MEDIA_QUERY } from "../lib/layout-breakpoints.js";
 import { useMatchMedia } from "../lib/use-match-media.js";
 import { IsolatedEmailFrame } from "./isolated-email-frame.js";
+import { Button } from "./ui/button.js";
 
 export type { EmailRenderCategory } from "../lib/email-render-treatment.js";
 
@@ -41,6 +43,11 @@ export interface MessageBodyViewProps {
 	resolveCid?: CidResolver;
 	/** Optional host image loader. Called only after explicit image permission. */
 	loadExternalImage?: (url: string) => Promise<Blob>;
+	/**
+	 * The mail answers another one, so on a phone the older mail it ends with
+	 * waits behind "Show quoted text".
+	 */
+	isReply?: boolean;
 	/** Extra classes for the body wrapper. */
 	className?: string;
 	/**
@@ -61,6 +68,35 @@ const EmptyBody = () => (
 		This message has no body content.
 	</p>
 );
+
+const PlainText = ({
+	text,
+	foldQuote,
+}: {
+	text: string;
+	foldQuote: boolean;
+}) => {
+	const [quoteShown, setQuoteShown] = useState(false);
+	const { own, quoted } = splitQuotedText(text);
+	const folds = foldQuote && !quoteShown && quoted !== "";
+	return (
+		<>
+			<pre className="email-text whitespace-pre-wrap text-dense leading-relaxed">
+				{folds ? own : text}
+			</pre>
+			{folds && (
+				<Button
+					variant="link"
+					size="lg"
+					onClick={() => setQuoteShown(true)}
+					className="h-11 px-0 font-normal text-muted-foreground"
+				>
+					Show quoted text
+				</Button>
+			)}
+		</>
+	);
+};
 
 /**
  * The message-body region of a reading pane. The sandboxed email frame — and
@@ -106,10 +142,12 @@ export const MessageBodyView = ({
 	allowImages = false,
 	resolveCid,
 	loadExternalImage,
+	isReply = false,
 	className,
 	renderBlockedNotice,
 }: MessageBodyViewProps) => {
 	const isPhone = useMatchMedia(PHONE_MEDIA_QUERY);
+	const foldQuote = isPhone && isReply;
 	const plan = useMemo(
 		() => ({
 			html,
@@ -133,6 +171,7 @@ export const MessageBodyView = ({
 			allowExternalImages: allowImages,
 			resolveCid,
 			skeletonImages: isPhone,
+			foldQuote,
 			resolveExternalImage: loadExternalImage
 				? (url) => {
 						plan.urls.add(url);
@@ -141,7 +180,16 @@ export const MessageBodyView = ({
 				: undefined,
 		});
 		return sanitize(html);
-	}, [html, allowImages, resolveCid, isPhone, loadExternalImage, loaded, plan]);
+	}, [
+		html,
+		allowImages,
+		resolveCid,
+		isPhone,
+		foldQuote,
+		loadExternalImage,
+		loaded,
+		plan,
+	]);
 	useEffect(() => {
 		if (!allowImages || !loadExternalImage) return;
 		let stopped = false;
@@ -244,9 +292,7 @@ export const MessageBodyView = ({
 				// Plain text is not an email document: it has no ground of its own and
 				// no layout to respect, so it keeps the message's gutter rather than
 				// running to the pane edge like the sandboxed frame does.
-				<pre className="email-text whitespace-pre-wrap text-dense leading-relaxed">
-					{text}
-				</pre>
+				<PlainText key={text} text={text} foldQuote={foldQuote} />
 			) : (
 				<EmptyBody />
 			)}

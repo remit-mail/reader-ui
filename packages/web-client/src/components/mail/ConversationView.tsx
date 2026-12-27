@@ -30,6 +30,11 @@ import {
 	startOpenedFolders,
 } from "../../lib/opened-folders";
 import {
+	showNoRawEmails,
+	toggleRawEmail,
+	useRawEmails,
+} from "../../lib/raw-emails";
+import {
 	type ReplyMode,
 	useOpenReply,
 	useOpenThreadPath,
@@ -163,7 +168,7 @@ export const ConversationView = ({
 	// The newest email as the conversation opened, for an address that names none.
 	const [newestId, setNewestId] = useState<string>();
 	const [focusedIndex, setFocusedIndex] = useState(0);
-	const [rawIds, setRawIds] = useState<ReadonlySet<string>>(new Set());
+	const rawIds = useRawEmails();
 	const [drawer, setDrawer] = useState<EmailDrawer>({
 		open: false,
 		shows: "more",
@@ -185,20 +190,12 @@ export const ConversationView = ({
 				),
 			);
 			setFocusedIndex(0);
-			setRawIds(new Set());
+			showNoRawEmails();
 		}
 	}, [threadId, messages, currentThreadId, selectedMessageId]);
 
 	const toggleExpanded = useCallback((messageId: string) => {
 		setExpandedIds((prev) => {
-			const next = new Set(prev);
-			if (!next.delete(messageId)) next.add(messageId);
-			return next;
-		});
-	}, []);
-
-	const toggleRaw = useCallback((messageId: string) => {
-		setRawIds((prev) => {
 			const next = new Set(prev);
 			if (!next.delete(messageId)) next.add(messageId);
 			return next;
@@ -446,7 +443,7 @@ export const ConversationView = ({
 							toggleStar(messageId, hasStars)
 						}
 						rawIds={rawIds}
-						onToggleRaw={toggleRaw}
+						onToggleRaw={toggleRawEmail}
 						onDetails={
 							barEmail.messageId === spamRow?.messageId
 								? onOpenIntelligence
@@ -546,7 +543,7 @@ export const ConversationView = ({
 						}
 						accountId={mailboxAccountId}
 						showRaw={rawIds.has(message.messageId)}
-						onToggleRaw={() => toggleRaw(message.messageId)}
+						onToggleRaw={() => toggleRawEmail(message.messageId)}
 						mobile={mobile}
 						alone={messageCount === 1 && !hasNextPage}
 						// The bar holds the drawer.

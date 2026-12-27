@@ -4,7 +4,15 @@ import {
 	categoryVariant,
 	type ThreadCategory,
 } from "../category-presentation.js";
-import { BellOff, MailCheck, ShieldX, Sparkles, Star } from "../icons.js";
+import {
+	BadgeCheck,
+	BellOff,
+	Code,
+	MailCheck,
+	ShieldX,
+	Sparkles,
+	Star,
+} from "../icons.js";
 import { cn } from "../lib/cn.js";
 import {
 	IntelligenceCalendar,
@@ -90,6 +98,12 @@ export interface IntelligenceQuickActions {
 	 * actions with one contextual control.
 	 */
 	onReportSpam?: () => void;
+	trusted?: boolean;
+	/** Wired where the email has no menu of its own, as is the one below. */
+	onToggleTrusted?: () => void;
+	/** The source shows instead of the email. */
+	raw?: boolean;
+	onToggleRaw?: () => void;
 }
 
 /**
@@ -342,6 +356,25 @@ export function IntelligencePanel({
 									danger
 									onClick={actions.onReportSpam}
 									pending={reportSpamPending}
+								/>
+							)}
+							{actions?.onToggleTrusted && (
+								<QuickAction
+									icon={<BadgeCheck className="size-3.5" />}
+									label={
+										actions.trusted
+											? "Stop trusting this sender"
+											: "Trust this sender"
+									}
+									active={actions.trusted}
+									onClick={actions.onToggleTrusted}
+								/>
+							)}
+							{actions?.onToggleRaw && (
+								<QuickAction
+									icon={<Code className="size-3.5" />}
+									label={actions.raw ? "Show formatted" : "Show raw email"}
+									onClick={actions.onToggleRaw}
 								/>
 							)}
 						</div>

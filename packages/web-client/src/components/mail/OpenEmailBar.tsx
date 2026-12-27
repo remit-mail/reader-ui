@@ -67,6 +67,7 @@ export function OpenEmailBar({
 }: OpenEmailBarProps) {
 	const { accounts } = useMailContext();
 	const isBarsOwn = about.messageId === email.messageId;
+	const openDetails = isBarsOwn ? onDetails : undefined;
 
 	const onRemoved = useCloseRemovedThread(email.messageId);
 	const bar = useEmailActions(email, onRemoved);
@@ -152,13 +153,17 @@ export function OpenEmailBar({
 				}),
 				inSpam: own.inSpam,
 				onToggleSpam: closeAnd(own.toggleSpam),
-				onDetails: isBarsOwn && onDetails ? closeAnd(onDetails) : undefined,
-				trusted,
-				onToggleTrusted: sender
-					? closeAnd(() => toggleTrusted(sender.addressId, trusted))
-					: undefined,
-				raw: rawIds.has(about.messageId),
-				onToggleRaw: closeAnd(() => onToggleRaw(about.messageId)),
+				// The details hold the last two, for the email they know.
+				...(openDetails
+					? { onDetails: closeAnd(openDetails) }
+					: {
+							trusted,
+							onToggleTrusted: sender
+								? closeAnd(() => toggleTrusted(sender.addressId, trusted))
+								: undefined,
+							raw: rawIds.has(about.messageId),
+							onToggleRaw: closeAnd(() => onToggleRaw(about.messageId)),
+						}),
 			}}
 		/>
 	);

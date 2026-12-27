@@ -28,6 +28,7 @@ import type {
 	OrganizeOperationsPreviewOrganizeResponse,
 	OutboxOperationsListOutboxMessagesResponse,
 	PeopleOperationsListPeopleErrors,
+	RemitImapAccountResponse,
 	RemitImapCalendarEventInstance,
 	RemitImapCalendarResponse,
 	RemitImapConfigDescriptionResponse,
@@ -136,6 +137,7 @@ const bodyPartsOf = (
 
 const describe = (
 	row: RemitImapThreadMessageResponse,
+	account: RemitImapAccountResponse | undefined,
 	body: string | undefined,
 	files: RemitImapDescribeMessageResponse["bodyParts"] = [],
 ): RemitImapDescribeMessageResponse => ({
@@ -164,7 +166,16 @@ const describe = (
 				addressOrder: 0,
 			},
 		],
-		to: [],
+		to: account
+			? [
+					{
+						addressId: `addr-${account.accountId}`,
+						normalizedEmail: account.email,
+						addressRole: "to",
+						addressOrder: 0,
+					},
+				]
+			: [],
 		cc: [],
 		bcc: [],
 		replyTo: [],
@@ -516,7 +527,12 @@ export const mailHandlers = (
 					{ status: 404 },
 				);
 			return HttpResponse.json<RemitImapDescribeMessageResponse>(
-				describe(row, world.bodies[row.messageId], world.files[row.messageId]),
+				describe(
+					row,
+					world.accounts.find(({ accountId }) => accountId === row.accountId),
+					world.bodies[row.messageId],
+					world.files[row.messageId],
+				),
 			);
 		}),
 		http.patch(

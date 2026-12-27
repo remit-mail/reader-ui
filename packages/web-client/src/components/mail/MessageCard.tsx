@@ -24,6 +24,7 @@ import { useNoConnection } from "../../hooks/useNoConnection";
 import { toDisplayCategory } from "../../lib/display-category";
 import { whyItFailed } from "../../lib/error-classifier";
 import { formatDatePreset, formatEmailDateTime } from "../../lib/format";
+import { useMailContext } from "../../lib/mail-context";
 import {
 	isMessageGoneFromServerError,
 	isMessageNotFoundError,
@@ -229,6 +230,10 @@ const ExpandedCard = ({
 	const isBlocked =
 		messageData?.envelope.from[0]?.flags?.blocked?.value === true;
 	const fromAddressId = messageData?.envelope.from[0]?.addressId;
+	const { accounts } = useMailContext();
+	const onlyToMe = messageData?.envelope.to.every(({ normalizedEmail }) =>
+		accounts.some(({ email }) => email.toLowerCase() === normalizedEmail),
+	);
 	const message = toThreadMessageData(threadMessage);
 
 	const autoMovedNode =
@@ -259,6 +264,7 @@ const ExpandedCard = ({
 					<AddressList label="To" addresses={messageData.envelope.to} />
 				) : null
 			}
+			foldsTo={mobile ? (onlyToMe ? "folded" : "shown") : undefined}
 			indicators={
 				autoMovedNode || !mobile ? (
 					<div className="flex flex-wrap items-center gap-1.5 mt-0.5">
@@ -376,6 +382,7 @@ const ExpandedCard = ({
 								isTrusted={isTrusted}
 								isBlocked={isBlocked}
 								category={toDisplayCategory(threadMessage.category)}
+								subject={threadMessage.subject}
 							/>
 							<MessageAttachments
 								messageId={threadMessage.messageId}

@@ -154,6 +154,7 @@ const CLASS_NAMES = {
 /** In a phone's month, a day is one button that opens the list of its events. */
 const PHONE_MONTH_CLASS_NAMES = {
 	...CLASS_NAMES,
+	event: cn(CLASS_NAMES.event, "min-h-11 text-sm"),
 	moreIndicator: "absolute inset-0 flex items-start rounded-none px-1 pt-1.5",
 };
 

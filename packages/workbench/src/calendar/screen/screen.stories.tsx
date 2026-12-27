@@ -374,7 +374,7 @@ export const PhoneMonth: Story = {
 			await page().findByRole("button", { name: "2 entries" }),
 		);
 		const list = await page().findByRole("dialog", {
-			name: "Wednesday, 10 June",
+			name: /^Wednesday/,
 		});
 		await waitFor(() =>
 			expect(

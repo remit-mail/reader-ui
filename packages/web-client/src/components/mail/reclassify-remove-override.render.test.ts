@@ -78,7 +78,9 @@ describe("the reclassify picker on a sender that already carries an override", (
 		});
 
 		harness = createDomHarness();
-		harness.renderApp(createElement(IntelligencePane, { thread }));
+		harness.renderApp(
+			createElement(IntelligencePane, { thread, onClose: () => undefined }),
+		);
 
 		await harness.waitFor(
 			() => harness?.text().includes("your override") === true,
@@ -120,7 +122,9 @@ describe("the reclassify picker on a sender that already carries an override", (
 		});
 
 		harness = createDomHarness();
-		harness.renderApp(createElement(IntelligencePane, { thread }));
+		harness.renderApp(
+			createElement(IntelligencePane, { thread, onClose: () => undefined }),
+		);
 
 		await harness.waitFor(
 			() => harness?.text().includes("reclassify") === true,

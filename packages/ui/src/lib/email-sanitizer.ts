@@ -1,6 +1,7 @@
 import DOMPurify from "dompurify";
 import type { CidResolver } from "./cid-resolver.js";
 import { generateLayoutClampCSS } from "./email-layout-clamp.js";
+import { foldQuotedHtml, QUOTE_FOLD_CSS } from "./email-quote.js";
 
 export type { CidResolver } from "./cid-resolver.js";
 export { generateLayoutClampCSS } from "./email-layout-clamp.js";
@@ -20,6 +21,8 @@ export interface SanitizeOptions {
 	resolveCid?: CidResolver;
 	/** A missing picture keeps an empty block in its own shape, without words. */
 	skeletonImages?: boolean;
+	/** The older mail that this one quotes at its end waits behind one line. */
+	foldQuote?: boolean;
 }
 
 /**
@@ -592,15 +595,17 @@ export const createEmailSanitizer = (options: SanitizeOptions = {}) => {
 		const hasAuthorBackground = detectAuthorBackground(html);
 		const hasAuthorSpacing = detectAuthorSpacing(html);
 
-		const sanitized = purify.sanitize(html, config);
+		const body = purify.sanitize(html, { ...config, RETURN_DOM: true }) as HTMLElement;
+		if (options.foldQuote) foldQuotedHtml(body);
 
 		// Layout clamp always applies — it keeps wide author markup (fixed-width
 		// tables, oversized images, long URLs) from breaking out of the column
 		// and unlocking horizontal page scroll on mobile (#374). Independent of
 		// any color concerns because it touches layout only.
-		const layoutCss = generateLayoutClampCSS();
+		const layoutCss =
+			generateLayoutClampCSS() + (options.foldQuote ? QUOTE_FOLD_CSS : "");
 		return {
-			html: `<style>${layoutCss}</style>${sanitized}`,
+			html: `<style>${layoutCss}</style>${body.innerHTML}`,
 			hasAuthorBackground,
 			hasAuthorSpacing,
 			blockedExternalImageCount: blockedExternalImages.size,

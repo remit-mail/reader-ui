@@ -1,4 +1,7 @@
-import { userSettingsOperationsGetUserSettingsOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import {
+	messageOperationsDescribeMessageOptions,
+	userSettingsOperationsGetUserSettingsOptions,
+} from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type {
 	RemitImapMessageSpamVerdict,
 	RemitImapThreadMessageResponse,
@@ -27,12 +30,15 @@ import { useJunkMailbox } from "../../hooks/useArchiveMailbox";
 import { useFilterList } from "../../hooks/useFilters";
 import { useIntelligenceCalendar } from "../../hooks/useIntelligenceCalendar";
 import { useIntelligenceData } from "../../hooks/useIntelligenceData";
+import { useIsDesktop } from "../../hooks/useMediaQuery";
 import {
 	useOnConversation,
 	useWaitingFiling,
 } from "../../hooks/useOnConversation";
 import { useReportSpam } from "../../hooks/useReportSpam";
+import { useToggleTrusted } from "../../hooks/useToggleTrusted";
 import { useUpdateAddressFlags } from "../../hooks/useUpdateAddressFlags";
+import { toggleRawEmail, useRawEmails } from "../../lib/raw-emails";
 import { isRescueCandidate } from "../../lib/rescue-candidates";
 import { recordRescueSentToJunk } from "../../lib/rescue-telemetry";
 import { remitSpamLabel, unknownReasonReportHref } from "../../lib/spam";
@@ -67,6 +73,8 @@ export interface IntelligencePaneProps {
 	onAfterOptimisticRemove?: (messageIds: string[]) => void;
 	onReplyWithText?: ReplyWithText;
 	onOpenThread?: (target: OpenThreadTarget) => void;
+	/** Closes the details, for a press whose result is on the page under them. */
+	onClose: () => void;
 }
 
 /**
@@ -262,12 +270,48 @@ function SpamVerdictSection({
 	);
 }
 
+/**
+ * Two rare actions on one email. On desktop they are in the email's own menu;
+ * without that menu they are here.
+ */
+function useRareEmailActions(
+	messageId: string,
+	onClose: () => void,
+): Pick<
+	IntelligenceQuickActions,
+	"trusted" | "onToggleTrusted" | "raw" | "onToggleRaw"
+> {
+	const isDesktop = useIsDesktop();
+	const raw = useRawEmails().has(messageId);
+	const { data } = useQuery({
+		...messageOperationsDescribeMessageOptions({ path: { messageId } }),
+		enabled: !isDesktop,
+	});
+	const { toggleTrusted } = useToggleTrusted({ messageId });
+	if (isDesktop) return {};
+	const sender = data?.envelope.from[0];
+	const trusted = sender?.flags?.trusted?.value === true;
+	return {
+		trusted,
+		onToggleTrusted: sender
+			? () => toggleTrusted(sender.addressId, trusted)
+			: undefined,
+		raw,
+		onToggleRaw: () => {
+			toggleRawEmail(messageId);
+			onClose();
+		},
+	};
+}
+
 interface WiredPanelProps {
 	thread: RemitImapThreadMessageResponse;
 	accountId?: string;
 	onAfterOptimisticRemove?: (messageIds: string[]) => void;
 	onReplyWithText?: ReplyWithText;
 	onOpenThread?: (target: OpenThreadTarget) => void;
+	/** Closes the details, for a press whose result is on the page under them. */
+	onClose: () => void;
 }
 
 /**
@@ -279,7 +323,9 @@ function WiredPanel({
 	onAfterOptimisticRemove,
 	onReplyWithText,
 	onOpenThread,
+	onClose,
 }: WiredPanelProps) {
+	const rareActions = useRareEmailActions(thread.messageId, onClose);
 	const { data: threadData, address, addressId } = useIntelligenceData(thread);
 	const { junkMailboxId } = useJunkMailbox(accountId);
 	const calendar = useIntelligenceCalendar(
@@ -377,6 +423,7 @@ function WiredPanel({
 	// never reachable in a state where a click can only fail (issue #51).
 	const canUpdateFlags = addressId !== undefined;
 	const actions: IntelligenceQuickActions = {
+		...rareActions,
 		onToggleVip: canUpdateFlags ? handleToggleVip : undefined,
 		onToggleMute: canUpdateFlags ? handleToggleMute : undefined,
 		onReclassify: canUpdateFlags ? () => setReclassifyOpen(true) : undefined,
