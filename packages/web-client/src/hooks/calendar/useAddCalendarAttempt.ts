@@ -26,6 +26,7 @@ import {
 	useQueryClient,
 } from "@tanstack/react-query";
 import { useEffect, useEffectEvent, useRef } from "react";
+import { v4 as uuidv4 } from "uuid";
 import {
 	clearTypedCalendar,
 	type TypedCalendar,
@@ -40,8 +41,7 @@ export type CreateCalendarVariables =
 
 const ours = { mutationKey: ["add-calendar"] };
 
-const urlSegmentFor = (): string =>
-	`subscribed-${crypto.randomUUID().slice(0, 8)}`;
+const urlSegmentFor = (): string => `subscribed-${uuidv4().slice(0, 8)}`;
 
 const COLORS: readonly RemitImapCalendarColor[] = [
 	"Cal1",

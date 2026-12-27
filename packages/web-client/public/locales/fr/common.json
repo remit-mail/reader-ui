@@ -44,6 +44,12 @@
     "failed": "L’agenda n’a pas été ajouté.",
     "failedAddress": "Ce n’est pas l’adresse web d’un agenda. Copiez à nouveau l’adresse entière. Elle commence par https:// et celle de Google se termine par .ics.",
     "failedRead": "Remit n’a pas pu lire d’agenda à cette adresse. Copiez-la à nouveau et vérifiez qu’il s’agit bien de l’adresse secrète : l’adresse publique de Google ne fonctionne que pour un agenda visible par tous. Si cela échoue encore, réessayez plus tard.",
+    "failedNoCalendar": "Il n’y a pas d’agenda à cette adresse, ou Remit n’a pas le droit de le lire. Copiez-la à nouveau et vérifiez qu’il s’agit bien de l’adresse secrète : l’adresse publique de Google ne fonctionne que pour un agenda visible par tous.",
+    "failedSiteFault": "Le site de cet agenda ne peut pas l’envoyer pour l’instant. Réessayez plus tard. Si cela échoue encore, copiez à nouveau l’adresse.",
+    "failedNoConnection": "Remit n’a pas pu se connecter au site de cet agenda. Copiez à nouveau l’adresse entière. Si c’est la bonne, réessayez plus tard.",
+    "failedTimeout": "Cet agenda a mis trop de temps à arriver. Réessayez plus tard.",
+    "failedNotACalendar": "Remit n’a pas pu lire d’agenda à cette adresse. Vérifiez qu’il s’agit bien de l’adresse de l’agenda lui-même : celle de Google se termine par .ics. Si c’est la bonne, réessayez plus tard.",
+    "failedSeveral": "Il y a plus d’un agenda à cette adresse, et Remit en ajoute un à la fois. Copiez l’adresse d’un seul de ces agendas.",
     "failedTooLarge": "Cet agenda est trop volumineux pour Remit : un agenda peut faire au maximum {{limit}} Mo. Ajoutez-en un plus petit : dans Google, vous pouvez créer un nouvel agenda, y copier seulement les événements dont vous avez besoin, puis ajouter celui-là.",
     "failedOther": "Remit n’a pas pu le faire pour l’instant. Vérifiez votre connexion et réessayez."
   }
