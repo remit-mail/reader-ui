@@ -12,6 +12,7 @@ import {
 import { CalendarDays } from "@remit/ui/icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { rereadEvents } from "../../hooks/calendar/useCalendars";
 import { invalidateSidebar } from "../../lib/sidebar";
 import { SERVICES, sharedServicesOf } from "../../lib/sign-in";
 import {
@@ -60,6 +61,8 @@ export function AccountServices({
 		...accountDetailOperationsUpdateAccountMutation(),
 		onSuccess: () => {
 			void invalidateSidebar(queryClient);
+			// The server leaves out the events of a calendar that is off.
+			void rereadEvents(queryClient, []);
 			return queryClient.invalidateQueries({
 				queryKey: configOperationsGetConfigQueryKey(),
 			});

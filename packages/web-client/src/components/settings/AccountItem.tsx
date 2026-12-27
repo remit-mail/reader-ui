@@ -160,7 +160,9 @@ export function AccountItem({
 					title={`${ended.name} ended the sign-in.`}
 					error={[
 						provider ? "Sign in again to go on." : notOfferedText(ended.name),
-						!mailSignIn && "Your mail still works.",
+						!mailSignIn &&
+							account.syncedServices.includes("Mail") &&
+							"Your mail still works.",
 					]
 						.filter(Boolean)
 						.join(" ")}

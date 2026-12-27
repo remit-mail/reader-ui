@@ -267,6 +267,15 @@ describe("AccountServices", () => {
 		assert.doesNotMatch(mounted.text(), /ended the sign-in/);
 	});
 
+	it("doesn't say that mail works while it is off", async () => {
+		const mounted = await mount({
+			...appPassword(googleSignIn({ state: "Ended" })),
+			syncedServices: ["Calendar"],
+		});
+		assert.match(mounted.text(), /ended the sign-in/);
+		assert.doesNotMatch(mounted.text(), /Your mail still works/);
+	});
+
 	it("switches a service off and says nothing about it", async () => {
 		const mounted = await mount(
 			mailAndCalendar({ syncedServices: ["Mail", "Calendar"] }),
