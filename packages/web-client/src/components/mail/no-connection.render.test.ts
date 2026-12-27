@@ -248,7 +248,7 @@ describe("an earlier email in a conversation", () => {
 		if (id && TEXTS[id])
 			return {
 				message: { messageId: id },
-				envelope: { from: [], to: [] },
+				envelope: { from: [], to: [], cc: [] },
 				bodyParts: [
 					{
 						bodyPartId: `part-${id}`,
