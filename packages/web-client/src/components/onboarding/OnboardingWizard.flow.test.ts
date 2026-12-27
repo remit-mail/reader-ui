@@ -17,13 +17,17 @@ import type { SignInProvider, SignInTask } from "../../lib/sign-in";
 import {
 	ACCOUNT,
 	appPassword,
+	GOOGLE,
+	MICROSOFT,
 	mailAndCalendar,
+	NORTHWIND,
+	outlookEnded,
 } from "../../mocks/story-frame/sign-in-world";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { makeSidebar } from "../../test-support/fixtures";
 import { type HttpMock, mockFetch } from "../../test-support/http";
 import { matthijs, matthijsFolders } from "../../test-support/special-folders";
-import { type MicrosoftReturn, OnboardingWizard } from "./OnboardingWizard";
+import { OnboardingWizard } from "./OnboardingWizard";
 
 let harness: DomHarness | undefined;
 let http: HttpMock;
@@ -41,7 +45,7 @@ const OK: TestConnectionResult = { imapSuccess: true, smtpSuccess: true };
  * Same-origin and hash-only: jsdom implements that navigation, so the redirect
  * the wizard starts runs for real instead of logging an unimplemented one.
  */
-const CONSENT_URL = "http://localhost/#microsoft-consent";
+const CONSENT_URL = "http://localhost/#consent";
 
 /** The last request of a lookup; the provider table and Mozilla come first. */
 const DOMAIN_LOOKUP = "config-v1.1.xml";
@@ -54,7 +58,7 @@ interface Backend {
 	mailboxCountSynced?: number;
 	accounts?: object[];
 	accountsAfterSignIn?: object[];
-	/** What the server's provider list holds. An older server sends none. */
+	/** What the server's provider list holds. */
 	signInProviders?: SignInProvider[];
 	/** What the server's answer to an account creation waits for. */
 	creating?: Promise<void>;
@@ -69,7 +73,6 @@ const cancelled: string[] = [];
 const start = (
 	backend: Backend = {},
 	skipWelcome = false,
-	microsoftReturn?: MicrosoftReturn,
 	signInTask?: SignInTask,
 ): DomHarness => {
 	http = mockFetch(async (call) => {
@@ -131,7 +134,6 @@ const start = (
 			onComplete: (accountId: string) => completed.push(accountId),
 			onCancel: () => cancelled.push("cancelled"),
 			onSignedIn: (accountId: string) => signedIn.push(accountId),
-			microsoftReturn,
 			signInTask,
 		}),
 	);
@@ -172,7 +174,6 @@ const walkToServers = async (
 		.queryAll("button")
 		.find((button) => button.textContent?.includes("Add your first account"));
 	if (welcome) dom.click(welcome);
-	clickText(dom, "Continue");
 	const emailField = dom.query<HTMLInputElement>("#onboarding-email");
 	assert.ok(emailField);
 	dom.type(emailField, email);
@@ -209,9 +210,10 @@ describe("OnboardingWizard — the first-run path", () => {
 		assert.equal(dom.query("#onboarding-email"), null);
 	});
 
-	it("starts at the connector picker when it is opened from Settings", () => {
+	it("asks for the address at once where the server lists no provider", () => {
 		const dom = start({}, true);
-		assert.match(dom.text(), /How does this account connect/);
+		assert.ok(dom.query("#onboarding-email"));
+		assert.doesNotMatch(dom.text(), /Which account do you want to add/);
 	});
 
 	it("fills the server settings from the address alone", async () => {
@@ -236,16 +238,6 @@ describe("OnboardingWizard — the first-run path", () => {
 		);
 	});
 
-	it("offers no Gmail sign-in on the connector step", () => {
-		const dom = start();
-		clickText(dom, "Add your first account");
-		assert.match(dom.text(), /How does this account connect/);
-		assert.doesNotMatch(
-			dom.text(),
-			/Gmail|Sign in with Google|No app passwords/,
-		);
-	});
-
 	it("falls back to a guess for a domain nobody has heard of", async () => {
 		const dom = start();
 		await walkToServers(dom, "alice@unheard-of.example");
@@ -256,7 +248,6 @@ describe("OnboardingWizard — the first-run path", () => {
 	it("refuses an address that is not one, without leaving the step", async () => {
 		const dom = start();
 		clickText(dom, "Add your first account");
-		clickText(dom, "Continue");
 		const emailField = dom.query<HTMLInputElement>("#onboarding-email");
 		assert.ok(emailField);
 		dom.type(emailField, "not-an-address");
@@ -413,21 +404,6 @@ const settle = async (dom: DomHarness): Promise<void> => {
 	}
 };
 
-/** Welcome → Connector → the Microsoft step, before the redirect starts. */
-const walkToMicrosoftStep = async (dom: DomHarness): Promise<void> => {
-	clickText(dom, "Add your first account");
-	clickText(dom, "Outlook / Microsoft 365");
-	clickText(dom, "Continue with Microsoft");
-	await settle(dom);
-};
-
-/** Welcome → Connector → the Microsoft step, with the redirect started. */
-const walkToRedirect = async (dom: DomHarness): Promise<void> => {
-	await walkToMicrosoftStep(dom);
-	clickText(dom, "Sign in with Microsoft");
-	await settle(dom);
-};
-
 /** `settle`, for a spec that has taken the clock over: tick instead of wait. */
 const settleOnMockedClock = async (dom: DomHarness): Promise<void> => {
 	for (let round = 0; round < 4; round += 1) {
@@ -457,93 +433,6 @@ const pageShow = (persisted: boolean): Event => {
 	return event;
 };
 
-describe("OnboardingWizard — the Microsoft redirect and the way back (#646)", () => {
-	afterEach(() => {
-		mock.timers.reset();
-		Reflect.deleteProperty(document, "visibilityState");
-	});
-
-	it("states the failure when the redirect never leaves the page (#964)", async () => {
-		const dom = start();
-		await walkToMicrosoftStep(dom);
-
-		// The stall watch is armed inside the click, so the clock has to be the
-		// mocked one before the button is pressed.
-		setVisibility("visible");
-		mock.timers.enable({ apis: ["setTimeout"] });
-		clickText(dom, "Sign in with Microsoft");
-		await settleOnMockedClock(dom);
-
-		assert.match(dom.text(), /Redirecting…/);
-
-		// No `pagehide` and no restore: the window stays where it is, being
-		// looked at, past the point where a redirect that is going to happen has
-		// happened.
-		await act(async () => {
-			mock.timers.tick(REDIRECT_STALL_MS);
-		});
-		await dom.flush();
-
-		const button = dom.byText("button", "Sign in with Microsoft");
-		assert.equal(
-			button.getAttribute("disabled"),
-			null,
-			"an `assign` that never navigated held the button busy for good",
-		);
-		assert.doesNotMatch(dom.text(), /Redirecting…/);
-		assert.ok(
-			dom.text().includes(redirectStallMessage("Microsoft")),
-			"the button went live again without saying what failed",
-		);
-	});
-
-	it("stays busy while the redirect is only being looked at", async () => {
-		const dom = start();
-		await walkToRedirect(dom);
-
-		assert.match(dom.text(), /Redirecting…/);
-
-		// An app-switch away and back during the `assign` fetch: the window is
-		// looked at again without ever having left.
-		setVisibility("visible");
-		dom.dispatch(dom.document, new Event("visibilitychange"));
-		dom.dispatch(dom.window, pageShow(false));
-		await settle(dom);
-
-		assert.match(
-			dom.text(),
-			/Redirecting…/,
-			"a look at a window that never left un-busied the button",
-		);
-	});
-
-	it("re-arms the button once the window has been away and come back", async () => {
-		const dom = start();
-		await walkToRedirect(dom);
-
-		setVisibility("hidden");
-		dom.dispatch(dom.document, new Event("visibilitychange"));
-		dom.dispatch(dom.window, new Event("pagehide"));
-		setVisibility("visible");
-		dom.dispatch(dom.document, new Event("visibilitychange"));
-		await settle(dom);
-
-		assert.doesNotMatch(dom.text(), /Redirecting…/);
-		assert.match(dom.text(), /Start over/);
-	});
-
-	it("re-arms the button on a page restored from the back-forward cache", async () => {
-		const dom = start();
-		await walkToRedirect(dom);
-
-		dom.dispatch(dom.window, pageShow(true));
-		await settle(dom);
-
-		assert.doesNotMatch(dom.text(), /Redirecting…/);
-		assert.match(dom.text(), /Start over/);
-	});
-});
-
 describe("OnboardingWizard — a sync that stalls", () => {
 	it("says the account is still there and offers a retry", async () => {
 		const dom = start({
@@ -558,236 +447,24 @@ describe("OnboardingWizard — a sync that stalls", () => {
 	});
 });
 
-const OUTLOOK_CALENDAR_ONLY = {
-	accountId: "acc-outlook",
-	email: "alice@outlook.com",
-	authType: "oauthMicrosoft",
-	syncedServices: ["Calendar"],
-	grantedScopes: ["https://graph.microsoft.com/Calendars.Read"],
-};
-
-const NO_MICROSOFT_EVENTS = /Remit doesn't show Microsoft events yet\./;
-
 const serviceBoxes = (dom: DomHarness): Record<string, HTMLElement> => {
 	const [mail, calendar] = dom.queryAll('[role="checkbox"]');
 	assert.ok(mail && calendar, "expected a Mail and a Calendar checkbox");
 	return { mail, calendar };
 };
 
-const startRequests = (): Array<Record<string, unknown> | undefined> =>
-	http.to("/oauth/microsoft/start").map((call) => call.body);
-
-describe("OnboardingWizard — what a Microsoft account syncs (#1183)", () => {
-	afterEach(() => {
-		Reflect.deleteProperty(document, "visibilityState");
-	});
-
-	it("asks for mail and calendar before the sign-in, both on", async () => {
-		const dom = start();
-		await walkToMicrosoftStep(dom);
-
-		assert.match(dom.text(), /What do you want to use in Remit\?/);
-		const { mail, calendar } = serviceBoxes(dom);
-		assert.equal(mail.ariaChecked, "true");
-		assert.equal(calendar.ariaChecked, "true");
-		assert.match(dom.text(), NO_MICROSOFT_EVENTS);
-		assert.doesNotMatch(dom.text(), /change your events/);
-	});
-
-	it("sends both services with the sign-in start when both stay on", async () => {
-		const dom = start();
-		await walkToRedirect(dom);
-
-		assert.deepEqual(startRequests(), [{ services: ["Mail", "Calendar"] }]);
-	});
-
-	it("sends calendar alone when mail is turned off", async () => {
-		const dom = start();
-		await walkToMicrosoftStep(dom);
-		dom.click(serviceBoxes(dom).mail);
-		clickText(dom, "Sign in with Microsoft");
-		await settle(dom);
-
-		assert.deepEqual(startRequests(), [{ services: ["Calendar"] }]);
-	});
-
-	it("sends mail alone when calendar is turned off", async () => {
-		const dom = start();
-		await walkToMicrosoftStep(dom);
-		dom.click(serviceBoxes(dom).calendar);
-		clickText(dom, "Sign in with Microsoft");
-		await settle(dom);
-
-		assert.deepEqual(startRequests(), [{ services: ["Mail"] }]);
-	});
-
-	it("refuses an empty choice with the reason and keeps the button live", async () => {
-		const dom = start();
-		await walkToMicrosoftStep(dom);
-		const { mail, calendar } = serviceBoxes(dom);
-		dom.click(mail);
-		dom.click(calendar);
-		clickText(dom, "Sign in with Microsoft");
-		await settle(dom);
-
-		assert.match(dom.text(), /Tick Mail, Calendar or both/);
-		assert.deepEqual(startRequests(), []);
-		const button = dom.byText("button", "Sign in with Microsoft");
-		assert.equal(button.getAttribute("disabled"), null);
-	});
-
-	it("shows what Microsoft granted once the new account appears", async () => {
-		const dom = start({ accountsAfterSignIn: [OUTLOOK_CALENDAR_ONLY] });
-		await walkToMicrosoftStep(dom);
-		dom.click(serviceBoxes(dom).mail);
-		clickText(dom, "Sign in with Microsoft");
-		await settle(dom);
-		setVisibility("hidden");
-		dom.dispatch(dom.document, new Event("visibilitychange"));
-		dom.dispatch(dom.window, new Event("pagehide"));
-		setVisibility("visible");
-		dom.dispatch(dom.document, new Event("visibilitychange"));
-		await dom.waitFor(
-			() => dom.text().includes("Connected alice@outlook.com"),
-			"the granted step",
-		);
-
-		assert.match(dom.text(), NO_MICROSOFT_EVENTS);
-		assert.doesNotMatch(dom.text(), /Access granted/);
-		assert.match(dom.text(), /Calendars\.Read/);
-		assert.match(dom.text(), /Not synced/);
-		clickText(dom, "Continue");
-		assert.deepEqual(completed, ["acc-outlook"]);
-	});
-
-	it("opens on the granted result when the callback returns to it", async () => {
-		const both = {
-			...OUTLOOK_CALENDAR_ONLY,
-			syncedServices: ["Mail", "Calendar"],
-		};
-		const dom = start({ accounts: [both] }, true, {
-			kind: "connected",
-			accountId: "acc-outlook",
-		});
-		await dom.waitFor(
-			() => dom.text().includes("Connected alice@outlook.com"),
-			"the granted step",
-		);
-
-		assert.equal(dom.text().match(/Access granted/g)?.length, 1);
-		assert.match(dom.text(), NO_MICROSOFT_EVENTS);
-	});
-
-	it("says the account is missing and offers the sign-in again", async () => {
-		const dom = start({ accounts: [] }, true, {
-			kind: "connected",
-			accountId: "acc-gone",
-		});
-		await dom.waitFor(
-			() => dom.text().includes("The account is not here"),
-			"the missing-account state",
-		);
-
-		clickText(dom, "Sign in again");
-		assert.match(dom.text(), /What do you want to use in Remit\?/);
-	});
-
-	it("opens on the sign-in with the reason when Microsoft withheld a scope", async () => {
-		const message =
-			"Microsoft did not grant access to every service you picked. Sign in again and accept each permission Microsoft asks for.";
-		const dom = start({}, true, { kind: "refused", message, reconnect: false });
-
-		assert.ok(dom.text().includes(message));
-		assert.match(dom.text(), /What do you want to use in Remit\?/);
-		const button = dom.byText("button", "Sign in with Microsoft");
-		assert.equal(button.getAttribute("disabled"), null);
-	});
-
-	it("drops the refusal once the person goes back and returns", async () => {
-		const message =
-			"Microsoft did not grant access to Calendar. Sign in again and accept the Calendar permission when Microsoft asks.";
-		const dom = start({}, true, { kind: "refused", message, reconnect: false });
-		assert.ok(dom.text().includes(message));
-
-		clickText(dom, "Back");
-		clickText(dom, "Outlook / Microsoft 365");
-		clickText(dom, "Continue with Microsoft");
-		await settle(dom);
-
-		assert.match(dom.text(), /What do you want to use in Remit\?/);
-		assert.equal(dom.text().includes(message), false);
-	});
-
-	it("reopens a refused reconnect on the account, its address and services filled", async () => {
-		const message =
-			"Microsoft did not grant access to Calendar. Sign in again and accept the Calendar permission when Microsoft asks.";
-		const dom = start({ accounts: [] }, true, {
-			kind: "refused",
-			message,
-			email: "alice@outlook.com",
-			services: ["Calendar"],
-			reconnect: true,
-		});
-
-		assert.match(dom.text(), /Reconnect alice@outlook\.com/);
-		assert.ok(dom.text().includes(message));
-		const field = dom.query<HTMLInputElement>("#microsoft-email");
-		assert.equal(field?.value, "alice@outlook.com");
-		const { mail, calendar } = serviceBoxes(dom);
-		assert.equal(mail.ariaChecked, "false");
-		assert.equal(calendar.ariaChecked, "true");
-
-		clickText(dom, "Sign in with Microsoft");
-		await settle(dom);
-		assert.deepEqual(startRequests(), [
-			{ email: "alice@outlook.com", services: ["Calendar"] },
-		]);
-	});
-
-	it("shows the granted result for a reconnected account it already held", async () => {
-		const dom = start({ accounts: [OUTLOOK_CALENDAR_ONLY] }, true, {
-			kind: "connected",
-			accountId: "acc-outlook",
-		});
-		await dom.waitFor(
-			() => dom.text().includes("Connected alice@outlook.com"),
-			"the granted step",
-		);
-
-		clickText(dom, "Continue");
-		assert.deepEqual(completed, ["acc-outlook"]);
-	});
-
-	it("never offers the choice to a password account", async () => {
-		const dom = start();
-		await walkToServers(dom);
-		assert.doesNotMatch(dom.text(), /What do you want to use in Remit/);
-		assert.equal(dom.query('[role="checkbox"]'), null);
-	});
-});
-
-const GOOGLE: SignInProvider = {
-	key: "google",
-	name: "Google",
-	services: ["Calendar"],
-};
-
-/** No screen knows this one, so it has to work on general words alone. */
-const PROTON: SignInProvider = {
-	key: "proton",
-	name: "Proton",
-	services: ["Mail", "Calendar"],
-};
-
 /** The step's own button. The step list names the step the same. */
-const pressSignIn = (dom: DomHarness, name: string): void => {
+const signInButton = (dom: DomHarness, name: string): HTMLButtonElement => {
 	const button = dom
-		.queryAll("button")
+		.queryAll<HTMLButtonElement>("button")
 		.filter((node) => node.textContent === `Sign in with ${name}`)
 		.at(-1);
 	assert.ok(button, `expected a button to sign in with ${name}`);
-	dom.click(button);
+	return button;
 };
+
+const pressSignIn = (dom: DomHarness, name: string): void =>
+	dom.click(signInButton(dom, name));
 
 const comeBack = (dom: DomHarness): void => {
 	setVisibility("hidden");
@@ -813,26 +490,14 @@ describe("OnboardingWizard — the server's provider list (reader#1817)", () => 
 		return dom;
 	};
 
-	it("offers every listed provider beside Microsoft's own button and a password", async () => {
-		const dom = await openPicker([GOOGLE, PROTON]);
+	it("offers the providers in the order of the list, then a password", async () => {
+		const dom = await openPicker([NORTHWIND, GOOGLE, MICROSOFT]);
 		assert.deepEqual(
 			dom
 				.queryAll("button[aria-pressed]")
 				.map((tile) => tile.querySelector("span + span")?.textContent),
-			["Google Calendar", "Proton", "Microsoft", "Another mail account"],
+			["Northwind", "Google Calendar", "Microsoft", "Another mail provider"],
 		);
-	});
-
-	it("draws Microsoft once when the list holds it, and sends it down the shared path", async () => {
-		const dom = await openPicker([
-			{ key: "microsoft", name: "Microsoft", services: ["Mail", "Calendar"] },
-		]);
-		assert.equal(dom.queryAll("button[aria-pressed]").length, 2);
-		clickText(dom, "Continue");
-		await settle(dom);
-		assert.match(dom.text(), /At Microsoft:/);
-		assert.match(dom.text(), NO_MICROSOFT_EVENTS);
-		assert.equal(dom.query("#microsoft-email"), null);
 	});
 
 	it("says what comes at the provider, then starts there for its one service", async () => {
@@ -840,7 +505,7 @@ describe("OnboardingWizard — the server's provider list (reader#1817)", () => 
 		clickText(dom, "Continue");
 		assert.match(
 			dom.text(),
-			/Tick every box, or Remit can't show your calendar/,
+			/At Google:.*Tick every box, or Remit can't show everything you picked/,
 		);
 		assert.equal(dom.query('[role="checkbox"]'), null);
 
@@ -851,40 +516,52 @@ describe("OnboardingWizard — the server's provider list (reader#1817)", () => 
 	});
 
 	it("lets a person choose between services, and refuses none", async () => {
-		const dom = await openPicker([PROTON]);
+		const dom = await openPicker([NORTHWIND]);
 		clickText(dom, "Continue");
 		const { mail, calendar } = serviceBoxes(dom);
 		dom.click(mail);
 		dom.click(calendar);
-		pressSignIn(dom, "Proton");
+		pressSignIn(dom, "Northwind");
 		assert.match(dom.text(), /Tick Mail, Calendar or both/);
-		assert.deepEqual(http.to("/oauth/proton/start"), []);
+		assert.deepEqual(http.to("/oauth/northwind/start"), []);
 
 		dom.click(calendar);
-		pressSignIn(dom, "Proton");
+		pressSignIn(dom, "Northwind");
 		await settle(dom);
-		assert.deepEqual(http.to("/oauth/proton/start")[0]?.body, {
+		assert.deepEqual(http.to("/oauth/northwind/start")[0]?.body, {
 			services: ["Calendar"],
 		});
 	});
 
-	for (const [who, accounts] of Object.entries({
-		"a new account": [],
-		"an account with an app password": [appPassword()],
-	}))
+	const outlook = outlookEnded();
+	for (const [who, provider, accounts, after] of [
+		["a new account", GOOGLE, [], mailAndCalendar()],
+		["an app password", GOOGLE, [appPassword()], mailAndCalendar()],
+		[
+			"a new Outlook account",
+			MICROSOFT,
+			[],
+			{
+				...outlook,
+				signIn: { ...outlook.signIn, grantedServices: ["Mail"] },
+			},
+		],
+	] as const)
 		it(`opens ${who} when the sign-in ended in another window`, async () => {
 			const dom = start(
 				{
-					signInProviders: [GOOGLE],
-					accounts,
-					accountsAfterSignIn: [mailAndCalendar()],
+					signInProviders: [provider],
+					accounts: [...accounts],
+					accountsAfterSignIn: [after],
 				},
 				true,
 			);
-			await dom.waitFor(() => dom.text().includes("Google Calendar"));
+			await dom.waitFor(() => dom.text().includes("Which account"));
 			clickText(dom, "Continue");
-			pressSignIn(dom, "Google");
-			await dom.waitFor(() => http.to("/oauth/google/start").length > 0);
+			pressSignIn(dom, provider.name);
+			const path = `/oauth/${provider.key}/start`;
+			await dom.waitFor(() => http.to(path).length > 0);
+			assert.deepEqual(http.to(path)[0]?.body, { services: provider.services });
 			await settle(dom);
 			// The list that was read before the window left had no such account.
 			comeBack(dom);
@@ -893,16 +570,12 @@ describe("OnboardingWizard — the server's provider list (reader#1817)", () => 
 		});
 
 	it("puts a failed sign-in back on the same step, with what went wrong", async () => {
-		const dom = start(
-			{ signInProviders: [GOOGLE], accounts: [] },
-			true,
-			undefined,
-			{
-				provider: GOOGLE,
-				services: ["Calendar"],
-				wrong: "You stopped at Google. Nothing changed in Remit.",
-			},
-		);
+		const dom = start({ signInProviders: [GOOGLE], accounts: [] }, true, {
+			provider: GOOGLE,
+			services: ["Calendar"],
+			wrong: "You stopped at Google. Nothing changed in Remit.",
+		});
+		await settle(dom);
 		assert.match(dom.text(), /You stopped at Google/);
 		clickText(dom, "Back");
 		await settle(dom);
@@ -910,4 +583,80 @@ describe("OnboardingWizard — the server's provider list (reader#1817)", () => 
 		assert.match(dom.text(), /At Google:/);
 		assert.doesNotMatch(dom.text(), /You stopped at Google/);
 	});
+});
+
+describe("OnboardingWizard — a redirect that stalls or comes back (#646)", () => {
+	afterEach(() => {
+		mock.timers.reset();
+		Reflect.deleteProperty(document, "visibilityState");
+	});
+
+	const toSignIn = async (): Promise<DomHarness> => {
+		const dom = start({ signInProviders: [MICROSOFT], accounts: [] }, true);
+		await dom.waitFor(() => dom.text().includes("Which account"));
+		clickText(dom, "Continue");
+		await settle(dom);
+		return dom;
+	};
+
+	const redirect = async (): Promise<DomHarness> => {
+		const dom = await toSignIn();
+		pressSignIn(dom, "Microsoft");
+		await settle(dom);
+		assert.equal(signInButton(dom, "Microsoft").disabled, true);
+		return dom;
+	};
+
+	it("states the failure when the redirect never leaves the page (#964)", async () => {
+		const dom = await toSignIn();
+
+		// The stall watch is armed inside the click, so the clock has to be the
+		// mocked one before the button is pressed.
+		setVisibility("visible");
+		mock.timers.enable({ apis: ["setTimeout"] });
+		pressSignIn(dom, "Microsoft");
+		await settleOnMockedClock(dom);
+		assert.equal(signInButton(dom, "Microsoft").disabled, true);
+
+		// No `pagehide` and no restore: the window stays where it is, being
+		// looked at, past the point where a redirect that is going to happen has
+		// happened.
+		await act(async () => {
+			mock.timers.tick(REDIRECT_STALL_MS);
+		});
+		await dom.flush();
+
+		assert.equal(signInButton(dom, "Microsoft").disabled, false);
+		assert.ok(
+			dom.text().includes(redirectStallMessage("Microsoft")),
+			"the button went live again without saying what failed",
+		);
+	});
+
+	it("stays busy while the redirect is only being looked at", async () => {
+		const dom = await redirect();
+
+		// An app-switch away and back during the `assign` fetch: the window is
+		// looked at again without ever having left.
+		setVisibility("visible");
+		dom.dispatch(dom.document, new Event("visibilitychange"));
+		dom.dispatch(dom.window, pageShow(false));
+		await settle(dom);
+
+		assert.equal(signInButton(dom, "Microsoft").disabled, true);
+	});
+
+	for (const [how, back] of [
+		["once the window has been away and come back", comeBack],
+		[
+			"on a page restored from the back-forward cache",
+			(dom: DomHarness) => dom.dispatch(dom.window, pageShow(true)),
+		],
+	] as const)
+		it(`re-arms the button ${how}`, async () => {
+			const dom = await redirect();
+			back(dom);
+			await settle(dom);
+			assert.equal(signInButton(dom, "Microsoft").disabled, false);
+		});
 });

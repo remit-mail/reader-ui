@@ -5,6 +5,7 @@ import { AppStory } from "../../mocks/story-frame/AppStory";
 import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
 import { mailWorld, NOW } from "../../mocks/story-frame/mail-world";
 import { signedInAs } from "../../mocks/story-frame/session";
+import { mailAndCalendar } from "../../mocks/story-frame/sign-in-world";
 import { makeAccount } from "../../test-support/fixtures";
 
 const accounts = [
@@ -595,18 +596,7 @@ export const StopSyncing: Story = {
 		msw: {
 			handlers: mailHandlers(
 				mailWorld({
-					accounts: [
-						makeAccount({
-							accountId: "acc-microsoft",
-							authType: "oauthMicrosoft",
-							syncedServices: ["Mail", "Calendar"],
-							grantedScopes: [
-								"https://outlook.office.com/IMAP.AccessAsUser.All",
-								"https://outlook.office.com/SMTP.Send",
-								"https://graph.microsoft.com/Calendars.Read",
-							],
-						}),
-					],
+					accounts: [mailAndCalendar()],
 				}),
 			),
 		},

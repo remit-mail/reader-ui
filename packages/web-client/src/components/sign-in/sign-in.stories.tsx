@@ -1,5 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
+import {
+	REDIRECT_STALL_MS,
+	redirectStallMessage,
+} from "../../hooks/useRedirectEnded";
 import { AppStory } from "../../mocks/story-frame/AppStory";
 import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
 import { type MailWorld, mailWorld } from "../../mocks/story-frame/mail-world";
@@ -10,7 +14,10 @@ import {
 	calendarOnly,
 	GOOGLE,
 	GOOGLE_WITH_MAIL,
+	MICROSOFT,
 	mailAndCalendar,
+	NORTHWIND,
+	outlookEnded,
 } from "../../mocks/story-frame/sign-in-world";
 
 const having = (world: Partial<MailWorld>) => ({
@@ -68,10 +75,9 @@ export const PickAnAccount: Story = {
 			page.getByRole("button", { name: /^Google Calendar/ }),
 		).toHaveAttribute("aria-pressed", "true");
 		await expect(
-			page.getByRole("button", { name: /^Microsoft/ }),
-		).toBeVisible();
-		await expect(
-			page.getByRole("button", { name: /^Another mail account Such as Gmail/ }),
+			page.getByRole("button", {
+				name: /^Another mail provider Such as Gmail/,
+			}),
 		).toBeVisible();
 	},
 };
@@ -79,11 +85,19 @@ export const PickAnAccount: Story = {
 export const PickAnAccountPhone: Story = { ...PickAnAccount, globals: phone };
 
 export const PickAnAccountWithMail: Story = {
-	parameters: having({ signInProviders: [GOOGLE_WITH_MAIL] }),
+	parameters: having({ signInProviders: [GOOGLE_WITH_MAIL, MICROSOFT] }),
 	play: async () => {
 		await pickAccount();
 		await expect(
 			page.getByText("Gmail and Google Calendar. You sign in with Google."),
+		).toBeVisible();
+		await expect(
+			page.getByText(
+				"Outlook.com and Microsoft 365. You sign in with Microsoft.",
+			),
+		).toBeVisible();
+		await expect(
+			page.getByRole("button", { name: /Such as iCloud, Fastmail or/ }),
 		).toBeVisible();
 	},
 };
@@ -102,15 +116,8 @@ export const BeforeGoogleWithMail: Story = {
 	parameters: having({ signInProviders: [GOOGLE_WITH_MAIL] }),
 	play: async () => {
 		await toProvider();
-		await expect(
-			page.getByText(
-				"Tick every box, or Remit can't show your mail and calendar.",
-			),
-		).toBeVisible();
-		await userEvent.click(page.getByRole("checkbox", { name: /^Mail/ }));
-		await expect(
-			page.getByText("Tick every box, or Remit can't show your calendar."),
-		).toBeVisible();
+		await expect(page.getByRole("checkbox", { name: /^Mail/ })).toBeChecked();
+		await expect(page.getByText(/^Tick every box/)).toBeVisible();
 	},
 };
 
@@ -127,24 +134,85 @@ export const NothingTicked: Story = {
 	},
 };
 
-/** A provider that no screen knows gets general words and a plain button. */
+const wrongIs = (text: string, name?: string) => async () => {
+	await expect(await page.findByText(text, OUTSIDE_STEP_LIST)).toBeVisible();
+	await expect(await signInButton(name)).toBeEnabled();
+};
+
+const realSetTimeout = window.setTimeout;
+
+const stallAtOnce: Window["setTimeout"] = (handler, delay, ...rest) =>
+	realSetTimeout(handler, delay === REDIRECT_STALL_MS ? 0 : delay, ...rest);
+
+const northwind = having({ signInProviders: [NORTHWIND] });
+
+/**
+ * The app holds no word about this provider, so all of it comes from the
+ * server. Its page never opens here, as when something blocks the redirect.
+ */
 export const AnotherProvider: Story = {
-	parameters: having({
-		signInProviders: [
-			{ key: "proton", name: "Proton", services: ["Calendar"] },
-		],
-	}),
+	name: "A made-up provider: pick it, and sign in",
+	parameters: northwind,
+	beforeEach: () => () => {
+		Reflect.set(window, "setTimeout", realSetTimeout);
+	},
 	play: async () => {
 		await pickAccount();
+		await expect(
+			page.getByRole("button", {
+				name: /^Northwind Northwind Post and Northwind Agenda\./,
+			}),
+		).toHaveAttribute("aria-pressed", "true");
 		await userEvent.click(page.getByRole("button", { name: "Continue" }));
-		await expect(await signInButton("Proton")).toBeEnabled();
-		await expect(page.getByText(/^Allow what Remit asks for/)).toBeVisible();
+		const signIn = await signInButton("Northwind");
+		await expect(
+			page.getByText("Type the code that Northwind sends you."),
+		).toBeVisible();
+		await userEvent.click(page.getByRole("checkbox", { name: /^Mail/ }));
+		Reflect.set(window, "setTimeout", stallAtOnce);
+		await userEvent.click(signIn);
+		await wrongIs(redirectStallMessage("Northwind"), "Northwind")();
 	},
 };
 
-const wrongIs = (text: string) => async () => {
-	await expect(await page.findByText(text, OUTSIDE_STEP_LIST)).toBeVisible();
-	await expect(await signInButton()).toBeEnabled();
+export const AnotherProviderPhone: Story = {
+	...AnotherProvider,
+	name: "A made-up provider: pick it, and sign in — phone",
+	globals: phone,
+};
+
+export const AnotherProviderBack: Story = {
+	name: "A made-up provider: back without the calendar",
+	args: {
+		url: `/settings/accounts?provider=${NORTHWIND.key}&oauthError=scope_not_granted&missingServices=Calendar`,
+	},
+	parameters: northwind,
+	play: wrongIs("Northwind didn't share your calendar.", "Northwind"),
+};
+
+export const AnotherProviderConnected: Story = {
+	name: "A made-up provider: the account in the settings",
+	parameters: having({
+		signInProviders: [NORTHWIND],
+		accounts: [
+			mailAndCalendar(
+				{},
+				{
+					provider: NORTHWIND.key,
+					name: NORTHWIND.name,
+					grantedServices: ["Mail"],
+				},
+			),
+		],
+	}),
+	play: async () => {
+		await userEvent.click(
+			await page.findByRole("button", { name: "Remove account" }),
+		);
+		await expect(
+			await page.findByRole("link", { name: "its list of apps" }),
+		).toHaveAttribute("href", NORTHWIND.look.connectedAppsUrl);
+	},
 };
 
 export const BoxWithoutTick: Story = {
@@ -153,7 +221,7 @@ export const BoxWithoutTick: Story = {
 		url: `/settings/accounts?provider=google&oauthError=scope_not_granted&oauthEmail=${encodeURIComponent(ALICE)}&missingServices=Calendar`,
 	},
 	play: async () => {
-		await wrongIs("Google didn't share your calendar. A box had no tick.")();
+		await wrongIs("Google didn't share your calendar.")();
 		await expect(page.getByText(`Choose ${ALICE}.`)).toBeVisible();
 	},
 };
@@ -180,6 +248,21 @@ export const Stopped: Story = {
 	name: "Back: stopped at Google",
 	args: { url: "/settings/accounts?provider=google&oauthError=access_denied" },
 	play: wrongIs("You stopped at Google. Nothing changed in Remit."),
+};
+
+/** Outlook goes through the same step. */
+export const SignInAgainOutlook: Story = {
+	parameters: having({
+		accounts: [outlookEnded()],
+		signInProviders: [MICROSOFT],
+	}),
+	play: async () => {
+		await userEvent.click(
+			await page.findByRole("button", { name: "Sign in again" }),
+		);
+		await expect(await signInButton("Microsoft")).toBeEnabled();
+		await expect(page.getByText(/^Allow what Remit asks for/)).toBeVisible();
+	},
 };
 
 const signInAgain = async () => {

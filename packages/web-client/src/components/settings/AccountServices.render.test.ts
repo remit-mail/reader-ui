@@ -4,8 +4,13 @@ import { configOperationsGetConfigOptions } from "@remit/api-http-client/@tansta
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
 import { useQuery } from "@tanstack/react-query";
 import { createElement } from "react";
+import type { SignInTask } from "../../lib/sign-in";
+import {
+	appPassword,
+	GOOGLE_WITH_MAIL,
+	mailAndCalendar,
+} from "../../mocks/story-frame/sign-in-world";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
-import { makeAccount } from "../../test-support/fixtures";
 import {
 	type HttpCall,
 	type HttpMock,
@@ -14,16 +19,10 @@ import {
 } from "../../test-support/http";
 import { AccountItem } from "./AccountItem";
 
-const CONSENT_URL = "http://localhost/#microsoft-consent";
-const MAIL_SCOPES = [
-	"https://outlook.office.com/IMAP.AccessAsUser.All",
-	"https://outlook.office.com/SMTP.Send",
-];
-const BOTH_SCOPES = [
-	...MAIL_SCOPES,
-	"https://graph.microsoft.com/Calendars.Read",
-];
 const REFUSAL = "The mail server refused the change. Try again later.";
+
+/** The sign-ins that a press asked for. */
+const asked: SignInTask[] = [];
 
 let harness: DomHarness | undefined;
 let http: HttpMock | undefined;
@@ -33,19 +32,8 @@ afterEach(() => {
 	harness = undefined;
 	http?.restore();
 	http = undefined;
-	window.location.hash = "";
+	asked.length = 0;
 });
-
-const outlook = (
-	overrides: Partial<RemitImapAccountResponse> = {},
-): RemitImapAccountResponse =>
-	makeAccount({
-		accountId: "acc-1",
-		authType: "oauthMicrosoft",
-		syncedServices: ["Mail"],
-		grantedScopes: BOTH_SCOPES,
-		...overrides,
-	});
 
 type Patch = (call: HttpCall) => unknown;
 
@@ -57,11 +45,9 @@ const Screen = ({ onRemoveAccount }: { onRemoveAccount: () => void }) => {
 	if (!account) return null;
 	return createElement(AccountItem, {
 		account,
-		providers: [],
+		providers: [GOOGLE_WITH_MAIL],
 		calendars: [],
-		reconnecting: false,
-		onReconnect: () => {},
-		onSignIn: () => {},
+		onSignIn: (task) => asked.push(task),
 		onEdit: () => {},
 		onChooseCalendars: () => {},
 		onRemove: onRemoveAccount,
@@ -76,9 +62,6 @@ const mount = async (
 	let stored = initial;
 	http = mockFetch((call) => {
 		if (call.path.endsWith("/config")) return { accounts: [stored] };
-		if (call.path.endsWith("/oauth/microsoft/start")) {
-			return { authorizationUrl: CONSENT_URL };
-		}
 		if (call.method === "PATCH") {
 			const answer = patch(call);
 			if (answer !== undefined) return answer;
@@ -119,34 +102,21 @@ const patches = (): HttpCall[] =>
 
 describe("AccountServices", () => {
 	it("renders no switches for an IMAP account", async () => {
-		const mounted = await mount(
-			outlook({ authType: "password", grantedScopes: [] }),
-		);
+		const mounted = await mount(appPassword());
 		assert.equal(mounted.queryAll('[role="switch"]').length, 0);
 	});
 
 	it("shows each switch in the state the server holds", async () => {
-		const mounted = await mount(outlook());
+		const mounted = await mount(mailAndCalendar({ syncedServices: ["Mail"] }));
 		assert.equal(checked(mounted, "mail"), "true");
 		assert.equal(checked(mounted, "calendar"), "false");
 	});
 
-	it("says that Microsoft events don't show: on, off and before they are added", async () => {
-		for (const account of [
-			outlook({ syncedServices: ["Mail", "Calendar"] }),
-			outlook(),
-			outlook({ grantedScopes: MAIL_SCOPES }),
-		]) {
-			const mounted = await mount(account);
-			assert.match(mounted.text(), /Remit doesn't show Microsoft events yet\./);
-			assert.doesNotMatch(mounted.text(), /your events/i);
-			mounted.close();
-			http?.restore();
-		}
-	});
-
 	it("saves calendar on and settles on the value the server returns", async () => {
-		const mounted = await mount(outlook(), () => undefined);
+		const mounted = await mount(
+			mailAndCalendar({ syncedServices: ["Mail"] }),
+			() => undefined,
+		);
 
 		mounted.click(switchFor(mounted, "calendar"));
 		await mounted.waitFor(
@@ -162,8 +132,10 @@ describe("AccountServices", () => {
 		assert.equal(held(mounted, "calendar"), false);
 	});
 
-	it("saves mail on without a new sign-in when Microsoft already allows it", async () => {
-		const mounted = await mount(outlook({ syncedServices: ["Calendar"] }));
+	it("saves mail on without a new sign-in when the provider already allows it", async () => {
+		const mounted = await mount(
+			mailAndCalendar({ syncedServices: ["Calendar"] }),
+		);
 
 		mounted.click(switchFor(mounted, "mail"));
 		await mounted.waitFor(() => patches().length === 1, "the save");
@@ -174,7 +146,7 @@ describe("AccountServices", () => {
 	});
 
 	it("holds both switches still while a save is in flight", async () => {
-		const mounted = await mount(outlook());
+		const mounted = await mount(mailAndCalendar({ syncedServices: ["Mail"] }));
 
 		mounted.click(switchFor(mounted, "calendar"));
 		await mounted.waitFor(
@@ -191,7 +163,10 @@ describe("AccountServices", () => {
 	});
 
 	it("states a refused calendar-on in the server's words, offers a report, and turns the switch back", async () => {
-		const mounted = await mount(outlook(), () => httpError(400, REFUSAL));
+		const mounted = await mount(
+			mailAndCalendar({ syncedServices: ["Mail"] }),
+			() => httpError(400, REFUSAL),
+		);
 
 		mounted.click(switchFor(mounted, "calendar"));
 		await mounted.waitFor(
@@ -211,7 +186,7 @@ describe("AccountServices", () => {
 
 	it("switches mail off directly and restores it when the server refuses", async () => {
 		const mounted = await mount(
-			outlook({ syncedServices: ["Mail", "Calendar"] }),
+			mailAndCalendar({ syncedServices: ["Mail", "Calendar"] }),
 			() => httpError(400, REFUSAL),
 		);
 
@@ -228,7 +203,10 @@ describe("AccountServices", () => {
 
 	it("clears the refusal on the next try", async () => {
 		let answer: Patch = () => httpError(400, REFUSAL);
-		const mounted = await mount(outlook(), (call) => answer(call));
+		const mounted = await mount(
+			mailAndCalendar({ syncedServices: ["Mail"] }),
+			(call) => answer(call),
+		);
 
 		mounted.click(switchFor(mounted, "calendar"));
 		await mounted.waitFor(
@@ -243,35 +221,21 @@ describe("AccountServices", () => {
 		assert.doesNotMatch(mounted.text(), /Couldn't turn calendar on/);
 	});
 
-	it("sends an ungranted calendar through the Microsoft sign-in, from a button", async () => {
-		const mounted = await mount(outlook({ grantedScopes: MAIL_SCOPES }));
-
-		mounted.click(mounted.byText("button", "Add Microsoft Calendar"));
-		await mounted.waitFor(
-			() => window.location.hash === "#microsoft-consent",
-			"the redirect to Microsoft",
-		);
-
-		const [start] = http?.to("/oauth/microsoft/start") ?? [];
-		assert.deepEqual(start?.body, {
-			email: "alice@example.com",
-			services: ["Mail", "Calendar"],
-		});
-		assert.equal(patches().length, 0);
-		assert.equal(held(mounted, "mail"), true);
-	});
-
-	it("reflects the granted scopes once the sign-in returns", async () => {
+	it("asks for a sign-in when the provider doesn't share the calendar yet", async () => {
 		const mounted = await mount(
-			outlook({ syncedServices: ["Mail", "Calendar"] }),
+			mailAndCalendar(
+				{ syncedServices: ["Mail"] },
+				{ grantedServices: ["Mail"] },
+			),
 		);
-		assert.equal(checked(mounted, "calendar"), "true");
-		assert.doesNotMatch(mounted.text(), /Add Microsoft Calendar/);
+		mounted.click(mounted.byText("button", "Add Google Calendar"));
+		assert.deepEqual(asked[0]?.services, ["Mail", "Calendar"]);
+		assert.equal(patches().length, 0);
 	});
 
 	it("switches a service off and says nothing about it", async () => {
 		const mounted = await mount(
-			outlook({ syncedServices: ["Mail", "Calendar"] }),
+			mailAndCalendar({ syncedServices: ["Mail", "Calendar"] }),
 			() => undefined,
 		);
 		mounted.click(switchFor(mounted, "mail"));
@@ -281,9 +245,13 @@ describe("AccountServices", () => {
 
 	it("routes switching off the last service to removing the account", async () => {
 		let removals = 0;
-		const mounted = await mount(outlook(), hang, () => {
-			removals += 1;
-		});
+		const mounted = await mount(
+			mailAndCalendar({ syncedServices: ["Mail"] }),
+			hang,
+			() => {
+				removals += 1;
+			},
+		);
 
 		mounted.click(switchFor(mounted, "mail"));
 

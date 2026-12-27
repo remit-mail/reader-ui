@@ -1,9 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
-import {
-	REDIRECT_STALL_MS,
-	redirectStallMessage,
-} from "../../hooks/useRedirectEnded";
 import { AppStory } from "../../mocks/story-frame/AppStory";
 import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
 import { mailWorld } from "../../mocks/story-frame/mail-world";
@@ -12,6 +8,10 @@ import {
 	type OnboardingHandlerOptions,
 	onboardingHandlers,
 } from "../../mocks/story-frame/onboarding-handlers";
+import {
+	GOOGLE_WITH_MAIL,
+	MICROSOFT,
+} from "../../mocks/story-frame/sign-in-world";
 import { makeAccount } from "../../test-support/fixtures";
 
 const EMAIL = "alice@northwind.example";
@@ -47,11 +47,8 @@ const heading = (canvas: Canvas, name: string) =>
 	canvas.findByRole("heading", { name }, { timeout: 4000 });
 const OUTSIDE_STEP_LIST = { ignore: "li *" };
 
-const toConnector = (canvas: Canvas) => press(canvas, "Add your first account");
-
 const toAddress = async (canvas: Canvas) => {
-	await toConnector(canvas);
-	await press(canvas, "Continue with IMAP");
+	await press(canvas, "Add your first account");
 };
 
 const toServers = async (canvas: Canvas, email = EMAIL) => {
@@ -72,13 +69,6 @@ const toTest = async (canvas: Canvas) => {
 	await toCredentials(canvas);
 	await userEvent.type(canvas.getByLabelText(/Password/), "app-password");
 	await press(canvas, "Test connection");
-};
-
-const toMicrosoft = async (canvas: Canvas) => {
-	await toConnector(canvas);
-	await userEvent.click(await canvas.findByText("Outlook / Microsoft 365"));
-	await press(canvas, "Continue with Microsoft");
-	return canvas.findByRole("button", { name: "Sign in with Microsoft" });
 };
 
 export const Welcome: Story = {
@@ -102,120 +92,37 @@ export const Walkthrough: Story = {
 	},
 };
 
-export const ConnectorPicker: Story = {
+export const PickAnAccount: Story = {
+	parameters: handlers(
+		{},
+		{ ...firstRun, signInProviders: [GOOGLE_WITH_MAIL, MICROSOFT] },
+	),
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await toConnector(canvas);
+		await press(canvas, "Add your first account");
+		await userEvent.click(
+			await canvas.findByRole("button", { name: /^Another mail provider/ }),
+		);
+		await press(canvas, "Continue");
+		await canvas.findByLabelText("Email address");
+		await press(canvas, "Back");
 		await expect(
-			await heading(canvas, "How does this account connect?"),
-		).toBeVisible();
-		await expect(
-			canvas.getByRole("button", { name: "Continue with IMAP" }),
-		).toBeVisible();
-		await expect(canvas.queryByText(/Google/)).toBeNull();
-	},
-};
-
-export const ConnectorPickerMicrosoft: Story = {
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
-		await toConnector(canvas);
-		const outlook = await canvas.findByRole("button", {
-			name: /^Outlook \/ Microsoft 365/,
-		});
-		outlook.focus();
-		await userEvent.keyboard("{Enter}");
-		await expect(
-			await canvas.findByRole("button", { name: "Continue with Microsoft" }),
-		).toBeVisible();
-		await expect(
-			await heading(canvas, "How does this account connect?"),
+			await canvas.findByRole("button", { name: /^Microsoft Outlook\.com/ }),
 		).toBeVisible();
 	},
 };
 
-export const ConnectorPickerInSettings: Story = {
+export const PickAnAccountPhone: Story = { ...PickAnAccount, globals: phone };
+
+/** Without a provider there is nothing to pick. */
+export const AddressInSettings: Story = {
 	args: { url: "/settings/accounts" },
 	parameters: handlers({}, mailWorld()),
 	play: async () => {
 		const canvas = within(document.body);
 		await press(canvas, "Add account");
-		await expect(
-			await heading(canvas, "How does this account connect?"),
-		).toBeVisible();
+		await expect(await canvas.findByLabelText("Email address")).toBeVisible();
 		await expect(canvas.queryByRole("button", { name: "Back" })).toBeNull();
-	},
-};
-
-export const ConnectorPickerPhone: Story = {
-	globals: phone,
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
-		await toConnector(canvas);
-		await expect(
-			await canvas.findByRole("button", { name: "Continue with IMAP" }),
-		).toBeVisible();
-	},
-};
-
-export const ConnectorPickerMicrosoftPhone: Story = {
-	globals: phone,
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
-		await toConnector(canvas);
-		await userEvent.click(await canvas.findByText("Outlook / Microsoft 365"));
-		await expect(
-			canvas.getByRole("button", { name: "Continue with Microsoft" }),
-		).toBeVisible();
-	},
-};
-
-export const MicrosoftEmail: Story = {
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
-		await expect(await toMicrosoft(canvas)).toBeEnabled();
-		await expect(
-			canvas.getByLabelText("Email address (optional)"),
-		).toBeVisible();
-		await expect(canvas.getByRole("button", { name: "Back" })).toBeVisible();
-	},
-};
-
-export const MicrosoftEmailInSettings: Story = {
-	args: { url: "/settings/accounts" },
-	parameters: handlers({}, mailWorld()),
-	play: async () => {
-		const canvas = within(document.body);
-		await press(canvas, "Add account");
-		await userEvent.click(await canvas.findByText("Outlook / Microsoft 365"));
-		await press(canvas, "Continue with Microsoft");
-		await expect(
-			await canvas.findByRole("button", { name: "Sign in with Microsoft" }),
-		).toBeVisible();
-		await expect(canvas.getByRole("button", { name: "Back" })).toBeVisible();
-	},
-};
-
-const realSetTimeout = window.setTimeout;
-
-const stallAtOnce: Window["setTimeout"] = (handler, delay, ...rest) =>
-	realSetTimeout(handler, delay === REDIRECT_STALL_MS ? 0 : delay, ...rest);
-
-export const MicrosoftRedirectStalled: Story = {
-	beforeEach: () => () => {
-		Reflect.set(window, "setTimeout", realSetTimeout);
-	},
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
-		const signIn = await toMicrosoft(canvas);
-		Reflect.set(window, "setTimeout", stallAtOnce);
-		await userEvent.click(signIn);
-		await expect(
-			await canvas.findByText(redirectStallMessage("Microsoft")),
-		).toBeVisible();
-		await expect(
-			canvas.getByRole("button", { name: "Sign in with Microsoft" }),
-		).toBeEnabled();
 	},
 };
 
@@ -465,107 +372,6 @@ export const SyncStalled: Story = {
 			expect(
 				canvas.getByText("IMAP IDLE dropped: connection reset by peer"),
 			).toBeVisible(),
-		);
-	},
-};
-
-const OUTLOOK = makeAccount({
-	accountId: "acc-outlook",
-	email: "alice@outlook.com",
-	authType: "oauthMicrosoft",
-	syncedServices: ["Calendar"],
-	grantedScopes: ["https://graph.microsoft.com/Calendars.Read"],
-});
-
-const withOutlook = mailWorld({
-	accounts: [...mailWorld().accounts, OUTLOOK],
-});
-
-export const MicrosoftServiceChoice: Story = {
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
-		await toMicrosoft(canvas);
-		await expect(canvas.getByRole("checkbox", { name: /^Mail/ })).toBeChecked();
-		await expect(
-			canvas.getByRole("checkbox", { name: /^Calendar/ }),
-		).toBeChecked();
-		await expect(
-			canvas.getByText("Remit doesn't show Microsoft events yet."),
-		).toBeVisible();
-	},
-};
-
-export const MicrosoftNothingPicked: Story = {
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
-		const signIn = await toMicrosoft(canvas);
-		await userEvent.click(canvas.getByRole("checkbox", { name: /^Mail/ }));
-		await userEvent.click(canvas.getByRole("checkbox", { name: /^Calendar/ }));
-		await userEvent.click(signIn);
-		await expect(await canvas.findByRole("alert")).toHaveTextContent(
-			"Tick Mail, Calendar or both.",
-		);
-		await expect(signIn).toBeEnabled();
-	},
-};
-
-export const MicrosoftGranted: Story = {
-	args: { url: `/settings/accounts?connected=${OUTLOOK.accountId}` },
-	parameters: handlers({}, withOutlook),
-	play: async () => {
-		const canvas = within(document.body);
-		await expect(
-			await heading(canvas, `Connected ${OUTLOOK.email}`),
-		).toBeVisible();
-		// The settings behind the dialog say the same.
-		await expect(
-			within(canvas.getByRole("dialog")).getByText(
-				"Remit doesn't show Microsoft events yet.",
-			),
-		).toBeVisible();
-		await expect(
-			canvas.getByRole("button", { name: "Continue" }),
-		).toBeEnabled();
-	},
-};
-
-export const MicrosoftScopeNotGranted: Story = {
-	args: {
-		url: "/settings/accounts?oauthError=scope_not_granted&oauthEmail=bob%40outlook.com&missingServices=Calendar",
-	},
-	parameters: handlers({}, mailWorld()),
-	play: async () => {
-		const canvas = within(document.body);
-		await expect(
-			await canvas.findByText(
-				/did not grant access to Calendar/,
-				OUTSIDE_STEP_LIST,
-			),
-		).toBeVisible();
-		await expect(canvas.getByLabelText("Email address (optional)")).toHaveValue(
-			"bob@outlook.com",
-		);
-		await expect(
-			canvas.getByRole("button", { name: "Sign in with Microsoft" }),
-		).toBeEnabled();
-	},
-};
-
-export const MicrosoftReconnectScopeNotGranted: Story = {
-	args: {
-		url: `/settings/accounts?oauthError=scope_not_granted&oauthEmail=${encodeURIComponent(OUTLOOK.email)}&missingServices=Calendar`,
-	},
-	parameters: handlers({}, withOutlook),
-	play: async () => {
-		const canvas = within(document.body);
-		await expect(
-			await heading(canvas, `Reconnect ${OUTLOOK.email}`),
-		).toBeVisible();
-		await expect(
-			canvas.getByText(/did not grant access to Calendar/, OUTSIDE_STEP_LIST),
-		).toBeVisible();
-		await expect(canvas.getByLabelText("Email address (optional)")).toHaveValue(
-			OUTLOOK.email,
 		);
 	},
 };

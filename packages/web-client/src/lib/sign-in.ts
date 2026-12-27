@@ -1,10 +1,7 @@
 /**
  * The sign-in of an account with a provider, as every screen reads it. The
- * server's provider list and `account.signIn` say which providers there are, so
- * no screen tests for one. The three exceptions sit here: Microsoft's own button,
- * a Microsoft account from a server that doesn't fill `signIn` yet, and
- * `bringsCalendars`, because Remit reads no Microsoft calendar yet. All go with
- * remit-mail/reader#1817, task 37.
+ * server's provider list and `account.signIn` say which providers there are and
+ * what they do, so no screen tests for one.
  */
 import type {
 	RemitImapAccountResponse,
@@ -13,74 +10,35 @@ import type {
 	RemitImapSignInProvider,
 } from "@remit/api-http-client/types.gen.ts";
 import type { AccountService } from "@remit/ui";
-import { hasMicrosoftPermissions } from "./microsoft-permissions";
 import { PROVIDER_PRESETS } from "./provider-presets";
 
 export type SignInProvider = RemitImapSignInProvider;
 
 export const SERVICES: AccountService[] = ["Mail", "Calendar"];
 
-/** Has a button of its own while the server's list doesn't hold it. */
-export const MICROSOFT: SignInProvider = {
-	key: "microsoft",
-	name: "Microsoft",
-	services: SERVICES,
-};
-
-/** An older server sends no list. */
-export const signInProvidersOf = (
-	config: Partial<RemitImapConfigDescriptionResponse> | undefined,
-): SignInProvider[] => config?.signInProviders ?? [];
-
-/** Every provider a person can sign in with, Microsoft's own button included. */
-export const withMicrosoft = (providers: SignInProvider[]): SignInProvider[] =>
-	providers.some(({ key }) => key === MICROSOFT.key)
-		? providers
-		: [...providers, MICROSOFT];
+/** "mail", "calendar" or "mail and calendar". */
+export const servicesText = (services: AccountService[]): string =>
+	services.map((service) => service.toLowerCase()).join(" and ");
 
 type SignedInAccount = Pick<
 	RemitImapAccountResponse,
-	"authType" | "connectionState" | "grantedScopes" | "signIn"
+	"authType" | "signIn" | "syncedServices"
 >;
-
-/** A Microsoft account from a server that doesn't fill `signIn` yet. */
-export const isOldMicrosoft = (
-	account: Pick<SignedInAccount, "authType" | "signIn">,
-): boolean => !account.signIn && account.authType === "oauthMicrosoft";
-
-export const signInOf = (
-	account: SignedInAccount,
-): RemitImapAccountSignIn | undefined =>
-	isOldMicrosoft(account)
-		? {
-				provider: MICROSOFT.key,
-				name: MICROSOFT.name,
-				state:
-					account.connectionState === "reauth_required" ? "Ended" : "Active",
-				grantedServices: SERVICES.filter((service) =>
-					hasMicrosoftPermissions(service, account.grantedScopes),
-				),
-				outsideClassification: "NotNeeded",
-				openChanges: 0,
-			}
-		: account.signIn;
 
 /** The sign-in its mail comes in with. Absent when that is a password. */
 export const mailSignInOf = (
-	account: SignedInAccount,
+	account: Pick<SignedInAccount, "authType" | "signIn">,
 ): RemitImapAccountSignIn | undefined =>
-	account.authType === "password" ? undefined : signInOf(account);
+	account.authType === "password" ? undefined : account.signIn;
 
 /**
  * False for an account that only ever shared its calendar. It has no folders,
  * no server settings and no sender. Mail that was turned off still counts.
  */
-export const hasMail = (
-	account: SignedInAccount & Pick<RemitImapAccountResponse, "syncedServices">,
-): boolean =>
+export const hasMail = (account: SignedInAccount): boolean =>
 	!mailSignInOf(account) ||
 	account.syncedServices.includes("Mail") ||
-	Boolean(signInOf(account)?.grantedServices.includes("Mail"));
+	Boolean(account.signIn?.grantedServices.includes("Mail"));
 
 /** The accounts the mail screens show. */
 export const mailAccountsOf = (
@@ -91,47 +49,24 @@ export const mailAccountsOf = (
  * The services that are on through the sign-in. A password account lists its mail
  * alone, so what its sign-in brings is what the provider shares.
  */
-const signedInServicesOf = (
-	account: SignedInAccount & Pick<RemitImapAccountResponse, "syncedServices">,
-): AccountService[] =>
+const signedInServicesOf = (account: SignedInAccount): AccountService[] =>
 	mailSignInOf(account)
 		? account.syncedServices
 		: (account.signIn?.grantedServices ?? []);
 
-/** Its sign-in brings calendars that Remit reads. */
-export const bringsCalendars = (
-	account: SignedInAccount & Pick<RemitImapAccountResponse, "syncedServices">,
-): boolean => {
-	const signIn = signInOf(account);
-	return (
-		signIn?.state === "Active" &&
-		signIn.provider !== MICROSOFT.key &&
-		signedInServicesOf(account).includes("Calendar")
-	);
-};
+export const bringsCalendars = (account: SignedInAccount): boolean =>
+	account.signIn?.state === "Active" &&
+	signedInServicesOf(account).includes("Calendar");
 
-/** The provider that signed an account in, also when its button is gone. */
+/** Absent when nobody can sign in with it here: the operator has no client. */
 export const providerOf = (
-	signIn: RemitImapAccountSignIn,
-	providers: SignInProvider[],
-): SignInProvider =>
-	withMicrosoft(providers).find(({ key }) => key === signIn.provider) ?? {
-		key: signIn.provider,
-		name: signIn.name,
-		services: signIn.grantedServices,
-	};
+	account: Pick<SignedInAccount, "signIn">,
+	providers: SignInProvider[] = [],
+): SignInProvider | undefined =>
+	providers.find(({ key }) => key === account.signIn?.provider);
 
-/** The services an account has or can have through its provider. */
-export const offeredServicesOf = (
-	account: Pick<RemitImapAccountResponse, "syncedServices">,
-	signIn: RemitImapAccountSignIn,
-	provider: SignInProvider,
-): AccountService[] =>
-	SERVICES.filter((service) =>
-		[provider.services, signIn.grantedServices, account.syncedServices].some(
-			(services) => services.includes(service),
-		),
-	);
+export const notOfferedText = (name: string): string =>
+	`Nobody can sign in with ${name} on this Remit yet.`;
 
 /** The preset of the mail server an account uses. */
 export const mailServerOf = (
@@ -176,6 +111,6 @@ export const addedServicesOf = ({
 	account,
 	services,
 }: Pick<SignInTask, "account" | "services">): AccountService[] => {
-	const granted = (account && signInOf(account)?.grantedServices) ?? [];
+	const granted = account?.signIn?.grantedServices ?? [];
 	return services.filter((service) => !granted.includes(service));
 };

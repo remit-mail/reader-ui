@@ -4,6 +4,8 @@ import { QueryClient } from "@tanstack/react-query";
 import { createElement } from "react";
 import "../../lib/client";
 import { __resetFatalError } from "../../lib/fatal-error";
+import type { SignInProvider } from "../../lib/sign-in";
+import { MICROSOFT, outlookEnded } from "../../mocks/story-frame/sign-in-world";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import {
 	type HttpCall,
@@ -83,6 +85,7 @@ interface Backend {
 	accounts?: Array<Record<string, unknown>>;
 	/** What is there until the import is applied. */
 	accountsBefore?: Array<Record<string, unknown>>;
+	signInProviders?: SignInProvider[];
 	/** Stands in for the first read after the import. */
 	onReread?: () => Promise<Response>;
 	onSave?: (call: HttpCall) => unknown;
@@ -106,7 +109,14 @@ const start = (backend: Backend = {}): DomHarness => {
 				return answer;
 			}
 			const accounts = applied ? backend.accounts : backend.accountsBefore;
-			return { accounts: accounts ?? [], mailboxes: [] };
+			return {
+				accounts: accounts ?? [],
+				signInProviders: backend.signInProviders ?? [],
+				mailboxes: [],
+			};
+		}
+		if (call.path.endsWith("/start")) {
+			return { authorizationUrl: "http://localhost/#consent" };
 		}
 		if (call.path === "/accounts/test-connection") {
 			return backend.onTest?.() ?? { imapSuccess: true, smtpSuccess: true };
@@ -386,6 +396,54 @@ describe("ConfigImportWizard — the credentials the file does not carry", () =>
 		assert.match(dom.text(), /These accounts need credentials/);
 		assert.match(dom.text(), /ready/);
 		assert.doesNotMatch(dom.text(), /credentials needed/);
+	});
+
+	const outlook = outlookEnded({ accountId: ACCOUNT_ID });
+
+	it("signs an Outlook account in through its provider, and sees that it ended well", async () => {
+		const accounts: Array<Record<string, unknown>> = [{ ...outlook }];
+		const dom = start({
+			onImport: applied(),
+			accounts,
+			signInProviders: [MICROSOFT],
+		});
+		await landAccounts(dom);
+		dom.click(dom.byText("button", "Reconnect"));
+		assert.match(dom.text(), /At Microsoft:/);
+		const signIn = dom
+			.queryAll("button")
+			.filter((node) => node.textContent === "Sign in with Microsoft")
+			.at(-1);
+		assert.ok(signIn);
+		dom.click(signIn);
+		await dom.waitFor(
+			() => dom.window.location.hash === "#consent",
+			"the way to Microsoft",
+		);
+		assert.deepEqual(http?.to("/oauth/microsoft/start")[0]?.body, {
+			email: outlook.email,
+			services: ["Mail"],
+			accountId: ACCOUNT_ID,
+		});
+
+		accounts[0] = {
+			...outlook,
+			signIn: { ...outlook.signIn, state: "Active", grantedServices: ["Mail"] },
+		};
+		const restored = new Event("pageshow");
+		Object.defineProperty(restored, "persisted", { value: true });
+		dom.dispatch(dom.window, restored);
+		await dom.waitFor(() => /All accounts connected/.test(dom.text()));
+	});
+
+	it("sends nobody to a provider that this Remit doesn't offer", async () => {
+		const dom = start({ onImport: applied(), accounts: [{ ...outlook }] });
+		await landAccounts(dom);
+		assert.match(
+			dom.text(),
+			/Nobody can sign in with Microsoft on this Remit yet\./,
+		);
+		assert.doesNotMatch(dom.text(), /Reconnect/);
 	});
 
 	it("calls no account connected until they are read, and reads them again on request", async () => {

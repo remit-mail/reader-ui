@@ -2,11 +2,8 @@ import {
 	accountDetailOperationsDeleteAccountMutation,
 	configOperationsGetConfigOptions,
 	configOperationsGetConfigQueryKey,
-	oAuthOperationsOauthStartMutation,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
-import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
 import {
-	ACCOUNT_SERVICE_ROWS,
 	Badge,
 	Button,
 	FailureAlert,
@@ -18,10 +15,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { z } from "zod";
-import {
-	type MicrosoftReturn,
-	OnboardingWizard,
-} from "../../components/onboarding/OnboardingWizard";
+import { OnboardingWizard } from "../../components/onboarding/OnboardingWizard";
 import { AccountFormPanel } from "../../components/settings/AccountFormPanel";
 import { AccountItem } from "../../components/settings/AccountItem";
 import { DangerZone } from "../../components/settings/DangerZone";
@@ -32,18 +26,8 @@ import { AccountSignIn } from "../../components/sign-in/AccountSignIn";
 import { failedSignInTask } from "../../components/sign-in/failed-sign-in";
 import { useCalendars } from "../../hooks/calendar/useCalendars";
 import { useNoConnection } from "../../hooks/useNoConnection";
-import {
-	redirectStallMessage,
-	useRedirectEnded,
-} from "../../hooks/useRedirectEnded";
-import { useReturnFromRedirect } from "../../hooks/useReturnFromRedirect";
 import { invalidateSidebar } from "../../lib/sidebar";
-import {
-	isOldMicrosoft,
-	MICROSOFT,
-	type SignInTask,
-	signInProvidersOf,
-} from "../../lib/sign-in";
+import type { SignInTask } from "../../lib/sign-in";
 import { useGoToSection, useOpenSignedIn } from "../../routing";
 import { accountsHelp } from "./-shared/help-copy";
 
@@ -56,7 +40,7 @@ const accountsSearchSchema = z.object({
 	oauthError: z.string().optional(),
 	oauthEmail: z.string().optional(),
 	missingServices: z.string().optional(),
-	/** The provider that sent the browser back. An older server leaves it out. */
+	/** The provider that sent the browser back. */
 	provider: z.string().optional(),
 	/** The account that was meant, when another mailbox came back */
 	accountId: z.string().optional(),
@@ -66,86 +50,6 @@ export const Route = createFileRoute("/settings/accounts")({
 	component: AccountsSettings,
 	validateSearch: accountsSearchSchema,
 });
-
-/* ------------------------------------------------------------------ */
-/* Helpers                                                            */
-/* ------------------------------------------------------------------ */
-
-/**
- * Map an OAuth error code from the `?oauthError` query param to a
- * human-readable message shown to the user.
- *
- * Exported for unit tests.
- */
-export function mapOauthError(code: string): string {
-	const lower = code.toLowerCase();
-
-	if (lower === "access_denied") {
-		return "You cancelled the sign-in.";
-	}
-
-	if (lower === "scope_not_granted") {
-		return "Microsoft did not grant access to every service you picked. Sign in again and accept each permission Microsoft asks for.";
-	}
-
-	if (
-		lower === "consent_required" ||
-		lower.includes("admin_consent") ||
-		lower.includes("interaction_required")
-	) {
-		return "Your organisation's admin needs to approve Remit. Ask your IT admin to grant the required permissions.";
-	}
-
-	// IMAP disabled hint — the backend surfaces this when XOAUTH2 login
-	// fails because IMAP is not enabled in the Microsoft 365 tenant settings.
-	if (lower.includes("imap_disabled") || lower.includes("imap disabled")) {
-		return "IMAP is disabled for this account. Ask your admin to enable IMAP access in the Microsoft 365 admin centre.";
-	}
-
-	return `Sign-in failed: ${code}. Please try again.`;
-}
-
-const joinServices = (labels: string[]): string =>
-	labels.length > 1
-		? `${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]}`
-		: (labels[0] ?? "");
-
-export function scopeRefusalReturn(
-	refusal: { oauthEmail?: string; missingServices?: string },
-	accounts: Pick<
-		RemitImapAccountResponse,
-		"email" | "authType" | "signIn" | "syncedServices"
-	>[],
-): MicrosoftReturn {
-	const named = (refusal.missingServices ?? "").split(",");
-	const missing = ACCOUNT_SERVICE_ROWS.filter((row) => named.includes(row.id));
-	const email = refusal.oauthEmail;
-	const existing = email
-		? accounts.find(
-				(account) =>
-					isOldMicrosoft(account) &&
-					account.email.toLowerCase() === email.toLowerCase(),
-			)
-		: undefined;
-	const labels = joinServices(missing.map((row) => row.label));
-	const message =
-		missing.length === 0
-			? mapOauthError("scope_not_granted")
-			: `Microsoft did not grant access to ${labels}. Sign in again and accept the ${labels} ${missing.length > 1 ? "permissions" : "permission"} when Microsoft asks.`;
-	const services = existing
-		? ACCOUNT_SERVICE_ROWS.filter(
-				(row) =>
-					existing.syncedServices.includes(row.id) ||
-					missing.some((service) => service.id === row.id),
-			).map((row) => row.id)
-		: undefined;
-	return { kind: "refused", message, email, services, reconnect: !!existing };
-}
-
-/** True when the account needs re-authentication via the OAuth flow. */
-function needsReauth(account: RemitImapAccountResponse): boolean {
-	return account.connectionState === "reauth_required";
-}
 
 /* ------------------------------------------------------------------ */
 /* Loading skeleton                                                   */
@@ -180,11 +84,7 @@ function AccountsSettings() {
 	const search = Route.useSearch();
 	const navigate = useNavigate({ from: Route.fullPath });
 
-	const [showForm, setShowForm] = useState(false);
 	const [showAddWizard, setShowAddWizard] = useState(false);
-	const [microsoftReturn, setMicrosoftReturn] = useState<
-		MicrosoftReturn | undefined
-	>(undefined);
 	/** A provider's sign-in that a person does again, or for an account here. */
 	const [signInTask, setSignInTask] = useState<SignInTask | undefined>(
 		undefined,
@@ -194,14 +94,6 @@ function AccountsSettings() {
 	const [deletingAccountId, setDeletingAccountId] = useState<string | null>(
 		null,
 	);
-	/** Error message shown when the OAuth flow returned an error */
-	const [oauthErrorMessage, setOauthErrorMessage] = useState<string | null>(
-		null,
-	);
-	/** Which account is currently being reconnected via OAuth */
-	const [reconnectingAccountId, setReconnectingAccountId] = useState<
-		string | null
-	>(null);
 
 	const queryClient = useQueryClient();
 	const goToSection = useGoToSection();
@@ -212,11 +104,9 @@ function AccountsSettings() {
 	const { data: config, isPending, isError, error, refetch } = configQuery;
 	const isOffline = useNoConnection(configQuery);
 
-	const providers = signInProvidersOf(config);
+	const providers = config?.signInProviders ?? [];
+	// The address stays as it is until the providers and accounts are read.
 	const returnedFrom = providers.find(({ key }) => key === search.provider);
-	// The address stays as it is until the accounts are read, also when that has
-	// to be tried again.
-	const awaitsProvider = Boolean(search.provider && !config);
 	// It can also share a part of what was asked. The account is there then, and
 	// the person hears what is missing.
 	const oauthError =
@@ -238,141 +128,36 @@ function AccountsSettings() {
 		});
 	}, [search, navigate]);
 
-	// Handle ?connected — open what the provider shared. Microsoft's own button
-	// shows what Microsoft granted and clears the param
+	// Handle ?connected — open what the provider shared
 	useEffect(() => {
-		if (!search.connected || oauthError || awaitsProvider) return;
-		if (returnedFrom) {
-			void openSignedIn(search.connected);
-			return;
-		}
-		setMicrosoftReturn({ kind: "connected", accountId: search.connected });
-		setShowAddWizard(true);
-		queryClient.invalidateQueries({
-			queryKey: configOperationsGetConfigQueryKey(),
-		});
-		navigate({
-			search: {
-				connected: undefined,
-				oauthError: undefined,
-				editAccountId: undefined,
-				focusSmtp: undefined,
-			},
-			replace: true,
-		});
-	}, [
-		search.connected,
-		oauthError,
-		awaitsProvider,
-		returnedFrom,
-		openSignedIn,
-		navigate,
-		queryClient,
-	]);
+		if (!search.connected || oauthError || !returnedFrom) return;
+		void openSignedIn(search.connected);
+	}, [search.connected, oauthError, returnedFrom, openSignedIn]);
 
-	// Handle ?oauthError — show human-readable error, clear param
+	// Handle ?oauthError — back to the sign-in with what went wrong, clear param
 	useEffect(() => {
-		if (!oauthError || awaitsProvider) return;
-		const refusedScope = oauthError === "scope_not_granted";
-		if (refusedScope && !config && !isError) return;
-		setReconnectingAccountId(null);
-		if (returnedFrom) {
-			setSignInTask(
-				failedSignInTask(
-					returnedFrom,
-					{
-						...search,
-						oauthError,
-						accountId: search.accountId ?? search.connected,
-					},
-					config?.accounts ?? [],
-				),
-			);
-		} else if (refusedScope) {
-			setMicrosoftReturn(
-				scopeRefusalReturn(
-					{
-						oauthEmail: search.oauthEmail,
-						missingServices: search.missingServices,
-					},
-					config?.accounts ?? [],
-				),
-			);
-			setShowAddWizard(true);
-		} else {
-			setOauthErrorMessage(mapOauthError(oauthError));
-		}
-		navigate({
-			search: {
-				oauthError: undefined,
-				connected: undefined,
-				editAccountId: undefined,
-				focusSmtp: undefined,
-			},
-			replace: true,
-		});
-	}, [
-		search,
-		oauthError,
-		awaitsProvider,
-		returnedFrom,
-		config,
-		isError,
-		navigate,
-	]);
-
-	// Microsoft may hand the finished sign-in back to a different window than the
-	// one that started it, so a reconnect can complete without this page ever
-	// seeing the callback. Once one has been sent off, every look at this window
-	// re-reads the accounts, and the card states what the server says rather
-	// than what this window last saw.
-	useReturnFromRedirect(reconnectingAccountId !== null, () => {
-		queryClient.invalidateQueries({
-			queryKey: configOperationsGetConfigQueryKey(),
-		});
-	});
-
-	// The account no longer asking to be re-authenticated is the reconnect
-	// landing, wherever it was finished, and that is what the watch above was
-	// waiting for. A muted or otherwise unhealthy account still counts: the
-	// reconnect answered, whatever else is true of the account.
-	// An account that has left the config entirely ends it too: there is nothing
-	// left to reconnect and nothing left to watch for.
-	useEffect(() => {
-		if (!reconnectingAccountId || !config) return;
-		const account = config.accounts.find(
-			(candidate) => candidate.accountId === reconnectingAccountId,
+		if (!oauthError || !returnedFrom || !config) return;
+		setSignInTask(
+			failedSignInTask(
+				returnedFrom,
+				{
+					...search,
+					oauthError,
+					accountId: search.accountId ?? search.connected,
+				},
+				config.accounts,
+			),
 		);
-		if (!account || !needsReauth(account)) setReconnectingAccountId(null);
-	}, [config, reconnectingAccountId]);
-
-	// A redirect that ends without the reconnect landing — Back out of the
-	// consent screen, or an `assign` that never navigates — leaves an account
-	// that still asks to be re-authenticated, so the watch above has nothing to
-	// clear the latch on and the button would read "Redirecting…" for good. This
-	// window being back is the evidence the redirect is over, whatever it
-	// decided, and the control it left behind is live again. A redirect that
-	// never took the window has no such evidence coming, so the stall says so
-	// rather than handing back a button that looks like nothing happened.
-	const markReconnectStarted = useRedirectEnded((end) => {
-		setReconnectingAccountId(null);
-		if (end === "stalled")
-			setOauthErrorMessage(redirectStallMessage(MICROSOFT.name));
-	});
-
-	const reconnectMutation = useMutation({
-		...oAuthOperationsOauthStartMutation(),
-		onSuccess: (data) => {
-			markReconnectStarted();
-			window.location.assign(data.authorizationUrl);
-		},
-		onError: (err) => {
-			setOauthErrorMessage(
-				err instanceof Error ? err.message : "Failed to start reconnect",
-			);
-			setReconnectingAccountId(null);
-		},
-	});
+		navigate({
+			search: {
+				oauthError: undefined,
+				connected: undefined,
+				editAccountId: undefined,
+				focusSmtp: undefined,
+			},
+			replace: true,
+		});
+	}, [search, oauthError, returnedFrom, config, navigate]);
 
 	const deleteMutation = useMutation({
 		...accountDetailOperationsDeleteAccountMutation(),
@@ -399,12 +184,9 @@ function AccountsSettings() {
 	const closeSignIn = () => {
 		setShowAddWizard(false);
 		setSignInTask(undefined);
-		setMicrosoftReturn(undefined);
 	};
 
 	const handleClosePanel = () => {
-		setShowForm(false);
-		setShowAddWizard(false);
 		setEditingAccountId(null);
 		setFocusSmtp(false);
 	};
@@ -416,14 +198,6 @@ function AccountsSettings() {
 			description="Remit checks every account. Muted ones just stay out of unified views."
 			help={accountsHelp}
 		>
-			{oauthErrorMessage && (
-				<FailureAlert
-					data-testid="oauth-error-banner"
-					title={oauthErrorMessage}
-					onDismiss={() => setOauthErrorMessage(null)}
-				/>
-			)}
-
 			<div className="flex items-center justify-between">
 				<Badge variant="secondary">
 					{isPending || isError
@@ -467,22 +241,6 @@ function AccountsSettings() {
 							account={account}
 							providers={providers}
 							calendars={calendarsOf(account.accountId)}
-							// The mutation settling does not mean the window has gone anywhere:
-							// `assign` leaves the page here while the browser fetches Microsoft's
-							// page. The busy state rides the latch instead, which only clears on
-							// evidence — the server saying the account no longer needs re-auth,
-							// or the start call failing.
-							reconnecting={reconnectingAccountId === account.accountId}
-							onReconnect={() => {
-								setReconnectingAccountId(account.accountId);
-								reconnectMutation.mutate({
-									path: { provider: MICROSOFT.key },
-									body: {
-										email: account.email,
-										services: account.syncedServices,
-									},
-								});
-							}}
 							onSignIn={setSignInTask}
 							onEdit={() => setEditingAccountId(account.accountId)}
 							onChooseCalendars={() => goToSection("calendars")}
@@ -506,7 +264,6 @@ function AccountsSettings() {
 						skipWelcome
 						signInTask={signInTask}
 						onSignedIn={openSignedIn}
-						microsoftReturn={microsoftReturn}
 						onComplete={() => {
 							closeSignIn();
 							queryClient.invalidateQueries({
@@ -521,7 +278,7 @@ function AccountsSettings() {
 			{/* Add/Edit Form Panel */}
 			<AccountFormPanel
 				key={accountToEdit?.accountId}
-				isOpen={showForm || !!editingAccountId}
+				isOpen={!!editingAccountId}
 				account={accountToEdit}
 				focusSmtp={focusSmtp}
 				onClose={handleClosePanel}
@@ -529,6 +286,7 @@ function AccountsSettings() {
 
 			<RemoveAccountPrompt
 				account={accountToDelete}
+				providers={providers}
 				hasCalendars={calendarsOf(accountToDelete?.accountId).length > 0}
 				isBusy={deleteMutation.isPending}
 				onConfirm={() => {

@@ -12,6 +12,7 @@ import { onlineManager } from "@tanstack/react-query";
 import { createElement } from "react";
 import "../../lib/client";
 import { canUpdate } from "../../lib/pwa-update";
+import { outlookEnded } from "../../mocks/story-frame/sign-in-world";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { makeAccount } from "../../test-support/fixtures";
 import {
@@ -450,9 +451,9 @@ describe("AccountFormPanel — editing an account", () => {
 		assert.equal(sent.imapHost, "imap.example.com");
 	});
 
-	it("shows a read-only summary for a Microsoft OAuth account — no credential fields", () => {
+	it("shows a read-only summary for an account that signs in — no credential fields", () => {
 		const dom = mount({
-			account: makeAccount({ accountId: "acc-ms", authType: "oauthMicrosoft" }),
+			account: outlookEnded(),
 		});
 		assert.match(dom.text(), /Sign-in with Microsoft/);
 		assert.equal(dom.query("#account-password"), null);

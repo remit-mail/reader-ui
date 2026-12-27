@@ -38,7 +38,6 @@ import {
 import {
 	AccountCredentialsList,
 	IMPORT_STEPS,
-	StepAccountReconnectMicrosoft,
 	StepChooseFile,
 	StepCredentialsOverview,
 	StepDryRunReport,
@@ -383,17 +382,6 @@ export const CredentialsOverviewSignInFailed: Story = {
 	),
 };
 
-/** A Microsoft reconnect is in flight; its row is busy, the rest are live. */
-export const CredentialsOverviewRedirecting: Story = {
-	render: () => (
-		<StepCredentialsOverview
-			flow={importFlow(2)}
-			accounts={importedAccounts}
-			busyAccountId="acct-work"
-		/>
-	),
-};
-
 /** Every account connected — the step is finally satisfiable. */
 export const CredentialsOverviewComplete: Story = {
 	render: () => (
@@ -583,31 +571,6 @@ export const AccountPasswordRejected: Story = {
 			flow={importFlow(2)}
 			{...passwordStepProps}
 			error="535 5.7.8 Authentication credentials invalid. this server wants the mailbox password, not your control-panel login."
-		/>
-	),
-};
-
-/** The Microsoft branch: no token travels in a config file. */
-export const AccountReconnectMicrosoft: Story = {
-	render: () => (
-		<StepAccountReconnectMicrosoft
-			flow={importFlow(2)}
-			account={importedAccounts[2]}
-			position={3}
-			total={3}
-		/>
-	),
-};
-
-/** Microsoft sign-in stopped at the tenant's admin-consent screen. */
-export const AccountReconnectMicrosoftBlocked: Story = {
-	render: () => (
-		<StepAccountReconnectMicrosoft
-			flow={importFlow(2)}
-			account={importedAccounts[2]}
-			position={3}
-			total={3}
-			error="Microsoft stopped the sign-in: your organisation requires an administrator to approve Reader. Ask IT to approve it, then reconnect."
 		/>
 	),
 };

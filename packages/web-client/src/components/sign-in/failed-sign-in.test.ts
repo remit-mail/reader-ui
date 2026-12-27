@@ -1,31 +1,20 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { SignInProvider } from "../../lib/sign-in";
+import { GOOGLE_WITH_MAIL as GOOGLE } from "../../mocks/story-frame/sign-in-world";
 import { makeAccount } from "../../test-support/fixtures";
 import { failedSignInTask } from "./failed-sign-in";
-
-const GOOGLE: SignInProvider = {
-	key: "google",
-	name: "Google",
-	services: ["Mail", "Calendar"],
-};
-const PROTON: SignInProvider = { ...GOOGLE, key: "proton", name: "Proton" };
 
 const alice = makeAccount({ accountId: "acc-1", email: "alice@example.org" });
 
 describe("failedSignInTask", () => {
-	it("says which service is missing, and why where that is known", () => {
+	it("says which service is missing", () => {
 		const failed = {
 			oauthError: "scope_not_granted",
 			missingServices: "Calendar",
 		};
 		assert.equal(
 			failedSignInTask(GOOGLE, failed, []).wrong,
-			"Google didn't share your calendar. A box had no tick.",
-		);
-		assert.equal(
-			failedSignInTask(PROTON, failed, []).wrong,
-			"Proton didn't share your calendar.",
+			"Google didn't share your calendar.",
 		);
 	});
 

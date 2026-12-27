@@ -11,7 +11,9 @@ import {
 	GOOGLE_CALENDARS,
 	GOOGLE_WITH_MAIL,
 	googleSignIn,
+	MICROSOFT,
 	mailAndCalendar,
+	outlookEnded,
 } from "../../mocks/story-frame/sign-in-world";
 
 const having = (world: Partial<MailWorld>) => ({
@@ -128,9 +130,7 @@ export const SignInEndedWithMail: Story = {
 	}),
 	play: async () => {
 		await expect(
-			await page.findByText(
-				"Sign in again to go on. This happens after a new Google password.",
-			),
+			await page.findByText("Sign in again to go on."),
 		).toBeVisible();
 		await expect(page.queryByRole("button", { name: "Reconnect" })).toBeNull();
 	},
@@ -225,18 +225,15 @@ export const CalendarTurnedOff: Story = {
 	},
 };
 
-/** The server fills the same shape for Microsoft, so the screen is the same. */
-export const Microsoft: Story = {
+/** The mail server's own words stay, because a new sign-in doesn't fix them all. */
+export const Outlook: Story = {
 	parameters: having({
-		signInProviders: [
-			GOOGLE,
-			{ key: "microsoft", name: "Microsoft", services: ["Mail", "Calendar"] },
-		],
+		signInProviders: [MICROSOFT],
 		accounts: [
-			mailAndCalendar(
-				{ email: "alice@outlook.example", authType: "oauthMicrosoft" },
-				{ provider: "microsoft", name: "Microsoft", state: "Ended" },
-			),
+			outlookEnded({
+				lastError:
+					"535 5.7.139 Authentication unsuccessful, SmtpClientAuthentication is disabled for the Tenant.",
+			}),
 		],
 		calendars: [],
 	}),
@@ -244,6 +241,26 @@ export const Microsoft: Story = {
 		await expect(
 			await page.findByText("Microsoft ended the sign-in."),
 		).toBeVisible();
-		await expect(page.getByText("Sign in again to go on.")).toBeVisible();
+		await expect(
+			page.getByText(/SmtpClientAuthentication is disabled/),
+		).toBeVisible();
+		await expect(
+			page.getByRole("button", { name: "Sign in again" }),
+		).toBeVisible();
+	},
+};
+
+export const NotOfferedHere: Story = {
+	name: "Its provider isn't offered here",
+	parameters: having({ accounts: [outlookEnded()], calendars: [] }),
+	play: async () => {
+		await expect(
+			await page.findByText(
+				"Nobody can sign in with Microsoft on this Remit yet.",
+			),
+		).toBeVisible();
+		await expect(
+			page.queryByRole("button", { name: "Sign in again" }),
+		).toBeNull();
 	},
 };

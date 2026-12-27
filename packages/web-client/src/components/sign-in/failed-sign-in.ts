@@ -3,9 +3,9 @@ import {
 	SERVICES,
 	type SignInProvider,
 	type SignInTask,
+	servicesText,
 	signInTask,
 } from "../../lib/sign-in";
-import { lookOf, servicesText } from "./provider-looks";
 
 /** What the server puts in the address when a provider's sign-in failed. */
 export interface FailedSignIn {
@@ -28,19 +28,14 @@ const missingOf = ({ missingServices = "" }: FailedSignIn) => {
 };
 
 const wrongOf = (
-	{ key, name }: SignInProvider,
+	{ name }: SignInProvider,
 	failed: FailedSignIn,
 	account: RemitImapAccountResponse | undefined,
 ): string => {
 	const code = failed.oauthError.toLowerCase();
 	const missing = missingOf(failed);
 	if (code === "scope_not_granted" && missing.length > 0)
-		return [
-			`${name} didn't share your ${servicesText(missing)}.`,
-			lookOf(key).missing,
-		]
-			.filter(Boolean)
-			.join(" ");
+		return `${name} didn't share your ${servicesText(missing)}.`;
 	if (failed.accountId && failed.oauthEmail && account)
 		return `You chose ${failed.oauthEmail}. Remit needs ${account.email}.`;
 	if (code === "access_denied")
