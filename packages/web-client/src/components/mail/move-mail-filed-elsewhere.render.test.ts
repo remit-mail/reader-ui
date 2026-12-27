@@ -10,7 +10,11 @@ import { afterEach, describe, it } from "node:test";
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import { createElement } from "react";
 import { noopTelemetry } from "../../lib/telemetry";
-import { OPEN_THREAD } from "../../lib/thread-list-cache";
+import {
+	OPEN_THREAD,
+	snapshotThreadListQueries,
+	threadListCacheKeys,
+} from "../../lib/thread-list-cache";
 import {
 	createAppRouter,
 	createDomHarness,
@@ -260,8 +264,14 @@ const deleteAgain = async (mounted: DomHarness) => {
 	await settle(mounted);
 };
 
-const isListed = (mounted: DomHarness) =>
-	mounted.queryAll(`[data-message-id="${MESSAGE_ID}"]`).length > 0;
+/**
+ * Whether the inbox still lists the mail. Read from what the app holds of its lists,
+ * because a list without a height draws no rows here.
+ */
+const isListed = ({ queryClient }: DomHarness) =>
+	snapshotThreadListQueries(queryClient, threadListCacheKeys([INBOX])).some(
+		({ data }) => JSON.stringify(data).includes(MESSAGE_ID),
+	);
 
 const ERASES = /Permanently delete 1 message\?/;
 
@@ -455,6 +465,7 @@ describe("mail that was put in Trash after it was opened", () => {
 			await readConversationAgain(mounted);
 			if (isListRead) mounted.queryClient.invalidateQueries();
 			await settle(mounted);
+			assert.equal(isListed(mounted), !isListRead);
 
 			await press(mounted);
 
@@ -473,6 +484,8 @@ describe("mail that was put in Trash after it was opened", () => {
 			const { mounted, router } = await openMail(options, [], { list: INBOX });
 			folderOf.set(MESSAGE_ID, "trash");
 			await readConversationAgain(mounted);
+
+			assert.equal(isListed(mounted), true);
 
 			await deleteAgain(mounted);
 
