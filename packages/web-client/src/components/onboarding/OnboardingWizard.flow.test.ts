@@ -575,8 +575,8 @@ describe("OnboardingWizard — the server's provider list (reader#1817)", () => 
 			services: ["Calendar"],
 			wrong: "You stopped at Google. Nothing changed in Remit.",
 		});
-		await settle(dom);
 		assert.match(dom.text(), /You stopped at Google/);
+		await settle(dom);
 		clickText(dom, "Back");
 		await settle(dom);
 		clickText(dom, "Continue");

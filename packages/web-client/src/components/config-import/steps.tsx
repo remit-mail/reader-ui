@@ -426,11 +426,11 @@ export function AccountCredentialsList({
 								)}
 							>
 								{account.failure ??
-									(account.provider && account.notOffered
-										? notOfferedText(account.provider)
-										: account.provider
-											? `Config files never carry a sign-in. Sign in with ${account.provider} again to use this account.`
-											: "Config files never carry passwords. Enter this mailbox's password to start syncing.")}
+									(!account.provider
+										? "Config files never carry passwords. Enter this mailbox's password to start syncing."
+										: account.notOffered
+											? notOfferedText(account.provider)
+											: `Config files never carry a sign-in. Sign in with ${account.provider} again to use this account.`)}
 							</p>
 						)}
 					</div>

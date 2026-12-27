@@ -988,8 +988,12 @@ export function OnboardingWizard({
 		signInTask?.provider.key,
 	);
 	const connector = picked ?? providers[0]?.key ?? IMAP;
-	const provider = providers.find(({ key }) => key === connector);
 	const [task, setTask] = useState(signInTask);
+	// The list is read again during a sign-in, and can lose the provider then.
+	const provider =
+		step === "sign-in"
+			? task?.provider
+			: providers.find(({ key }) => key === connector);
 	const [state, setState] = useState<WizardState>(EMPTY_STATE);
 
 	// Welcome → Connector
