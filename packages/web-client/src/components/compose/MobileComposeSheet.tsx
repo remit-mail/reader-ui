@@ -17,6 +17,7 @@ export const MobileComposeSheet = () => {
 	const closeCompose = useCloseCompose();
 	const closeRequestRef = useRef<(() => Promise<CloseAnswer>) | null>(null);
 	const dropEditsRef = useRef<(() => void) | null>(null);
+	const contentRef = useRef<HTMLDivElement>(null);
 	const closingRef = useRef(false);
 	const [showConfirm, setShowConfirm] = useState(false);
 	const [saveFailure, setSaveFailure] = useState<string>();
@@ -64,6 +65,9 @@ export const MobileComposeSheet = () => {
 				title={composeSurfaceTitle(outboxMessageId)}
 				width="two-thirds"
 				fill
+				// The fields of a draft that is loading take no focus, and the control
+				// after them is Send.
+				initialFocus={outboxMessageId ? contentRef : undefined}
 			>
 				{isConfigError ? (
 					<div className="p-6">
@@ -76,14 +80,16 @@ export const MobileComposeSheet = () => {
 						/>
 					</div>
 				) : (
-					<ComposeForm
-						mode="new"
-						outboxMessageId={outboxMessageId}
-						onDraftCreated={adoptCreatedDraft}
-						closeRequestRef={closeRequestRef}
-						dropEditsRef={dropEditsRef}
-						onClose={closeCompose}
-					/>
+					<div ref={contentRef} tabIndex={-1} className="h-full outline-none">
+						<ComposeForm
+							mode="new"
+							outboxMessageId={outboxMessageId}
+							onDraftCreated={adoptCreatedDraft}
+							closeRequestRef={closeRequestRef}
+							dropEditsRef={dropEditsRef}
+							onClose={closeCompose}
+						/>
+					</div>
 				)}
 			</SidePanel>
 

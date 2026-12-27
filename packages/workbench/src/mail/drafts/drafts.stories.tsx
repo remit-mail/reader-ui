@@ -90,6 +90,42 @@ export const DeleteDoublePress: Story = {
 
 const phone = { viewport: { value: "mobile", isRotated: false } };
 
+/** With no field to go to yet, the focus stays off Send: a space would press it. */
+export const PhoneLoadingDraft: Story = {
+	name: "Phone, a draft that is loading",
+	tags: ["!dev"],
+	args: { url: `/mail/${draftsMailboxId}/compose/out-draft-q3` },
+	globals: phone,
+	parameters: {
+		msw: {
+			handlers: [
+				http.get("*/outbox/:outboxMessageId", async () => {
+					await delay(1000);
+				}),
+				...mailHandlers(world),
+			],
+		},
+	},
+	play: async () => {
+		const page = within(document.body);
+		const subject = await page.findByPlaceholderText("Subject");
+		await waitFor(() =>
+			expect(page.getByRole("dialog")).toContainElement(
+				document.activeElement as HTMLElement,
+			),
+		);
+		await expect(page.getByTestId("compose-send")).not.toHaveFocus();
+		subject.focus();
+		await expect(subject).not.toHaveFocus();
+
+		await waitFor(() => expect(subject).toHaveValue("Re: Q3 planning"), {
+			timeout: 3000,
+		});
+		subject.focus();
+		await expect(subject).toHaveFocus();
+	},
+};
+
 const goneDraft = (
 	id: string,
 	{ to, draftSave }: { to?: string; draftSave?: "refused" } = {},
