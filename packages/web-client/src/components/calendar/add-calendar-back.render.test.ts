@@ -58,7 +58,9 @@ const openCalendar = async (
 	const form = () => document.querySelector('[role="dialog"] input[type=url]');
 	const button = (name: string) =>
 		[...document.querySelectorAll<HTMLButtonElement>("button:enabled")].find(
-			(candidate) => candidate.textContent?.trim() === name,
+			(candidate) =>
+				(candidate.getAttribute("aria-label") ??
+					candidate.textContent?.trim()) === name,
 		);
 	return {
 		dom,
@@ -68,11 +70,11 @@ const openCalendar = async (
 			dom.click(button(name) as Element);
 			await dom.flush();
 		},
-		backClosesForm: async () => {
+		backClosesForm: async (page = calendar) => {
 			act(() => window.history.back());
 			await dom.waitFor(() => form() === null, "the form to close");
 			await dom.waitFor(() => window.location.hash === "", "the address");
-			assert.equal(window.location.pathname, calendar);
+			assert.equal(window.location.pathname, page);
 		},
 	};
 };
@@ -91,19 +93,25 @@ test("Back closes the form, and a second Back leaves the calendar", async (t) =>
 	);
 });
 
-test("Back closes the form over a typed event and leaves the event", async (t) => {
-	const { dom, press, formOpens, backClosesForm } = await openCalendar(t);
-	await press("New event");
-	dom.type(dom.byLabel("Title"), "Night train");
-	await press("Add calendar");
-	await formOpens();
-	await backClosesForm();
+for (const [where, page] of [
+	["the sheet", calendar],
+	["the full form", `${calendar}/new`],
+])
+	test(`Back closes the form over an event typed in ${where} and leaves the event`, async (t) => {
+		const { dom, press, formOpens, backClosesForm } = await openCalendar(t);
+		await press("New event");
+		if (page !== calendar) await press("More options");
+		await dom.waitFor(() => window.location.pathname === page, where);
+		const title = () => dom.query<HTMLInputElement>('[aria-label="Title"]');
+		await dom.waitFor(() => title() !== null, "the title");
+		dom.type(title() as Element, "Night train");
+		await press("Add calendar");
+		await formOpens();
+		await backClosesForm(page);
 
-	assert.equal(
-		dom.query<HTMLInputElement>('input[aria-label="Title"]')?.value,
-		"Night train",
-	);
-});
+		assert.equal(title()?.value, "Night train");
+		assert.ok(!dom.text().includes("Discard"));
+	});
 
 for (const [how, panel] of [
 	["opened there", ""],

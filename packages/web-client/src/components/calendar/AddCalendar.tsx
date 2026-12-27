@@ -34,6 +34,12 @@ function useAddCalendar() {
 	};
 }
 
+/** The form lies over the calendar. An address can ask for it before the calendars are there. */
+export function useIsAddingCalendar(): boolean {
+	const { isListed } = useCalendars();
+	return useOpenPanel() === "add-calendar" && isListed;
+}
+
 /** Under the list of calendars, and an icon in the folded sidebar. */
 export function AddCalendarItem() {
 	const { label, isListed, open } = useAddCalendar();
@@ -117,8 +123,8 @@ export function AddCalendarPanel({
 	const setOpenPanel = useSetOpenPanel();
 	const { calendarIds } = useCalendarAddress();
 	const { setCalendarIds } = useCalendarNavigation();
-	const { calendars, isListed } = useCalendars();
-	const isOpen = asked && isListed;
+	const { calendars } = useCalendars();
+	const isOpen = useIsAddingCalendar();
 	const { subscribe, attempt, forget, isUnread } =
 		useAddCalendarAttempt(isOpen);
 	const topRef = useRef<HTMLDivElement>(null);

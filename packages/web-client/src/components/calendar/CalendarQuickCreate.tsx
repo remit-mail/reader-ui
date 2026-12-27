@@ -38,12 +38,8 @@ import type {
 	SessionDraft,
 } from "../../hooks/calendar/draft-session";
 import { calendarEventReportHref } from "../../lib/calendar-report";
-import {
-	inlineLink,
-	NavLink,
-	useBackCloses,
-	useOpenPanel,
-} from "../../routing";
+import { inlineLink, NavLink, useBackCloses } from "../../routing";
+import { useIsAddingCalendar } from "./AddCalendar";
 import { useCalendarSession } from "./CalendarSession";
 
 /** What stays free between a new event's block and the sheet, in pixels. */
@@ -97,7 +93,6 @@ export function CalendarQuickCreate({
 	const [problem, setProblem] = useState("");
 	const {
 		calendars: all,
-		isListed,
 		taskLists,
 		defaultCalendarId,
 		timeZoneByCalendarId,
@@ -162,9 +157,8 @@ export function CalendarQuickCreate({
 
 	const lastFocused = useRef<HTMLElement | null>(null);
 	const sheetRef = useRef<HTMLDivElement>(null);
-	// Add calendar opens over this sheet, once the calendars are there, and Back
-	// closes what is on top.
-	const isCovered = useOpenPanel() === "add-calendar" && isListed;
+	// Add calendar opens over this sheet, and Back closes what is on top.
+	const isCovered = useIsAddingCalendar();
 	useBackCloses(touch && !isCovered, () => {
 		dispatch({ type: "cancel" });
 		return true;

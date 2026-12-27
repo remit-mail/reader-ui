@@ -40,6 +40,7 @@ import {
 	useCalendarNavigation,
 	useNewEventBounds,
 } from "../../routing";
+import { useIsAddingCalendar } from "./AddCalendar";
 import { eventDraftOf, NEW_EVENT_CONFLICT } from "./CalendarQuickCreate";
 import { useCalendarSession } from "./CalendarSession";
 import { DiscardDraftPrompt } from "./DiscardDraftPrompt";
@@ -105,7 +106,9 @@ function useSidebarClose(touched: boolean) {
 	const { closeToView } = useCalendarNavigation();
 	const [confirming, setConfirming] = useState(false);
 	const discarding = useRef(false);
-	useBackCloses(touched && !confirming, () => {
+	// Add calendar opens over this form, and Back closes what is on top.
+	const isCovered = useIsAddingCalendar();
+	useBackCloses(touched && !confirming && !isCovered, () => {
 		if (discarding.current) return false;
 		setConfirming(true);
 		return true;
