@@ -35,18 +35,30 @@ import { type CalendarWindow, calendarWindow } from "./window";
 export const CALENDAR_WINDOW_STALE_TIME = 5 * 60_000;
 
 /**
+ * What is drawn is known to miss something, such as the events of a calendar that
+ * was just added, and nothing on the screen says so. So this is soon.
+ */
+export const CALENDAR_MISSED_INTERVAL = 10_000;
+
+/**
  * How a window is kept. One that `staysCurrent`, which is the calendar's own
  * screen, asks again by itself while it is visible, and on being looked at again.
- * After an answer that failed it asks sooner, because what it draws is known to
- * be old.
+ * After an answer that failed it asks sooner. With nothing to draw the error is on
+ * the screen, with a Retry, so there it leaves more time.
  */
 export const calendarWindowOptions = (staysCurrent: boolean) => ({
 	staleTime: CALENDAR_WINDOW_STALE_TIME,
 	...(staysCurrent && {
-		refetchInterval: ({ state }: { state: { isInvalidated: boolean } }) =>
-			state.isInvalidated
+		refetchInterval: ({
+			state,
+		}: {
+			state: { isInvalidated: boolean; data?: unknown };
+		}) => {
+			if (!state.isInvalidated) return CALENDAR_WINDOW_STALE_TIME;
+			return state.data === undefined
 				? CALENDAR_REFRESH_INTERVAL
-				: CALENDAR_WINDOW_STALE_TIME,
+				: CALENDAR_MISSED_INTERVAL;
+		},
 		refetchOnWindowFocus: true,
 	}),
 });

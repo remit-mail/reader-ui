@@ -21,16 +21,28 @@ import { mockFetch } from "../../test-support/http";
 const calendar = "/calendar/day/2026-06-10";
 const before = "/settings/appearance";
 
-/** The calendar on a phone, on the browser's own history. */
-const openCalendar = async (t: TestContext, panel = "") => {
+/**
+ * The calendar on a phone, on the browser's own history. `calendars` answers the
+ * listing. `isFirstPage`: nothing of the app is before it in the tab.
+ */
+const openCalendar = async (
+	t: TestContext,
+	{
+		panel = "",
+		isFirstPage = false,
+		calendars = (): unknown => ({ items: [] }),
+	} = {},
+) => {
 	const http = mockFetch(({ path }) => {
+		if (path === "/calendars") return calendars();
 		if (path === "/config")
 			return makeConfig([makeAccount({ accountId: "acc-1" })]);
 		if (path === "/settings") return makeUserSettings();
 		if (path === "/sidebar") return makeSidebar([]);
 		return { items: [] };
 	});
-	window.history.replaceState(null, "", before);
+	const opened = `${calendar}${panel}`;
+	window.history.replaceState(null, "", isFirstPage ? opened : before);
 	const history = createBrowserHistory();
 	const dom = createDomHarness({ viewportWidth: 390, pointer: "coarse" });
 	t.after(() => {
@@ -41,7 +53,7 @@ const openCalendar = async (t: TestContext, panel = "") => {
 	const router = createAppRouter(dom.queryClient, noopTelemetry, history);
 	await router.load();
 	dom.renderApp(createElement(RouterProvider, { router }));
-	await act(() => router.navigate({ href: `${calendar}${panel}` }));
+	if (!isFirstPage) await act(() => router.navigate({ href: opened }));
 
 	const form = () => document.querySelector('[role="dialog"] input[type=url]');
 	const button = (name: string) =>
@@ -66,10 +78,9 @@ const openCalendar = async (t: TestContext, panel = "") => {
 };
 
 test("Back closes the form, and a second Back leaves the calendar", async (t) => {
-	const { dom, formOpens, backClosesForm } = await openCalendar(
-		t,
-		"#add-calendar",
-	);
+	const { dom, formOpens, backClosesForm } = await openCalendar(t, {
+		panel: "#add-calendar",
+	});
 	await formOpens();
 	await backClosesForm();
 
@@ -91,5 +102,37 @@ test("Back closes the form over a typed event and leaves the event", async (t) =
 	assert.equal(
 		dom.query<HTMLInputElement>('input[aria-label="Title"]')?.value,
 		"Night train",
+	);
+});
+
+for (const [how, panel] of [
+	["opened there", ""],
+	["in the address already", "#add-calendar"],
+])
+	test(`Back closes the form on the first page of a tab, ${how}`, async (t) => {
+		const { press, formOpens, backClosesForm } = await openCalendar(t, {
+			panel,
+			isFirstPage: true,
+		});
+		if (panel === "") await press("Add calendar");
+		await formOpens();
+		await backClosesForm();
+		assert.equal(window.history.state.__TSR_index, 0);
+	});
+
+test("Back closes the event while the form still waits for the calendars", async (t) => {
+	const { dom, press } = await openCalendar(t, {
+		panel: "#add-calendar",
+		calendars: () => new Promise(() => undefined),
+	});
+	await press("New event");
+	const title = () => dom.query('input[aria-label="Title"]');
+	assert.notEqual(title(), null);
+
+	act(() => window.history.back());
+	await dom.waitFor(() => title() === null, "the event to close");
+	await dom.waitFor(
+		() => window.location.pathname === calendar,
+		"the calendar to stay",
 	);
 });

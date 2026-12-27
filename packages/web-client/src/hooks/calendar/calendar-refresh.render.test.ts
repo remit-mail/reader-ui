@@ -8,6 +8,7 @@ import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { type HttpMock, mockFetch } from "../../test-support/http";
 import { type CalendarData, useCalendarData } from "../useCalendarData";
 import { useCalendarEvent } from "./useCalendarEvent";
+import { CALENDAR_MISSED_INTERVAL } from "./useCalendarEvents";
 import {
 	CALENDAR_READ_POLL_INTERVAL,
 	CALENDAR_READ_WAIT,
@@ -23,6 +24,7 @@ let http: HttpMock;
 let data: CalendarData | undefined;
 let club: Partial<RemitImapCalendarResponse>;
 let title: string;
+let added: Partial<RemitImapCalendarResponse>[];
 let answerEvents: () => Promise<void> | void;
 let answerRefresh: () => { requestedAt: number };
 
@@ -78,6 +80,7 @@ beforeEach(() => {
 		syncSequence: 1,
 	};
 	title = "Training";
+	added = [];
 	answerEvents = () => {};
 	answerRefresh = () => ({ requestedAt: 100 });
 	http = mockFetch(async ({ path }) => {
@@ -93,6 +96,7 @@ beforeEach(() => {
 						timezone: "Europe/Amsterdam",
 						...club,
 					},
+					...added,
 				],
 			};
 		if (!path.endsWith("/calendar-events")) return { items: [] };
@@ -184,7 +188,7 @@ describe("a calendar somebody looks at", () => {
 		assert.equal(listings(), asked + 1);
 	});
 
-	it("asks again within a minute for a change it could not read", async () => {
+	it("asks again soon for a change it could not read", async () => {
 		await open();
 		await settled("the calendar to open", 1);
 
@@ -198,8 +202,8 @@ describe("a calendar somebody looks at", () => {
 		assert.deepEqual(drawn(), ["Training"]);
 
 		answerEvents = () => {};
-		await pass(CALENDAR_REFRESH_INTERVAL);
-		await settled("the second request", 2);
+		await pass(CALENDAR_MISSED_INTERVAL);
+		await settled("the next try", 1);
 		assert.deepEqual(drawn(), ["Training, moved"]);
 	});
 
@@ -270,6 +274,23 @@ describe("a calendar that needs no reading", () => {
 		await pass(CALENDAR_REFRESH_INTERVAL);
 		assert.equal(asks(), 1);
 		assert.equal(listings(), looked, "nor does it wait for the read");
+	});
+
+	it("shows a calendar from another device to somebody who comes back", async () => {
+		club = { syncSequence: 1, source: "UserCreated" };
+		await open();
+		await settled("the calendar to open", 0);
+		await act(async () => focusManager.setFocused(false));
+
+		added = [
+			{ calendarId: "added", displayName: "Rowing", source: "Subscribed" },
+		];
+		title = "Regatta";
+		await act(async () => focusManager.setFocused(true));
+		await harness.waitFor(
+			() => data?.calendars.length === 2 && drawn()?.[0] === "Regatta",
+			"the calendar and its events",
+		);
 	});
 
 	for (const [who, calendar] of Object.entries({

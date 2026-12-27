@@ -97,6 +97,7 @@ export function CalendarQuickCreate({
 	const [problem, setProblem] = useState("");
 	const {
 		calendars: all,
+		isListed,
 		taskLists,
 		defaultCalendarId,
 		timeZoneByCalendarId,
@@ -161,8 +162,9 @@ export function CalendarQuickCreate({
 
 	const lastFocused = useRef<HTMLElement | null>(null);
 	const sheetRef = useRef<HTMLDivElement>(null);
-	// Add calendar opens over this sheet, and Back closes what is on top.
-	const isCovered = useOpenPanel() === "add-calendar";
+	// Add calendar opens over this sheet, once the calendars are there, and Back
+	// closes what is on top.
+	const isCovered = useOpenPanel() === "add-calendar" && isListed;
 	useBackCloses(touch && !isCovered, () => {
 		dispatch({ type: "cancel" });
 		return true;

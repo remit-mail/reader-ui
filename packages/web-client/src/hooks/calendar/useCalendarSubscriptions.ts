@@ -19,34 +19,27 @@ import type {
 	RemitImapCalendarColor,
 	RemitImapCalendarResponse,
 } from "@remit/api-http-client/types.gen.ts";
-import {
-	type UseMutationOptions,
-	useMutation,
-	useQueryClient,
-} from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
+import {
+	clearTypedCalendar,
+	type TypedCalendar,
+} from "../../lib/typed-calendar";
 import { useInvalidateCalendarReads } from "./useCalendarWrites";
 
-export interface CalendarSubscribeRequest {
-	displayName: string;
-	url: string;
-}
+/** How a calendar being added is found again once the form has gone. */
+export const ADD_CALENDAR_KEY = ["add-calendar"];
 
 export type CreateCalendarVariables =
 	Options<CalendarOperationsCreateCalendarData>;
 
 export interface CalendarSubscriptionControls {
 	/**
-	 * Needs the list of calendars to have loaded. `onDone` gets the new calendar's
-	 * id, and the list holds it by then.
+	 * Needs the list of calendars to have loaded. Once this is done, the list holds
+	 * the new one. `useAddCalendarAttempt` tells how it goes.
 	 */
-	subscribe: (
-		request: CalendarSubscribeRequest,
-		onDone: (calendarId: string) => void,
-	) => void;
-	isSubscribing: boolean;
-	subscribeError: unknown;
-	/** Lets go of a refused request, which holds the calendar's secret address. */
+	subscribe: (request: TypedCalendar) => void;
+	/** Lets go of the request, which holds the calendar's secret address. */
 	forgetSubscribe: () => void;
 	setEnabled: (calendarId: string, enabled: boolean) => void;
 	togglingCalendarId: string;
@@ -73,14 +66,7 @@ const nextColor = (
 	COLORS.find((color) => calendars.every((held) => held.color !== color)) ??
 	COLORS[calendars.length % COLORS.length];
 
-/**
- * `kept` is how the subscribe is found again once this has unmounted. Without
- * it a request leaves the memory a second after this lets go of it, because its
- * address is a password.
- */
-export function useCalendarSubscriptions(
-	kept?: Pick<UseMutationOptions, "mutationKey" | "gcTime">,
-): CalendarSubscriptionControls {
+export function useCalendarSubscriptions(): CalendarSubscriptionControls {
 	const queryClient = useQueryClient();
 	const invalidateReads = useInvalidateCalendarReads();
 	const listKey = calendarOperationsListCalendarsQueryKey();
@@ -91,9 +77,8 @@ export function useCalendarSubscriptions(
 
 	const create = useMutation({
 		...calendarOperationsCreateCalendarMutation(),
-		// Zero would check again nonstop for as long as an address is being read.
-		gcTime: 1_000,
-		...kept,
+		mutationKey: ADD_CALENDAR_KEY,
+		gcTime: Number.POSITIVE_INFINITY,
 		onSuccess: async (created) => {
 			// A listing asked for before the create would answer without it.
 			await queryClient.cancelQueries({ queryKey: listKey });
@@ -109,6 +94,7 @@ export function useCalendarSubscriptions(
 						: { ...listed, items: [...listed.items, created] },
 			);
 			invalidate();
+			clearTypedCalendar();
 		},
 	});
 
@@ -119,32 +105,21 @@ export function useCalendarSubscriptions(
 
 	const { mutate: createCalendar, reset: forgetSubscribe } = create;
 	const subscribe = useCallback(
-		(
-			request: CalendarSubscribeRequest,
-			onDone: (calendarId: string) => void,
-		) => {
+		(request: TypedCalendar) => {
 			const listed =
 				queryClient.getQueryData<CalendarOperationsListCalendarsResponse>(
 					calendarOperationsListCalendarsQueryKey(),
 				);
-			createCalendar(
-				{
-					body: {
-						urlSegment: urlSegmentFor(),
-						displayName: request.displayName.trim(),
-						subscriptionUrl: request.url.trim(),
-						color: nextColor(listed?.items ?? []),
-					},
+			createCalendar({
+				body: {
+					urlSegment: urlSegmentFor(),
+					displayName: request.displayName.trim(),
+					subscriptionUrl: request.url.trim(),
+					color: nextColor(listed?.items ?? []),
 				},
-				{
-					onSuccess: ({ calendarId }) => {
-						forgetSubscribe();
-						onDone(calendarId);
-					},
-				},
-			);
+			});
 		},
-		[createCalendar, forgetSubscribe, queryClient],
+		[createCalendar, queryClient],
 	);
 
 	const { mutate: updateCalendar } = toggle;
@@ -160,8 +135,6 @@ export function useCalendarSubscriptions(
 
 	return {
 		subscribe,
-		isSubscribing: create.isPending,
-		subscribeError: create.error,
 		forgetSubscribe,
 		setEnabled,
 		togglingCalendarId: toggle.isPending

@@ -216,16 +216,12 @@ describe("subscribing to a calendar", () => {
 			harness.renderApp(createElement(Probe));
 			await harness.waitFor(() => names().length === 1, "the calendars");
 
-			let done = "";
 			act(() =>
-				subscriptions?.subscribe(
-					{ displayName: "Rowing", url: "https://calendar.example/a.ics" },
-					(calendarId) => {
-						done = calendarId;
-					},
-				),
+				subscriptions?.subscribe({
+					displayName: "Rowing",
+					url: "https://calendar.example/a.ics",
+				}),
 			);
-			await harness.waitFor(() => done !== "", "the subscribe to be done");
 			await harness.waitFor(
 				() => listingReads() === 2,
 				"the listing to be asked for again",
@@ -235,8 +231,6 @@ describe("subscribing to a calendar", () => {
 				() => names().join() === "Work,Rowing",
 				"the calendars to be Work and Rowing",
 			);
-
-			assert.equal(done, "added");
 		});
 	}
 
@@ -259,10 +253,10 @@ describe("subscribing to a calendar", () => {
 		await harness.waitFor(() => listed?.isListed === true, "the calendars");
 
 		act(() =>
-			subscriptions?.subscribe(
-				{ displayName: "Rowing", url: "https://calendar.example/a.ics" },
-				() => undefined,
-			),
+			subscriptions?.subscribe({
+				displayName: "Rowing",
+				url: "https://calendar.example/a.ics",
+			}),
 		);
 		await harness.waitFor(() => listed?.error !== null, "the failed listing");
 		assert.deepEqual(
@@ -274,7 +268,7 @@ describe("subscribing to a calendar", () => {
 	it("keeps the secret address of the current attempt only", async () => {
 		let adding: ReturnType<typeof useAddCalendarAttempt> | undefined;
 		const Probe = () => {
-			adding = useAddCalendarAttempt();
+			adding = useAddCalendarAttempt(true);
 			return null;
 		};
 		http = mockFetch(() => httpError(400));
@@ -293,7 +287,7 @@ describe("subscribing to a calendar", () => {
 			(name) => `https://calendar.example/${name}.ics`,
 		);
 		for (const url of addresses) {
-			act(() => adding?.subscribe({ displayName: "Rowing", url }, () => {}));
+			act(() => adding?.subscribe({ displayName: "Rowing", url }));
 			assert.deepEqual(held(), [url]);
 			await harness.waitFor(
 				() => adding?.attempt?.status === "error",
