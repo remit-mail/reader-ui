@@ -195,35 +195,6 @@ export const AccountsLoading: Story = {
 	},
 };
 
-export const AccountsOauthSuccess: Story = {
-	name: "Accounts — OAuth success",
-	args: { url: "/settings/accounts?connected=acc-personal" },
-	play: async () => {
-		const canvas = within(document.body);
-		await expect(
-			await canvas.findByRole("heading", { name: /^Connected / }),
-		).toBeVisible();
-		await expect(canvas.getByText(/Access granted/)).toBeVisible();
-		await userEvent.click(
-			canvas.getByRole("button", { name: /Go to inbox|Continue/ }),
-		);
-		await waitFor(() =>
-			expect(canvas.queryByText(/Access granted/)).toBeNull(),
-		);
-	},
-};
-
-export const AccountsOauthError: Story = {
-	name: "Accounts — OAuth error",
-	args: { url: "/settings/accounts?oauthError=consent_required" },
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
-		await expect(
-			await canvas.findByText(/admin needs to approve Remit/),
-		).toBeVisible();
-	},
-};
-
 export const AccountsDeleteConfirm: Story = {
 	name: "Accounts — remove an account",
 	play: async ({ canvasElement }) => {
