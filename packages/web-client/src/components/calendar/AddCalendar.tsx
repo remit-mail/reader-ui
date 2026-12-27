@@ -137,7 +137,8 @@ export function AddCalendarPanel({
 		(isBusyElsewhere || (attempt?.status === "error" && errors.length > 0));
 	const outcome = waits ? undefined : attempt?.status;
 	const tell = useEffectEvent(() => {
-		if (outcome === "error" && !asked) setOpenPanel("add-calendar");
+		if (outcome === "error" && !asked && isUnread())
+			setOpenPanel("add-calendar");
 		if (outcome !== "success" || !attempt?.data) return;
 		const { calendarId } = attempt.data;
 		forget();

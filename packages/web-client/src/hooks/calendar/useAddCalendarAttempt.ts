@@ -43,10 +43,14 @@ export function useAddCalendarAttempt(isFormShown: boolean) {
 	};
 
 	const showsRefusal = isFormShown && attempt?.status === "error";
-	const shownAt = useRef(0);
-	const wasRead = () => Date.now() - shownAt.current >= REFUSAL_READ_AFTER;
+	const shownAt = useRef<number>(undefined);
+	const isUnread = () =>
+		mutations.find({ ...ours, status: "error" }) !== undefined &&
+		(shownAt.current === undefined ||
+			Date.now() - shownAt.current < REFUSAL_READ_AFTER);
 	const leave = useEffectEvent(() => {
-		if (wasRead()) forget();
+		if (!isUnread()) forget();
+		shownAt.current = undefined;
 	});
 	useEffect(() => {
 		if (!showsRefusal) return;
@@ -62,7 +66,7 @@ export function useAddCalendarAttempt(isFormShown: boolean) {
 		attempt,
 		/** Its outcome has been told. */
 		forget,
-		/** The refusal came up only just now, so closing the form would hide it. */
-		isUnread: () => showsRefusal && !wasRead(),
+		/** There is a refusal, and nobody can have read it yet. */
+		isUnread,
 	};
 }

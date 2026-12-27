@@ -127,7 +127,7 @@ test("Back closes the event while the form still waits for the calendars", async
 	});
 	await press("New event");
 	const title = () => dom.query('input[aria-label="Title"]');
-	assert.notEqual(title(), null);
+	assert.ok(title() !== null);
 
 	act(() => window.history.back());
 	await dom.waitFor(() => title() === null, "the event to close");

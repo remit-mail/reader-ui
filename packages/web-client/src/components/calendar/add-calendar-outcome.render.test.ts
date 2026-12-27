@@ -124,7 +124,7 @@ test("a refusal opens the form once, without taking the keys or the press meant 
 
 	await app.refuse();
 	await dom.waitFor(app.refused, "the refusal");
-	assert.notEqual(document.activeElement, address());
+	assert.ok(document.activeElement !== address());
 	await press("Close the panel");
 	assert.ok(app.refused(), "nobody could have read it yet");
 
@@ -150,5 +150,6 @@ test("Settings says how the adding ended to somebody who left it meanwhile", asy
 	await app.dom.wait(REFUSAL_READ_AFTER);
 	await app.goTo(calendar);
 	await app.dom.wait(20);
-	assert.equal(app.address(), null, "it was read in Settings");
+	assert.ok(!app.refused(), "it was read in Settings");
+	assert.ok(app.address() === null);
 });
