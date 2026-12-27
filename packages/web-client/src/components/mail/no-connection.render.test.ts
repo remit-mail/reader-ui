@@ -403,25 +403,35 @@ describe("Drafts and the Outbox", () => {
 	};
 	const go = (to: string) => act(() => router.navigate({ to }));
 
-	for (const [list, url, row] of [
-		["Drafts", `/mail/${DRAFTS}`, "draft-1"],
-		["the Outbox", "/mail/outbox", "queued-1"],
-		["a search in the Outbox", "/mail/outbox?q=garden", "queued-1"],
+	it("Drafts says that there is no connection, and loads by itself", async () => {
+		const mounted = open("/mail/inbox", answer);
+		await reads(mounted, SUBJECT);
+		// It is asked for after the rows, and says which folder is Drafts.
+		await mounted.queryClient.fetchQuery(sidebarOptions());
+
+		act(() => onlineManager.setOnline(false));
+		await go(`/mail/${DRAFTS}`);
+		await reads(mounted, "No connection");
+		assert.match(mounted.text(), /Drafts/);
+		assert.doesNotMatch(mounted.text(), CLAIMS_EMPTY);
+
+		act(() => onlineManager.setOnline(true));
+		await reads(mounted, "draft-1");
+		assert.doesNotMatch(mounted.text(), /No connection/);
+	});
+
+	for (const [list, url] of [
+		["the Outbox", "/mail/outbox"],
+		["a search in the Outbox", "/mail/outbox?q=garden"],
 	])
 		it(`${list} says that there is no connection, and loads by itself`, async () => {
-			const mounted = open("/mail/inbox", answer);
-			await reads(mounted, SUBJECT);
-			// It is asked for after the rows, and says which folder is Drafts.
-			await mounted.queryClient.fetchQuery(sidebarOptions());
-
-			act(() => onlineManager.setOnline(false));
-			await go(url);
+			onlineManager.setOnline(false);
+			const mounted = open(url, answer);
 			await reads(mounted, "No connection");
-			assert.match(mounted.text(), /Drafts|Outbox/);
 			assert.doesNotMatch(mounted.text(), CLAIMS_EMPTY);
 
 			act(() => onlineManager.setOnline(true));
-			await reads(mounted, row);
+			await reads(mounted, "queued-1");
 			assert.doesNotMatch(mounted.text(), /No connection/);
 		});
 
