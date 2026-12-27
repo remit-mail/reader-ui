@@ -90,20 +90,20 @@ function TaskChangedAlert({
 					aria-label="The task now"
 					// biome-ignore lint/a11y/noNoninteractiveTabindex: it scrolls, so the keyboard has to reach it
 					tabIndex={0}
-					className="max-h-40 w-full overflow-y-auto rounded-md border border-border px-2 py-1.5 text-foreground"
+					className="max-h-40 w-full overflow-y-auto rounded-md border border-border px-2 py-1.5 text-wrap text-foreground"
 				>
-					<p className="font-medium">
+					<div className="font-medium">
 						{version.title === "" ? "(No title)" : version.title}
-					</p>
-					<p className="text-muted-foreground">
+					</div>
+					<div className="text-muted-foreground">
 						{version.dueText}
 						{version.completed && " · Done"}
-					</p>
-					<p className="whitespace-pre-wrap">
+					</div>
+					<div className="whitespace-pre-wrap">
 						{version.description === ""
 							? "(No description)"
 							: version.description}
-					</p>
+					</div>
 				</section>
 			)}
 			{onSaveMine && (
