@@ -1,6 +1,8 @@
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
-import { abandonedMutationOf } from "@remit/data-ports/message-settlement";
-import { MessageMutation } from "@remit/domain-enums";
+import {
+	hasAbandonedDelete,
+	hasAbandonedMove,
+} from "@remit/data-ports/message-settlement";
 
 /**
  * The folder each message of the open conversation was in when it came on screen.
@@ -24,6 +26,7 @@ export const startOpenedFolders = (row?: Placed): void => {
  * its message off the screen for a moment. A message whose move or delete was
  * given up says so on screen, so it counts from the folder it is back in. So does
  * one whose card says that Remit moved it (`saysMoved`), from the folder it went to.
+ * A copy that was given up doesn't count: its message never left its folder.
  */
 export const keepOpenedFolders = (
 	messages: readonly RemitImapThreadMessageResponse[],
@@ -32,7 +35,8 @@ export const keepOpenedFolders = (
 	for (const message of messages)
 		if (
 			!opened.has(message.messageId) ||
-			abandonedMutationOf(message) !== MessageMutation.none ||
+			hasAbandonedMove(message) ||
+			hasAbandonedDelete(message) ||
 			saysMoved(message)
 		)
 			opened.set(message.messageId, message.mailboxId);
