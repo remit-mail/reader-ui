@@ -58,23 +58,30 @@ test("a rejected registration and updates report one warning without a fatal", a
 	const record = mock.fn();
 	const unload = new AbortController();
 	try {
-		installPwaUpdateCoordinator(
+		const refused = await installPwaUpdateCoordinator(
 			() => false,
 			{ ...noopTelemetry, recordError: record },
 			unload.signal,
 		);
-		await new Promise<void>((resolve) => setImmediate(resolve));
+		assert.equal(refused, false);
+		const failedChunk = new Event("vite:preloadError", { cancelable: true });
+		window.dispatchEvent(failedChunk);
+		assert.equal(
+			failedChunk.defaultPrevented,
+			false,
+			"without a worker, a missing chunk is left to the stale-build reload",
+		);
 		registration = Object.assign(new EventTarget(), {
 			update: async () => {
 				throw failure;
 			},
 		}) as unknown as ServiceWorkerRegistration;
-		installPwaUpdateCoordinator(
+		const taken = await installPwaUpdateCoordinator(
 			() => false,
 			{ ...noopTelemetry, recordError: record },
 			unload.signal,
 		);
-		await new Promise<void>((resolve) => setImmediate(resolve));
+		assert.equal(taken, true);
 		window.dispatchEvent(new Event("vite:preloadError", { cancelable: true }));
 		await new Promise<void>((resolve) => setImmediate(resolve));
 		assert.equal(getCurrentFatalError(), null);

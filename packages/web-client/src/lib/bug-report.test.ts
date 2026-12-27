@@ -20,8 +20,8 @@ globalThis.__REMIT_CONFIG__ = { apiUrl: "/api" };
 
 const baseCtx: BugReportContext = {
 	appShortSha: "abcdef1",
-	appCommitUrl:
-		"https://github.com/remit-mail/reader/commit/abcdef1234567890abcdef1234567890abcdef12",
+	appRelease: "v0.59.0",
+	appReleaseUrl: "https://github.com/remit-mail/reader/releases/tag/v0.59.0",
 	appBuildTime: "2024-01-15T10:30:00.000Z",
 	userAgent: "Mozilla/5.0 (Test Browser)",
 	viewport: "1440×900",
@@ -75,15 +75,6 @@ describe("buildGitHubIssueUrl", () => {
 		const url = buildGitHubIssueUrl(baseCtx);
 		const decoded = decode(url);
 		assert.ok(decoded.includes("abcdef1"), "Expected short SHA in body");
-	});
-
-	it("includes the full SHA commit link in the body", () => {
-		const url = buildGitHubIssueUrl(baseCtx);
-		const decoded = decode(url);
-		assert.ok(
-			decoded.includes("abcdef1234567890abcdef1234567890abcdef12"),
-			"Expected full SHA in commit link",
-		);
 	});
 
 	it("includes build time in the body", () => {
@@ -172,31 +163,27 @@ describe("buildGitHubIssueUrl", () => {
 		assert.doesNotThrow(() => new URL(url), "URL must be valid");
 	});
 
-	it("links the short SHA to the build commit", () => {
+	it("links the release to its page, beside the commit", () => {
 		const decoded = decode(buildGitHubIssueUrl(baseCtx));
 		assert.ok(
 			decoded.includes(
-				"[`abcdef1`](https://github.com/remit-mail/reader/commit/abcdef1234567890abcdef1234567890abcdef12)",
+				"**Version**: [`v0.59.0`](https://github.com/remit-mail/reader/releases/tag/v0.59.0) at `abcdef1` built",
 			),
-			"Expected the version to link the commit",
+			"Expected the version to link the release",
 		);
 	});
 
-	it("renders the version unlinked when the build has no real SHA", () => {
+	it("names only the commit of a build without a release", () => {
 		const decoded = decode(
 			buildGitHubIssueUrl({
 				...baseCtx,
-				appShortSha: "dev",
-				appCommitUrl: undefined,
+				appRelease: undefined,
+				appReleaseUrl: undefined,
 			}),
 		);
 		assert.ok(
-			decoded.includes("**Version**: `dev`"),
-			"Expected an unlinked dev version",
-		);
-		assert.ok(
-			!decoded.includes("/commit/dev"),
-			"A dev build must not produce a dead commit link",
+			decoded.includes("**Version**: `abcdef1` built"),
+			"Expected an unlinked commit",
 		);
 	});
 });

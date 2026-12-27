@@ -76,8 +76,10 @@ export const observeServerBuild = (
 		void registration.update().catch(reportPwaWarning);
 };
 
-/** Answers whether the browser took the worker. Without it, nothing here moves the
- * tab to a new version, and the caller installs `installStaleBuildReload`. */
+/**
+ * Answers whether the browser took the worker. Without one, nothing here moves the
+ * tab to a new version, and the caller falls back to `installStaleBuildReload`.
+ */
 export const installPwaUpdateCoordinator = async (
 	pendingWrites: () => boolean,
 	sink: Telemetry = noopTelemetry,

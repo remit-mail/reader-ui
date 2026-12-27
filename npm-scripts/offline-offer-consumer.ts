@@ -102,6 +102,12 @@ export async function testOfflineOffer(
 				0,
 				origin,
 			);
+			assert.equal(
+				await page
+					.getByRole("link", { name: "v1.2.3", exact: true })
+					.getAttribute("href"),
+				"https://github.com/remit-mail/reader/releases/tag/v1.2.3",
+			);
 
 			serveNext(true);
 			await page.evaluate(() => void window.pwaTest.loadProbe());

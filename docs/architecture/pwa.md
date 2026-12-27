@@ -29,6 +29,12 @@ assets. Regular asset fetches still use the precache.
 Hosts must serve worker/manifest MIME types, prevent missing-static-file SPA
 fallback, and configure Access bypass paths themselves.
 
+A browser takes the worker only over https with a certificate that it trusts.
+Where it doesn't, the app never asks about offline mail, and Settings → Advanced
+says what is missing: https, or trust in the certificate when `tlsMode` is
+`internal`. The tab then falls back to the one reload for a missing script that
+a build without the shell has.
+
 Registration, installation and update failures leave the online app running.
 The coordinator catches its background promises and records one warning per
 document in telemetry and the recent-errors report, without opening a banner
@@ -40,10 +46,13 @@ not an installation failure.
 
 Two builds that differ only in the commit and the build time have the same
 scripts under the same names; only `config.js` and `sw.js` differ. The preset
-ends `config.js` with `window.__REMIT_CONFIG__.build = { commit, time, entry }`,
-where `entry` is the address of the page's own entry script. A host that serves
+ends `config.js` with
+`window.__REMIT_CONFIG__.build = { commit, release, time, entry }`, where `entry`
+is the address of the page's own entry script. `release` is the tag of the reader
+release that the host is made of, as the host passes it to the preset. Settings
+and bug reports link it, and without one they show the commit without a link. A host that serves
 its own values adds them to the built `config.js` and keeps that line. Nothing
-else may put the commit or the time in a script: every other script names the
+else may put the commit, the release or the time in a script: every other script names the
 one that changed, so all of them get a new name.
 
 A page and its `config.js` are two requests, and a release can land between
@@ -144,7 +153,9 @@ open tabs without sending one script again, a deployment to three tabs: one with
 one with an unsaved draft and one suspended with typed text, and at most one
 reload per mismatch at `reauth=1` with working, full and unavailable session
 storage. Unit tests cover typed text, navigation exclusions and version mismatch
-requests.
+requests. Chromium also opens the app with a trusted certificate, with one it
+doesn't trust and over plain http, and checks the question, the sentence in
+Settings and the move to a new version.
 
 Merge only after `ci` passes. Tag that main commit with `ui-v*` to run Publish;
 its content-hash gate publishes changed packages and the matching exact ui
