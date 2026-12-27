@@ -1,22 +1,15 @@
-import { client } from "@remit/api-http-client/client.gen.ts";
+import {
+	connectedAppOperationsListConnectedAppsOptions,
+	connectedAppOperationsListConnectedAppsQueryKey,
+} from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import { connectedAppOperationsDisconnectApp } from "@remit/api-http-client/sdk.gen.ts";
+import type {
+	RemitImapConnectedApp,
+	RemitImapConnectedAppListResponse,
+} from "@remit/api-http-client/types.gen.ts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { wrapHttpFailure } from "../lib/api";
 import { taggedFetch } from "../lib/network-error";
-
-// Written by hand until `@remit/api-http-client` has these two calls. The
-// generated ones replace all of this but `useHasConnector`.
-export interface ConnectedApp {
-	clientId: string;
-	name: string;
-	permissions: { scope: string; description: string }[];
-	connectedAt: number;
-}
-
-export interface ConnectedAppsResponse {
-	items: ConnectedApp[];
-}
-
-const CONNECTED_APPS_KEY = ["connected-apps"];
 
 const CONNECTOR_METADATA_PATH = "/.well-known/oauth-protected-resource/mcp";
 
@@ -38,39 +31,28 @@ export const useHasConnector = () =>
 	});
 
 export const useConnectedApps = (enabled: boolean) =>
-	useQuery({
-		queryKey: CONNECTED_APPS_KEY,
-		queryFn: async ({ signal }) => {
-			const { data } = await client.get<
-				{ 200: ConnectedAppsResponse },
-				unknown,
-				true
-			>({ url: "/connected-apps", signal, throwOnError: true });
-			return data;
-		},
-		enabled,
-	});
+	useQuery({ ...connectedAppOperationsListConnectedAppsOptions(), enabled });
 
 export const useDisconnectApp = () => {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: ({ clientId }: ConnectedApp) =>
-			client.delete({
-				url: "/connected-apps/{clientId}",
+		mutationFn: ({ clientId }: RemitImapConnectedApp) =>
+			connectedAppOperationsDisconnectApp({
 				path: { clientId },
 				throwOnError: true,
 			}),
 		networkMode: "always",
 		onSuccess: (_, { clientId }) => {
-			queryClient.setQueryData<ConnectedAppsResponse>(
-				CONNECTED_APPS_KEY,
+			const queryKey = connectedAppOperationsListConnectedAppsQueryKey();
+			queryClient.setQueryData<RemitImapConnectedAppListResponse>(
+				queryKey,
 				(list) =>
 					list && {
 						items: list.items.filter((app) => app.clientId !== clientId),
 					},
 			);
 			// A list asked for before this would bring the app back.
-			void queryClient.invalidateQueries({ queryKey: CONNECTED_APPS_KEY });
+			void queryClient.invalidateQueries({ queryKey });
 		},
 	});
 };

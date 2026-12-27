@@ -1,3 +1,4 @@
+import type { RemitImapConnectedApp } from "@remit/api-http-client/types.gen.ts";
 import {
 	Alert,
 	AlertDescription,
@@ -8,7 +9,6 @@ import {
 } from "@remit/ui";
 import { CircleCheck, Unplug } from "@remit/ui/icons";
 import {
-	type ConnectedApp,
 	useConnectedApps,
 	useDisconnectApp,
 	useHasConnector,
@@ -61,7 +61,7 @@ function AppRow({
 	busy,
 	onDisconnect,
 }: {
-	app: ConnectedApp;
+	app: RemitImapConnectedApp;
 	busy: boolean;
 	onDisconnect: () => void;
 }) {
@@ -91,7 +91,11 @@ function AppRow({
 	);
 }
 
-function ConnectedAppsList({ apps }: { apps: readonly ConnectedApp[] }) {
+function ConnectedAppsList({
+	apps,
+}: {
+	apps: readonly RemitImapConnectedApp[];
+}) {
 	const disconnect = useDisconnectApp();
 	return (
 		<div className="space-y-4">

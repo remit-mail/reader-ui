@@ -1,11 +1,11 @@
+import type {
+	ConnectedAppOperationsListConnectedAppsResponse,
+	RemitImapConnectedApp,
+} from "@remit/api-http-client/types.gen.ts";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { onlineManager } from "@tanstack/react-query";
 import { type HttpHandler, HttpResponse, http } from "msw";
 import { expect, userEvent, within } from "storybook/test";
-import type {
-	ConnectedApp,
-	ConnectedAppsResponse,
-} from "../../hooks/useConnectedApps";
 import { AppStory } from "../../mocks/story-frame/AppStory";
 import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
 import { mailWorld } from "../../mocks/story-frame/mail-world";
@@ -13,7 +13,7 @@ import { mailWorld } from "../../mocks/story-frame/mail-world";
 const METADATA = "/.well-known/oauth-protected-resource/mcp";
 const phone = { viewport: { value: "mobile", isRotated: false } };
 
-const claude: ConnectedApp = {
+const claude: RemitImapConnectedApp = {
 	clientId: "client-claude-ai",
 	name: "Claude",
 	permissions: [
@@ -30,7 +30,7 @@ const claude: ConnectedApp = {
 	connectedAt: Date.UTC(2026, 9, 12, 12),
 };
 
-const commandLine: ConnectedApp = {
+const commandLine: RemitImapConnectedApp = {
 	clientId: "client-command-line",
 	name: "remit on studio-laptop",
 	permissions: claude.permissions.slice(0, 1),
@@ -42,12 +42,16 @@ const connectorOn = http.get(METADATA, () =>
 );
 
 /** A server with these apps, which forgets the ones that are disconnected. */
-const connected = (...connectedApps: ConnectedApp[]): HttpHandler[] => {
+const connected = (
+	...connectedApps: RemitImapConnectedApp[]
+): HttpHandler[] => {
 	let apps = connectedApps;
 	return [
 		connectorOn,
 		http.get("/api/connected-apps", () =>
-			HttpResponse.json<ConnectedAppsResponse>({ items: apps }),
+			HttpResponse.json<ConnectedAppOperationsListConnectedAppsResponse>({
+				items: apps,
+			}),
 		),
 		http.delete("/api/connected-apps/:clientId", ({ params }) => {
 			apps = apps.filter(({ clientId }) => clientId !== params.clientId);
