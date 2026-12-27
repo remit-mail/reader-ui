@@ -86,6 +86,8 @@ let isListedEverywhere = false;
 let isTrashListed = false;
 /** Holds the answer to a delete back. */
 let deleteIsAnswered: Promise<void> | undefined;
+/** Mail that the folders' lists leave out, as the Unread filter does. */
+let unlisted: string | undefined;
 /** Holds the conversation back until it is there. */
 let conversationIsHere: Promise<void> | undefined;
 
@@ -93,6 +95,7 @@ afterEach(() => {
 	facts = {};
 	onMove = undefined;
 	conversationIsHere = undefined;
+	unlisted = undefined;
 	deleteIsAnswered = undefined;
 	isListedEverywhere = false;
 	isTrashListed = false;
@@ -191,7 +194,10 @@ const openMail = async (
 		}
 		if (path.includes("/messages/")) return describedMessage;
 		const listed = path.match(/\/mailboxes\/([^/]+)\/threads/)?.[1];
-		if (listed) return rowsWhere((mailboxId) => mailboxId === listed);
+		if (listed) {
+			const { items } = rowsWhere((mailboxId) => mailboxId === listed);
+			return { items: items.filter((row) => row.messageId !== unlisted) };
+		}
 		if (path === "/threads" && isListedEverywhere)
 			return rowsWhere((mailboxId) => mailboxId !== "trash" || isTrashListed);
 		return { items: [] };
@@ -461,6 +467,47 @@ describe("mail that was put in another folder after it was opened", () => {
 		});
 	});
 
+	it("stays there on # in its folder, and the rest of its conversation too, as the last mail of the list", async () => {
+		const { mounted } = await openMail(DESKTOP, [REPLY_ID]);
+		await pointAtOpenMail(mounted);
+		folderOf.set(MESSAGE_ID, "invoices");
+		mounted.queryClient.invalidateQueries();
+		await settle(mounted);
+
+		await pressKey(mounted, "#");
+
+		assert.deepEqual(inFolders(), {
+			[MESSAGE_ID]: "invoices",
+			[REPLY_ID]: "sent",
+		});
+		assert.match(mounted.text(), LEFT_ALONE);
+	});
+
+	for (const state of ["is still loading", "didn't load"])
+		it(`says on # that the open conversation ${state}, once its row has left`, async () => {
+			const loaded = Promise.withResolvers<void>();
+			conversationIsHere = loaded.promise;
+			facts["msg-next"] = { threadId: "thread-next" };
+			const { mounted } = await openMail(DESKTOP, ["msg-next"], {
+				othersIn: INBOX,
+			});
+			await pointAtOpenMail(mounted);
+			folderOf.set(MESSAGE_ID, "invoices");
+			mounted.queryClient.invalidateQueries();
+			if (state === "didn't load") loaded.reject(new Error("no answer"));
+			await settle(mounted);
+
+			await pressKey(mounted, "#");
+
+			assert.match(mounted.text(), /This conversation hasn't loaded yet/);
+			assert.deepEqual(inFolders(), {
+				[MESSAGE_ID]: "invoices",
+				"msg-next": INBOX,
+			});
+			loaded.resolve();
+			await settle(mounted);
+		});
+
 	it("does not take the place of a reply the person began on the next mail", async () => {
 		const { mounted, router } = await openFirstOfTwo(INBOX);
 		const answer = Promise.withResolvers<void>();
@@ -721,6 +768,54 @@ describe("mail the person knows to be in Trash", () => {
 		await eraseAfterQuestion(mounted);
 
 		assert.deepEqual(inFolders(), {});
+	});
+
+	for (const state of ["came late", "didn't load"])
+		it(`is erased after a question when a # was refused before and its conversation ${state}`, async () => {
+			const loaded = Promise.withResolvers<void>();
+			conversationIsHere = loaded.promise;
+			const { mounted, router } = await openMail(DESKTOP);
+			await pointAtOpenMail(mounted);
+			folderOf.set(MESSAGE_ID, "trash");
+			await pressKey(mounted, "#");
+			assert.match(mounted.text(), LEFT_ALONE);
+			if (state === "came late") loaded.resolve();
+			else loaded.reject(new Error("no answer"));
+			await settle(mounted);
+			conversationIsHere = undefined;
+
+			for (const path of [
+				"/mail/trash",
+				`/mail/trash/${THREAD_ID}/${MESSAGE_ID}`,
+			]) {
+				router.history.push(path);
+				await settle(mounted);
+			}
+			await deleteFromMenu(mounted);
+			await eraseAfterQuestion(mounted);
+
+			assert.deepEqual(inFolders(), {});
+		});
+
+	it("is asked about alone on # again after the question was cancelled, without a row", async () => {
+		const { mounted } = await openMail(DESKTOP, [REPLY_ID], {
+			folder: "trash",
+			othersIn: "trash",
+		});
+		await pointAtOpenMail(mounted);
+		unlisted = MESSAGE_ID;
+		mounted.queryClient.invalidateQueries();
+		await settle(mounted);
+		await pressKey(mounted, "#");
+		assert.match(mounted.text(), ERASES);
+		mounted.click(mounted.byText("button", "Cancel"));
+		await settle(mounted);
+		assert.doesNotMatch(mounted.text(), ERASES);
+
+		await pressKey(mounted, "#");
+		await eraseAfterQuestion(mounted);
+
+		assert.deepEqual(inFolders(), { [REPLY_ID]: "trash" });
 	});
 
 	it("is erased after a question once the person moved it there", async () => {

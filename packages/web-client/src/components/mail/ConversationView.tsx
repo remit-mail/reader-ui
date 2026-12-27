@@ -26,6 +26,7 @@ import { useToggleStar } from "../../hooks/useToggleStar";
 import { isAutoMoveInEffect } from "../../lib/auto-moved";
 import { whyItFailed } from "../../lib/error-classifier";
 import {
+	endOpenedFolders,
 	keepOpenedFolders,
 	startOpenedFolders,
 } from "../../lib/opened-folders";
@@ -137,7 +138,7 @@ export const ConversationView = ({
 	// biome-ignore lint/correctness/useExhaustiveDependencies: a row that changes later isn't what they opened.
 	useEffect(() => {
 		startOpenedFolders(spamRow);
-		return () => startOpenedFolders();
+		return () => endOpenedFolders(threadId);
 	}, [threadId]);
 
 	// Track which messages are expanded

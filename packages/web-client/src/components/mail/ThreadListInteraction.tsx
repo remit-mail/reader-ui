@@ -50,9 +50,6 @@ import { DeleteConfirmDialog } from "./DeleteConfirmDialog";
 import type { MessageListCommands } from "./MessageList";
 import type { MessageRowSelection } from "./MessageRow";
 
-/** Nothing pending, as a stable identity so the outcome memo does not churn. */
-const NO_TARGETS: readonly PlacedTarget[] = [];
-
 interface ThreadRowInteraction {
 	focused: boolean;
 	isTabStop: boolean;
@@ -279,14 +276,16 @@ export function ThreadListInteraction({
 	// retarget it or change the question it is asking. A delete over a selection
 	// is a bulk action and walks the wizard instead — the same contract the
 	// mailbox list's delete has.
-	const [pendingDelete, setPendingDelete] = useState<PlacedTarget[] | null>(
-		null,
+	const [pendingDelete, setPendingDelete] = useState<PlacedTarget | null>(null);
+	const pendingTargets = useMemo(
+		() => (pendingDelete ? [pendingDelete] : []),
+		[pendingDelete],
 	);
 	const {
 		outcome: deleteOutcome,
 		staleFolderLabel,
 		guessedMailboxId,
-	} = useDeleteOutcome(pendingDelete ?? NO_TARGETS);
+	} = useDeleteOutcome(pendingTargets);
 
 	// A verb, routed the same way the bar routes its own (#477 1.4, #508). Over a
 	// selection every verb opens the wizard, so the keyboard cannot reach a bulk
@@ -333,17 +332,15 @@ export function ThreadListInteraction({
 				seenIn: opened.mailboxId,
 				firstSeenIn: opened.firstSeenIn,
 			};
-			// Mail that something else moved stays where it is, and in Trash also on a
-			// second press. The cursor stays on it, so that press isn't for its neighbour.
+			// Mail that something else put in Trash stays there, and the cursor on it.
 			if (
-				target.seenIn !== target.mailboxId ||
-				(target.firstSeenIn !== target.mailboxId &&
-					trashByAccount.get(target.accountId)?.mailboxId === target.mailboxId)
+				target.firstSeenIn !== target.mailboxId &&
+				trashByAccount.get(target.accountId)?.mailboxId === target.mailboxId
 			) {
-				onDeleteMessages([target]);
+				void onDeleteMessages([target]);
 				return true;
 			}
-			setPendingDelete([target]);
+			setPendingDelete(target);
 			return true;
 		},
 		[
@@ -373,10 +370,10 @@ export function ThreadListInteraction({
 	// comes back to mail the server refused to delete, unless the person went on.
 	const confirmDelete = useCallback(() => {
 		if (!pendingDelete) return;
-		const [{ id, mailboxId, firstSeenIn = mailboxId }] = pendingDelete;
+		const { id, mailboxId, firstSeenIn = mailboxId } = pendingDelete;
 		const at = orderedIds.indexOf(id);
 		const next = orderedIds[at + 1] ?? orderedIds[at - 1];
-		void onDeleteMessages(pendingDelete, deleteExpunges(deleteOutcome)).then(
+		void onDeleteMessages([pendingDelete], deleteExpunges(deleteOutcome)).then(
 			(refusedIds) => {
 				const here = hereRef.current;
 				if (!refusedIds.includes(id) || here?.focused !== (next ?? id)) return;
@@ -559,9 +556,9 @@ export function ThreadListInteraction({
 			</div>
 			<DeleteConfirmDialog
 				isOpen={confirmOpen}
-				messageIds={(pendingDelete ?? NO_TARGETS).map((target) => target.id)}
+				messageIds={pendingTargets.map((target) => target.id)}
 				outcome={deleteOutcome}
-				accountId={pendingDelete?.[0]?.accountId}
+				accountId={pendingDelete?.accountId}
 				staleFolderLabel={staleFolderLabel}
 				guessedMailboxId={guessedMailboxId}
 				onConfirm={confirmDelete}

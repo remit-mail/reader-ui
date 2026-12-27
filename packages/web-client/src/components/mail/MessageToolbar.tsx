@@ -67,7 +67,7 @@ export interface MessageToolbarProps {
 	waiting?: "delete" | "move" | "notSpam";
 }
 
-const OPEN_FIRST = "Open a message first";
+export const OPEN_FIRST = "Open a message first";
 
 /**
  * A thread is open and the verb still has nothing to act on — the conversation
@@ -75,7 +75,7 @@ const OPEN_FIRST = "Open a message first";
  * shared toolbar only explains itself when there is no thread at all, so an
  * unwired handler under an open one would be swallowed in silence (#803).
  */
-const NOT_LOADED_YET = "This conversation hasn't loaded yet";
+export const NOT_LOADED_YET = "This conversation hasn't loaded yet";
 
 /**
  * Move alone waits on a second read — the account owning this mailbox, found by

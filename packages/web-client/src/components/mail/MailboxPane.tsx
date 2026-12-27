@@ -141,7 +141,7 @@ interface MailboxPaneContextValue {
 	mailboxId: string;
 	/** The row the reader pointed at, which is the one the list highlights. */
 	selectedMessageId: string | undefined;
-	/** That mail itself, also when this folder doesn't list it any more. */
+	/** `openMessage` of the list. */
 	openMessage: RemitImapThreadMessageResponse | undefined;
 	selectedThread: RemitImapThreadMessageResponse | undefined;
 	/** The conversation the pane shows, or none when the address names no thread. */
@@ -780,7 +780,7 @@ function MailboxPaneProvider({
 	const ctx: MailboxPaneContextValue = {
 		mailboxId,
 		selectedMessageId,
-		openMessage: ownRow?.messageId === selectedMessageId ? ownRow : undefined,
+		openMessage: ownRow,
 		selectedThread,
 		conversation,
 		onOpenThread: openThread,

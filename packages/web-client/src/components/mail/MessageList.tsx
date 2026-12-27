@@ -82,6 +82,7 @@ import { checkAgainRequestOfThread, useCheckAgain } from "./CheckAgainProvider";
 import { DeleteConfirmDialog } from "./DeleteConfirmDialog";
 import { LabelApplyTrigger } from "./LabelApplyTrigger";
 import { MessageListItem } from "./MessageListItem";
+import { NOT_LOADED_YET, OPEN_FIRST } from "./MessageToolbar";
 import {
 	type EscalatedSelection,
 	SelectionWizardHost,
@@ -122,7 +123,10 @@ interface MessageListProps {
 	mailboxId: string;
 	threads: RemitImapThreadMessageResponse[];
 	selectedMessageId?: string;
-	/** The open mail itself, which can have left this folder and its rows. */
+	/**
+	 * The open mail itself, which can have left this folder and its rows. Once its
+	 * conversation is here without it, the newest mail of that.
+	 */
 	openMessage?: RemitImapThreadMessageResponse;
 	/** The row to come back to when the list takes the open mail's place. */
 	returnTo?: RefObject<string | undefined>;
@@ -339,7 +343,7 @@ export const MessageList = ({
 	// request time so a cursor move behind the dialog cannot retarget it. Every
 	// delete over a selection — ticked or escalated — goes through the wizard's
 	// review screen instead.
-	const [pendingDelete, setPendingDelete] = useState<string[] | null>(null);
+	const [pendingDelete, setPendingDelete] = useState<string | null>(null);
 
 	// Search-scoped escalated selection + chunked bulk actions (issues #92, #212):
 	// available on both surfaces, and only while search has more matches than
@@ -460,12 +464,15 @@ export const MessageList = ({
 	// press. The dialog is on the overlay stack, which suspends every layer.
 	const commandsAvailable = !isLoading && threads.length > 0;
 
-	// Mail the server refused to delete, which the cursor stays on without a row. The
-	// keys are for that mail alone, also when it was the last one in the list.
-	const [refusedId, setRefusedId] = useState<string>();
-	const isRefusedOpen =
-		refusedId !== undefined && openMessage?.messageId === refusedId;
-	const takesVerbs = commandsAvailable || (!isLoading && isRefusedOpen);
+	// With the cursor on the open mail the keys are for that mail alone, also when it
+	// was the last one in the list.
+	const takesVerbs =
+		commandsAvailable ||
+		(focusedMessageId !== undefined && focusedMessageId === selectedMessageId);
+
+	// Mail without a row that a delete was asked for. The cursor stays on it when it
+	// closes, whatever comes of the delete, and doesn't go to another mail.
+	const [rowlessId, setRowlessId] = useState<string>();
 
 	const virtualizer = useVirtualizer({
 		count: threads.length,
@@ -623,10 +630,9 @@ export const MessageList = ({
 	// selection is a bulk action and walks the wizard instead, so this is the one
 	// delete the dialog still covers.
 	const requestDelete = useCallback(
-		(ids: string[]) => {
-			if (ids.length === 0) return;
+		(messageId: string) => {
 			focusBeforeConfirmRef.current = focusedMessageId ?? null;
-			setPendingDelete(ids);
+			setPendingDelete(messageId);
 		},
 		[focusedMessageId],
 	);
@@ -690,13 +696,17 @@ export const MessageList = ({
 			const here = hereRef.current;
 			if (!refusedIds.includes(target.id)) return;
 			if (here?.folder !== mailboxId || here.focused !== next) return;
-			setRefusedId(target.id);
+			setRowlessId(target.id);
 			// The browser gives a row the focus again after a switch of windows.
 			if (parentRef.current?.contains(document.activeElement))
 				(document.activeElement as HTMLElement).blur();
 			setFocusedMessageId(target.id);
 			if (!isDesktop) return;
-			reopenRefused(target.id, target.firstSeenIn ?? target.mailboxId);
+			reopenRefused({
+				threadId,
+				messageId: target.id,
+				mailboxId: target.firstSeenIn ?? target.mailboxId,
+			});
 			openThread({ threadId, messageId: target.id }, { replace: true });
 		},
 		[mailboxId, onDeleteMessages, setFocusedMessageId, isDesktop, openThread],
@@ -724,7 +734,7 @@ export const MessageList = ({
 				return true;
 			}
 			if (request.kind === "confirmDelete") {
-				requestDelete([request.messageId]);
+				requestDelete(request.messageId);
 				return true;
 			}
 			// A shortcut that does nothing at all is indistinguishable from one that
@@ -740,10 +750,18 @@ export const MessageList = ({
 				verb === "delete" &&
 				focusedMessageId !== undefined
 			) {
-				if (openMessage?.messageId !== focusedMessageId) return true;
+				if (openMessage?.messageId !== focusedMessageId) {
+					const isComing =
+						!openMessage && focusedMessageId === selectedMessageId;
+					pushError({
+						severity: "warning",
+						title: isComing ? NOT_LOADED_YET : OPEN_FIRST,
+					});
+					return true;
+				}
 				const { messageId, threadId } = openMessage;
 				const opened = asOpened(openMessage);
-				setFocusedMessageId(undefined);
+				setRowlessId(messageId);
 				void deleteWithCursorOn(
 					{
 						id: messageId,
@@ -753,7 +771,7 @@ export const MessageList = ({
 						firstSeenIn: opened.firstSeenIn,
 					},
 					threadId,
-					undefined,
+					messageId,
 				);
 				return true;
 			}
@@ -770,8 +788,8 @@ export const MessageList = ({
 			requestDelete,
 			pushError,
 			openMessage,
+			selectedMessageId,
 			accountId,
-			setFocusedMessageId,
 			deleteWithCursorOn,
 		],
 	);
@@ -858,36 +876,14 @@ export const MessageList = ({
 	// Confirm handler: run the actual delete, then clear selection and move
 	// focus to a sensible neighbor (the row after the first deleted one).
 	const handleConfirmDelete = useCallback(
-		(ids: string[]) => {
-			const deletedSet = new Set(ids);
-			const deleted = threads.filter((t) => deletedSet.has(t.messageId));
-			if (deleted.length === 0) {
+		([deletedId]: string[]) => {
+			const at = threads.findIndex((t) => t.messageId === deletedId);
+			if (at < 0) {
 				setPendingDelete(null);
 				return;
 			}
-
-			const firstDeletedIndex = threads.findIndex((t) =>
-				deletedSet.has(t.messageId),
-			);
-			// Next surviving row at or after the first deleted row, else the one
-			// before it. Computed against the pre-delete order.
-			let nextFocus: string | undefined;
-			for (let i = firstDeletedIndex + 1; i < threads.length; i++) {
-				if (!deletedSet.has(threads[i].messageId)) {
-					nextFocus = threads[i].messageId;
-					break;
-				}
-			}
-			if (nextFocus === undefined) {
-				for (let i = firstDeletedIndex - 1; i >= 0; i--) {
-					if (!deletedSet.has(threads[i].messageId)) {
-						nextFocus = threads[i].messageId;
-						break;
-					}
-				}
-			}
-
-			const [{ messageId, threadId, mailboxId, accountId }] = deleted;
+			const { messageId, threadId, mailboxId, accountId } = threads[at];
+			const nextFocus = (threads[at + 1] ?? threads[at - 1])?.messageId;
 			void deleteWithCursorOn(
 				{ id: messageId, mailboxId, accountId },
 				threadId,
@@ -1052,18 +1048,22 @@ export const MessageList = ({
 	// Keep the focus cursor valid as the thread list changes (after delete /
 	// move / refetch). If the focused row vanished, snap to the nearest
 	// surviving row so j/k never dead-ends.
+	const hasLoadedRef = useRef(false);
 	useEffect(() => {
+		if (!isLoading) hasLoadedRef.current = true;
 		if (!focusedMessageId) return;
 		if (threads.some((t) => t.messageId === focusedMessageId)) return;
 		// The keys go on acting on the mail on screen, also when its row has left.
-		if (threads.length > 0 && focusedMessageId === selectedMessageId) return;
-		if (focusedMessageId === refusedId) return;
+		// Mail opened from its address has the cursor only once the person puts it there.
+		if (hasLoadedRef.current && focusedMessageId === selectedMessageId) return;
+		if (focusedMessageId === rowlessId) return;
 		setFocusedMessageId(threads[0]?.messageId);
 	}, [
+		isLoading,
 		threads,
 		focusedMessageId,
 		selectedMessageId,
-		refusedId,
+		rowlessId,
 		setFocusedMessageId,
 	]);
 
@@ -1507,7 +1507,7 @@ export const MessageList = ({
 			/>
 			<DeleteConfirmDialog
 				isOpen={pendingDelete !== null}
-				messageIds={pendingDelete ?? []}
+				messageIds={pendingDelete === null ? [] : [pendingDelete]}
 				outcome={deleteOutcome}
 				accountId={accountId}
 				// Every row here is filed in the open mailbox, so on an expunge that

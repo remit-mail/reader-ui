@@ -26,7 +26,7 @@ const filed = new Set<string>();
 type Placed = Pick<RemitImapThreadMessageResponse, "messageId" | "mailboxId">;
 
 /** A refused message that opens again by itself, and where it was first seen. */
-let reopened: Placed | undefined;
+let reopened: (Placed & { threadId: string }) | undefined;
 
 /** Starts over with the row a conversation was opened from, or with nothing. */
 export const startOpenedFolders = (row?: Placed): void => {
@@ -34,10 +34,15 @@ export const startOpenedFolders = (row?: Placed): void => {
 	firstSeen.clear();
 	filed.clear();
 	if (!row) return;
-	const again = reopened?.messageId === row.messageId ? reopened : undefined;
-	reopened = undefined;
-	if (!again) opened.set(row.messageId, row.mailboxId);
-	firstSeen.set(row.messageId, (again ?? row).mailboxId);
+	if (row.messageId !== reopened?.messageId)
+		opened.set(row.messageId, row.mailboxId);
+	firstSeen.set(row.messageId, row.mailboxId);
+};
+
+/** The person left this conversation, so its mail counts afresh from now on. */
+export const endOpenedFolders = (threadId: string): void => {
+	startOpenedFolders();
+	if (reopened?.threadId === threadId) reopened = undefined;
 };
 
 /**
@@ -58,6 +63,10 @@ export const keepOpenedFolders = (
 		const { messageId, mailboxId } = message;
 		const isGivenUp = hasAbandonedMove(message) || hasAbandonedDelete(message);
 		const isSaid = saysMoved(message);
+		if (reopened?.messageId === messageId) {
+			firstSeen.set(messageId, reopened.mailboxId);
+			reopened = undefined;
+		}
 		if (isGivenUp || isSaid || !opened.has(messageId))
 			opened.set(messageId, mailboxId);
 		const isBack = isGivenUp && filed.delete(messageId);
@@ -83,8 +92,8 @@ export const keepFirstSeen = (messageId: string, mailboxId: string): void => {
  * As `keepFirstSeen`, for a message that is opened again. The app may not have read
  * yet where it went, so it counts from where it is next read.
  */
-export const reopenRefused = (messageId: string, mailboxId: string): void => {
-	reopened = { messageId, mailboxId };
+export const reopenRefused = (message: NonNullable<typeof reopened>): void => {
+	reopened = message;
 };
 
 /** The app itself put these open messages in `mailboxId`, as the person asked. */
