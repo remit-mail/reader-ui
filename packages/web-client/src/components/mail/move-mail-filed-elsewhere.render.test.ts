@@ -80,7 +80,7 @@ let folderOf: Map<string, string>;
 let facts: Record<string, Partial<RemitImapThreadMessageResponse>> = {};
 /** Answers a move in the place of the server. */
 let onMove: (() => Promise<Response>) | undefined;
-/** The unified inbox lists the mail too, and not only its folder. */
+/** The lists over folders have the mail too, and not only its folder. */
 let isListedEverywhere = false;
 /** Starred and labels list the mail too when it is in Trash. */
 let isTrashListed = false;
@@ -184,19 +184,17 @@ const openMail = async (
 		const listed = path.match(/\/mailboxes\/([^/]+)\/threads/)?.[1];
 		if (listed) return rowsWhere((mailboxId) => mailboxId === listed);
 		if (path === "/threads" && isListedEverywhere)
-			return rowsWhere(
-				(mailboxId) =>
-					mailboxId === INBOX || (isTrashListed && mailboxId === "trash"),
-			);
+			return rowsWhere((mailboxId) => mailboxId !== "trash" || isTrashListed);
 		return { items: [] };
 	});
 	const mounted = createDomHarness(options);
 	harness = mounted;
+	const [path, query = ""] = list.split("?");
 	const router = createAppRouter(
 		mounted.queryClient,
 		noopTelemetry,
 		createMemoryHistory({
-			initialEntries: [`/mail/${list}/${THREAD_ID}/${MESSAGE_ID}`],
+			initialEntries: [`/mail/${path}/${THREAD_ID}/${MESSAGE_ID}?${query}`],
 		}),
 	);
 	await router.load();
@@ -392,6 +390,40 @@ describe("mail that was put in another folder after it was opened", () => {
 			assert.match(mounted.text(), LEFT_ALONE);
 		});
 	}
+
+	for (const list of ["flagged", "label/label-1", "inbox?q=project"])
+		it(`stays there on # in /${list}, which still lists it, until # is pressed again`, async () => {
+			isListedEverywhere = true;
+			const inEveryList = {
+				accountId: "acc-1",
+				hasStars: true,
+				subject: "project",
+			};
+			facts = {
+				[MESSAGE_ID]: inEveryList,
+				"msg-next": { ...inEveryList, threadId: "thread-next" },
+			};
+			const { mounted } = await openMail(DESKTOP, ["msg-next"], { list });
+			assert.equal(mounted.queryAll("[data-message-id]").length, 2);
+			folderOf.set(MESSAGE_ID, "invoices");
+			mounted.queryClient.invalidateQueries();
+			await settle(mounted);
+
+			await pressKey(mounted, "#");
+
+			assert.deepEqual(inFolders(), {
+				[MESSAGE_ID]: "invoices",
+				"msg-next": "sent",
+			});
+			assert.match(mounted.text(), LEFT_ALONE);
+
+			await pressKey(mounted, "#");
+
+			assert.deepEqual(inFolders(), {
+				[MESSAGE_ID]: "trash",
+				"msg-next": "sent",
+			});
+		});
 });
 
 describe("mail that was put in another folder after Remit gave a copy of it up", () => {
