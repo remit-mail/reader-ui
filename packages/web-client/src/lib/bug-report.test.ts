@@ -21,7 +21,6 @@ globalThis.__REMIT_CONFIG__ = { apiUrl: "/api" };
 const baseCtx: BugReportContext = {
 	appShortSha: "abcdef1",
 	appRelease: "v0.59.0",
-	appReleaseUrl: "https://github.com/remit-mail/reader/releases/tag/v0.59.0",
 	appBuildTime: "2024-01-15T10:30:00.000Z",
 	userAgent: "Mozilla/5.0 (Test Browser)",
 	viewport: "1440×900",
@@ -178,7 +177,6 @@ describe("buildGitHubIssueUrl", () => {
 			buildGitHubIssueUrl({
 				...baseCtx,
 				appRelease: undefined,
-				appReleaseUrl: undefined,
 			}),
 		);
 		assert.ok(

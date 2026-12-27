@@ -22,12 +22,8 @@ test("a page takes its build from the config.js of its own scripts only", async 
 	assert.equal(await buildOf(), "dev unknown");
 });
 
-test("a release has a page, and a build without one links nowhere", async () => {
+test("a page knows the release its host passed", async () => {
 	const released = await pageOf({ entry, release: "v0.59.0" });
 	assert.equal(released.APP_RELEASE, "v0.59.0");
-	assert.equal(
-		released.RELEASE_URL,
-		"https://github.com/remit-mail/reader/releases/tag/v0.59.0",
-	);
-	assert.equal((await pageOf({ entry })).RELEASE_URL, undefined);
+	assert.equal((await pageOf({ entry })).APP_RELEASE, undefined);
 });

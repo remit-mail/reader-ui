@@ -2,14 +2,13 @@ import {
 	APP_BUILD_TIME,
 	APP_RELEASE,
 	APP_SHORT_SHA,
-	RELEASE_URL,
+	releaseUrl,
 } from "../../lib/app-info";
 
 export interface AppVersionProps {
-	/** The release, or the commit of a build that has none. */
-	version?: string;
-	/** The page of the release. Without one the version has no link. */
-	releaseUrl?: string;
+	/** The release, linked to its page. A build without one shows its commit. */
+	release?: string;
+	sha?: string;
 	/** Override build time ISO string. Defaults to the build-time constant. */
 	buildTime?: string;
 }
@@ -29,24 +28,24 @@ function formatBuildTime(iso: string): string {
 }
 
 export function AppVersion({
-	version = APP_RELEASE ?? APP_SHORT_SHA,
-	releaseUrl = RELEASE_URL,
+	release = APP_RELEASE,
+	sha = APP_SHORT_SHA,
 	buildTime = APP_BUILD_TIME,
 }: AppVersionProps) {
 	return (
 		<p className="text-xs text-faint">
 			Version{" "}
-			{releaseUrl ? (
+			{release ? (
 				<a
-					href={releaseUrl}
+					href={releaseUrl(release)}
 					target="_blank"
 					rel="noopener noreferrer"
 					className="font-mono hover:text-muted-foreground hover:underline"
 				>
-					{version}
+					{release}
 				</a>
 			) : (
-				<span className="font-mono">{version}</span>
+				<span className="font-mono">{sha}</span>
 			)}
 			{" · "}
 			<span>Built {formatBuildTime(buildTime)}</span>

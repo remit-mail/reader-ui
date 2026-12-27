@@ -3,9 +3,8 @@ import { execFileSync } from "node:child_process";
 import { createHash, X509Certificate } from "node:crypto";
 import { once } from "node:events";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import type { Server } from "node:http";
 import { createServer } from "node:https";
-import type { AddressInfo } from "node:net";
+import type { AddressInfo, Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright";
@@ -48,10 +47,10 @@ export async function testOfflineOffer(
 	);
 	secure.listen(0, "127.0.0.1");
 	await once(secure, "listening");
-	const at = (scheme: string, { address }: { address: Server["address"] }) =>
-		`${scheme}://${HOST}:${(address() as AddressInfo).port}`;
-	const http = at("http", { address: () => server.address() });
-	const https = at("https", { address: () => secure.address() });
+	const at = (scheme: string, listening: Server) =>
+		`${scheme}://${HOST}:${(listening.address() as AddressInfo).port}`;
+	const http = at("http", server);
+	const https = at("https", secure);
 
 	const open = async (origin: string, trusted: boolean) => {
 		const publicKey = new X509Certificate(certificate.cert).publicKey.export({

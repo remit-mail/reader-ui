@@ -28,6 +28,5 @@ export const APP_SHORT_SHA: string = APP_SHA.slice(0, 7);
 /** The reader release this build is made of, or undefined when the host named none. */
 export const APP_RELEASE: string | undefined = own?.release;
 
-export const RELEASE_URL: string | undefined =
-	APP_RELEASE &&
-	`https://github.com/remit-mail/reader/releases/tag/${APP_RELEASE}`;
+export const releaseUrl = (tag: string): string =>
+	`https://github.com/remit-mail/reader/releases/tag/${tag}`;
