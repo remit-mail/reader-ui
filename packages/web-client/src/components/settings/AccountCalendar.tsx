@@ -11,7 +11,6 @@ import {
 	hasMail,
 	mailServerOf,
 	mailSignInOf,
-	openChangesText,
 	type SignInProvider,
 	type SignInTask,
 	signInOf,
@@ -88,12 +87,7 @@ export function AccountCalendar({
 					<ConfirmAction
 						label="Stop using it"
 						icon={<CalendarOff />}
-						description={[
-							`Your ${signIn.name} calendars go from Remit. Your mail stays, and nothing changes at ${signIn.name}.`,
-							openChangesText(signIn),
-						]
-							.filter(Boolean)
-							.join(" ")}
+						description={`Your ${signIn.name} calendars go from Remit. Your mail stays, and nothing changes at ${signIn.name}.`}
 						confirmLabel="Stop using it"
 						destructive
 						pending={disconnect.isPending}

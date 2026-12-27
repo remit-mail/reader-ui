@@ -36,6 +36,7 @@ import type {
 	RemitImapCreateCalendarInput,
 	RemitImapCreateOutboxMessageInput,
 	RemitImapDescribeMessageResponse,
+	RemitImapOpenCalendarChangeList,
 	RemitImapOutboxAttachmentResponse,
 	RemitImapOutboxMessageResponse,
 	RemitImapRefreshCalendarsResponse,
@@ -902,6 +903,11 @@ export const mailHandlers = (
 				status: 201,
 			});
 		}),
+		http.get(`${API}/calendar-changes`, () =>
+			HttpResponse.json<RemitImapOpenCalendarChangeList>({
+				items: world.calendarChanges,
+			}),
+		),
 		http.get(`${API}/calendar-events`, ({ request }) => {
 			if (options.calendarEvents === "holds") return pending();
 			return options.calendarEvents === "fails"

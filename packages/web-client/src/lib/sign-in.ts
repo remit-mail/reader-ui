@@ -133,17 +133,6 @@ export const offeredServicesOf = (
 		),
 	);
 
-/** Said before the sign-in goes away. Empty when nothing is waiting. */
-export const openChangesText = ({
-	name,
-	openChanges,
-}: Pick<RemitImapAccountSignIn, "name" | "openChanges">): string => {
-	if (openChanges === 0) return "";
-	const changes =
-		openChanges === 1 ? "1 calendar change" : `${openChanges} calendar changes`;
-	return `${changes} may not have reached ${name}.`;
-};
-
 /** The preset of the mail server an account uses. */
 export const mailServerOf = (
 	account: Pick<RemitImapAccountResponse, "imapHost">,

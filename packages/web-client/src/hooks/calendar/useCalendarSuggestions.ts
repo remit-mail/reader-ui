@@ -13,6 +13,7 @@
  */
 
 import {
+	calendarChangeOperationsListOpenCalendarChangesQueryKey,
 	calendarSuggestionActionOperationsAcceptCalendarSuggestionMutation,
 	calendarSuggestionActionOperationsDeclineCalendarSuggestionMutation,
 	calendarSuggestionActionOperationsDismissCalendarSuggestionMutation,
@@ -45,7 +46,7 @@ const ANSWERED_QUERY_IDS = new Set([
 	"filterOperationsListFilters",
 ]);
 
-const invalidateAnswered = (queryClient: QueryClient): Promise<void> =>
+export const invalidateAnswered = (queryClient: QueryClient): Promise<void> =>
 	queryClient.invalidateQueries({
 		predicate: (query) => {
 			const head = query.queryKey[0];
@@ -166,10 +167,12 @@ export interface CalendarSuggestionAnswers {
 
 export function useCalendarSuggestionAnswers(): CalendarSuggestionAnswers {
 	const queryClient = useQueryClient();
-	const onSuccess = useCallback(
-		() => invalidateAnswered(queryClient),
-		[queryClient],
-	);
+	const onSuccess = useCallback(() => {
+		void queryClient.invalidateQueries({
+			queryKey: calendarChangeOperationsListOpenCalendarChangesQueryKey(),
+		});
+		return invalidateAnswered(queryClient);
+	}, [queryClient]);
 
 	const accept = useMutation({
 		...calendarSuggestionActionOperationsAcceptCalendarSuggestionMutation(),

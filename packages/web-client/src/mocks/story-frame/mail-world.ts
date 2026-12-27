@@ -12,6 +12,7 @@ import type {
 	RemitImapLabelResponse,
 	RemitImapMailboxResponse,
 	RemitImapMessageCategory,
+	RemitImapOpenCalendarChange,
 	RemitImapOutboxMessageResponse,
 	RemitImapOutboxMessageStatus,
 	RemitImapQuarantineResponse,
@@ -50,6 +51,8 @@ export interface MailWorld {
 	calendars: RemitImapCalendarResponse[];
 	calendarEvents: RemitImapCalendarEventInstance[];
 	calendarResources: RemitImapCalendarEventResponse[];
+	/** What is on its way to a provider, or was put back. */
+	calendarChanges: RemitImapOpenCalendarChange[];
 	calendarTasks: RemitImapCalendarTaskResponse[];
 	calendarSuggestions: RemitImapCalendarSuggestionResponse[];
 	/** What the feed of any calendar added in the story holds. */
@@ -464,6 +467,7 @@ export const mailWorld = (overrides: Partial<MailWorld> = {}): MailWorld => ({
 	calendars: [],
 	calendarEvents: [],
 	calendarResources: [],
+	calendarChanges: [],
 	calendarTasks: [],
 	calendarSuggestions: [],
 	feedEvents: [],

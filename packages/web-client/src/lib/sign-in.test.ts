@@ -6,7 +6,6 @@ import {
 	addedServicesOf,
 	bringsCalendars,
 	hasMail,
-	openChangesText,
 	providerOf,
 	type SignInProvider,
 	signInOf,
@@ -118,19 +117,5 @@ describe("bringsCalendars", () => {
 describe("providerOf", () => {
 	it("keeps the provider of an account whose button is gone", () => {
 		assert.deepEqual(providerOf(signIn, []), GOOGLE);
-	});
-});
-
-describe("openChangesText", () => {
-	it("counts what the provider may not have", () => {
-		assert.equal(openChangesText(signIn), "");
-		assert.equal(
-			openChangesText({ ...signIn, openChanges: 1 }),
-			"1 calendar change may not have reached Google.",
-		);
-		assert.equal(
-			openChangesText({ ...signIn, openChanges: 2 }),
-			"2 calendar changes may not have reached Google.",
-		);
 	});
 });

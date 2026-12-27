@@ -7,6 +7,7 @@ import {
 	noneAuthProvider,
 } from "../../auth/provider";
 import { AppPage } from "../../components/ui/ErrorBannerProvider";
+import { writeSeenChanges } from "../../lib/calendar-change-notice";
 import { openedDrafts, updateOpenDraft } from "../../lib/open-draft";
 import { writeSeenUntil } from "../../lib/outbox-notice";
 import { noopTelemetry } from "../../lib/telemetry";
@@ -48,6 +49,7 @@ const createStoryQueryClient = (): QueryClient =>
 const forgetTheOneBefore = (): void => {
 	writeSeenUntil("notSent", 0);
 	writeSeenUntil("mayHaveBeenSent", 0);
+	writeSeenChanges([]);
 	for (const draft of openedDrafts(({ shownIn }) => shownIn === 0)) {
 		draft.cancelScheduled?.();
 		draft.cancelScheduled = undefined;
