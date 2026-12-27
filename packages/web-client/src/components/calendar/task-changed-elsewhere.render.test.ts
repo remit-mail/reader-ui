@@ -30,9 +30,12 @@ const CHANGED = "This task has changed since you opened it";
 const openTask = async (t: TestContext) => {
 	const server = {
 		stored: staffingTask as typeof staffingTask | undefined,
+		added: [] as (typeof staffingTask)[],
 		version: 1,
 		/** Answers a request in the place of the server, once it has done it. */
-		instead: (_call: HttpCall): Response | undefined => undefined,
+		instead: (
+			_call: HttpCall,
+		): Response | undefined | Promise<Response | undefined> => undefined,
 	};
 	const put = (change: Partial<typeof staffingTask>) => {
 		server.version += 1;
@@ -53,14 +56,23 @@ const openTask = async (t: TestContext) => {
 		else put(body ?? {});
 		return server.stored;
 	};
-	const http = mockFetch((call) => {
+	const add = ({ body }: HttpCall) => {
+		const calendarTaskId = `new-${server.added.length + 1}`;
+		server.added.push({ ...staffingTask, ...body, calendarTaskId });
+		return server.added.at(-1);
+	};
+	const http = mockFetch(async (call) => {
 		const { path } = call;
 		if (path === TASK) {
 			const answer = answerTask(call);
-			return server.instead(call) ?? answer;
+			return (await server.instead(call)) ?? answer;
 		}
+		if (path === "/calendar-tasks" && call.method === "POST")
+			return (await server.instead(call)) ?? add(call);
 		if (path === "/calendar-tasks")
-			return { items: server.stored ? [server.stored] : [] };
+			return {
+				items: [...(server.stored ? [server.stored] : []), ...server.added],
+			};
 		if (path === "/config")
 			return makeConfig([makeAccount({ accountId: "acc-1" })]);
 		if (path === "/settings") return makeUserSettings();
@@ -127,6 +139,8 @@ const openTask = async (t: TestContext) => {
 			]);
 	return {
 		dom,
+		router,
+		add,
 		server,
 		put,
 		button,
@@ -344,6 +358,98 @@ for (const [name, status] of [
 		await task.closed();
 	});
 }
+
+/** The form with "Lunch" in it, on a task that turned out to be gone. */
+const openGoneForm = async (t: TestContext) => {
+	const task = await openTask(t);
+	await task.press("Edit");
+	task.dom.type(task.dom.byLabel("Title"), "Lunch");
+	task.server.stored = undefined;
+	await task.press("Save");
+	await task.shows("so what you typed isn't saved");
+	assert.equal(task.button("Delete")?.disabled, true);
+	return task;
+};
+
+test("Save as a new task makes one task with what was typed, also when it is pressed twice", async (t) => {
+	const task = await openGoneForm(t);
+	const save = task.button("Save as a new task") as Element;
+	task.dom.click(save);
+	task.dom.click(save);
+	await task.closed();
+	await task.dom.waitFor(task.drawn, "the new task in the calendar");
+	assert.deepEqual(
+		task.server.added.map(({ summary, due, calendarId }) => [
+			summary,
+			new Date(due).toISOString(),
+			calendarId,
+		]),
+		[["Lunch", "2026-06-10T12:30:00.000Z", staffingTask.calendarId]],
+	);
+});
+
+test("a new task that was refused can be tried again", async (t) => {
+	const task = await openGoneForm(t);
+	task.server.instead = ({ method }) =>
+		method === "POST"
+			? Response.json({ message: "The title is too long" }, { status: 400 })
+			: undefined;
+	await task.press("Save as a new task");
+	await task.shows("Couldn't save the new task: The title is too long");
+	assert.equal(task.title(), "Lunch");
+
+	task.server.instead = () => undefined;
+	await task.press("Save as a new task");
+	await task.closed();
+	assert.equal(task.server.added.length, 1);
+});
+
+for (const [what, lose] of [
+	["an answer that got lost", () => Promise.reject(new TypeError("fetch"))],
+	["a server that fails", lostAnswer],
+] as const) {
+	test(`a new task has no second try after ${what}, and what was typed stays`, async (t) => {
+		const task = await openGoneForm(t);
+		// It was saved before the answer went missing.
+		task.server.instead = (call) => {
+			if (call.method !== "POST") return undefined;
+			task.add(call);
+			return lose();
+		};
+		await task.press("Save as a new task");
+		await task.shows("It isn't known if the new task was saved.");
+		assert.equal(task.button("Save as a new task"), undefined);
+		assert.equal(task.button("Try again"), undefined);
+		assert.equal(task.button("Save"), undefined);
+		assert.equal(task.button("Delete")?.disabled, true);
+		assert.equal(task.title(), "Lunch");
+		await task.dom.waitFor(task.drawn, "the new task in the calendar");
+		assert.equal(task.server.added.length, 1);
+
+		await task.press("Discard mine");
+		await task.closed();
+	});
+}
+
+test("an answer that comes after the popup was closed moves nobody", async (t) => {
+	const task = await openGoneForm(t);
+	let answer = (_response?: undefined) => {};
+	task.server.instead = ({ method }) =>
+		method === "POST"
+			? new Promise<undefined>((resolve) => {
+					answer = resolve;
+				})
+			: undefined;
+	await task.press("Save as a new task");
+	await task.press("Close");
+	await task.closed();
+	await task.router.navigate({ to: "/mail" });
+	const { href } = task.router.state.location;
+	answer();
+	await task.dom.waitFor(() => task.server.added.length === 1, "the new task");
+	await task.dom.wait(50);
+	assert.equal(task.router.state.location.href, href);
+});
 
 test("Delete on a task that is gone closes the popup, and it leaves the calendar", async (t) => {
 	const task = await openTask(t);

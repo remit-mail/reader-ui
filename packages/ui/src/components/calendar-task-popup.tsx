@@ -31,10 +31,14 @@ export interface CalendarTaskChanged {
 	};
 	/** After a save: put what the form holds over the newer version. */
 	onSaveMine?: () => void;
+	/** After a save on a task that is gone: put what the form holds in a new one. */
+	onSaveAsNew?: () => void;
 	/** After a save: let go of what the form holds. */
 	onDiscardMine?: () => void;
 	/** After a delete: delete the newer version. */
 	onDeleteAnyway?: () => void;
+	/** The bin has nothing to delete, or would delete what nobody has read. */
+	isDeleteOff?: boolean;
 }
 
 export interface CalendarTaskPopupCardProps {
@@ -69,7 +73,14 @@ const TOUCH = "min-h-11 desktop:min-h-7";
  * typed stays until the person chooses.
  */
 function TaskChangedAlert({
-	changed: { text, version, onSaveMine, onDiscardMine, onDeleteAnyway },
+	changed: {
+		text,
+		version,
+		onSaveMine,
+		onSaveAsNew,
+		onDiscardMine,
+		onDeleteAnyway,
+	},
 	focusRef,
 }: {
 	changed: CalendarTaskChanged;
@@ -112,6 +123,16 @@ function TaskChangedAlert({
 					onClick={onSaveMine}
 				>
 					Save mine
+				</Button>
+			)}
+			{onSaveAsNew && (
+				<Button
+					size="sm"
+					variant="secondary"
+					className={TOUCH}
+					onClick={onSaveAsNew}
+				>
+					Save as a new task
 				</Button>
 			)}
 			{onDiscardMine && (
@@ -178,8 +199,7 @@ export function CalendarTaskPopupCard({
 					size="icon-lg"
 					aria-label="Delete"
 					onClick={onDelete}
-					// A quick second press would delete a version nobody has read.
-					disabled={busy || changed?.onDeleteAnyway !== undefined}
+					disabled={busy || changed?.isDeleteOff}
 					className="text-muted-foreground"
 				>
 					<Trash className="size-4" />

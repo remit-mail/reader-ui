@@ -494,6 +494,7 @@ const taskThatAnswers = (write: () => Response) =>
 					),
 					http.patch(TASK_PATH, write),
 					http.delete(TASK_PATH, write),
+					http.post("/api/calendar-tasks", () => HttpResponse.error()),
 					...taskHandlers,
 				],
 			},
@@ -590,6 +591,32 @@ export const TaskGoneWhileTyping: Story = {
 export const TaskGoneWhileTypingOnPhone: Story = {
 	...TaskGoneWhileTyping,
 	name: "Task deleted while typing on a phone",
+	globals: { viewport: { value: "mobile", isRotated: false } },
+};
+
+/** Nobody knows if the new task was saved, so there is no second try. */
+export const NewTaskWithoutAnswer: Story = {
+	...TaskGoneWhileTyping,
+	name: "New task without an answer",
+	play: async () => {
+		const card = within(await screen.findByRole("dialog"));
+		const title = await saveTypedTitle(card);
+		await userEvent.click(
+			await card.findByRole("button", { name: "Save as a new task" }),
+		);
+		await expect(
+			await card.findByText(/^It isn't known if the new task was saved/),
+		).toBeInTheDocument();
+		await expect(
+			card.queryByRole("button", { name: "Save as a new task" }),
+		).toBeNull();
+		await expect(title).toHaveValue("Send staffing numbers to Sam");
+	},
+};
+
+export const NewTaskWithoutAnswerOnPhone: Story = {
+	...NewTaskWithoutAnswer,
+	name: "New task without an answer on a phone",
 	globals: { viewport: { value: "mobile", isRotated: false } },
 };
 

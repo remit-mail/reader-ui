@@ -24,7 +24,7 @@ import {
 	anchorZoneFor,
 	createInputFromDraft,
 	deviceTimeZone,
-	isoAtInZone,
+	newTaskInputOf,
 	UNZONED_CALENDAR,
 	useCalendarSenders,
 	useCalendars,
@@ -225,27 +225,18 @@ export function CalendarQuickCreate({
 		}
 		setProblem("");
 		dispatch({ type: "save" });
-		const clock = deviceTimeZone();
-		const allDay = taskFields.dueTime === "";
-		void createTask({
-			calendarId: taskFields.calendarId,
-			summary: taskFields.title.trim(),
-			description: taskFields.description,
-			allDay,
-			due: allDay
-				? taskFields.dueDate
-				: isoAtInZone(taskFields.dueDate, taskFields.dueTime, clock),
-			...(allDay ? {} : { timeZone: anchorZoneFor(UNZONED_CALENDAR) }),
-		}).then((outcome) => {
-			if (outcome.kind === "written") {
-				dispatch({ type: "saved" });
-				return;
-			}
-			dispatch({
-				type: "save-failed",
-				problem: `Couldn't save the task: ${outcome.message}`,
-			});
-		});
+		void createTask(newTaskInputOf(taskFields, taskFields.calendarId)).then(
+			(outcome) => {
+				if (outcome.kind === "written") {
+					dispatch({ type: "saved" });
+					return;
+				}
+				dispatch({
+					type: "save-failed",
+					problem: `Couldn't save the task: ${outcome.message}`,
+				});
+			},
+		);
 	};
 
 	const save = () => {

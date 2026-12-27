@@ -98,8 +98,10 @@ export { type CalendarsResult, useCalendars } from "./useCalendars";
 export {
 	type CalendarTaskNow,
 	type CalendarTaskRead,
+	newTaskInputOf,
 	type TaskDeleteOutcome,
 	type TaskWriteOutcome,
+	taskInputOf,
 	toTaskData,
 	useCalendarTask,
 	useCalendarTasks,

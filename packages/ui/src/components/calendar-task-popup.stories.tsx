@@ -90,14 +90,29 @@ export const SaveMeetsNewerVersion: Story = {
 	},
 };
 
-/** There is no newer version to show, and nothing to put the text in. */
+/** The bin is off, as there is nothing left to delete. */
 export const SaveMeetsDeletedTask: Story = {
 	name: "Save meets a task that is gone",
 	args: {
 		editing: typed,
 		changed: {
 			text: "This task was deleted or moved, so what you typed isn't saved.",
+			onSaveAsNew: none,
 			onDiscardMine: none,
+			isDeleteOff: true,
+		},
+	},
+};
+
+/** Another try could make a second task, so there is none. */
+export const NewTaskWithoutAnswer: Story = {
+	name: "New task without an answer",
+	args: {
+		editing: typed,
+		changed: {
+			text: "It isn't known if the new task was saved. Check your calendar before you add it again.",
+			onDiscardMine: none,
+			isDeleteOff: true,
 		},
 	},
 };
@@ -111,6 +126,7 @@ export const DeleteMeetsNewerVersion: Story = {
 		changed: {
 			text: "This task has changed since you opened it, so it isn't deleted. This is how it is now.",
 			onDeleteAnyway: none,
+			isDeleteOff: true,
 		},
 	},
 };

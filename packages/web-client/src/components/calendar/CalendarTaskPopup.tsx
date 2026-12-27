@@ -11,10 +11,11 @@ import { useEffect, useId, useRef, useState } from "react";
 import {
 	type CalendarTaskNow,
 	deviceTimeZone,
-	isoAtInZone,
 	isoOnClock,
+	newTaskInputOf,
 	type TaskDeleteOutcome,
 	type TaskWriteOutcome,
+	taskInputOf,
 	useCalendars,
 	useCalendarTask,
 	useCalendarTaskWrites,
@@ -61,10 +62,13 @@ interface TaskEdit {
 	fields: CalendarTaskFields;
 }
 
-/** Why a press did nothing. `changed` has the task as it is now. */
+/**
+ * Why a press did nothing. `changed` has the task as it is now, and `gone` what
+ * became of a try to save the text as a new task.
+ */
 type Reason =
 	| { kind: "changed"; now: RemitImapCalendarTaskResponse }
-	| { kind: "gone" }
+	| { kind: "gone"; newTask?: "unanswered" | { refused: string } }
 	| { kind: "failed"; message: string };
 
 interface Refusal {
@@ -139,7 +143,7 @@ function OpenTask({
 }) {
 	const { taskLists } = useCalendars();
 	const { closeToView } = useCalendarNavigation();
-	const { updateTask, deleteTask } = useCalendarTaskWrites();
+	const { createTask, updateTask, deleteTask } = useCalendarTaskWrites();
 	const headingId = useId();
 	const failureRef = useRef<HTMLDivElement>(null);
 	const [editing, setEditing] = useState<TaskEdit | null>(null);
@@ -147,6 +151,15 @@ function OpenTask({
 	const [isBusy, setIsBusy] = useState(false);
 	const { calendarTaskId } = task;
 	const anchor = useCalendarChip(calendarTaskId);
+
+	// An answer can come after the popup was closed, and then there's nothing to close.
+	const isOpen = useRef(false);
+	useEffect(() => {
+		isOpen.current = true;
+		return () => {
+			isOpen.current = false;
+		};
+	}, []);
 
 	useFocusBack(anchor);
 	useHoldUpdates(editing !== null);
@@ -218,15 +231,7 @@ function OpenTask({
 		const outcome = await settle(
 			"save",
 			base,
-			updateTask(base, {
-				summary: fields.title,
-				description: fields.description,
-				allDay: fields.dueTime === "",
-				due:
-					fields.dueTime === ""
-						? fields.dueDate
-						: isoAtInZone(fields.dueDate, fields.dueTime, deviceTimeZone()),
-			}),
+			updateTask(base, taskInputOf(fields)),
 			(reason) =>
 				reason.kind === "changed" && isSame(fieldsOf(reason.now), fields),
 		);
@@ -248,7 +253,34 @@ function OpenTask({
 			// A form that is open still holds what was typed.
 			(reason) => reason.kind === "gone" && editing === null,
 		);
-		if (outcome) closeToView();
+		if (outcome && isOpen.current) closeToView();
+	};
+
+	/**
+	 * The server makes a new task for each try, so there is no other one once this
+	 * one may have worked.
+	 */
+	const saveAsNew = async ({ base, fields }: TaskEdit, refused: Refusal) => {
+		setRefusal(undefined);
+		setIsBusy(true);
+		const outcome = await createTask(newTaskInputOf(fields, base.calendarId));
+		if (outcome.kind === "written") {
+			if (isOpen.current) closeToView();
+			return;
+		}
+		// The calendar shows it if it was saved after all.
+		if (outcome.kind === "unanswered") void readAgain();
+		setIsBusy(false);
+		setRefusal({
+			...refused,
+			reason: {
+				kind: "gone",
+				newTask:
+					outcome.kind === "unanswered"
+						? "unanswered"
+						: { refused: outcome.message },
+			},
+		});
 	};
 
 	const retry = ({ press, over }: Refusal) => {
@@ -294,20 +326,38 @@ function OpenTask({
 			onDiscardMine: isSave ? () => showEditing(null) : undefined,
 			// Mark done stands right below, for the task as it is now.
 			onDeleteAnyway: press === "delete" ? () => void remove(now) : undefined,
+			// A quick second press would delete a version nobody has read.
+			isDeleteOff: press === "delete",
 		};
 	};
 
 	const reason = refusal?.reason;
 	if (reason?.kind === "gone" && editing === null) return <TaskGone />;
 
+	const goneOf = (
+		refused: Refusal,
+		edit: TaskEdit,
+		newTask: Extract<Reason, { kind: "gone" }>["newTask"],
+	): CalendarTaskChanged => ({
+		text:
+			newTask === undefined
+				? "This task was deleted or moved, so what you typed isn't saved."
+				: newTask === "unanswered"
+					? "It isn't known if the new task was saved. Check your calendar before you add it again."
+					: `Couldn't save the new task: ${newTask.refused}`,
+		onSaveAsNew:
+			newTask === "unanswered"
+				? undefined
+				: () => void saveAsNew(edit, refused),
+		onDiscardMine: closeToView,
+		isDeleteOff: true,
+	});
+
 	const changed = (): CalendarTaskChanged | undefined => {
 		if (refusal && reason?.kind === "changed")
 			return changedOf(refusal, reason.now);
-		if (reason?.kind === "gone")
-			return {
-				text: "This task was deleted or moved, so what you typed isn't saved.",
-				onDiscardMine: closeToView,
-			};
+		if (refusal && reason?.kind === "gone" && editing)
+			return goneOf(refusal, editing, reason.newTask);
 	};
 
 	return (

@@ -15,13 +15,14 @@ import type {
 	RemitImapCreateCalendarTaskInput,
 	RemitImapUpdateCalendarTaskInput,
 } from "@remit/api-http-client/types.gen.ts";
-import type { CalendarTaskData } from "@remit/ui";
+import type { CalendarTaskData, CalendarTaskFields } from "@remit/ui";
 import { formatErrorMessage } from "@remit/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
-import { getErrorStatus } from "../../lib/error-classifier";
+import { getErrorStatus, mayHaveHappened } from "../../lib/error-classifier";
+import { anchorZoneFor, deviceTimeZone, UNZONED_CALENDAR } from "./instance";
 import { useInvalidateCalendarReads } from "./useCalendarWrites";
-import type { CalendarWindow } from "./window";
+import { type CalendarWindow, isoAtInZone } from "./window";
 
 /** A task as the grid draws it, on its due day. */
 export const toTaskData = (
@@ -34,6 +35,32 @@ export const toTaskData = (
 	allDay: task.allDay,
 	completed: task.completed,
 });
+
+/** What the form of a task holds, as the server takes it. */
+export const taskInputOf = (fields: CalendarTaskFields) => {
+	const allDay = fields.dueTime === "";
+	return {
+		summary: fields.title,
+		description: fields.description,
+		allDay,
+		due: allDay
+			? fields.dueDate
+			: isoAtInZone(fields.dueDate, fields.dueTime, deviceTimeZone()),
+	};
+};
+
+export const newTaskInputOf = (
+	fields: CalendarTaskFields,
+	calendarId: string,
+): RemitImapCreateCalendarTaskInput => {
+	const input = taskInputOf(fields);
+	return {
+		...input,
+		calendarId,
+		summary: input.summary.trim(),
+		...(input.allDay ? {} : { timeZone: anchorZoneFor(UNZONED_CALENDAR) }),
+	};
+};
 
 export function useCalendarTasks(window: CalendarWindow, enabled = true) {
 	const { data, error, refetch } = useQuery({
@@ -107,6 +134,12 @@ interface TaskWritten {
 	task: RemitImapCalendarTaskResponse;
 }
 
+/** `unanswered`: the task may be made, and another try would make a second one. */
+export type TaskCreateOutcome =
+	| TaskWritten
+	| TaskRefused
+	| { kind: "unanswered"; message: string };
+
 export type TaskWriteOutcome = TaskWritten | TaskOutdated | TaskRefused;
 
 export type TaskDeleteOutcome =
@@ -160,8 +193,13 @@ export function useCalendarTaskWrites() {
 		(input: RemitImapCreateCalendarTaskInput) =>
 			create
 				.mutateAsync({ body: input })
-				.then((task): TaskWritten => ({ kind: "written", task }))
-				.catch(refused),
+				.then((task): TaskCreateOutcome => ({ kind: "written", task }))
+				.catch(
+					(error): TaskCreateOutcome => ({
+						kind: mayHaveHappened(error) ? "unanswered" : "refused",
+						message: formatErrorMessage(error),
+					}),
+				),
 		[create],
 	);
 	const updateTask = useCallback(
