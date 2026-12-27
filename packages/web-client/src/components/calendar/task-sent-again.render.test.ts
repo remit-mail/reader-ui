@@ -1,4 +1,4 @@
-/** A task that is saved, ticked or deleted again, on a server that keeps to `taskId` and `If-Match`. */
+/** A task that is saved, ticked or deleted again, or after it changed elsewhere, on a server that keeps to `taskId` and `If-Match`. */
 import assert from "node:assert/strict";
 import { type TestContext, test } from "node:test";
 import type { RemitImapCalendarTaskResponse } from "@remit/api-http-client/types.gen.ts";
@@ -61,7 +61,8 @@ const open = async (
 		const id = path.split("/").at(-1) ?? "";
 		const before = stored.get(id);
 		if (!before) return httpError(404);
-		if (headers["if-match"] !== before.etag) return httpError(412);
+		if ((headers["if-match"] ?? before.etag) !== before.etag)
+			return httpError(412);
 		if (method === "DELETE") {
 			stored.delete(id);
 			return new Response(null, { status: 204 });
@@ -129,12 +130,7 @@ const open = async (
 	};
 };
 
-const sent = ({ method, path, headers, body }: HttpCall) => ({
-	method,
-	path,
-	ifMatch: headers["if-match"],
-	body,
-});
+const sent = ({ method, path, body }: HttpCall) => ({ method, path, body });
 
 test("a new task that is saved again after a lost answer stays one task", async (t) => {
 	let isLosing = true;
@@ -232,6 +228,41 @@ for (const [what, { address, act, isDone }] of Object.entries(PRESSES))
 		assert.deepEqual(again, [first, first]);
 	});
 
+for (const [what, expected] of [
+	["a changed task", { summary: "Dinner", completed: false }],
+	["a tick", { summary: "Renamed", completed: true }],
+	["a delete", undefined],
+] as const)
+	test(`${what} goes through when the task changed elsewhere`, async (t) => {
+		const { address, act, isDone } = PRESSES[what];
+		const app = await open(t, address);
+		await app.shows("Edit");
+		app.stored.set(ID, {
+			...staffingTask,
+			summary: "Renamed",
+			etag: "elsewhere",
+		});
+		await act(app);
+		await app.dom.waitFor(() => isDone(app), "it to be saved");
+		assert.equal(app.writes().length, 1);
+		const now = app.stored.get(ID);
+		assert.deepEqual(
+			now && { summary: now.summary, completed: now.completed },
+			expected,
+		);
+	});
+
+test("what was typed stays, with the error, when the task was deleted elsewhere", async (t) => {
+	const app = await open(t, POPUP);
+	await app.press("Edit");
+	app.dom.type(app.dom.byLabel("Title"), "Dinner");
+	app.stored.delete(ID);
+	await app.press("Save");
+	await app.shows("Try again");
+	assert.ok(app.dom.text().includes("Couldn't save the task"));
+	assert.equal(app.dom.query<HTMLInputElement>(TITLE)?.value, "Dinner");
+});
+
 test("a task that gets a 409 each time is sent four times, and then says so", async (t) => {
 	const app = await open(t, POPUP, OVERTAKEN);
 	await app.press("Mark done");
@@ -277,7 +308,7 @@ test("the last of quick ticks counts, one goes out at a time, and none is refuse
 	assert.ok(!app.dom.text().includes(TICK_FAILED));
 });
 
-test("the next tick goes over the last answer, before the calendar is read again", async (t) => {
+test("the next tick is the opposite of the last answer, before the calendar is read again", async (t) => {
 	let isHeld = false;
 	const app = await open(t, STORY_WEEK, undefined, () =>
 		isHeld ? new Promise(() => {}) : undefined,
@@ -296,7 +327,7 @@ test("the next tick goes over the last answer, before the calendar is read again
 	assert.ok(!app.dom.text().includes(TICK_FAILED));
 });
 
-test("Try again on a tick sends what was pressed last, over the last version", async (t) => {
+test("Try again on a tick sends what was pressed last", async (t) => {
 	let isRefusing = false;
 	const { waiting, hold } = gate();
 	const app = await open(t, STORY_WEEK, async () => {
@@ -317,7 +348,7 @@ test("Try again on a tick sends what was pressed last, over the last version", a
 	assert.deepEqual(ticksOf(app), [true, false, false]);
 });
 
-test("Try again on a tick goes over what was read since it failed", async (t) => {
+test("Try again on a tick goes through when the task changed since it failed", async (t) => {
 	let isRefusing = true;
 	const app = await open(t, STORY_WEEK, () =>
 		isRefusing ? httpError(503) : undefined,
