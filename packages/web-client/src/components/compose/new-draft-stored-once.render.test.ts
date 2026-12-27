@@ -686,6 +686,7 @@ test("saves a message that was left also when the timer for it goes off before t
 for (const [where, to, next] of [
 	["another list's draft", "/mail/flagged/compose/other", "Another draft"],
 	["another list's new message", "/mail/flagged/compose", ""],
+	["itself in another list", "/mail/flagged/compose/first", "Lunch"],
 ] as const)
 	test(`saves the choice in From that waits for a file after a jump to ${where}`, async () => {
 		accountIds = ["acc-1", "acc-2"];
