@@ -2,7 +2,7 @@ import { syncOperationsTriggerSync } from "@remit/api-http-client/sdk.gen.ts";
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
 import pLimit from "p-limit";
 import { useEffect, useRef } from "react";
-import { isAbortError } from "../lib/error-classifier";
+import { isAbortError, isNetworkError } from "../lib/error-classifier";
 import {
 	HOT_POLL_INTERVAL_MS,
 	isHotSyncWindowActive,
@@ -213,7 +213,8 @@ export const useStaleAccountSync = (
 				accountIds,
 				(accountId, error) => {
 					handleBackgroundSyncFailure(accountId, error);
-					tracker.noteRequestFailed(accountId, error);
+					// A device without a connection reached no server. The next poll asks again.
+					if (!isNetworkError(error)) tracker.noteFailed(accountId, error);
 				},
 				(accountId, requestedAt) =>
 					tracker.noteRequested(accountId, requestedAt),

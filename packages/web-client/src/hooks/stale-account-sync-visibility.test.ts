@@ -25,16 +25,11 @@ import {
 	test,
 } from "node:test";
 import { syncOperationsGetSyncStatusQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
-import type {
-	RemitImapConfigDescriptionResponse,
-	RemitImapConnectionState,
-	RemitImapSyncPhase,
-} from "@remit/api-http-client/types.gen.ts";
-import { QueryObserver } from "@tanstack/react-query";
+import type { RemitImapSyncPhase } from "@remit/api-http-client/types.gen.ts";
 import { act, createElement } from "react";
 import { ErrorBannerContext } from "../components/ui/error-banner-context";
 import type { PushErrorInput } from "../components/ui/error-banners";
-import { configOptions } from "../lib/config-options";
+import "../lib/client";
 import {
 	__resetHotSyncWindow,
 	HOT_POLL_INTERVAL_MS,
@@ -43,7 +38,7 @@ import {
 } from "../lib/hot-sync-window";
 import { createDomHarness, type DomHarness } from "../test-support/dom";
 import { makeAccount } from "../test-support/fixtures";
-import { type HttpMock, mockFetch } from "../test-support/http";
+import { type HttpMock, httpError, mockFetch } from "../test-support/http";
 
 const ACCOUNT_ID = "acc-1";
 const AMBIENT_SECONDS = 600;
@@ -207,18 +202,15 @@ const seedStatus = (
 	});
 };
 
-const settingsWith = (connectionState: RemitImapConnectionState) =>
-	({
-		accounts: [makeAccount({ accountId: ACCOUNT_ID, connectionState })],
-	}) as RemitImapConfigDescriptionResponse;
-
-const mountStale = async (t: TestContext) => {
+const mountStale = async (
+	t: TestContext,
+	answer: Parameters<typeof mockFetch>[0] = () => ({
+		triggered: true,
+		requestedAt: T0,
+	}),
+) => {
 	const dom = createDomHarness();
-	const fetch = mockFetch(({ path }) =>
-		path.endsWith("/config")
-			? settingsWith("reauth_required")
-			: { triggered: true, requestedAt: T0 },
-	);
+	const fetch = mockFetch(answer);
 	const pushError = t.mock.fn((_input: PushErrorInput) => "banner");
 	const solved = t.mock.fn();
 	t.after(() => {
@@ -266,84 +258,69 @@ test("an old error and a round that never starts leave nothing to handle", async
 	assert.equal(pushError.mock.callCount(), 0);
 });
 
-test("the third failed round in a row raises one banner, and one that works takes it down", async (t) => {
+const failed = (detail: string) => ({
+	title: `Couldn't sync ${staleAccounts[0]?.email}`,
+	detail,
+	unsolved: { wanted: "synced" as const, ids: [ACCOUNT_ID] },
+});
+
+test("an account that stays broken raises one banner, which a completed round takes down", async (t) => {
 	const { dom, pushError, solved } = await mountStale(t);
 
-	for (const round of [0, 1, 1]) {
-		seedStatus(dom, "error", T0 + round);
+	for (const [syncPhase, round] of [
+		["error", 0],
+		["syncing_inbox", 1],
+		["error", 1],
+		["error", 2],
+	] as const) {
+		seedStatus(dom, syncPhase, T0 + round);
 		await dom.wait(1);
 	}
-	assert.equal(pushError.mock.callCount(), 0);
-
-	for (const round of [2, 3]) {
-		seedStatus(dom, "error", T0 + round);
-		await dom.wait(1);
-	}
-	assert.deepEqual(
+	assert.partialDeepStrictEqual(
 		pushError.mock.calls.map((call) => call.arguments),
-		[
-			[
-				{
-					title: `Couldn't sync ${staleAccounts[0]?.email}`,
-					detail: "Sync failed for this account",
-					error: undefined,
-					unsolved: { wanted: "synced", ids: [ACCOUNT_ID] },
-				},
-			],
-		],
+		[[failed("Sync failed for this account")]],
 	);
+	assert.equal(pushError.mock.callCount(), 1);
 	assert.equal(solved.mock.callCount(), 0);
 
-	seedStatus(dom, "complete", T0 + 4);
+	seedStatus(dom, "complete", T0 + 3);
 	await dom.wait(1);
-	assert.deepEqual(
-		solved.mock.calls.map((call) => call.arguments),
-		[["synced", [ACCOUNT_ID]]],
-	);
+	assert.deepEqual(solved.mock.calls[0]?.arguments, ["synced", [ACCOUNT_ID]]);
+
+	seedStatus(dom, "error", T0 + 4);
+	await dom.wait(1);
+	assert.equal(pushError.mock.callCount(), 2);
 });
 
-test("an account that waits for a sign-in says so at the first failed round", async (t) => {
-	const { dom, pushError } = await mountStale(t);
-	dom.queryClient.setQueryData(
-		configOptions().queryKey,
-		settingsWith("reauth_required"),
-	);
+test("a round that ends after the next one was asked for still counts", async (t) => {
+	let requestedAt = T0;
+	const { dom, fetch, pushError } = await mountStale(t, () => ({
+		triggered: true,
+		requestedAt: requestedAt++,
+	}));
+	dom.dispatch(window, new Event("online"));
+	await dom.waitFor(() => fetch.to("/sync").length === 2);
+	await dom.flush();
 
-	for (const round of [0, 1, 2]) {
-		seedStatus(dom, "error", T0 + round);
-		await dom.wait(1);
-	}
-
+	seedStatus(dom, "error", T0);
+	await dom.wait(1);
 	assert.equal(pushError.mock.callCount(), 1);
-	assert.match(
-		pushError.mock.calls[0]?.arguments[0].detail ?? "",
-		/Open Settings › Accounts to sign in again/,
-	);
 });
 
-test("a sign-in that ended while the app was open is read from the settings at the third failed round", async (t) => {
-	const { dom, fetch, pushError } = await mountStale(t);
-	dom.queryClient.setQueryData(
-		configOptions().queryKey,
-		settingsWith("authenticated"),
-	);
-	// The mail layout reads them for as long as it is open.
-	t.after(
-		new QueryObserver(dom.queryClient, configOptions()).subscribe(() => {}),
-	);
+test("a background sync that reached no server shows nothing", async (t) => {
+	const { dom, pushError } = await mountStale(t, () => {
+		throw new TypeError("Failed to fetch");
+	});
+	await dom.wait(1);
+	assert.equal(pushError.mock.callCount(), 0);
+});
 
-	for (const round of [0, 1]) {
-		seedStatus(dom, "error", T0 + round);
-		await dom.wait(1);
-	}
-	assert.equal(fetch.to("/config").length, 0);
-
-	seedStatus(dom, "error", T0 + 2);
+test("a background sync that the server answers with an error is shown", async (t) => {
+	const { dom, pushError } = await mountStale(t, () => httpError(500, "boom"));
 	await dom.waitFor(() => pushError.mock.callCount() === 1);
-	assert.match(
-		pushError.mock.calls[0]?.arguments[0].detail ?? "",
-		/The sign-in ended/,
-	);
+	assert.partialDeepStrictEqual(pushError.mock.calls[0]?.arguments, [
+		failed("boom"),
+	]);
 });
 
 test("the provider sends one status request per ambient or hot interval", async (t) => {
