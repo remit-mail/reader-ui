@@ -217,6 +217,11 @@ function AccountsSettings() {
 	// The address stays as it is until the accounts are read, also when that has
 	// to be tried again.
 	const awaitsProvider = Boolean(search.provider && !config);
+	// It can also share a part of what was asked. The account is there then, and
+	// the person hears what is missing.
+	const oauthError =
+		search.oauthError ??
+		(returnedFrom && search.missingServices ? "scope_not_granted" : undefined);
 
 	// Handle ?editAccountId deep-link
 	useEffect(() => {
@@ -233,33 +238,19 @@ function AccountsSettings() {
 		});
 	}, [search, navigate]);
 
-	// Handle ?connected — open what the provider shared, or say what it left out.
-	// Microsoft's own button shows what Microsoft granted. Both clear the param
+	// Handle ?connected — open what the provider shared. Microsoft's own button
+	// shows what Microsoft granted and clears the param
 	useEffect(() => {
-		if (!search.connected || awaitsProvider) return;
-		if (returnedFrom && !search.missingServices) {
+		if (!search.connected || oauthError || awaitsProvider) return;
+		if (returnedFrom) {
 			void openSignedIn(search.connected);
 			return;
 		}
-		if (returnedFrom) {
-			setSignInTask(
-				failedSignInTask(
-					returnedFrom,
-					{
-						oauthError: "scope_not_granted",
-						accountId: search.connected,
-						missingServices: search.missingServices,
-					},
-					config?.accounts ?? [],
-				),
-			);
-		} else {
-			setMicrosoftReturn({ kind: "connected", accountId: search.connected });
-			setShowAddWizard(true);
-			queryClient.invalidateQueries({
-				queryKey: configOperationsGetConfigQueryKey(),
-			});
-		}
+		setMicrosoftReturn({ kind: "connected", accountId: search.connected });
+		setShowAddWizard(true);
+		queryClient.invalidateQueries({
+			queryKey: configOperationsGetConfigQueryKey(),
+		});
 		navigate({
 			search: {
 				connected: undefined,
@@ -271,8 +262,7 @@ function AccountsSettings() {
 		});
 	}, [
 		search.connected,
-		search.missingServices,
-		config,
+		oauthError,
 		awaitsProvider,
 		returnedFrom,
 		openSignedIn,
@@ -282,15 +272,19 @@ function AccountsSettings() {
 
 	// Handle ?oauthError — show human-readable error, clear param
 	useEffect(() => {
-		if (!search.oauthError || awaitsProvider) return;
-		const refusedScope = search.oauthError === "scope_not_granted";
+		if (!oauthError || awaitsProvider) return;
+		const refusedScope = oauthError === "scope_not_granted";
 		if (refusedScope && !config && !isError) return;
 		setReconnectingAccountId(null);
 		if (returnedFrom) {
 			setSignInTask(
 				failedSignInTask(
 					returnedFrom,
-					{ ...search, oauthError: search.oauthError },
+					{
+						...search,
+						oauthError,
+						accountId: search.accountId ?? search.connected,
+					},
 					config?.accounts ?? [],
 				),
 			);
@@ -306,7 +300,7 @@ function AccountsSettings() {
 			);
 			setShowAddWizard(true);
 		} else {
-			setOauthErrorMessage(mapOauthError(search.oauthError));
+			setOauthErrorMessage(mapOauthError(oauthError));
 		}
 		navigate({
 			search: {
@@ -317,7 +311,15 @@ function AccountsSettings() {
 			},
 			replace: true,
 		});
-	}, [search, awaitsProvider, returnedFrom, config, isError, navigate]);
+	}, [
+		search,
+		oauthError,
+		awaitsProvider,
+		returnedFrom,
+		config,
+		isError,
+		navigate,
+	]);
 
 	// Microsoft may hand the finished sign-in back to a different window than the
 	// one that started it, so a reconnect can complete without this page ever
