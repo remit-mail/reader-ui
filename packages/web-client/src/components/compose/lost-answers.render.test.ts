@@ -1636,7 +1636,8 @@ describe("a draft that was changed somewhere else", () => {
 			await harness.waitFor(() => http.calls.some(isWrite), "the save", 4000);
 			await answerCheck();
 			answerSave();
-			await harness.wait(100);
+			// The same text is saved once more, now that the session is known.
+			await harness.wait(AUTOSAVE_MS);
 			assert.deepEqual(afterRefresh(moved), ["Invoice 2"]);
 		});
 	});
