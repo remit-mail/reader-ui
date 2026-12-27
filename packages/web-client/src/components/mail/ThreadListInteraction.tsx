@@ -338,6 +338,7 @@ export function ThreadListInteraction({
 
 	// The rows as they were asked about, not as the list holds them by now. The
 	// cursor goes to the next row, or to the one before the last.
+	const nextAfterDeleteRef = useRef<string | null>(null);
 	const confirmDelete = useCallback(() => {
 		if (!pendingDelete) return;
 		onDeleteMessages(pendingDelete, deleteExpunges(deleteOutcome));
@@ -347,8 +348,7 @@ export function ThreadListInteraction({
 		const next =
 			at < 0 ? undefined : (orderedIds[at + 1] ?? orderedIds[at - 1]);
 		if (next === undefined) return;
-		pendingDomFocusRef.current = next;
-		cursorMovedByPointerRef.current = false;
+		nextAfterDeleteRef.current = next;
 		setFocusedMessageId(next);
 	}, [
 		pendingDelete,
@@ -356,10 +356,21 @@ export function ThreadListInteraction({
 		exitSelection,
 		deleteOutcome,
 		orderedIds,
-		pendingDomFocusRef,
-		cursorMovedByPointerRef,
 		setFocusedMessageId,
 	]);
+
+	// The question about erasing mail gives the focus back to the row it was
+	// asked on, in a microtask of its own. This one comes after it.
+	useEffect(() => {
+		const next = nextAfterDeleteRef.current;
+		if (next === null) return;
+		nextAfterDeleteRef.current = null;
+		queueMicrotask(() =>
+			containerRef.current
+				?.querySelector<HTMLElement>(`[data-message-id="${next}"]`)
+				?.focus(),
+		);
+	});
 
 	const cancelDelete = useCallback(() => setPendingDelete(null), []);
 
