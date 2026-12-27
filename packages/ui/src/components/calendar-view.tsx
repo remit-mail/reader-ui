@@ -133,9 +133,8 @@ const zoneName = (timeZone: string, at: Date): string =>
 const NO_SLOTS = { selectSlot: false };
 
 const CLASS_NAMES = {
-	// A phone shows one day, and its title already names it. The hours are in the
-	// phone's own zone.
-	// The corner over the hours names the zone they are in.
+	// The corner over the hours names the zone they are in. A phone goes without
+	// this row in a day: the title has the date, and the zone is the phone's own.
 	timeGridHeader:
 		"in-data-[view=day]:max-md:hidden [&>:first-child]:flex [&>:first-child]:items-center [&>:first-child]:justify-end [&>:first-child]:pe-2.5 [&>:first-child]:text-muted-foreground [&>:first-child]:before:content-(--calendar-zone)",
 	allDaySection:

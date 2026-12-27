@@ -5,6 +5,7 @@ import { AppStory } from "@/mocks/story-frame/AppStory";
 import { heldAddressSearch } from "@/mocks/story-frame/address-search";
 import {
 	calendarStoryData,
+	roadmap,
 	STORY_DATE,
 	STORY_WEEK,
 } from "@/mocks/story-frame/calendar-story-fixtures";
@@ -216,6 +217,37 @@ export const PhoneDay: Story = {
 		await expect(
 			page().getByRole("button", { name: "New event" }),
 		).toBeVisible();
+	},
+};
+
+/** The row for the whole day is there once the day has something in it. */
+export const PhoneAllDay: Story = {
+	name: "Phone all day",
+	args: { url: dayUrl },
+	parameters: {
+		msw: {
+			handlers: mailHandlers(
+				mailWorld({
+					...calendarStoryData,
+					calendarEvents: [
+						{
+							...roadmap,
+							summary: "Office closed",
+							start: STORY_DATE,
+							end: "2026-06-11",
+							allDay: true,
+						},
+					],
+				}),
+			),
+		},
+	},
+	globals: { viewport: { value: "mobile", isRotated: false } },
+	play: async () => {
+		await expect(
+			await page().findByRole("button", { name: /^Office closed,/ }),
+		).toBeVisible();
+		await expect(page().getByText("All day")).toBeVisible();
 	},
 };
 
