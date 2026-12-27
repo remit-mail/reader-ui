@@ -31,6 +31,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { useTrashByAccount } from "../../hooks/useArchiveMailbox";
 import type { OnDeleteMessages } from "../../hooks/useDeleteMessages";
 import { useDeleteOutcome } from "../../hooks/useDeleteOutcome";
 import { useFollowFocusOpen } from "../../hooks/useFollowFocusOpen";
@@ -40,6 +41,7 @@ import type { BulkActionTarget } from "../../lib/bulk-actions";
 import { deleteExpunges } from "../../lib/format";
 import { tabStopId } from "../../lib/list-focus";
 import { useListHeaderChrome } from "../../lib/list-header-chrome";
+import { asOpened } from "../../lib/opened-folders";
 import { useErrorBanners } from "../ui/error-banner-context";
 import { checkAgainRequestOfRow, useCheckAgain } from "./CheckAgainProvider";
 import { DeleteConfirmDialog } from "./DeleteConfirmDialog";
@@ -191,6 +193,7 @@ export function ThreadListInteraction({
 }: ThreadListInteractionProps) {
 	const isDesktop = useIsDesktop();
 	const { pushError } = useErrorBanners();
+	const { trashByAccount } = useTrashByAccount();
 	const containerRef = useRef<HTMLDivElement>(null);
 	const orderedIds = useRenderedRowIds(containerRef);
 	const cursor = useListCursor({
@@ -317,13 +320,25 @@ export function ThreadListInteraction({
 				});
 				return true;
 			}
-			setPendingDelete([
-				{
-					id: focusedMessageId,
-					accountId: pending.accountId,
-					mailboxId: pending.mailboxId,
-				},
-			]);
+			const { firstSeenIn } = asOpened({
+				messageId: focusedMessageId,
+				mailboxId: pending.mailboxId,
+			});
+			const target = {
+				id: focusedMessageId,
+				accountId: pending.accountId,
+				mailboxId: pending.mailboxId,
+				firstSeenIn,
+			};
+			// Mail that was opened elsewhere and is in Trash by now stays there.
+			if (
+				firstSeenIn !== target.mailboxId &&
+				trashByAccount.get(target.accountId)?.mailboxId === target.mailboxId
+			) {
+				onDeleteMessages([target]);
+				return true;
+			}
+			setPendingDelete([target]);
 			return true;
 		},
 		[
@@ -333,6 +348,8 @@ export function ThreadListInteraction({
 			focusedMessageId,
 			rows,
 			pushError,
+			trashByAccount,
+			onDeleteMessages,
 		],
 	);
 

@@ -82,6 +82,8 @@ let facts: Record<string, Partial<RemitImapThreadMessageResponse>> = {};
 let onMove: (() => Promise<Response>) | undefined;
 /** The unified inbox lists the mail too, and not only its folder. */
 let isListedEverywhere = false;
+/** Starred and labels list the mail too when it is in Trash. */
+let isTrashListed = false;
 /** Holds the conversation back until it is there. */
 let conversationIsHere: Promise<void> | undefined;
 
@@ -90,6 +92,7 @@ afterEach(() => {
 	onMove = undefined;
 	conversationIsHere = undefined;
 	isListedEverywhere = false;
+	isTrashListed = false;
 	harness?.close();
 	harness = undefined;
 	http?.restore();
@@ -181,7 +184,10 @@ const openMail = async (
 		const listed = path.match(/\/mailboxes\/([^/]+)\/threads/)?.[1];
 		if (listed) return rowsWhere((mailboxId) => mailboxId === listed);
 		if (path === "/threads" && isListedEverywhere)
-			return rowsWhere((mailboxId) => mailboxId === INBOX);
+			return rowsWhere(
+				(mailboxId) =>
+					mailboxId === INBOX || (isTrashListed && mailboxId === "trash"),
+			);
 		return { items: [] };
 	});
 	const mounted = createDomHarness(options);
@@ -475,6 +481,25 @@ describe("mail that was put in Trash after it was opened", () => {
 			assert.equal(isListed(mounted), false);
 		});
 
+	// The server leaves a Trash out of these lists only when the mail server marks it.
+	for (const list of ["flagged", "label/label-1"])
+		it(`stays there without a word on # in /${list}, which still lists it`, async () => {
+			isListedEverywhere = true;
+			isTrashListed = true;
+			facts[MESSAGE_ID] = { accountId: "acc-1", hasStars: true };
+			const { mounted, router } = await openMail(DESKTOP, [], { list });
+			folderOf.set(MESSAGE_ID, "trash");
+			await readConversationAgain(mounted);
+			mounted.queryClient.invalidateQueries();
+			await settle(mounted);
+
+			await pressKey(mounted, "#");
+
+			assert.doesNotMatch(mounted.text(), /Permanently delete|Couldn't/);
+			assert.deepEqual(inFolders(), { [MESSAGE_ID]: "trash" });
+			assert.equal(router.state.location.pathname, `/mail/${list}`);
+		});
+
 	for (const [where, options] of [
 		["a phone", PHONE],
 		["a desktop", DESKTOP],
@@ -563,6 +588,21 @@ describe("mail the person knows to be in Trash", () => {
 
 			assert.deepEqual(inFolders(), {});
 		});
+
+	it("is erased after a question on # when it was in Trash as it was opened from Starred", async () => {
+		isListedEverywhere = true;
+		isTrashListed = true;
+		facts[MESSAGE_ID] = { accountId: "acc-1", hasStars: true };
+		const { mounted } = await openMail(DESKTOP, [], {
+			folder: "trash",
+			list: "flagged",
+		});
+
+		await pressKey(mounted, "#");
+		await eraseAfterQuestion(mounted);
+
+		assert.deepEqual(inFolders(), {});
+	});
 
 	it('is erased after a question on "Delete again" when it was opened there', async () => {
 		facts[MESSAGE_ID] = GIVEN_UP_DELETE;
