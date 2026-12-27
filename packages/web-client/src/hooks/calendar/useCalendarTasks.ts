@@ -87,34 +87,20 @@ export function useCalendarTask(calendarTaskId: string): CalendarTaskRead {
 	};
 }
 
-interface TaskRefused {
-	kind: "refused";
-	message: string;
-	/** The task changed elsewhere, so the same write fails again. */
-	conflict: boolean;
-}
+export type TaskWriteOutcome =
+	| { kind: "written" }
+	| { kind: "refused"; message: string };
 
-export type TaskWriteOutcome = { kind: "written" } | TaskRefused;
+const written = (): TaskWriteOutcome => ({ kind: "written" });
+const refused = (error: unknown): TaskWriteOutcome => ({
+	kind: "refused",
+	message: formatErrorMessage(error),
+});
 
-/** With the version it made, which the next write of the task goes over. */
-export type TaskUpdateOutcome =
-	| { kind: "written"; task: RemitImapCalendarTaskResponse }
-	| TaskRefused;
-
-const refused = (error: unknown): TaskRefused => {
-	const conflict = getErrorStatus(error) === 412;
-	return {
-		kind: "refused",
-		conflict,
-		message: conflict
-			? "This task changed while you were looking at it. Close it and open it again."
-			: formatErrorMessage(error),
-	};
-};
-
+/** Without its `etag`, because the latest write of a task wins. */
 type TaskRef = Pick<
 	RemitImapCalendarTaskResponse,
-	"calendarTaskId" | "calendarId" | "etag"
+	"calendarTaskId" | "calendarId"
 >;
 
 /**
@@ -144,7 +130,7 @@ export function useCalendarTaskWrites() {
 			if (body.completed !== undefined) solved("ticked", [path.calendarTaskId]);
 		},
 		onSuccess: (task) => {
-			// The next write is built on this version, so it can't wait for a read.
+			// The next press asks for the opposite of this, so it can't wait for a read.
 			queryClient.setQueryData(
 				calendarTaskDetailOperationsGetCalendarTaskOptions({
 					path: { calendarTaskId: task.calendarTaskId },
@@ -175,10 +161,7 @@ export function useCalendarTaskWrites() {
 
 	const createTask = useCallback(
 		(input: RemitImapCreateCalendarTaskInput) =>
-			create
-				.mutateAsync({ body: input })
-				.then((): TaskWriteOutcome => ({ kind: "written" }))
-				.catch(refused),
+			create.mutateAsync({ body: input }).then(written).catch(refused),
 		[create],
 	);
 	const updateTask = useCallback(
@@ -187,10 +170,9 @@ export function useCalendarTaskWrites() {
 				.mutateAsync({
 					path: { calendarTaskId: task.calendarTaskId },
 					query: { calendarId: task.calendarId },
-					headers: { "If-Match": task.etag },
 					body: patch,
 				})
-				.then((task): TaskUpdateOutcome => ({ kind: "written", task }))
+				.then(written)
 				.catch(refused),
 		[update],
 	);
@@ -200,9 +182,8 @@ export function useCalendarTaskWrites() {
 				.mutateAsync({
 					path: { calendarTaskId: task.calendarTaskId },
 					query: { calendarId: task.calendarId },
-					headers: { "If-Match": task.etag },
 				})
-				.then((): TaskWriteOutcome => ({ kind: "written" }))
+				.then(written)
 				.catch(refused),
 		[remove],
 	);

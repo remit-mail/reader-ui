@@ -331,7 +331,7 @@ export function ThreadListInteraction({
 				});
 				return true;
 			}
-			const { firstSeenIn } = asOpened({
+			const opened = asOpened({
 				messageId: focusedMessageId,
 				mailboxId: pending.mailboxId,
 			});
@@ -339,12 +339,15 @@ export function ThreadListInteraction({
 				id: focusedMessageId,
 				accountId: pending.accountId,
 				mailboxId: pending.mailboxId,
-				firstSeenIn,
+				seenIn: opened.mailboxId,
+				firstSeenIn: opened.firstSeenIn,
 			};
-			// Mail that was opened elsewhere and is in Trash by now stays there.
+			// Mail that something else moved stays where it is, and in Trash also on a
+			// second press. The cursor stays on it, so that press isn't for its neighbour.
 			if (
-				firstSeenIn !== target.mailboxId &&
-				trashByAccount.get(target.accountId)?.mailboxId === target.mailboxId
+				target.seenIn !== target.mailboxId ||
+				(target.firstSeenIn !== target.mailboxId &&
+					trashByAccount.get(target.accountId)?.mailboxId === target.mailboxId)
 			) {
 				onDeleteMessages([target]);
 				return true;
