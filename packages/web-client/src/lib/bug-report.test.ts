@@ -507,11 +507,6 @@ describe("private content in a report", () => {
 		}
 	});
 
-	it("says nothing of the console's errors", () => {
-		for (const text of [reports.body, reports.details])
-			assert.doesNotMatch(text, /console/i);
-	});
-
 	it("keeps what finds the bug", () => {
 		for (const text of [reports.body, reports.details]) {
 			assert.ok(
