@@ -73,6 +73,7 @@ import { dropDraftFromOutboxList } from "../../hooks/useOutboxList";
 import {
 	type DraftData,
 	dropUnsavedEdits,
+	findMail,
 	hasUnsavedEdits,
 	isAddressAt,
 	isChangedElsewhere,
@@ -772,7 +773,6 @@ export const ComposeForm = ({
 		isOpen,
 		closeDraft,
 		isSaved,
-		findUnansweredSend,
 		isSending,
 		wasSentElsewhere,
 		draftIsGone,
@@ -1512,7 +1512,7 @@ export const ComposeForm = ({
 		ensureDraft: ensureDraftForAttachment,
 		openDraft,
 		place: place.name,
-		isDraftGone: async (id) => (await findUnansweredSend(id)) === "gone",
+		isDraftGone: async (id) => (await findMail(id)) === "gone",
 	});
 	/** The files that a halfway forward has already can't be told apart after a move. */
 	const awaitsOriginal =
@@ -2146,7 +2146,7 @@ export const ComposeForm = ({
 				if (!mayHaveHappened(error)) markMayBeSent(openDraft, mayBeSentBefore);
 				// The one before can have arrived late, and then this one is refused.
 				const found = openDraft.mayBeSent
-					? await findUnansweredSend(messageId)
+					? await findMail(messageId)
 					: undefined;
 				if (isNotFound(error) || found === "gone") {
 					markDraftGone(openDraft);
@@ -2187,7 +2187,6 @@ export const ComposeForm = ({
 			dropNotices,
 			markDraftGone,
 			saveImmediately,
-			findUnansweredSend,
 			sendMutation,
 			openDraft,
 			isOpen,

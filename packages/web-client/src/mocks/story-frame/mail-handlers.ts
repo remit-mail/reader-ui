@@ -651,11 +651,14 @@ export const mailHandlers = (
 				),
 			}),
 		),
-		http.get(`${API}/outbox`, () =>
-			HttpResponse.json<OutboxOperationsListOutboxMessagesResponse>({
-				items: [...outbox.values()],
-			}),
-		),
+		http.get(`${API}/outbox`, ({ request }) => {
+			const asked = new URL(request.url).searchParams.getAll("status");
+			return HttpResponse.json<OutboxOperationsListOutboxMessagesResponse>({
+				items: [...outbox.values()].filter(
+					({ status }) => asked.length === 0 || asked.includes(status),
+				),
+			});
+		}),
 		http.post(`${API}/outbox`, async ({ request }) => {
 			if (options.draftSave === "refused") return refuseSave();
 			const input = (await request.json()) as RemitImapCreateOutboxMessageInput;

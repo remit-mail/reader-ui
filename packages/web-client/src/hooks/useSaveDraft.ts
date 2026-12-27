@@ -695,6 +695,14 @@ export const readMail = (
 		throwOnError: true,
 	}).then(({ data }) => data);
 
+/** The mail as remit has it, if it says. */
+export const findMail = (
+	outboxMessageId: string,
+): Promise<RemitImapOutboxMessageResponse | "gone" | undefined> =>
+	readMail(outboxMessageId).catch((error: unknown) =>
+		isNotFound(error) ? "gone" : undefined,
+	);
+
 /**
  * The same draft without this key: a From change gave it another id, or the text was
  * kept before drafts had a key. It can be another draft with the same words, so only
@@ -940,17 +948,6 @@ export const useSaveDraft = ({
 			updateOpenDraft(draft, { newer: isOurs ? undefined : mail });
 			if (!isOurs) throw new ChangedElsewhereError();
 		},
-		[],
-	);
-
-	/** The mail as remit has it after a Send without an answer, if it says. */
-	const findUnansweredSend = useCallback(
-		(
-			outboxMessageId: string,
-		): Promise<RemitImapOutboxMessageResponse | "gone" | undefined> =>
-			readMail(outboxMessageId).catch((error: unknown) =>
-				isNotFound(error) ? "gone" : undefined,
-			),
 		[],
 	);
 
@@ -1316,7 +1313,6 @@ export const useSaveDraft = ({
 		isOpen,
 		closeDraft,
 		isSaved,
-		findUnansweredSend,
 		isSending,
 		/** Another composer sent it, while it was open here as well. */
 		wasSentElsewhere: isClosed && !closedHereRef.current.has(openDraft),
