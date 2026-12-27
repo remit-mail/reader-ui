@@ -1,4 +1,5 @@
 import {
+	configOperationsGetConfigQueryKey,
 	userSettingsOperationsClearClassificationProviderMutation,
 	userSettingsOperationsGetUserSettingsOptions,
 	userSettingsOperationsTestClassificationProviderMutation,
@@ -11,6 +12,7 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
+import { postOpenRouterCode } from "../lib/open-router";
 
 const storeSettings =
 	(queryClient: QueryClient) => (settings: RemitImapUserSettingsResponse) => {
@@ -18,6 +20,10 @@ const storeSettings =
 			userSettingsOperationsGetUserSettingsOptions().queryKey,
 			settings,
 		);
+		// Whether an account's mail may go out is asked again for another provider.
+		void queryClient.invalidateQueries({
+			queryKey: configOperationsGetConfigQueryKey(),
+		});
 	};
 
 export const useClassificationSettings = () =>
@@ -37,6 +43,14 @@ export const useClearClassification = () => {
 	const queryClient = useQueryClient();
 	return useMutation({
 		...userSettingsOperationsClearClassificationProviderMutation(),
+		onSuccess: storeSettings(queryClient),
+	});
+};
+
+export const useConnectOpenRouter = () => {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: postOpenRouterCode,
 		onSuccess: storeSettings(queryClient),
 	});
 };

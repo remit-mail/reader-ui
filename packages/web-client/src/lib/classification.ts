@@ -14,6 +14,7 @@ import { ClassificationValueSource } from "@remit/domain-enums";
 import { codedApiErrorBody } from "./api";
 import { buildBugReportContext, buildGitHubIssueUrl } from "./bug-report";
 import { formatDate } from "./format";
+import { OPEN_ROUTER } from "./open-router";
 
 export interface ProviderDraft {
 	presetId: RemitImapClassificationPresetId | undefined;
@@ -231,7 +232,12 @@ export const classificationReportHref = (
 	);
 
 export const presetNote = (preset: RemitImapClassificationPreset): string => {
-	const key = preset.needsKey ? "Needs an API key." : "No key needed.";
+	const key =
+		preset.presetId === OPEN_ROUTER
+			? "New mail goes to OpenRouter, and you pay OpenRouter."
+			: preset.needsKey
+				? "Needs an API key."
+				: "No key needed.";
 	if (preset.price.state !== "Priced") return key;
 	const price = new Intl.NumberFormat("en", {
 		style: "currency",

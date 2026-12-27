@@ -1,17 +1,15 @@
 import type {
 	RemitImapClassificationField,
 	RemitImapClassificationPreset,
+	RemitImapClassificationPresetId,
 	RemitImapClassificationSettings,
 	RemitImapClassificationTestResponse,
 } from "@remit/api-http-client/types.gen.ts";
 import { ClassificationValueSource } from "@remit/domain-enums";
 import {
-	Alert,
-	AlertDescription,
-	AlertTitle,
 	Button,
+	ButtonLink,
 	ConfirmAction,
-	FailureAlert,
 	Input,
 	PasswordInput,
 	Select,
@@ -22,7 +20,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@remit/ui";
-import { CircleCheck } from "@remit/ui/icons";
+import { ExternalLink } from "@remit/ui/icons";
 import { useEffect, useId, useRef, useState } from "react";
 import {
 	useClearClassification,
@@ -30,7 +28,6 @@ import {
 	useTestClassification,
 } from "../../../hooks/useClassificationSettings";
 import {
-	classificationReportHref,
 	draftForPreset,
 	draftFromSettings,
 	effectiveValue,
@@ -45,69 +42,28 @@ import {
 	settingsSources,
 	sourcesFor,
 	switchingFrom,
-	testFailureHeadline,
 	withSourceNote,
 } from "../../../lib/classification";
+import {
+	canSignInAtOpenRouter,
+	isConnectedToOpenRouter,
+	OPEN_ROUTER,
+	OPEN_ROUTER_KEYS,
+} from "../../../lib/open-router";
 import {
 	type ClassificationFailure,
 	ClassificationFailureAlert,
 } from "./ClassificationFailureAlert";
 import { describedBy, Field } from "./Field";
+import { OpenRouterForm } from "./OpenRouterForm";
+import { TestOutcome } from "./TestOutcome";
+import type { OpenRouter } from "./useOpenRouter";
 
 type FocusTarget = RemitImapClassificationField | "Replace";
 
 interface FieldError {
 	field: RemitImapClassificationField;
 	message: string;
-}
-
-const FIELD_FIX_LABEL: Record<RemitImapClassificationField, string> = {
-	ApiKey: "Replace key",
-	Model: "Fix the model",
-	BaseUrl: "Fix the base URL",
-};
-
-function TestOutcome({
-	result,
-	presetLabel,
-	onFix,
-	shown,
-}: {
-	result: RemitImapClassificationTestResponse;
-	presetLabel: string;
-	onFix: (field: RemitImapClassificationField) => void;
-	shown: Record<RemitImapClassificationField, boolean>;
-}) {
-	if (result.state === "Passed") {
-		return (
-			<Alert role="status" className="*:[svg]:text-success">
-				<CircleCheck aria-hidden="true" />
-				<AlertTitle>Test passed in {result.latencyMs} ms</AlertTitle>
-				<AlertDescription>
-					Sample message labelled {result.label},{" "}
-					{Math.round(result.confidence * 100)}% confident.
-				</AlertDescription>
-			</Alert>
-		);
-	}
-	const headline = testFailureHeadline(result);
-	const field = result.field;
-	return (
-		<FailureAlert
-			title={headline}
-			error={`${result.fix} Nothing changed: classification stays as it was.`}
-			reportHref={classificationReportHref(
-				`Test of ${presetLabel} failed`,
-				`${headline}. ${result.kind}. ${result.fix}`,
-			)}
-		>
-			{field !== undefined && shown[field] && (
-				<Button size="sm" variant="secondary" onClick={() => onFix(field)}>
-					{FIELD_FIX_LABEL[field]}
-				</Button>
-			)}
-		</FailureAlert>
-	);
 }
 
 interface PresetFormProps {
@@ -156,10 +112,11 @@ function PresetForm({ preset, settings }: PresetFormProps) {
 		preset.needsKey && keySource !== ClassificationValueSource.Default;
 	const keyInherited = keySource === ClassificationValueSource.Deployment;
 	const showKeyInput = preset.needsKey && (!keyInUse || replacing);
+	const isOpenRouter = preset.presetId === OPEN_ROUTER;
 	const shown: Record<RemitImapClassificationField, boolean> = {
 		ApiKey: preset.needsKey,
-		Model: true,
-		BaseUrl: true,
+		Model: !isOpenRouter,
+		BaseUrl: !isOpenRouter,
 	};
 	const errorFor = (field: RemitImapClassificationField) =>
 		fieldError?.field === field ? fieldError.message : undefined;
@@ -262,29 +219,34 @@ function PresetForm({ preset, settings }: PresetFormProps) {
 
 	return (
 		<>
-			<Field
-				id={modelId}
-				label="Model"
-				hint={withSourceNote(`Empty uses ${modelPlaceholder}.`, sources?.model)}
-				error={errorFor("Model")}
-			>
-				<Input
+			{shown.Model && (
+				<Field
 					id={modelId}
-					ref={modelRef}
-					value={draft.model}
-					placeholder={modelPlaceholder}
-					autoComplete="off"
-					spellCheck={false}
-					aria-invalid={invalid("Model")}
-					aria-describedby={describedBy(
-						modelId,
-						true,
-						errorFor("Model") !== undefined,
+					label="Model"
+					hint={withSourceNote(
+						`Empty uses ${modelPlaceholder}.`,
+						sources?.model,
 					)}
-					onChange={(event) => edit("Model", { model: event.target.value })}
-				/>
-			</Field>
-			{
+					error={errorFor("Model")}
+				>
+					<Input
+						id={modelId}
+						ref={modelRef}
+						value={draft.model}
+						placeholder={modelPlaceholder}
+						autoComplete="off"
+						spellCheck={false}
+						aria-invalid={invalid("Model")}
+						aria-describedby={describedBy(
+							modelId,
+							true,
+							errorFor("Model") !== undefined,
+						)}
+						onChange={(event) => edit("Model", { model: event.target.value })}
+					/>
+				</Field>
+			)}
+			{shown.BaseUrl && (
 				<Field
 					id={baseUrlId}
 					label="Base URL"
@@ -315,7 +277,7 @@ function PresetForm({ preset, settings }: PresetFormProps) {
 						}
 					/>
 				</Field>
-			}
+			)}
 			{keyInUse && !replacing && (
 				<div>
 					<p className="mb-1 text-xs font-medium text-muted-foreground">
@@ -403,6 +365,18 @@ function PresetForm({ preset, settings }: PresetFormProps) {
 					</div>
 				</Field>
 			)}
+			{isOpenRouter && (
+				<ButtonLink
+					variant="link"
+					className="min-h-11 justify-self-start px-0"
+					href={OPEN_ROUTER_KEYS}
+					target="_blank"
+					rel="noopener noreferrer"
+				>
+					Make a key at OpenRouter
+					<ExternalLink aria-hidden="true" />
+				</ButtonLink>
+			)}
 			<div className="flex flex-wrap gap-2">
 				<Button
 					className="min-h-11"
@@ -445,11 +419,21 @@ function PresetForm({ preset, settings }: PresetFormProps) {
 export interface ProviderCardProps {
 	presets: RemitImapClassificationPreset[];
 	settings: RemitImapClassificationSettings;
+	openRouter: OpenRouter;
 }
 
-export function ProviderCard({ presets, settings }: ProviderCardProps) {
-	const [presetId, setPresetId] = useState(
-		() => draftFromSettings(settings).presetId,
+export function ProviderCard({
+	presets,
+	settings,
+	openRouter,
+}: ProviderCardProps) {
+	const offered = presets.some((entry) => entry.presetId === OPEN_ROUTER)
+		? OPEN_ROUTER
+		: undefined;
+	const [presetId, setPresetId] = useState(() =>
+		openRouter.returned && offered
+			? offered
+			: (draftFromSettings(settings).presetId ?? offered),
 	);
 	const clear = useClearClassification();
 	const [cleared, setCleared] = useState(0);
@@ -459,19 +443,31 @@ export function ProviderCard({ presets, settings }: ProviderCardProps) {
 	const preset = presets.find((entry) => entry.presetId === presetId);
 	const from = switchingFrom(settings, presetId, presets);
 	const enabled = settings.state === "Configured" && settings.enabled;
+	const connected = isConnectedToOpenRouter(settings);
+	const signsIn = presetId === OPEN_ROUTER && canSignInAtOpenRouter();
+
+	const pick = (next: RemitImapClassificationPresetId) => {
+		setPresetId(next);
+		if (next !== OPEN_ROUTER) openRouter.pickedOther();
+	};
 
 	const onClear = () => {
 		setClearFailure(null);
+		openRouter.disconnecting();
 		clear.mutate(
 			{},
 			{
 				onSuccess: (response) => {
-					setPresetId(draftFromSettings(response.classification).presetId);
+					const saved = draftFromSettings(response.classification).presetId;
+					setPresetId(saved ?? offered);
 					setCleared((count) => count + 1);
+					if (!saved && offered) openRouter.disconnected();
 				},
 				onError: (error) => {
 					setClearFailure({
-						title: "The provider settings were not cleared",
+						title: connected
+							? "OpenRouter was not disconnected"
+							: "The provider settings were not cleared",
 						error,
 					});
 				},
@@ -485,22 +481,26 @@ export function ProviderCard({ presets, settings }: ProviderCardProps) {
 				<h2 className="flex-1 text-xs font-semibold uppercase tracking-wider text-faint">
 					Provider
 				</h2>
-				{hasSavedProvider(settings) && (
+				{hasSavedProvider(settings) && !(from && presetId === OPEN_ROUTER) && (
 					<ConfirmAction
-						label="Clear"
+						label={connected ? "Disconnect" : "Clear"}
 						description={
-							enabled
-								? "Clear the provider settings? Classification is on. Clearing the provider switches it off, and new mail goes back to built-in rules. Every field returns to the deployment default."
-								: "Clear the provider settings? Clearing the provider returns every field to the deployment default."
+							connected
+								? "Disconnect OpenRouter? Remit deletes its key and sends OpenRouter no more mail. The key still exists at OpenRouter until you delete it there."
+								: enabled
+									? "Clear the provider settings? Classification is on. Clearing the provider switches it off, and new mail goes back to built-in rules. Every field returns to the deployment default."
+									: "Clear the provider settings? Clearing the provider returns every field to the deployment default."
 						}
-						confirmLabel="Clear"
+						confirmLabel={connected ? "Disconnect" : "Clear"}
 						destructive
 						pending={clear.isPending}
 						onConfirm={onClear}
 					/>
 				)}
 			</div>
-			{clearFailure && <ClassificationFailureAlert failure={clearFailure} />}
+			{clearFailure && !openRouter.notice && (
+				<ClassificationFailureAlert failure={clearFailure} />
+			)}
 			<Field
 				id={presetFieldId}
 				label="Provider"
@@ -512,7 +512,7 @@ export function ProviderCard({ presets, settings }: ProviderCardProps) {
 						label,
 					}))}
 					value={presetId ?? null}
-					onValueChange={(next) => next !== null && setPresetId(next)}
+					onValueChange={(next) => next !== null && pick(next)}
 				>
 					<SelectTrigger
 						id={presetFieldId}
@@ -541,14 +541,21 @@ export function ProviderCard({ presets, settings }: ProviderCardProps) {
 			</Field>
 			{from && (
 				<p className="text-dense text-warning">
-					Saving switches from {from.label}
+					{signsIn ? "Connecting" : "Saving"} switches from {from.label}
 					{settingsSources(settings).sources?.apiKey ===
 					ClassificationValueSource.Saved
 						? " and deletes its saved key."
 						: "."}
 				</p>
 			)}
-			{preset && (
+			{preset && signsIn && (
+				<OpenRouterForm
+					openRouter={openRouter}
+					settings={settings}
+					hintId={`${presetFieldId}-hint`}
+				/>
+			)}
+			{preset && !signsIn && (
 				<PresetForm
 					key={`${preset.presetId}-${cleared}`}
 					preset={preset}
