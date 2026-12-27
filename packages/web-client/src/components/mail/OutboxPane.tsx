@@ -287,7 +287,7 @@ interface OutboxMessageDetailProps {
 function OutboxMessageDetail({ message, onBack }: OutboxMessageDetailProps) {
 	const word = outboxWord(message);
 	return (
-		<div className="h-full overflow-y-auto pb-[var(--app-tab-bar,0px)] scroll-pb-[var(--app-tab-bar,0px)]">
+		<div className="h-full overflow-y-auto bg-card pb-[var(--app-tab-bar,0px)] scroll-pb-[var(--app-tab-bar,0px)]">
 			<div className="border-b border-border p-4">
 				{onBack && (
 					<Button

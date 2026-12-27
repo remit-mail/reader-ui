@@ -65,8 +65,18 @@ export const List: Story = {
 	},
 };
 
-/** One press sends them all again, and never the one that may have been sent. */
 export const SevenNotSent: Story = {
+	parameters: withOutbox(invitations(notSent, 7)),
+	play: async () => {
+		await expect(await page().findByText("7 not sent")).toBeVisible();
+		await expect(
+			page().getAllByRole("button", { name: "Send again" }),
+		).toHaveLength(1);
+	},
+};
+
+/** One press sends them all again, and never the one that may have been sent. */
+export const SendAgain: Story = {
 	parameters: withOutbox([...invitations(notSent, 7), mayHaveBeenSent]),
 	play: async () => {
 		await expect(await page().findByText("7 not sent")).toBeVisible();
