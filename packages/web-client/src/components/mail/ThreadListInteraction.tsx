@@ -320,7 +320,7 @@ export function ThreadListInteraction({
 				});
 				return true;
 			}
-			const { firstSeenIn } = asOpened({
+			const opened = asOpened({
 				messageId: focusedMessageId,
 				mailboxId: pending.mailboxId,
 			});
@@ -328,11 +328,12 @@ export function ThreadListInteraction({
 				id: focusedMessageId,
 				accountId: pending.accountId,
 				mailboxId: pending.mailboxId,
-				firstSeenIn,
+				seenIn: opened.mailboxId,
+				firstSeenIn: opened.firstSeenIn,
 			};
 			// Mail that was opened elsewhere and is in Trash by now stays there.
 			if (
-				firstSeenIn !== target.mailboxId &&
+				target.firstSeenIn !== target.mailboxId &&
 				trashByAccount.get(target.accountId)?.mailboxId === target.mailboxId
 			) {
 				onDeleteMessages([target]);
