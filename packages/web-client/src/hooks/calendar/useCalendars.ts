@@ -13,6 +13,14 @@ import {
 import { useMemo } from "react";
 import { toCalendarDescriptor } from "./instance";
 
+/** The server keeps it up to date from somewhere else. */
+const comesFromElsewhere = ({ source }: RemitImapCalendarResponse): boolean =>
+	source === "Subscribed" || source === "Connected";
+
+/** One that is off isn't read, so it has nothing new to wait for. */
+export const isReadElsewhere = (calendar: RemitImapCalendarResponse): boolean =>
+	comesFromElsewhere(calendar) && calendar.subscriptionEnabled;
+
 /**
  * Asks again for what is drawn from these calendars. An event is asked for again
  * only when it is in one of them: an open editor of any other keeps the version
@@ -37,9 +45,9 @@ const rereadEvents = async (
 };
 
 /**
- * The listing of the calendars. It is also what tells that a subscribed calendar
- * has new events, or that another device added a calendar, whichever screen asked,
- * so it asks for those events itself.
+ * The listing of the calendars. It is also what tells that a subscribed or
+ * connected calendar has new events, or that a calendar was added elsewhere,
+ * whichever screen asked, so it asks for those events itself.
  */
 export const calendarListOptions = () => {
 	const options = calendarOperationsListCalendarsOptions();
@@ -54,13 +62,16 @@ export const calendarListOptions = () => {
 				client.getQueryData<CalendarOperationsListCalendarsResponse>(
 					options.queryKey,
 				)?.items ?? data.items;
-			const changed = data.items.filter(
-				({ calendarId, source, syncSequence }) => {
-					const before = held.find((item) => item.calendarId === calendarId);
-					if (!before) return true;
-					return source === "Subscribed" && before.syncSequence < syncSequence;
-				},
-			);
+			const changed = data.items.filter((calendar) => {
+				const before = held.find(
+					({ calendarId }) => calendarId === calendar.calendarId,
+				);
+				if (!before) return true;
+				return (
+					comesFromElsewhere(calendar) &&
+					before.syncSequence < calendar.syncSequence
+				);
+			});
 			if (changed.length > 0)
 				void rereadEvents(
 					client,

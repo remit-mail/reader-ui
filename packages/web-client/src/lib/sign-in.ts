@@ -97,6 +97,18 @@ export const signedInServicesOf = (
 		? account.syncedServices
 		: (account.signIn?.grantedServices ?? []);
 
+/** Its sign-in brings calendars. Remit reads none from Microsoft yet. */
+export const bringsCalendars = (
+	account: Parameters<typeof signedInServicesOf>[0],
+): boolean => {
+	const signIn = signInOf(account);
+	return (
+		signIn?.state === "Active" &&
+		signIn.provider !== MICROSOFT.key &&
+		signedInServicesOf(account).includes("Calendar")
+	);
+};
+
 /** The provider that signed an account in, also when its button is gone. */
 export const providerOf = (
 	signIn: RemitImapAccountSignIn,
