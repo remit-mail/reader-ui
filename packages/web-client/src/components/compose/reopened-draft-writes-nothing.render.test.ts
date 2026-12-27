@@ -40,6 +40,7 @@ const account = {
 	accountId: ACCOUNT_ID,
 	email: "me@example.com",
 	smtpEnabled: true,
+	composeLanguages: ["en", "nl"],
 } as unknown as RemitImapAccountResponse;
 
 /** The row as the Outbox holds it: refused, and still carrying what was typed. */
@@ -56,6 +57,13 @@ const failedEntry = {
 	textBody: "Attached.",
 	status: "failed",
 	lastError: "550 5.1.0 mailbox unavailable",
+};
+
+/** As an assistant writes one: its HTML doesn't say which language it is in. */
+const withoutLanguage = {
+	...failedEntry,
+	textBody: "Zullen we morgen om tien uur afspreken?",
+	htmlBody: "<p>Zullen we morgen om tien uur afspreken?</p>",
 };
 
 const closeRequestRef: { current: (() => Promise<boolean>) | null } = {
@@ -136,6 +144,18 @@ const subjectField = (): HTMLElement => {
 	return field;
 };
 
+const languageChip = (): HTMLElement => {
+	const chip = harness?.query('[data-testid="compose-language-chip"]');
+	if (!chip) throw new Error("the language chip is not mounted");
+	return chip;
+};
+/** One long wait would hold the guess back until that wait is over. */
+const languageIsDetected = () =>
+	harness?.waitFor(
+		() => languageChip().dataset.languageSource === "detected",
+		"the language to be detected",
+	);
+
 describe("a message reopened in the composer", () => {
 	it("writes nothing while nobody has touched it", async () => {
 		await mount();
@@ -164,6 +184,42 @@ describe("a message reopened in the composer", () => {
 		harness?.type(subjectField(), "Invoice, corrected");
 		await harness?.wait(AUTOSAVE_DEBOUNCE_MS + 200);
 		assert.equal(writes().at(-1)?.body?.subject, "Invoice, corrected");
+		assert.match(String(writes().at(-1)?.body?.htmlBody), /lang="nl"/);
+	});
+
+	it("writes nothing when the language of a draft without one is detected", async () => {
+		await mount(withoutLanguage);
+		await languageIsDetected();
+		assert.equal(languageChip().dataset.language, "nl");
+		await harness?.wait(AUTOSAVE_DEBOUNCE_MS + 200);
+		assert.ok(closeRequestRef.current);
+		assert.equal(await closeRequestRef.current(), true);
+		assert.deepEqual(writes(), []);
+
+		harness?.type(subjectField(), "Invoice, corrected");
+		await harness?.wait(AUTOSAVE_DEBOUNCE_MS + 200);
+		assert.equal(writes().at(-1)?.body?.subject, "Invoice, corrected");
+		assert.match(String(writes().at(-1)?.body?.htmlBody), /lang="nl"/);
+	});
+
+	it("writes a language that somebody picks, also the one that was detected", async () => {
+		await mount(withoutLanguage);
+		await languageIsDetected();
+		harness?.click(languageChip());
+		const item = harness?.byText('[role="menuitemradio"]', "Nederlands");
+		assert.ok(item);
+		harness?.click(item);
+		assert.equal(languageChip().dataset.languageSource, "manual");
+		await harness?.wait(AUTOSAVE_DEBOUNCE_MS + 200);
+		assert.match(String(writes().at(-1)?.body?.htmlBody), /lang="nl"/);
+	});
+
+	it("writes text that was inserted before the language was detected", async () => {
+		await mount(withoutLanguage);
+		act(() => insert({ version: 1, text: "Dat komt mij goed uit. " }));
+		await languageIsDetected();
+		await harness?.wait(AUTOSAVE_DEBOUNCE_MS + 200);
+		assert.match(String(writes().at(-1)?.body?.textBody), /komt mij goed uit/);
 		assert.match(String(writes().at(-1)?.body?.htmlBody), /lang="nl"/);
 	});
 
