@@ -1718,6 +1718,8 @@ export const ComposeForm = ({
 				(id) => isAddressAt(placeRef.current, id),
 			);
 			openDraft.isFilled = false;
+			// The fields are empty when it is opened here again, and nobody emptied them.
+			filledDraftRef.current = undefined;
 			if (!isStillHere) openDraft.isLeft = true;
 			if (openDraft.isLeft) whenLeftRef.current();
 		},

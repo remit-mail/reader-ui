@@ -759,6 +759,29 @@ describe("a Send whose answer is lost", () => {
 			assert.deepEqual(drafts(), ["Invoice, corrected"]);
 		});
 
+	it("shows what was typed after Send again after a new message was open", async () => {
+		await mount(saved);
+		const answer = hold(isSend);
+		press("Send");
+		await harness.waitFor(() => http.calls.some(isSend), "the send");
+		harness.type(subject(), "Invoice, corrected");
+		await compose();
+		assert.equal(subject().value, "");
+		window.history.replaceState(null, "", `/mail/inbox/compose/${saved}`);
+		show({ isOpen: true, id: saved });
+		await harness.waitFor(() => subject().value !== "", "the text");
+		assert.equal(subject().value, "Invoice, corrected");
+		answer();
+		await harness.waitFor(
+			() => /sent without your last changes/.test(harness.text()),
+			"what happened to it",
+		);
+		leave();
+		await harness.waitFor(() => drafts().length === 1, "the new draft");
+		assert.deepEqual(drafts(), ["Invoice, corrected"]);
+		assert.deepEqual(delivered, ["Invoice"]);
+	});
+
 	it("makes one new message of what was typed after Send when the layout changed", async () => {
 		window.history.replaceState(null, "", `/mail/inbox/compose/${saved}`);
 		await mount(saved);
