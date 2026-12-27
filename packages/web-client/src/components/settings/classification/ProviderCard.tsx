@@ -5,7 +5,10 @@ import type {
 	RemitImapClassificationSettings,
 	RemitImapClassificationTestResponse,
 } from "@remit/api-http-client/types.gen.ts";
-import { ClassificationValueSource } from "@remit/domain-enums";
+import {
+	ClassificationPresetId,
+	ClassificationValueSource,
+} from "@remit/domain-enums";
 import {
 	Button,
 	ButtonLink,
@@ -47,7 +50,6 @@ import {
 import {
 	canSignInAtOpenRouter,
 	isConnectedToOpenRouter,
-	OPEN_ROUTER,
 	OPEN_ROUTER_KEYS,
 } from "../../../lib/open-router";
 import {
@@ -112,7 +114,7 @@ function PresetForm({ preset, settings }: PresetFormProps) {
 		preset.needsKey && keySource !== ClassificationValueSource.Default;
 	const keyInherited = keySource === ClassificationValueSource.Deployment;
 	const showKeyInput = preset.needsKey && (!keyInUse || replacing);
-	const isOpenRouter = preset.presetId === OPEN_ROUTER;
+	const isOpenRouter = preset.presetId === ClassificationPresetId.OpenRouter;
 	const shown: Record<RemitImapClassificationField, boolean> = {
 		ApiKey: preset.needsKey,
 		Model: !isOpenRouter,
@@ -426,8 +428,10 @@ export function ProviderCard({
 	settings,
 	openRouter,
 }: ProviderCardProps) {
-	const offered = presets.some((entry) => entry.presetId === OPEN_ROUTER)
-		? OPEN_ROUTER
+	const offered = presets.some(
+		(entry) => entry.presetId === ClassificationPresetId.OpenRouter,
+	)
+		? ClassificationPresetId.OpenRouter
 		: undefined;
 	const [presetId, setPresetId] = useState(() =>
 		openRouter.returned && offered
@@ -443,11 +447,12 @@ export function ProviderCard({
 	const from = switchingFrom(settings, presetId, presets);
 	const enabled = settings.state === "Configured" && settings.enabled;
 	const connected = isConnectedToOpenRouter(settings);
-	const signsIn = presetId === OPEN_ROUTER && canSignInAtOpenRouter();
+	const signsIn =
+		presetId === ClassificationPresetId.OpenRouter && canSignInAtOpenRouter();
 
 	const pick = (next: RemitImapClassificationPresetId) => {
 		setPresetId(next);
-		if (next !== OPEN_ROUTER) openRouter.pickedOther();
+		if (next !== ClassificationPresetId.OpenRouter) openRouter.pickedOther();
 	};
 
 	const onClear = () => {
@@ -480,22 +485,23 @@ export function ProviderCard({
 				<h2 className="flex-1 text-xs font-semibold uppercase tracking-wider text-faint">
 					Provider
 				</h2>
-				{hasSavedProvider(settings) && !(from && presetId === OPEN_ROUTER) && (
-					<ConfirmAction
-						label={connected ? "Disconnect" : "Clear"}
-						description={
-							connected
-								? "Disconnect OpenRouter? Remit deletes its key and sends OpenRouter no more mail. The key still exists at OpenRouter until you delete it there."
-								: enabled
-									? "Clear the provider settings? Classification is on. Clearing the provider switches it off, and new mail goes back to built-in rules. Every field returns to the deployment default."
-									: "Clear the provider settings? Clearing the provider returns every field to the deployment default."
-						}
-						confirmLabel={connected ? "Disconnect" : "Clear"}
-						destructive
-						pending={clear.isPending}
-						onConfirm={onClear}
-					/>
-				)}
+				{hasSavedProvider(settings) &&
+					!(from && presetId === ClassificationPresetId.OpenRouter) && (
+						<ConfirmAction
+							label={connected ? "Disconnect" : "Clear"}
+							description={
+								connected
+									? "Disconnect OpenRouter? Remit deletes its key and sends OpenRouter no more mail. The key still exists at OpenRouter until you delete it there."
+									: enabled
+										? "Clear the provider settings? Classification is on. Clearing the provider switches it off, and new mail goes back to built-in rules. Every field returns to the deployment default."
+										: "Clear the provider settings? Clearing the provider returns every field to the deployment default."
+							}
+							confirmLabel={connected ? "Disconnect" : "Clear"}
+							destructive
+							pending={clear.isPending}
+							onConfirm={onClear}
+						/>
+					)}
 			</div>
 			{clearFailure && !openRouter.notice && (
 				<ClassificationFailureAlert failure={clearFailure} />

@@ -10,11 +10,13 @@ import type {
 	RemitImapClassificationValueSource,
 	RemitImapUpdateUserSettingsInput,
 } from "@remit/api-http-client/types.gen.ts";
-import { ClassificationValueSource } from "@remit/domain-enums";
+import {
+	ClassificationPresetId,
+	ClassificationValueSource,
+} from "@remit/domain-enums";
 import { codedApiErrorBody } from "./api";
 import { buildBugReportContext, buildGitHubIssueUrl } from "./bug-report";
 import { formatDate } from "./format";
-import { OPEN_ROUTER } from "./open-router";
 
 export interface ProviderDraft {
 	presetId: RemitImapClassificationPresetId | undefined;
@@ -233,7 +235,7 @@ export const classificationReportHref = (
 
 export const presetNote = (preset: RemitImapClassificationPreset): string => {
 	const key =
-		preset.presetId === OPEN_ROUTER
+		preset.presetId === ClassificationPresetId.OpenRouter
 			? "New mail goes to OpenRouter, and you pay OpenRouter."
 			: preset.needsKey
 				? "Needs an API key."

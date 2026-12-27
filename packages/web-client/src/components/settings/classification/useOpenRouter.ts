@@ -1,4 +1,8 @@
 import type { RemitImapClassificationTestResponse } from "@remit/api-http-client/types.gen.ts";
+import {
+	ClassificationFailureKind,
+	ClassificationPresetId,
+} from "@remit/domain-enums";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import {
 	useConnectOpenRouter,
@@ -7,7 +11,6 @@ import {
 import { useRedirectEnded } from "../../../hooks/useRedirectEnded";
 import { draftFromSettings } from "../../../lib/classification";
 import {
-	OPEN_ROUTER,
 	type OpenRouterReturn,
 	openRouterRefusal,
 	openRouterSignInUrl,
@@ -56,7 +59,10 @@ const startOf = (
 const noticeOf = (
 	result: RemitImapClassificationTestResponse,
 ): OpenRouterNotice => {
-	if (result.state === "Failed" && result.kind === "NoCredit")
+	if (
+		result.state === "Failed" &&
+		result.kind === ClassificationFailureKind.NoCredit
+	)
 		return { kind: "NoCredit" };
 	if (result.state === "Failed" && result.field === "ApiKey")
 		return { kind: "KeyRejected" };
@@ -92,7 +98,12 @@ export const useOpenRouter = (): OpenRouter => {
 	const runTest = (model: string): Promise<OpenRouterNotice> =>
 		tryKey
 			.mutateAsync({
-				body: { presetId: OPEN_ROUTER, model, baseUrl: "", apiKey: "" },
+				body: {
+					presetId: ClassificationPresetId.OpenRouter,
+					model,
+					baseUrl: "",
+					apiKey: "",
+				},
 			})
 			.then(noticeOf, (error) => ({
 				kind: "Failure",

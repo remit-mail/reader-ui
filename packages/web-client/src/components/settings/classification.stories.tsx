@@ -9,13 +9,15 @@ import type {
 	RemitImapUserSettingsResponse,
 } from "@remit/api-http-client/types.gen.ts";
 import {
+	ClassificationFailureKind,
+	ClassificationPresetId,
 	ClassificationUnrunnableReason,
 	ClassificationValueSource,
 } from "@remit/domain-enums";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type HttpHandler, HttpResponse, http } from "msw";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
-import { OPEN_ROUTER, VERIFIER_KEY } from "../../lib/open-router";
+import { VERIFIER_KEY } from "../../lib/open-router";
 import { AppStory } from "../../mocks/story-frame/AppStory";
 import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
 import {
@@ -29,7 +31,7 @@ import { googleSignIn } from "../../mocks/story-frame/sign-in-world";
 
 const PRESETS: RemitImapClassificationPreset[] = [
 	{
-		presetId: OPEN_ROUTER,
+		presetId: ClassificationPresetId.OpenRouter,
 		label: "OpenRouter",
 		group: "Hosted",
 		adapterShape: "DecisionApi",
@@ -208,7 +210,7 @@ const rejectedKey: RemitImapClassificationTestResponse = {
 
 const openRouterOn: RemitImapClassificationConfigured = {
 	...mistralOn,
-	presetId: OPEN_ROUTER,
+	presetId: ClassificationPresetId.OpenRouter,
 	model: "",
 	sources: {
 		...allSaved,
@@ -222,7 +224,7 @@ const noCredit = {
 	state: "Failed",
 	latencyMs: 280,
 	status: 402,
-	kind: "NoCredit",
+	kind: ClassificationFailureKind.NoCredit,
 	fix: "Add credit at the provider, then test again.",
 } satisfies RemitImapClassificationTestResponse;
 

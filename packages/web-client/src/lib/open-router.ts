@@ -1,13 +1,10 @@
-import type {
-	RemitImapClassificationPresetId,
-	RemitImapClassificationSettings,
-} from "@remit/api-http-client/types.gen.ts";
-import { ClassificationValueSource } from "@remit/domain-enums";
+import type { RemitImapClassificationSettings } from "@remit/api-http-client/types.gen.ts";
+import {
+	ClassificationPresetId,
+	ClassificationValueSource,
+} from "@remit/domain-enums";
 import type { RouterHistory } from "@tanstack/react-router";
 import { codedApiErrorBody } from "./api";
-
-export const OPEN_ROUTER =
-	"OpenRouter" satisfies RemitImapClassificationPresetId;
 
 export const OPEN_ROUTER_KEYS = "https://openrouter.ai/settings/keys";
 export const OPEN_ROUTER_CREDITS = "https://openrouter.ai/settings/credits";
@@ -22,7 +19,7 @@ export const isConnectedToOpenRouter = (
 	settings: RemitImapClassificationSettings,
 ): boolean =>
 	settings.state === "Configured" &&
-	settings.presetId === OPEN_ROUTER &&
+	settings.presetId === ClassificationPresetId.OpenRouter &&
 	settings.sources.apiKey === ClassificationValueSource.Saved;
 
 const base64url = (bytes: Uint8Array): string =>
