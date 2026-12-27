@@ -16,11 +16,21 @@ export const SYNC_ROUND_ERROR = "Sync failed for this account";
 export class SyncRoundTracker {
 	private handledAt = new Map<string, number>();
 	private presses = new Map<string, Set<Press>>();
+	/** Accounts whose failure was told, until a round completes. */
+	private failing = new Set<string>();
 
 	constructor(
 		private readonly queryClient: QueryClient,
-		private readonly onError: (accountId: string) => void,
+		private readonly onError: (accountId: string, error?: unknown) => void,
+		private readonly onComplete: (accountId: string) => void,
 	) {}
+
+	/** Tells of a failed background round, once for as long as the account stays broken. */
+	noteFailed(accountId: string, error?: unknown): void {
+		if (this.failing.has(accountId)) return;
+		this.failing.add(accountId);
+		this.onError(accountId, error);
+	}
 
 	private observeCached(accountId: string): void {
 		const status =
@@ -31,10 +41,9 @@ export class SyncRoundTracker {
 	}
 
 	noteRequested(accountId: string, requestedAt: number): void {
-		const baseline = requestedAt - 1;
-		if (baseline > (this.handledAt.get(accountId) ?? -Infinity)) {
-			this.handledAt.set(accountId, baseline);
-		}
+		// Later requests leave it: a slow round ends after the next one was asked for.
+		if (!this.handledAt.has(accountId))
+			this.handledAt.set(accountId, requestedAt - 1);
 		this.observeCached(accountId);
 	}
 
@@ -125,6 +134,9 @@ export class SyncRoundTracker {
 			return;
 
 		this.handledAt.set(accountId, stamp);
-		if (syncPhase === "error" && !claimed) this.onError(accountId);
+		if (syncPhase === "complete") {
+			this.failing.delete(accountId);
+			this.onComplete(accountId);
+		} else if (!claimed) this.noteFailed(accountId);
 	}
 }
