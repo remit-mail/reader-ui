@@ -337,19 +337,21 @@ export function ThreadListInteraction({
 	);
 
 	// The rows as they were asked about, not as the list holds them by now. The
-	// cursor goes to the next row, or to the one before the last.
-	const nextAfterDeleteRef = useRef<string | null>(null);
+	// cursor goes to the next row, or to the one before the last. It goes before
+	// the question closes, which else gives the focus back to the deleted row.
 	const confirmDelete = useCallback(() => {
 		if (!pendingDelete) return;
 		onDeleteMessages(pendingDelete, deleteExpunges(deleteOutcome));
+		const at = orderedIds.indexOf(pendingDelete[0].id);
+		const next = orderedIds[at + 1] ?? orderedIds[at - 1];
+		if (at >= 0 && next) {
+			setFocusedMessageId(next);
+			containerRef.current
+				?.querySelector<HTMLElement>(`[data-message-id="${next}"]`)
+				?.focus();
+		}
 		setPendingDelete(null);
 		exitSelection();
-		const at = orderedIds.indexOf(pendingDelete[0].id);
-		const next =
-			at < 0 ? undefined : (orderedIds[at + 1] ?? orderedIds[at - 1]);
-		if (next === undefined) return;
-		nextAfterDeleteRef.current = next;
-		setFocusedMessageId(next);
 	}, [
 		pendingDelete,
 		onDeleteMessages,
@@ -358,19 +360,6 @@ export function ThreadListInteraction({
 		orderedIds,
 		setFocusedMessageId,
 	]);
-
-	// The question about erasing mail gives the focus back to the row it was
-	// asked on, in a microtask of its own. This one comes after it.
-	useEffect(() => {
-		const next = nextAfterDeleteRef.current;
-		if (next === null) return;
-		nextAfterDeleteRef.current = null;
-		queueMicrotask(() =>
-			containerRef.current
-				?.querySelector<HTMLElement>(`[data-message-id="${next}"]`)
-				?.focus(),
-		);
-	});
 
 	const cancelDelete = useCallback(() => setPendingDelete(null), []);
 
@@ -439,6 +428,19 @@ export function ThreadListInteraction({
 		orderedIds,
 		hasList,
 	]);
+
+	// A phone drops the list while a conversation is open, and its cursor with it.
+	const bridgeRef = useRef(onTriageContextChange);
+	bridgeRef.current = onTriageContextChange;
+	useEffect(
+		() => () =>
+			bridgeRef.current?.({
+				focusedMessageId: undefined,
+				selectedIds: [],
+				hasList: false,
+			}),
+		[],
+	);
 
 	const tabStop = tabStopId(orderedIds, focusedMessageId);
 

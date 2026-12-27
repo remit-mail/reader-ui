@@ -13,7 +13,7 @@ import {
 	createMemoryHistory,
 	RouterProvider,
 } from "../../test-support/browser-app";
-import type { DomHarness } from "../../test-support/dom";
+import type { DomHarness, DomOptions } from "../../test-support/dom";
 import {
 	makeAccount,
 	makeConfig,
@@ -51,7 +51,10 @@ afterEach(() => {
 	http = undefined;
 });
 
-const mountInbox = async (mailboxOf: Record<string, string>) => {
+const mountInbox = async (
+	mailboxOf: Record<string, string>,
+	options: DomOptions = { viewportWidth: 1400 },
+) => {
 	const deleted: string[] = [];
 	const rows = Object.entries(mailboxOf).map(([messageId, mailboxId]) =>
 		makeThreadMessage({
@@ -85,7 +88,7 @@ const mountInbox = async (mailboxOf: Record<string, string>) => {
 		return { items: [] };
 	});
 
-	const mounted = createDomHarness({ viewportWidth: 1400 });
+	const mounted = createDomHarness(options);
 	harness = mounted;
 	const router = createAppRouter(
 		mounted.queryClient,
@@ -184,8 +187,8 @@ describe("# in the unified inbox", () => {
 		assert.deepEqual(deleted, ["msg-1", "msg-2"]);
 	});
 
-	it("deletes nothing while an error has taken the place of the rows", async () => {
-		const { mounted, deleted } = await mountInbox({
+	it("acts on no hidden email while an error has taken the place of the rows", async () => {
+		const { mounted, deleted, router } = await mountInbox({
 			"msg-1": INBOX,
 			"msg-2": INBOX,
 		});
@@ -196,9 +199,38 @@ describe("# in the unified inbox", () => {
 			() => mounted.text().includes("Couldn't load messages"),
 			"the list to fail",
 		);
+		const changes = () =>
+			http?.calls.filter(({ method }) => method !== "GET").length;
+		const before = changes();
 
-		await press(mounted, "#");
+		for (const key of ["#", "s", "u", "r"]) await press(mounted, key);
 		await mounted.wait(200);
 		assert.deepEqual(deleted, ["msg-1"]);
+		assert.equal(changes(), before, "a key changed an email out of sight");
+		assert.equal(router.state.location.pathname, "/mail/inbox");
+	});
+
+	it("deletes the open email on a phone, not the one it was opened from", async () => {
+		const { mounted, deleted, router } = await mountInbox(
+			{ "msg-1": INBOX, "msg-2": INBOX },
+			{ viewportWidth: 420, pointer: "coarse", orientation: "portrait" },
+		);
+		await press(mounted, "j");
+		await press(mounted, "Enter");
+		await mounted.waitFor(
+			() => router.state.location.pathname.endsWith("msg-1"),
+			"the first email to open",
+		);
+		// Where a swipe to the neighbour leads.
+		router.history.replace("/mail/inbox/thread-msg-2/msg-2");
+		await mounted.waitFor(
+			() => router.state.location.pathname.endsWith("msg-2"),
+			"the second email to open",
+		);
+		await settle(mounted);
+
+		await press(mounted, "#");
+		await mounted.waitFor(() => deleted.length > 0, "a delete");
+		assert.deepEqual(deleted, ["msg-2"]);
 	});
 });
