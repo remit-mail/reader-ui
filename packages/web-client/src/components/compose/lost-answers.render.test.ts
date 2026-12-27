@@ -1178,10 +1178,6 @@ it("says what to do next when a save got no answer", async () => {
 	);
 });
 
-/**
- * The same draft is changed on another device. What is typed here and what was
- * typed there are both somebody's text, so neither replaces the other unasked.
- */
 for (const [what, other] of [
 	["another text", "Invoice for June"],
 	["an emptied field", ""],
@@ -1214,6 +1210,21 @@ for (const [what, other] of [
 			2000,
 		);
 	});
+
+it("keeps nothing of a text that remit has when its Send is refused", async () => {
+	session = signedIn();
+	await mount(saved);
+	harness.type(subject(), "Invoice for May");
+	onCall = (call) => (isSend(call) ? httpError(400, "Refused.") : undefined);
+	press("Send");
+	await harness.waitFor(() => /Refused\./.test(harness.text()), "the refusal");
+	await harness.wait(AUTOSAVE_MS);
+	assert.equal(stored.get(saved)?.subject, "Invoice for May");
+	assert.deepEqual(
+		Object.keys(sessionStorage).filter((key) => /unsaved-draft/.test(key)),
+		[],
+	);
+});
 
 describe("a draft that another device sends", () => {
 	const typeWhileItGoes = async () => {
@@ -1256,6 +1267,10 @@ describe("a draft that another device sends", () => {
 	});
 });
 
+/**
+ * The same draft is changed on another device. What is typed here and what was
+ * typed there are both somebody's text, so neither replaces the other unasked.
+ */
 describe("a draft that was changed somewhere else", () => {
 	const CHANGED = /This draft was changed somewhere else/;
 	const changeElsewhere = (to = "Invoice from the phone") => {

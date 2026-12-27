@@ -233,15 +233,11 @@ const keepUnsavedEdits = (
 	} satisfies Kept);
 	writeKept(keptUnder, value);
 	return () => {
+		// Another save is still to come, which can put another text over this one.
+		if (draft.unanswered > 1 || draft.cancelScheduled) return;
 		const key = draft.keptUnder ?? "";
-		// It can be marked since. The same text typed again, after another one that is
-		// still to be saved, knows that one too, and stays.
-		const textIn = (raw: string) => {
-			const { edits, known }: Kept = JSON.parse(raw);
-			return JSON.stringify([edits, known]);
-		};
-		const kept = readKept(key);
-		if (kept && textIn(kept) === textIn(value)) removeKept(key);
+		const kept: Kept | null = JSON.parse(readKept(key) ?? "null");
+		if (JSON.stringify(kept?.edits) === JSON.stringify(edits)) removeKept(key);
 	};
 };
 
