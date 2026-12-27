@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { onlineManager } from "@tanstack/react-query";
 import { type HttpHandler, HttpResponse, http } from "msw";
 import { expect, userEvent, within } from "storybook/test";
 import type {
@@ -181,4 +182,20 @@ export const CheckAnswersAPage: Story = {
 		http.get(METADATA, () => HttpResponse.html("<!doctype html>")),
 	),
 	play: saysTheCheckFailed,
+};
+
+export const NoConnection: Story = {
+	tags: ["!dev"],
+	parameters: server(...connected(claude)),
+	beforeEach: () => {
+		onlineManager.setOnline(false);
+		return () => onlineManager.setOnline(true);
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(
+			await canvas.findByText("These settings load when you're online."),
+		).toBeVisible();
+		await expect(canvas.queryByText(/^No apps are connected/)).toBeNull();
+	},
 };
