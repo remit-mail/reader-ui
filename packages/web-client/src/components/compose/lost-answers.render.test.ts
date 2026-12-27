@@ -1182,6 +1182,39 @@ it("says what to do next when a save got no answer", async () => {
  * The same draft is changed on another device. What is typed here and what was
  * typed there are both somebody's text, so neither replaces the other unasked.
  */
+for (const [what, other] of [
+	["another text", "Invoice for June"],
+	["an emptied field", ""],
+] as const)
+	it(`keeps a text that is back on the screen while ${what} waits to be saved`, async () => {
+		session = signedIn();
+		await mount(saved);
+		const writes = () => http.calls.filter(isWrite);
+		const answer = hold((call) => isWrite(call) && writes().length === 1);
+		harness.type(subject(), "Invoice for May");
+		await harness.waitFor(() => writes().length === 1, "the save", 4000);
+		harness.type(subject(), other);
+		await harness.wait(AUTOSAVE_MS);
+		harness.type(subject(), "Invoice for May");
+		answer();
+		await harness.waitFor(
+			() => stored.get(saved)?.subject === other,
+			"the save that waited",
+			1500,
+		);
+		saysNothing();
+		await harness.waitFor(() => writes().length === 3, "the last save", 4000);
+		leave();
+		await harness.wait(50);
+		onCall = () => undefined;
+		show({ isOpen: true, id: saved });
+		await harness.waitFor(
+			() => subject().value === "Invoice for May",
+			"the text",
+			2000,
+		);
+	});
+
 describe("a draft that another device sends", () => {
 	const typeWhileItGoes = async () => {
 		await mount(saved);
