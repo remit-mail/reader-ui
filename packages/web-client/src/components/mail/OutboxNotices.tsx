@@ -76,14 +76,13 @@ function useOutboxNotice(
  *
  * It reads the Outbox when the app opens, when somebody comes back to the tab and
  * after a change, such as a Send. Then it reads it every few seconds, for as long as
- * a mail is on its way or that read failed. A hidden tab asks nothing.
+ * a mail is on its way. A hidden tab asks nothing.
  */
 export function OutboxNotices() {
 	const { data } = useQuery({
 		...outboxListOptions(),
 		refetchOnWindowFocus: "always",
 		refetchInterval: ({ state }) =>
-			state.isInvalidated ||
 			state.data?.items.some(
 				({ status }) => status === "queued" || status === "sending",
 			)

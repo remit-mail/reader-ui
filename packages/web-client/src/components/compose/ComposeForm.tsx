@@ -9,6 +9,7 @@ import type {
 	RemitImapAccountResponse,
 	RemitImapDescribeMessageResponse,
 	RemitImapEnvelopeAddressResponse,
+	RemitImapOutboxMessageResponse,
 } from "@remit/api-http-client/types.gen.ts";
 import {
 	forwardSubject,
@@ -73,7 +74,10 @@ import {
 import { useDropNotices } from "../../hooks/useDropNotices";
 import { useInlineImages } from "../../hooks/useInlineImages";
 import { useMessageBodyContent } from "../../hooks/useMessageBodyContent";
-import { dropDraftFromOutboxList } from "../../hooks/useOutboxList";
+import {
+	dropDraftFromOutboxList,
+	putInOutboxList,
+} from "../../hooks/useOutboxList";
 import {
 	type DraftData,
 	dropUnsavedEdits,
@@ -2094,7 +2098,10 @@ export const ComposeForm = ({
 					if (!openDraft.shownIn)
 						reportLeftGone(openDraft, payload.subject, "Couldn't send message");
 				};
-				const finish = (messageId: string) => {
+				const finish = (
+					messageId: string,
+					mail?: RemitImapOutboxMessageResponse,
+				) => {
 					const { typedSince, isFilled, others } = openDraft;
 					const typed = typedSince && !isFilled ? [JSON.parse(typedSince)] : [];
 					const apart = others.flatMap(({ edits, isTypedHere }) =>
@@ -2113,7 +2120,8 @@ export const ComposeForm = ({
 						),
 					}));
 					closeDraft(openDraft);
-					dropDraftFromOutboxList(queryClient, messageId);
+					if (mail) putInOutboxList(queryClient, mail);
+					else dropDraftFromOutboxList(queryClient, messageId);
 					if (!isOpen(openDraft)) return;
 					if (!isFilled || typedTextRef.current() === sentText) onClose();
 					else markDraftGone(openDraft);
@@ -2184,7 +2192,7 @@ export const ComposeForm = ({
 				const messageId = flushed.draft.outboxMessageId;
 				const mayBeSentBefore = openDraft.mayBeSent;
 				markMayBeSent(openDraft, true);
-				const failure = await sendMutation
+				const answer = await sendMutation
 					.mutateAsync({
 						path: { outboxMessageId: messageId },
 						...(payload.missingOriginalId && {
@@ -2192,15 +2200,15 @@ export const ComposeForm = ({
 						}),
 					})
 					.then(
-						() => undefined,
+						(mail) => ({ mail }),
 						(error: unknown) => ({ error }),
 					);
-				if (!failure) {
-					finish(messageId);
+				if ("mail" in answer) {
+					finish(messageId, answer.mail);
 					return;
 				}
 
-				const { error } = failure;
+				const { error } = answer;
 				if (!mayHaveHappened(error)) markMayBeSent(openDraft, mayBeSentBefore);
 				// The one before can have arrived late, and then this one is refused.
 				const found = openDraft.mayBeSent
@@ -2212,7 +2220,7 @@ export const ComposeForm = ({
 					return;
 				}
 				if (found && remitHasMail(found.status)) {
-					finish(messageId);
+					finish(messageId, found);
 					return;
 				}
 				if (found && found.status !== "draft" && found.lastError) {

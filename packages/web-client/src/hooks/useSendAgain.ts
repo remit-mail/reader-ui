@@ -1,7 +1,5 @@
-import {
-	outboxDetailOperationsSendOutboxMessageMutation,
-	outboxOperationsListOutboxMessagesQueryKey,
-} from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import { outboxOperationsListOutboxMessagesQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import { outboxDetailOperationsSendOutboxMessage } from "@remit/api-http-client/sdk.gen.ts";
 import type { RemitImapOutboxMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -18,13 +16,15 @@ import { useErrorBanners } from "../components/ui/error-banner-context";
 export const useSendAgain = () => {
 	const queryClient = useQueryClient();
 	const { pushError } = useErrorBanners();
-	const send = useMutation(outboxDetailOperationsSendOutboxMessageMutation());
 	return useMutation({
+		// Offline it fails at once and says so, where a paused send goes out later.
+		networkMode: "always",
 		mutationFn: async (mails: readonly RemitImapOutboxMessageResponse[]) => {
 			for (const { outboxMessageId } of mails)
-				await send.mutateAsync({
+				await outboxDetailOperationsSendOutboxMessage({
 					path: { outboxMessageId },
 					query: { mayHaveArrived: false },
+					throwOnError: true,
 				});
 		},
 		onError: (error) => {

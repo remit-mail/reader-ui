@@ -15,6 +15,7 @@ import {
 	notSent,
 	sent,
 } from "../../mocks/story-frame/outbox-mails";
+import { createShellQueryClient } from "../../shell/query-client";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { type HttpMock, httpError, mockFetch } from "../../test-support/http";
 import "../../lib/client";
@@ -61,7 +62,10 @@ const routerAt = (url: string) => {
 };
 
 const open = async (url: string) => {
-	harness = createDomHarness({ viewportWidth: PHONE });
+	harness = createDomHarness({
+		queryClient: createShellQueryClient(false),
+		viewportWidth: PHONE,
+	});
 	router = routerAt(url);
 	await act(() => router.load());
 	harness.renderApp(createElement(RouterProvider, { router: router as never }));
@@ -182,16 +186,27 @@ describe("reading the Outbox", () => {
 		assert.equal(reads(), before + 1);
 	});
 
-	it("goes on when the read after a change fails, and says nothing about it", async () => {
+	it("tries again when the read after a change fails", async () => {
 		outbox = [];
 		await open("/settings");
 		isDown = true;
-		await act(() => harness.queryClient.invalidateQueries());
+		void harness.queryClient.invalidateQueries();
 		await tick(0);
 		assert.ok(!shows("Down"));
 		isDown = false;
 		outbox = [notSent];
 		await tick(5_000);
 		assert.ok(shows(NOT_SENT));
+	});
+
+	it("stops when the Outbox can't be read", async () => {
+		outbox = [];
+		await open("/settings");
+		isDown = true;
+		void harness.queryClient.invalidateQueries();
+		await tick(20_000);
+		const before = reads();
+		await tick(60_000);
+		assert.equal(reads(), before);
 	});
 });

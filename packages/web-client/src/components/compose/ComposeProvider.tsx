@@ -10,9 +10,10 @@ import type { ReplyMode } from "../../routing";
 export type ComposeMode = ReplyMode | "new";
 
 /**
- * Putting text in an open reply from outside it is the only thing here. Which draft is being written, and whether a composer is on screen at all, are
- * the address's answers — `useComposeDraftId` and `useIsComposing`. A second
- * copy here is what let a reply's draft turn up in the next new message.
+ * Putting text in an open reply from outside it is the only thing here. Which draft
+ * is being written, and whether a composer is on screen at all, are the address's
+ * answers — `useComposeDraftId` and `useIsComposing`. A second copy here is what let
+ * a reply's draft turn up in the next new message.
  */
 type InsertIntoReply = (text: string) => void;
 
