@@ -155,7 +155,7 @@ const CLASS_NAMES = {
 const PHONE_MONTH_CLASS_NAMES = {
 	...CLASS_NAMES,
 	event: cn(CLASS_NAMES.event, "min-h-11 text-sm"),
-	moreIndicator: "absolute inset-0 flex items-start rounded-none px-1 pt-1.5",
+	moreIndicator: "absolute inset-0 flex items-end justify-end rounded-none px-2.5 pb-9",
 };
 
 const COMPACT_CLASS_NAMES = {
@@ -568,7 +568,7 @@ function DayDots({
 	segments: EventCalendarSegment<CalendarEntry>[];
 }) {
 	return (
-		<span className="flex flex-wrap gap-1">
+		<span className="flex flex-wrap justify-end gap-1">
 			{segments.map(({ occurrence: { key, event } }) => (
 				<span
 					key={key}
