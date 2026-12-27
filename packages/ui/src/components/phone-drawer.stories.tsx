@@ -114,6 +114,17 @@ export const Labels: Story = {
 	},
 };
 
+/** Folded, the row stands for the label that is open. */
+export const InALabel: Story = {
+	args: { selectedNavId: "label:bills" },
+	play: async ({ canvasElement }) => {
+		const row = within(canvasElement).getByRole("button", { name: "Labels" });
+		await expect(row).toHaveAttribute("aria-current", "true");
+		await userEvent.click(row);
+		await expect(row).not.toHaveAttribute("aria-current");
+	},
+};
+
 export const InAFolder: Story = {
 	args: { selectedNavId: "studio/Clients/Harbour museum" },
 };

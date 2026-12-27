@@ -338,8 +338,7 @@ const pixels = (value: string | null): number | undefined => {
 /**
  * A block in the shape the mail gives its picture. The layout clamp sets
  * `height: auto`, so the shape comes from the placeholder's own size. A picture
- * without a size becomes a low strip, because the mail may stretch it over the
- * whole column.
+ * without a height becomes a low strip.
  */
 const skeletonFor = (image: HTMLImageElement): string => {
 	const width =
@@ -350,7 +349,7 @@ const skeletonFor = (image: HTMLImageElement): string => {
 	const height =
 		pixels(image.style.height) ??
 		pixels(image.getAttribute("height")) ??
-		Math.min(width, 120);
+		Math.min(width, 40);
 	return `data:image/svg+xml,${encodeURIComponent(
 		`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" rx="6" fill="#808080" fill-opacity=".2"/></svg>`,
 	)}`;

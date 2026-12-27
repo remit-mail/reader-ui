@@ -374,6 +374,15 @@ const ExpandedCard = ({
 						</div>
 					) : showRaw ? (
 						<div className="mt-3">
+							{mobile && (
+								<Button
+									variant="outline"
+									className="mb-3 min-h-11"
+									onClick={onToggleRaw}
+								>
+									Show formatted
+								</Button>
+							)}
 							<RawMessageView messageId={threadMessage.messageId} />
 						</div>
 					) : (

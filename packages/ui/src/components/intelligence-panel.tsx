@@ -235,7 +235,10 @@ function QuickAction({
 			size="sm"
 			onClick={onClick}
 			disabled={disabled}
-			className={cn(active && "border-link tint [--c:var(--fabric-accent)]")}
+			className={cn(
+				"max-md:min-h-11",
+				active && "border-link tint [--c:var(--fabric-accent)]",
+			)}
 		>
 			{icon}
 			{label}

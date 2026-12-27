@@ -149,5 +149,9 @@ export const RareActions: Story = {
 		).toBeVisible();
 		await userEvent.click(page.getByRole("button", { name: "Show raw email" }));
 		await waitFor(() => expect(frame()).toBeNull());
+		await userEvent.click(
+			await page.findByRole("button", { name: "Show formatted" }),
+		);
+		await waitFor(() => expect(frame()).not.toBeNull(), routeLoad);
 	},
 };

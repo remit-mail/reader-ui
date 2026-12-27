@@ -1,3 +1,7 @@
+import type {
+	SyncOperationsGetSyncStatusResponse,
+	SyncOperationsTriggerSyncResponse,
+} from "@remit/api-http-client/types.gen.ts";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { HttpResponse, http } from "msw";
 import { expect, waitFor, within } from "storybook/test";
@@ -15,19 +19,39 @@ import { pullDown } from "../../mocks/story-frame/touch";
 const world = mailWorld();
 const synced: string[] = [];
 
+/** The server takes the request, and its round ends as `syncPhase`. */
+const syncRound = (
+	syncPhase: SyncOperationsGetSyncStatusResponse["syncPhase"],
+) => {
+	let requestedAt = Date.now();
+	return [
+		http.post("/api/accounts/:accountId/sync", ({ params }) => {
+			synced.push(String(params.accountId));
+			requestedAt = Date.now();
+			return HttpResponse.json<SyncOperationsTriggerSyncResponse>({
+				triggered: true,
+				message: "",
+				requestedAt,
+			});
+		}),
+		http.get("/api/accounts/:accountId/sync/status", ({ params }) =>
+			HttpResponse.json<SyncOperationsGetSyncStatusResponse>({
+				accountId: String(params.accountId),
+				syncPhase,
+				syncRequestedAt: requestedAt,
+				mailboxes: [],
+			}),
+		),
+	];
+};
+
 const meta = {
 	title: "Mail/Pull to refresh",
 	component: AppStory,
 	parameters: {
 		layout: "fullscreen",
 		msw: {
-			handlers: [
-				http.post("/api/accounts/:accountId/sync", ({ params }) => {
-					synced.push(String(params.accountId));
-					return HttpResponse.json({ triggered: true, message: "" });
-				}),
-				...mailHandlers(world),
-			],
+			handlers: [...syncRound("complete"), ...mailHandlers(world)],
 		},
 	},
 	globals: { viewport: { value: "mobile", isRotated: false } },
@@ -73,6 +97,13 @@ export const UnifiedInbox: Story = {
 	play: pulls("Q3 planning", PERSONAL, WORK),
 };
 
+const saysItFailed: Story["play"] = async (context) => {
+	await pulls("Q3 planning", PERSONAL, WORK)?.(context);
+	await expect(
+		await within(document.body).findByText("Couldn't check for new mail"),
+	).toBeVisible();
+};
+
 /** Nothing else on the screen says that a pull didn't work. */
 export const Refused: Story = {
 	args: { url: "/mail/inbox" },
@@ -90,11 +121,15 @@ export const Refused: Story = {
 			],
 		},
 	},
-	play: async (context) => {
-		await pulls("Q3 planning", PERSONAL, WORK)?.(context);
-		const alert = await within(document.body).findByText(
-			"Couldn't check for new mail",
-		);
-		await expect(alert).toBeVisible();
+	play: saysItFailed,
+};
+
+/** The server took the request, and then couldn't reach the mail server. */
+export const FailedLater: Story = {
+	name: "Failed later",
+	args: { url: "/mail/inbox" },
+	parameters: {
+		msw: { handlers: [...syncRound("error"), ...mailHandlers(world)] },
 	},
+	play: saysItFailed,
 };

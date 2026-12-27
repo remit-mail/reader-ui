@@ -54,7 +54,10 @@ import {
 	useEventCalendarViewConfig,
 } from "./reui/event-calendar/event-calendar.js";
 import { EventCalendarContent } from "./reui/event-calendar/event-calendar-content.js";
-import { EVENT_CALENDAR_FADE_TRUNCATE } from "./reui/event-calendar/event-calendar-event.js";
+import {
+	EVENT_CALENDAR_FADE_TRUNCATE,
+	EventCalendarEvent,
+} from "./reui/event-calendar/event-calendar-event.js";
 import type { EventCalendarI18nOverrides } from "./reui/event-calendar/event-calendar-i18n.js";
 import {
 	spansMultipleDays,
@@ -795,6 +798,32 @@ export function CalendarView({
 				renderMoreIndicator={
 					dots ? ({ segments }) => <DayDots segments={segments} /> : undefined
 				}
+				renderMoreContent={
+					dots && onOpenDay
+						? ({ day, segments }) => (
+								<>
+									<DayLink
+										day={day}
+										onOpen={onOpenDay}
+										href={dayHref}
+										className="flex min-h-11 items-center px-1 text-sm font-medium"
+									>
+										{format(toZoned(day, timeZone), "EEEE d MMMM", {
+											locale: calendarLocale,
+										})}
+									</DayLink>
+									<div className="flex max-h-64 flex-col gap-1 overflow-y-auto p-1">
+										{segments.map((segment) => (
+											<EventCalendarEvent
+												key={segment.occurrence.key}
+												segment={segment}
+											/>
+										))}
+									</div>
+								</>
+							)
+						: undefined
+				}
 				renderEvent={renderEntry}
 				renderAgendaEvent={(props) => {
 					const entry = props.occurrence.event.data;
@@ -848,18 +877,18 @@ export function CalendarView({
 					(({ day, overflowCount, defaultContent }) => (
 						<>
 							{defaultContent}
-							<DayLink
-								day={day}
-								onOpen={onOpenDay}
-								href={dayHref}
-								className={cn(
-									"absolute",
-									// A day without dots has no list to open.
-									dots && overflowCount === 0
-										? "inset-0"
-										: "right-1 bottom-1 size-6 rounded-full",
-								)}
-							/>
+							{/* A day with dots opens its list, which leads on to the day. */}
+							{!(dots && overflowCount > 0) && (
+								<DayLink
+									day={day}
+									onOpen={onOpenDay}
+									href={dayHref}
+									className={cn(
+										"absolute",
+										dots ? "inset-0" : "right-1 bottom-1 size-6 rounded-full",
+									)}
+								/>
+							)}
 						</>
 					))
 				}

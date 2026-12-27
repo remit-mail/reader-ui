@@ -364,6 +364,15 @@ export const PhoneTypedEvent: Story = {
 	},
 };
 
+/** A day behind the card opens, and the card doesn't stay with another date. */
+export const PhoneMonthTypedEvent: Story = {
+	name: "Phone month typed event",
+	tags: ["!dev"],
+	args: { url: `/calendar/month/${STORY_DATE}` },
+	globals: { viewport: { value: "mobile", isRotated: false } },
+	play: () => closesOnPress("Open Saturday 6 June 2026"),
+};
+
 /** A day is its dots. A tap on it lists the day, and an empty one opens. */
 export const PhoneMonth: Story = {
 	name: "Phone month",
@@ -382,6 +391,10 @@ export const PhoneMonth: Story = {
 			).toBeVisible(),
 		);
 		await expect(within(list).getByText("Standup")).toBeVisible();
+		await userEvent.click(
+			within(list).getByRole("link", { name: /^Open Wednesday/ }),
+		);
+		await expectDayView();
 	},
 };
 

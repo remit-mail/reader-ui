@@ -118,10 +118,13 @@ function AccountFolders({ account, ...goTo }: GoTo & { account: NavAccount }) {
 function FoldRow({
 	open,
 	onToggle,
+	current = false,
 	children,
 }: {
 	open: boolean;
 	onToggle: () => void;
+	/** The reader is in one of the places that the folded row hides. */
+	current?: boolean;
 	children: ReactNode;
 }) {
 	const Chevron = open ? ChevronDown : ChevronRight;
@@ -131,7 +134,13 @@ function FoldRow({
 				type="button"
 				aria-expanded={open}
 				onClick={onToggle}
-				className="flex min-h-12 w-full items-center gap-3 rounded-md px-3 text-left text-sm text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:bg-muted"
+				aria-current={current || undefined}
+				className={cn(
+					"flex min-h-12 w-full items-center gap-3 rounded-md px-3 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+					current
+						? "tint font-medium [--c:var(--fabric-accent)]"
+						: "text-muted-foreground active:bg-muted",
+				)}
 			>
 				<Chevron className="size-5 shrink-0" aria-hidden="true" />
 				{children}
@@ -178,6 +187,7 @@ function LabelChips({
 		<section aria-label="Labels">
 			<FoldRow
 				open={open}
+				current={!open && labels.some(({ id }) => id === selectedNavId)}
 				onToggle={() => {
 					setOpen(!open);
 					writeOpen(LABELS_OPEN_KEY, "labels", !open);

@@ -2,6 +2,9 @@ import { PullToRefresh as FabricPullToRefresh } from "@remit/ui";
 import { type ReactNode, useRef } from "react";
 import { useErrorBanners } from "../ui/error-banner-context";
 
+/** A round over every account can take minutes, and the list hangs lower meanwhile. */
+const LIST_WAITS_MS = 3000;
+
 interface PullToRefreshProps {
 	/** `refresh` of `useRefreshControl`. */
 	onRefresh: () => Promise<string | undefined>;
@@ -27,6 +30,15 @@ export const PullToRefresh = ({ onRefresh, children }: PullToRefreshProps) => {
 	};
 
 	return (
-		<FabricPullToRefresh onRefresh={refresh}>{children}</FabricPullToRefresh>
+		<FabricPullToRefresh
+			onRefresh={() =>
+				Promise.race([
+					refresh(),
+					new Promise((resolve) => setTimeout(resolve, LIST_WAITS_MS)),
+				])
+			}
+		>
+			{children}
+		</FabricPullToRefresh>
 	);
 };
