@@ -224,6 +224,7 @@ export {
 	MailRowSwipes,
 	type MailRowSwipesProps,
 } from "./components/mail-row-swipes.js";
+export { McpPermissionList } from "./components/mcp-permission-list.js";
 export {
 	type EmailRenderCategory,
 	MessageBodyView,

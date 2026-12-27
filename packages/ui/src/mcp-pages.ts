@@ -1,7 +1,3 @@
-export {
-	type McpConnectedApp,
-	McpConnectedAppsPage,
-} from "./components/mcp-connected-apps-page.js";
 export { McpConsentPage } from "./components/mcp-consent-page.js";
 export {
 	McpDevicePage,

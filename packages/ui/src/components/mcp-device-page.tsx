@@ -1,5 +1,10 @@
 import { McpErrorNotice } from "./mcp-error-notice.js";
-import { McpPage, type McpPageError, type McpPermission } from "./mcp-page.js";
+import {
+	connectedAppsUrl,
+	McpPage,
+	type McpPageError,
+	type McpPermission,
+} from "./mcp-page.js";
 import { McpPermissionList } from "./mcp-permission-list.js";
 import { Button, buttonVariants } from "./ui/button.js";
 import { Field, FieldLabel } from "./ui/field.js";
@@ -19,6 +24,8 @@ export type McpDeviceState =
 
 export interface McpDevicePageProps {
 	state: McpDeviceState;
+	/** The address of the app, such as "https://mail.example.com". */
+	appUrl: string;
 }
 
 function EnterCode({
@@ -101,7 +108,7 @@ function ConfirmCode({
 	);
 }
 
-function Outcome({ approved }: { approved: boolean }) {
+function Outcome({ approved, appUrl }: { approved: boolean; appUrl: string }) {
 	return (
 		<McpPage
 			heading={approved ? "Device connected" : "Device denied"}
@@ -111,17 +118,20 @@ function Outcome({ approved }: { approved: boolean }) {
 					: "The device gets no access. You can close this page."
 			}
 		>
-			<a href="/apps" className={buttonVariants({ variant: "secondary" })}>
+			<a
+				href={connectedAppsUrl(appUrl)}
+				className={buttonVariants({ variant: "secondary" })}
+			>
 				Manage connected apps
 			</a>
 		</McpPage>
 	);
 }
 
-export function McpDevicePage({ state }: McpDevicePageProps) {
+export function McpDevicePage({ state, appUrl }: McpDevicePageProps) {
 	if (state.kind === "enter") {
 		return <EnterCode userCode={state.userCode} error={state.error} />;
 	}
 	if (state.kind === "confirm") return <ConfirmCode {...state} />;
-	return <Outcome approved={state.kind === "approved"} />;
+	return <Outcome approved={state.kind === "approved"} appUrl={appUrl} />;
 }

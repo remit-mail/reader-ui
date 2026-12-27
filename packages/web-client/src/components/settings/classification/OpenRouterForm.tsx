@@ -115,12 +115,14 @@ export function OpenRouterForm({
 	const busy = step === "Opening" || step === "Connecting";
 
 	useEffect(() => {
-		// "Account" is asked for before the settings that draw it are in.
-		const target = focus === "Connect" ? connectRef : accountRef;
+		// "Account" and "FirstConnect" are asked for before the settings that draw
+		// them are in. Until then the button on screen is one that goes away.
+		if (focus === "FirstConnect" && settings.state !== "NotConfigured") return;
+		const target = focus === "Account" ? accountRef : connectRef;
 		if (!focus || !target.current) return;
 		target.current.focus({ preventScroll: focus === "Account" });
 		focused();
-	}, [focus, focused]);
+	}, [focus, focused, settings.state]);
 
 	const connect = (
 		<Button

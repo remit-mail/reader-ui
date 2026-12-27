@@ -37,7 +37,8 @@ export interface OpenRouter {
 	notice: OpenRouterNotice | null;
 	/** This page opened on a return from OpenRouter, and no other provider was picked since. */
 	returned: boolean;
-	focus: "Connect" | "Account" | null;
+	/** Where the focus goes. "FirstConnect" is the button once no provider is set. */
+	focus: "Connect" | "FirstConnect" | "Account" | null;
 	focused: () => void;
 	signIn: () => void;
 	test: (model: string) => void;
@@ -178,6 +179,6 @@ export const useOpenRouter = (): OpenRouter => {
 			setReturned(false);
 		},
 		disconnecting: next,
-		disconnected: () => setFocus("Connect"),
+		disconnected: () => setFocus("FirstConnect"),
 	};
 };

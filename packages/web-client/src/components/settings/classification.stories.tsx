@@ -14,6 +14,7 @@ import {
 	ClassificationUnrunnableReason,
 } from "@remit/domain-enums";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { defaultScheduler, notifyManager } from "@tanstack/react-query";
 import { type HttpHandler, HttpResponse, http } from "msw";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { VERIFIER_KEY } from "../../lib/open-router";
@@ -454,6 +455,11 @@ export const OpenRouterKeyRefused: Story = {
 
 export const OpenRouterDisconnect: Story = {
 	parameters: { msw: { handlers: settingsHandlers(openRouterOn) } },
+	// The screen gets the new settings only after the answer to Disconnect.
+	beforeEach: () => {
+		notifyManager.setScheduler((notify) => setTimeout(notify, 50));
+		return () => notifyManager.setScheduler(defaultScheduler);
+	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await userEvent.click(
