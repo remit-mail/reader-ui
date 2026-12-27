@@ -22,7 +22,6 @@ import {
 	useCallback,
 	useEffect,
 	useMemo,
-	useRef,
 	useState,
 } from "react";
 import {
@@ -32,7 +31,6 @@ import {
 	useCalendars,
 	useTaskTicks,
 } from "../../hooks/calendar";
-import { holdsTyped } from "../../hooks/calendar/draft-session";
 import { useCalendarRefresh } from "../../hooks/calendar/useCalendarRefresh";
 import { useDraftSession } from "../../hooks/calendar/useDraftSession";
 import { useCalendarData } from "../../hooks/useCalendarData";
@@ -53,7 +51,6 @@ import {
 	useCalendarAddress,
 	useCalendarNavigation,
 	useEditingEvent,
-	useHoldDraft,
 	useIsWritingEvent,
 	useOpenCalendarEvent,
 	useOpenCalendarTask,
@@ -71,7 +68,6 @@ import { CalendarLoadFailed } from "./CalendarLoadFailed";
 import { CalendarNavPane } from "./CalendarNavPane";
 import { CalendarQuickCreate } from "./CalendarQuickCreate";
 import { CalendarSessionContext } from "./CalendarSession";
-import { DiscardDraftPrompt } from "./DiscardDraftPrompt";
 import { useEventMoves } from "./EventMoves";
 import { PendingSuggestions } from "./PendingSuggestions";
 
@@ -129,7 +125,7 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 		storedTask,
 	} = useCalendarData({ view, date, calendarIds, staysCurrent: true });
 	const listed = view === "agenda";
-	const freeTime = useAgendaFreeTime(date, storedEvents, listed);
+	const freeTime = useAgendaFreeTime(date, storedEvents, listed && !isPhone);
 	const tickTask = useTaskTicks();
 	const { errors, pushError } = useErrorBanners();
 	const toggleTask = useCallback(
@@ -185,14 +181,6 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 		setDensity(next);
 	}, []);
 
-	const selectEvent = useCallback(
-		(eventId: string) => {
-			const instance = instanceOf(eventId);
-			openEvent(instance.calendarObjectId, instance.recurrenceId);
-		},
-		[instanceOf, openEvent],
-	);
-
 	const hasDetail = isWriting;
 	// Desktop has the mini month and the calendars in the sidebar. Without that
 	// room they are a sheet.
@@ -224,13 +212,21 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 		closeToView,
 		closeNav,
 	});
-	const titleRef = useRef<HTMLInputElement>(null);
-	const focusTitle = useCallback(() => titleRef.current?.focus(), []);
-	const holdsDraft = holdsTyped(session);
-	const { waiting, proceed, stay } = useHoldDraft(holdsDraft, isPhone);
-	useEffect(() => {
-		if (waiting && session.mode === "idle") proceed();
-	}, [waiting, proceed, session.mode]);
+	const selectEvent = useCallback(
+		(eventId: string) => {
+			const instance = instanceOf(eventId);
+			dispatch({ type: "outside" });
+			openEvent(instance.calendarObjectId, instance.recurrenceId);
+		},
+		[instanceOf, openEvent, dispatch],
+	);
+	const selectTask = useCallback(
+		(calendarTaskId: string) => {
+			dispatch({ type: "outside" });
+			openTask(calendarTaskId);
+		},
+		[openTask, dispatch],
+	);
 	useHoldUpdates(isWriting || session.mode !== "idle");
 	const moreOptions = useCallback(
 		(focusedLabel: string) => {
@@ -296,13 +292,8 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 	}, [shown, date, openedEvent, closeToView, setOrigin, dispatch]);
 	usePageAction(
 		useMemo(
-			() => ({
-				label: "New event",
-				icon: Plus,
-				onClick: holdsDraft ? focusTitle : newEvent,
-				onReselect: holdsDraft ? focusTitle : undefined,
-			}),
-			[holdsDraft, focusTitle, newEvent],
+			() => ({ label: "New event", icon: Plus, onClick: newEvent }),
+			[newEvent],
 		),
 	);
 	const weekNumber =
@@ -348,6 +339,7 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 			<CalendarView
 				className="isolate h-full bg-background text-foreground"
 				view={shown}
+				phone={isPhone}
 				views={isPhone ? PHONE_VIEWS : undefined}
 				date={date}
 				timeZone={deviceTimeZone()}
@@ -364,7 +356,7 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 				canMove={moves.canMove}
 				onMoveEvent={moves.onMoveEvent}
 				onSelectEvent={selectEvent}
-				onSelectTask={openTask}
+				onSelectTask={selectTask}
 				onToggleTask={toggleTask}
 				onClickSlot={(range) =>
 					// A tap on a phone's hour grid picks nothing, since a finger
@@ -436,7 +428,6 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 							dispatch={dispatch}
 							onMoreOptions={moreOptions}
 							onSaved={focusSaved}
-							titleRef={titleRef}
 							touch={isPhone}
 						/>
 					)}
@@ -455,11 +446,6 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 				</div>
 			</CalendarView>
 			{moves.prompt}
-			<DiscardDraftPrompt
-				isOpen={waiting}
-				onDiscard={() => dispatch({ type: "cancel" })}
-				onKeep={stay}
-			/>
 			<SidePanel
 				open={navOpen}
 				onClose={closeNav}

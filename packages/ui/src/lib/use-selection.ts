@@ -36,16 +36,15 @@ export const rowSelectIntent = (
 };
 
 /**
- * Whether the list is in multi-select mode: a function of the selection count,
- * never a stored flag, so the two can never disagree. Multi-select is the touch
- * affordance (long press, always-visible checkboxes, the selection top bar); on
- * desktop a selection drives the toolbar instead and rows keep their ordinary
- * hover behaviour.
+ * Whether the list is in multi-select mode. Multi-select is the touch affordance
+ * (long press, the Select button, always-visible checkboxes, the selection top
+ * bar); on desktop a selection drives the toolbar instead and rows keep their
+ * ordinary hover behaviour.
  */
 export const deriveIsMultiSelectMode = (
-	selectedCount: number,
+	isSelecting: boolean,
 	isDesktop: boolean,
-): boolean => !isDesktop && selectedCount > 0;
+): boolean => !isDesktop && isSelecting;
 
 interface UseSelectionReturn {
 	/** Set of currently selected item IDs: `whole` while it is given. */
@@ -56,6 +55,10 @@ interface UseSelectionReturn {
 	selectedCount: number;
 	/** Whether any items are selected */
 	hasSelection: boolean;
+	/** Whether a tap ticks: something is ticked, or `startSelecting` asked for it. */
+	isSelecting: boolean;
+	/** Ticking starts with nothing ticked yet, until `clearSelection`. */
+	startSelecting: () => void;
 	/** Check if a specific item is selected */
 	isSelected: (id: string) => boolean;
 	/** Toggle selection for a single item (updates the range anchor) */
@@ -215,6 +218,7 @@ export const useSelection = (
 ): UseSelectionReturn => {
 	const [ticks, setTicks] = useState<ReadonlySet<string>>(new Set());
 	const [anchorId, setAnchorId] = useState<string | undefined>(undefined);
+	const [started, setStarted] = useState(false);
 	const selectedIds = whole ?? ticks;
 
 	const setSelectedIds = useCallback(
@@ -281,7 +285,10 @@ export const useSelection = (
 		[setSelectedIds],
 	);
 
+	const startSelecting = useCallback(() => setStarted(true), []);
+
 	const clearSelection = useCallback(() => {
+		setStarted(false);
 		setAnchorId(undefined);
 		setSelectedIds(() => new Set());
 	}, [setSelectedIds]);
@@ -341,11 +348,15 @@ export const useSelection = (
 		[anchorId, setSelectedIds],
 	);
 
+	const hasSelection = whole !== undefined || ticks.size > 0;
+
 	return {
 		selectedIds,
 		ticks,
 		selectedCount: selectedIds.size,
-		hasSelection: whole !== undefined || ticks.size > 0,
+		hasSelection,
+		isSelecting: started || hasSelection,
+		startSelecting,
 		isSelected,
 		toggle,
 		select,

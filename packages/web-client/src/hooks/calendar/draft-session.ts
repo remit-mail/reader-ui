@@ -3,8 +3,8 @@
  *
  * The quick-create popup, the advanced sidebar and the block on the grid all
  * show this one draft. A new selection moves it rather than opening a second.
- * A press outside the popup removes an untouched draft. A typed one stays until
- * it is saved or cancelled.
+ * A press outside the popup removes it, typed or not, with nothing kept. Only a
+ * draft on its way to the server stays, so that a refusal is seen.
  * Nothing here reaches the API or the address: the screen reads the state and
  * runs the save and the navigations itself.
  */
@@ -30,8 +30,6 @@ export type DraftSession =
 	| {
 			mode: "quick";
 			draft: SessionDraft;
-			/** Something was typed in the popup. */
-			typed: boolean;
 			status: DraftStatus;
 			problem: string;
 	  }
@@ -58,7 +56,6 @@ export type SessionAction =
 	| { type: "new-event"; range: CalendarSlotPick }
 	| { type: "outside" }
 	| { type: "cancel" }
-	| { type: "typed" }
 	| { type: "escape"; layers: SessionLayers }
 	| { type: "change"; draft: Omit<SessionDraft, "eventId" | "taskId"> }
 	| { type: "save" }
@@ -73,7 +70,6 @@ export const IDLE: DraftSession = { mode: "idle" };
 const quick = (draft: SessionDraft): DraftSession => ({
 	mode: "quick",
 	draft,
-	typed: false,
 	status: "editing",
 	problem: "",
 });
@@ -120,13 +116,11 @@ function settleRange(
 	return quick(blank(range));
 }
 
-/** Whether the popup holds something typed. */
-export const holdsTyped = (session: DraftSession): boolean =>
-	session.mode === "quick" && session.typed;
-
 /** A press outside the popup. The sidebar has its own close. */
 function onOutside(session: DraftSession): DraftSession {
-	return holdsTyped(session) || session.mode !== "quick" ? session : IDLE;
+	return session.mode === "quick" && session.status !== "saving"
+		? IDLE
+		: session;
 }
 
 function onGesture(
@@ -157,9 +151,6 @@ export function draftSessionReducer(
 			return onOutside(session);
 		case "cancel":
 			return session.mode === "quick" ? IDLE : session;
-		case "typed":
-			if (session.mode !== "quick" || session.typed) return session;
-			return { ...session, typed: true };
 		case "escape":
 			return escapeTarget(session, action.layers) === "popup" ? IDLE : session;
 		case "change": {

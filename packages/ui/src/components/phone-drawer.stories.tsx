@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent, within } from "storybook/test";
-import { Bug, LogOut } from "../icons.js";
+import { Download } from "../icons.js";
 import type { NavAccount, NavLabel, NavMailbox } from "./app-shell-types.js";
 import { DrawerRow } from "./drawer-row.js";
 import { PhoneDrawer } from "./phone-drawer.js";
@@ -65,13 +65,9 @@ const meta = {
 		inboxUnseen: 13,
 		outboxToCheck: 2,
 		onSelectNav: fn(),
-		footer: (
-			<>
-				<DrawerRow icon={<Bug />} label="Report a bug" />
-				<DrawerRow icon={<LogOut />} label="Sign out" />
-			</>
-		),
+		footer: <DrawerRow icon={<Download />} label="Install app" />,
 	},
+	beforeEach: () => localStorage.removeItem("remit.nav.drawer.labels"),
 	globals: { viewport: { value: "mobile", isRotated: false } },
 	decorators: [
 		(Story) => (
@@ -101,6 +97,31 @@ export const Default: Story = {
 		await expect(args.onSelectNav).toHaveBeenCalledWith(
 			"personal/Family/School",
 		);
+	},
+};
+
+/** The labels wait behind one row, and the next drawer opens as this one was left. */
+export const Labels: Story = {
+	play: async ({ canvasElement, mount }) => {
+		await mount();
+		const drawer = within(canvasElement);
+		const row = () => drawer.getByRole("button", { name: "Labels" });
+		await expect(drawer.queryByRole("button", { name: /^Bills/ })).toBeNull();
+		await userEvent.click(row());
+		await expect(drawer.getByRole("button", { name: /^Bills/ })).toBeVisible();
+		await mount();
+		await expect(row()).toHaveAttribute("aria-expanded", "true");
+	},
+};
+
+/** Folded, the row stands for the label that is open. */
+export const InALabel: Story = {
+	args: { selectedNavId: "label:bills" },
+	play: async ({ canvasElement }) => {
+		const row = within(canvasElement).getByRole("button", { name: "Labels" });
+		await expect(row).toHaveAttribute("aria-current", "true");
+		await userEvent.click(row);
+		await expect(row).not.toHaveAttribute("aria-current");
 	},
 };
 

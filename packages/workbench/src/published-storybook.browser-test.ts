@@ -546,7 +546,7 @@ describe("the Storybook build published under a path prefix", () => {
 				await drag(page, await centre(page, "heading", "Folders"), 250);
 				await gone();
 			};
-			const last = drawer.getByRole("button", { name: "Report a bug" });
+			const last = drawer.getByRole("link", { name: "Travel" });
 			const first = drawer.getByRole("link", { name: /^Unified inbox/ });
 
 			await last.waitFor();
@@ -571,9 +571,8 @@ describe("the Storybook build published under a path prefix", () => {
 			await opened();
 			await expectInView(first, true);
 
-			const travel = drawer.getByRole("link", { name: "Travel" });
-			await travel.scrollIntoViewIfNeeded();
-			await travel.tap();
+			await last.scrollIntoViewIfNeeded();
+			await last.tap();
 			await gone();
 			const place = page.getByRole("heading", { level: 1, name: "Travel" });
 			await place.waitFor();
@@ -651,11 +650,14 @@ describe("the Storybook build published under a path prefix", () => {
 			await opener.tap();
 			await opened();
 			// A choice moves nothing: the chips stay under the thumb.
-			const unread = drawer.getByRole("button", { name: "Unread" });
-			const spot = await unread.boundingBox();
+			// Their row, because a pressed chip itself dips for a moment.
+			const chips = drawer
+				.getByRole("button", { name: "Unread" })
+				.locator("..");
+			const spot = await chips.boundingBox();
 			for (const choice of ["Marketing", "Personal", "Unread"]) {
 				await drawer.getByRole("button", { name: choice, exact: true }).tap();
-				assert.deepEqual(await unread.boundingBox(), spot, choice);
+				assert.deepEqual(await chips.boundingBox(), spot, choice);
 			}
 			await back(page);
 			await gone();
@@ -1104,10 +1106,12 @@ describe("the Storybook build published under a path prefix", () => {
 			}
 	});
 
-	it("ticks a row by a tap on its picture", async () => {
+	it("ticks a row by a tap after Select", async () => {
 		for (const story of ["unified-inbox", "folder"]) {
 			const { page, row, close } = await openList(story, "Q3 planning");
-			await row.getByRole("button", { name: "Select message" }).tap();
+			await row.waitFor();
+			await page.getByRole("button", { name: "Select", exact: true }).tap();
+			await row.tap();
 			await row.getByRole("button", { name: "Deselect message" }).waitFor();
 			await page.getByRole("button", { name: "Cancel selection" }).waitFor();
 			await close();
@@ -1263,8 +1267,8 @@ describe("the Storybook build published under a path prefix", () => {
 					await listIsBack(page);
 				},
 				Reply: async (page) => {
-					const subject = page.getByPlaceholder("Subject");
-					await subject.waitFor();
+					await page.getByRole("button", { name: /^To: / }).tap();
+					await page.getByPlaceholder("Subject").waitFor();
 					await page.waitForFunction(
 						() =>
 							document.querySelector<HTMLInputElement>(

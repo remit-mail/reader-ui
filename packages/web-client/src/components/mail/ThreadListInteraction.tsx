@@ -63,6 +63,9 @@ interface ThreadListInteractionValue {
 	rowInteraction: (messageId: string) => ThreadRowInteraction;
 	selectedIds: ReadonlySet<string>;
 	selectedCount: number;
+	/** Ticking has started, also while nothing is ticked yet. */
+	isSelecting: boolean;
+	startSelecting: () => void;
 	exitSelection: () => void;
 	/**
 	 * Runs a verb over the current selection by opening the wizard on it — the
@@ -211,8 +214,16 @@ export function ThreadListInteraction({
 		exitSelection,
 		handleRowSelect,
 	} = cursor;
-	const { selectedIds, selectedCount, isSelected, toggle, select, toggleAll } =
-		selection;
+	const {
+		selectedIds,
+		selectedCount,
+		isSelecting,
+		startSelecting,
+		isSelected,
+		toggle,
+		select,
+		toggleAll,
+	} = selection;
 
 	const allSelected =
 		orderedIds.length > 0 && orderedIds.every((id) => selectedIds.has(id));
@@ -384,10 +395,10 @@ export function ThreadListInteraction({
 	const cancelDelete = useCallback(() => setPendingDelete(null), []);
 
 	const clearSelectionCommand = useCallback((): boolean => {
-		if (selectedCount === 0) return false;
+		if (!isSelecting) return false;
 		exitSelection();
 		return true;
-	}, [selectedCount, exitSelection]);
+	}, [isSelecting, exitSelection]);
 
 	const hasList = orderedIds.length > 0;
 
@@ -485,6 +496,8 @@ export function ThreadListInteraction({
 			checkAgainSelection,
 			selectedIds,
 			selectedCount,
+			isSelecting,
+			startSelecting,
 			exitSelection,
 			startSelectionVerb: onSelectionVerb,
 			orderedIds,
@@ -508,6 +521,8 @@ export function ThreadListInteraction({
 			checkAgainSelection,
 			selectedIds,
 			selectedCount,
+			isSelecting,
+			startSelecting,
 			exitSelection,
 			onSelectionVerb,
 			orderedIds,
@@ -565,6 +580,8 @@ export function ThreadListSelectionBar({ title }: ThreadListSelectionBarProps) {
 	const chrome = useListHeaderChrome();
 	const {
 		selectedCount,
+		isSelecting,
+		startSelecting,
 		exitSelection,
 		startSelectionVerb,
 		orderedIds,
@@ -580,6 +597,8 @@ export function ThreadListSelectionBar({ title }: ThreadListSelectionBarProps) {
 			searchField={chrome.searchField}
 			idleSlot={chrome.idleSlot}
 			count={selectedCount}
+			selecting={isSelecting}
+			onSelect={startSelecting}
 			onCancel={exitSelection}
 			onDelete={() => startSelectionVerb("delete")}
 			onMarkRead={() => startSelectionVerb("markRead")}

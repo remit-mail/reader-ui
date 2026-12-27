@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { ChevronDown, ChevronRight } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import { isSelfRowActivation } from "../lib/row-keyboard.js";
@@ -50,7 +50,7 @@ export function CollapsedMessage({
 			</div>
 			<span
 				className={cn(
-					"w-36 truncate text-dense",
+					"w-36 truncate text-dense max-md:flex-1",
 					isUnread
 						? "font-semibold text-foreground"
 						: "font-medium text-muted-foreground",
@@ -58,7 +58,7 @@ export function CollapsedMessage({
 			>
 				{message.fromName}
 			</span>
-			<span className="min-w-0 flex-1 truncate text-xs text-faint">
+			<span className="min-w-0 flex-1 truncate text-xs text-faint max-md:hidden">
 				{message.snippet}
 			</span>
 			{trailing}
@@ -105,13 +105,14 @@ export function ExpandedMessage({
 	senderBadge,
 	trailing,
 	to,
+	foldsTo,
 	indicators,
 	actionMenu,
 	body,
 }: {
 	message: ThreadMessageData;
-	/** Collapse handler on the sender block. */
-	onHeaderClick: () => void;
+	/** Collapse handler on the sender block. Without it the message can't collapse. */
+	onHeaderClick?: () => void;
 	/**
 	 * Keyboard cursor. Rings the sender row, the way it rings a collapsed row —
 	 * never the message, which would draw an accent line down both sides of the
@@ -124,6 +125,11 @@ export function ExpandedMessage({
 	trailing?: ReactNode;
 	/** Recipient line. */
 	to?: ReactNode;
+	/**
+	 * One pane fills the screen, where only the arrow collapses the message:
+	 * "folded" leaves the recipient line to a press on the sender.
+	 */
+	foldsTo?: "folded" | "shown";
 	/** Row under the header (star / attachment / unread dot). */
 	indicators?: ReactNode;
 	/** Per-message action menu (kebab), right-aligned in the header. */
@@ -131,6 +137,13 @@ export function ExpandedMessage({
 	/** The message body: loading, failed, raw or the email itself. */
 	body: ReactNode;
 }) {
+	const [toShown, setToShown] = useState(false);
+	const onSenderClick =
+		foldsTo === undefined
+			? onHeaderClick
+			: foldsTo === "folded"
+				? () => setToShown(!toShown)
+				: undefined;
 	const sender = (
 		<>
 			<div className="flex items-baseline justify-between gap-2">
@@ -141,7 +154,9 @@ export function ExpandedMessage({
 				{trailing}
 			</div>
 			<div className="text-xs text-faint">{message.fromEmail}</div>
-			{to && <div className="text-xs text-faint">{to}</div>}
+			{to && (foldsTo !== "folded" || toShown) && (
+				<div className="text-xs text-faint">{to}</div>
+			)}
 		</>
 	);
 
@@ -161,25 +176,32 @@ export function ExpandedMessage({
 				    what a reader aims at to put a message away, so it carries the
 				    collapse itself rather than sitting beside the sender block that
 				    does. */}
-				<Button
-					variant="ghost"
-					size="icon-xs"
-					onClick={onHeaderClick}
-					aria-expanded={true}
-					aria-label="Collapse message"
-					className="-mx-1.25 text-faint aria-expanded:not-hover:bg-transparent aria-expanded:not-hover:text-faint"
-				>
-					<ChevronDown className="size-3.5" />
-				</Button>
+				{onHeaderClick && (
+					<Button
+						variant="ghost"
+						size="icon-xs"
+						onClick={onHeaderClick}
+						aria-expanded={true}
+						aria-label="Collapse message"
+						className="relative -mx-1.25 text-faint after:absolute after:-inset-2.5 aria-expanded:not-hover:bg-transparent aria-expanded:not-hover:text-faint"
+					>
+						<ChevronDown className="size-3.5" />
+					</Button>
+				)}
 				<SenderAvatar name={message.fromName} />
 				<div className="min-w-0 flex-1">
-					<button
-						type="button"
-						onClick={onHeaderClick}
-						className="w-full text-left"
-					>
-						{sender}
-					</button>
+					{onSenderClick ? (
+						<button
+							type="button"
+							onClick={onSenderClick}
+							aria-expanded={foldsTo && toShown}
+							className="w-full text-left"
+						>
+							{sender}
+						</button>
+					) : (
+						sender
+					)}
 					{indicators}
 				</div>
 				{actionMenu && <div className="shrink-0">{actionMenu}</div>}

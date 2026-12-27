@@ -1,5 +1,6 @@
 import { useRef } from "react";
-import { LoaderCircle, Paperclip, Send, Trash } from "../icons.js";
+import { Baseline, LoaderCircle, Paperclip, Send, Trash } from "../icons.js";
+import { cn } from "../lib/cn.js";
 import { Button } from "./ui/button.js";
 
 /**
@@ -39,6 +40,8 @@ export interface ComposeActionBarProps {
 	save?: ComposeSaveState;
 	/** Called with the files picked. Absent, the composer offers no attach control. */
 	onAttach?: (files: File[]) => void;
+	/** Shows and hides the formatting row. Absent, the row is always there. */
+	formatting?: { isOpen: boolean; onToggle: () => void };
 }
 
 const AttachControl = ({
@@ -119,6 +122,7 @@ export function ComposeActionBar({
 	onDiscard,
 	save = { status: "idle" },
 	onAttach,
+	formatting,
 }: ComposeActionBarProps) {
 	const sending = send.status === "sending";
 	const blockedReason = send.status === "blocked" ? send.reason : undefined;
@@ -144,6 +148,23 @@ export function ComposeActionBar({
 					Send
 				</Button>
 				{onAttach && <AttachControl disabled={sending} onAttach={onAttach} />}
+				{formatting && (
+					<Button
+						variant="ghost"
+						size="icon-lg"
+						aria-label="Formatting"
+						aria-pressed={formatting.isOpen}
+						className={cn(
+							"size-11 shrink-0",
+							formatting.isOpen && "tint [--c:var(--fabric-accent)]",
+						)}
+						// The text keeps focus, or a phone puts its keyboard away.
+						onMouseDown={(event) => event.preventDefault()}
+						onClick={formatting.onToggle}
+					>
+						<Baseline />
+					</Button>
+				)}
 				<SaveStateIndicator save={save} />
 			</div>
 			<Button

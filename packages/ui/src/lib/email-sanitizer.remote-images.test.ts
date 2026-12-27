@@ -190,3 +190,27 @@ describe("permitted external image resolver", () => {
 		}
 	});
 });
+
+describe("a skeleton has the shape the mail gives its picture", () => {
+	const shapeOf = (attributes: string): string | undefined => {
+		const { html } = createEmailSanitizer({ skeletonImages: true })(
+			`<img src="${TRACKER}" ${attributes} />`,
+		);
+		const src = /src="data:image\/svg\+xml,([^"]*)"/.exec(html)?.[1] ?? "";
+		const svg = decodeURIComponent(src);
+		assert.doesNotMatch(svg, /Image blocked/);
+		return /width="([\d.]+)" height="([\d.]+)"/.exec(svg)?.slice(1).join("x");
+	};
+
+	for (const [attributes, shape] of [
+		['width="600" height="80"', "600x80"],
+		['style="width:600px;height:80px"', "600x80"],
+		['width="600" height="80" style="width:100%;height:auto"', "600x80"],
+		['style="width:100%;max-width:600px"', "600x40"],
+		['width="24"', "24x24"],
+		["", "320x40"],
+	])
+		test(attributes || "no size", () => {
+			assert.equal(shapeOf(attributes), shape);
+		});
+});

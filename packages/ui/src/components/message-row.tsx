@@ -297,7 +297,8 @@ interface RowSelection {
  * Leading slot of a comfortable row: the avatar, with a checkbox layered over
  * it when the row is selectable. A pointer that hovers sees the checkbox; a
  * finger taps the avatar. Fixed at the avatar's 32px so the row never reflows as
- * the checkbox appears.
+ * the checkbox appears. A phone has no room for it: there only the checkbox
+ * shows, while selecting.
  */
 function ComfortableRowLeading({
 	thread,
@@ -307,11 +308,16 @@ function ComfortableRowLeading({
 	selection?: RowSelection;
 }) {
 	if (!selection) {
-		return <SenderAvatar name={thread.fromName} />;
+		return <SenderAvatar name={thread.fromName} className="max-md:hidden" />;
 	}
 	const { checked, alwaysVisible } = selection;
 	return (
-		<span className="relative size-8 shrink-0">
+		<span
+			className={cn(
+				"relative size-8 shrink-0",
+				!alwaysVisible && "max-md:hidden",
+			)}
+		>
 			<SenderAvatar
 				name={thread.fromName}
 				className={cn(

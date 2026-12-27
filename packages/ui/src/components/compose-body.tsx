@@ -83,6 +83,8 @@ export interface ComposeBodyProps {
 	insertion?: ComposeInsertion;
 	onInserted?: (version: number) => void;
 	inlineImages?: InlineImages;
+	/** Folds the formatting row away, with the language and the mode in it. */
+	toolbarHidden?: boolean;
 }
 
 /**
@@ -108,6 +110,7 @@ export const ComposeBody = ({
 	insertion,
 	onInserted,
 	inlineImages,
+	toolbarHidden,
 }: ComposeBodyProps) => {
 	const [richHtml, setRichHtml] = useState(initialHtml);
 	const [richGeneration, setRichGeneration] = useState(0);
@@ -212,6 +215,7 @@ export const ComposeBody = ({
 					initialCaret={focusSwitchedSurface ? "end" : initialCaret}
 					lang={language}
 					trailing={trailing}
+					toolbarHidden={toolbarHidden}
 					insertion={insertion}
 					onInserted={onInserted}
 				/>
@@ -224,6 +228,7 @@ export const ComposeBody = ({
 					initialCaret={focusSwitchedSurface ? "end" : initialCaret}
 					lang={language}
 					trailing={trailing}
+					toolbarHidden={toolbarHidden}
 					spellcheck={spellcheck}
 					insertion={insertion}
 					onInserted={onInserted}

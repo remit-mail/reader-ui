@@ -12,7 +12,10 @@ export function IntelligenceDrawer({
 	isOpen,
 	onClose,
 	...pane
-}: IntelligencePaneProps & { isOpen: boolean; onClose: () => void }) {
+}: Omit<IntelligencePaneProps, "onClose"> & {
+	isOpen: boolean;
+	onClose: () => void;
+}) {
 	return (
 		<SidePanel
 			open={isOpen}
@@ -22,7 +25,7 @@ export function IntelligenceDrawer({
 			fill
 			answers={{ toggleIntelligence: onClose }}
 		>
-			<IntelligencePane {...pane} />
+			<IntelligencePane {...pane} onClose={onClose} />
 		</SidePanel>
 	);
 }

@@ -199,7 +199,7 @@ export const ShortReply: Story = {
 	args: { url: `${messageUrl("lunch")}/reply` },
 	parameters: answering({ send: "unanswered" }),
 	play: async () => {
-		await page().findByRole("button", { name: "Remove ada@acme.example" });
+		await page().findByRole("button", { name: /^To: Ada Fennimore/ });
 		await page().findByText("Ada Fennimore wrote:");
 		await page().findByTestId("compose-body");
 		const before = places();

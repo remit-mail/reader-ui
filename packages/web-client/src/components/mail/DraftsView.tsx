@@ -140,7 +140,7 @@ const RemitDraftRow = ({
 			isPhone && phoneRowClass,
 		)}
 	>
-		<FileText className="size-7 shrink-0 text-muted-foreground mt-0.5" />
+		<FileText className="size-7 shrink-0 text-muted-foreground mt-0.5 max-md:hidden" />
 		<span className="flex min-w-0 flex-1 flex-col">
 			<ComfortableRowTextContent thread={row} />
 			{problem && (
@@ -204,7 +204,7 @@ const ImapDraftRow = ({
 			{unread && (
 				<span className="absolute left-1.5 top-1/2 size-1.5 -translate-y-1/2 rounded-full bg-primary" />
 			)}
-			<SenderAvatar name={row.fromName} />
+			<SenderAvatar name={row.fromName} className="max-md:hidden" />
 			<ComfortableRowTextContent thread={row} />
 		</button>
 	);

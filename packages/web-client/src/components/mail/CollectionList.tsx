@@ -35,13 +35,14 @@ import {
 	useMemo,
 	useRef,
 } from "react";
+import { useBackLeavesSelection } from "../../hooks/useBackLeavesSelection";
 import type { CollectionListData } from "../../hooks/useCollectionList";
 import type { OnDeleteMessages } from "../../hooks/useDeleteMessages";
 import {
 	isSyncingPhase,
 	useInitialSyncProgress,
 } from "../../hooks/useInitialSyncProgress";
-import { useIsDesktop } from "../../hooks/useMediaQuery";
+import { useLayoutTier } from "../../hooks/useLayoutTier";
 import type { useMoveMessages } from "../../hooks/useMoveMessages";
 import { useRefreshControl } from "../../hooks/useRefreshControl";
 import { useRowSwipes } from "../../hooks/useRowSwipes";
@@ -66,6 +67,7 @@ import { LoadMore } from "./LoadMore";
 import { MailViewChrome } from "./MailViewChrome";
 import type { MessageListCommands } from "./MessageList";
 import { MessageRow } from "./MessageRow";
+import { PullToRefresh } from "./PullToRefresh";
 import { SelectionWizardHost } from "./SelectionWizardHost";
 import {
 	type OpenMessageOptions,
@@ -93,7 +95,8 @@ function CollectionWizardHost({
 	rows: readonly ThreadRowData[];
 	verb: Verb;
 }) {
-	const { selectedIds, exitSelection } = useThreadListSelection();
+	const { selectedIds, isSelecting, exitSelection } = useThreadListSelection();
+	useBackLeavesSelection(isSelecting, exitSelection);
 	const selection = useMemo(
 		() => wizardSelectionFrom(rows, selectedIds),
 		[rows, selectedIds],
@@ -124,6 +127,12 @@ function CollectionMessageListPane(
 			listBody={searchResults ?? props.listBody}
 		/>
 	);
+}
+
+function CollectionListEnd() {
+	const { listEnd } = useListHeaderChrome();
+	const { isSelecting } = useThreadListSelection();
+	return !isSelecting && listEnd;
 }
 
 interface CollectionListProps {
@@ -188,7 +197,7 @@ export function CollectionList({
 		reach,
 	} = list;
 	const { accounts } = useMailContext();
-	const isDesktop = useIsDesktop();
+	const tier = useLayoutTier();
 	const wizard = useSelectionWizard();
 	const scopeSearchToMailbox = useScopeSearchToMailbox();
 
@@ -256,9 +265,10 @@ export function CollectionList({
 	} = useRefreshControl(feedingIds, { reload: refetch });
 	// Memoized: a fresh element would re-render every consumer of the header's
 	// chrome, the rows among them.
+	const pullsToRefresh = isUnifiedInbox && tier === "phone";
 	const refreshControl = useMemo(
 		() =>
-			isUnifiedInbox ? (
+			isUnifiedInbox && !pullsToRefresh ? (
 				<RefreshButton
 					state={refreshState}
 					onRefresh={refresh}
@@ -269,6 +279,7 @@ export function CollectionList({
 			) : undefined,
 		[
 			isUnifiedInbox,
+			pullsToRefresh,
 			refreshState,
 			refresh,
 			refreshError,
@@ -370,8 +381,40 @@ export function CollectionList({
 					))}
 				</div>
 				{loadMore}
+				<CollectionListEnd />
 			</div>
 		</div>
+	);
+
+	const interactiveList = (
+		<ThreadListInteraction
+			selectedMessageId={selectedMessageId}
+			rows={rows}
+			onOpen={openRow}
+			onDeleteMessages={onDeleteMessages}
+			onSelectionVerb={wizard.start}
+			commandsRef={commandsRef}
+			onTriageContextChange={onTriageContextChange}
+		>
+			<CollectionMessageListPane
+				listState={listState}
+				stale={shownSearch.answer === "kept"}
+				listFilter={listFilter}
+				// A collection spans accounts and folders, so it is never "this
+				// mailbox". It names itself.
+				listScopeLabel={title}
+				// The typed tokens narrow the list too, but `listFilter` already
+				// names them, and a headline saying one narrowing twice reads as two.
+				searchQuery={searchText || undefined}
+				errorMessage={failure?.message}
+				onRetry={failure?.onRetry}
+				onReportError={handleReportError}
+				isDesktop={tier === "desktop"}
+				selectionBar={<ThreadListSelectionBar title={title} />}
+				listBody={isFirstSync ? <ListSyncing sync={sync} /> : listBody}
+			/>
+			<CollectionWizardHost rows={rows} verb={wizard.verb} />
+		</ThreadListInteraction>
 	);
 
 	return (
@@ -398,34 +441,11 @@ export function CollectionList({
 			spamOffer={spamOffer}
 			refreshControl={refreshControl}
 		>
-			<ThreadListInteraction
-				selectedMessageId={selectedMessageId}
-				rows={rows}
-				onOpen={openRow}
-				onDeleteMessages={onDeleteMessages}
-				onSelectionVerb={wizard.start}
-				commandsRef={commandsRef}
-				onTriageContextChange={onTriageContextChange}
-			>
-				<CollectionMessageListPane
-					listState={listState}
-					stale={shownSearch.answer === "kept"}
-					listFilter={listFilter}
-					// A collection spans accounts and folders, so it is never "this
-					// mailbox". It names itself.
-					listScopeLabel={title}
-					// The typed tokens narrow the list too, but `listFilter` already
-					// names them, and a headline saying one narrowing twice reads as two.
-					searchQuery={searchText || undefined}
-					errorMessage={failure?.message}
-					onRetry={failure?.onRetry}
-					onReportError={handleReportError}
-					isDesktop={isDesktop}
-					selectionBar={<ThreadListSelectionBar title={title} />}
-					listBody={isFirstSync ? <ListSyncing sync={sync} /> : listBody}
-				/>
-				<CollectionWizardHost rows={rows} verb={wizard.verb} />
-			</ThreadListInteraction>
+			{pullsToRefresh ? (
+				<PullToRefresh onRefresh={refresh}>{interactiveList}</PullToRefresh>
+			) : (
+				interactiveList
+			)}
 		</MailViewChrome>
 	);
 }

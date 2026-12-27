@@ -1,22 +1,37 @@
 import { PullToRefresh as FabricPullToRefresh } from "@remit/ui";
 import type { ReactNode } from "react";
+import { useErrorBanners } from "../ui/error-banner-context";
 
-import { useTriggerSync } from "../../hooks/useTriggerSync";
+/** A round over every account can take minutes, and the list hangs lower meanwhile. */
+const LIST_WAITS_MS = 3000;
 
 interface PullToRefreshProps {
-	/** Absent until the folder's account is known, and then a pull does nothing. */
-	accountId: string | undefined;
+	/** `refresh` of `useRefreshControl`. */
+	onRefresh: () => Promise<string | undefined>;
 	children: ReactNode;
 }
 
-/** A pull syncs the account; while a sync runs, another pull starts none. */
-export const PullToRefresh = ({ accountId, children }: PullToRefreshProps) => {
-	const { triggerAsync, isPending } = useTriggerSync();
+/** A pull asks for new mail. */
+export const PullToRefresh = ({ onRefresh, children }: PullToRefreshProps) => {
+	const { pushError } = useErrorBanners();
+
+	const refresh = async (): Promise<void> => {
+		const failure = await onRefresh();
+		if (!failure) return;
+		pushError({
+			title: "Couldn't check for new mail",
+			detail: failure,
+			onRetry: () => void refresh(),
+		});
+	};
 
 	return (
 		<FabricPullToRefresh
 			onRefresh={() =>
-				isPending || !accountId ? Promise.resolve() : triggerAsync(accountId)
+				Promise.race([
+					refresh(),
+					new Promise((resolve) => setTimeout(resolve, LIST_WAITS_MS)),
+				])
 			}
 		>
 			{children}

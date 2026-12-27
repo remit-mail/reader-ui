@@ -30,13 +30,10 @@ const opened = (): DraftSession =>
 const typed = (): DraftSession => {
 	const session = opened();
 	if (session.mode !== "quick") throw new Error("not open");
-	return reduce(
-		reduce(session, {
-			type: "change",
-			draft: { ...session.draft, title: "Design review", location: "Room 3" },
-		}),
-		{ type: "typed" },
-	);
+	return reduce(session, {
+		type: "change",
+		draft: { ...session.draft, title: "Design review", location: "Room 3" },
+	});
 };
 
 describe("a dragged range", () => {
@@ -70,24 +67,15 @@ describe("a press outside quick-create", () => {
 			layers: none,
 		});
 
-	it("closes an untouched draft, and the click on the grid starts no range", () => {
-		assert.deepEqual(reduce(opened(), { type: "outside" }), IDLE);
-		assert.deepEqual(click(opened()), IDLE);
+	it("closes a typed draft, and the click on the grid starts no range", () => {
+		assert.deepEqual(reduce(typed(), { type: "outside" }), IDLE);
+		assert.deepEqual(click(typed()), IDLE);
 		assert.equal(click(IDLE).mode, "quick");
 	});
 
-	it("leaves a typed draft as it was", () => {
-		const session = typed();
-		assert.equal(reduce(session, { type: "outside" }), session);
-		assert.equal(click(session), session);
-	});
-
-	it("leaves a typed draft that failed to save", () => {
-		const failed = reduce(reduce(typed(), { type: "save" }), {
-			type: "save-failed",
-			problem: "The server didn't answer",
-		});
-		assert.equal(reduce(failed, { type: "outside" }), failed);
+	it("waits for a save that is on its way", () => {
+		const saving = reduce(typed(), { type: "save" });
+		assert.equal(reduce(saving, { type: "outside" }), saving);
 	});
 });
 
