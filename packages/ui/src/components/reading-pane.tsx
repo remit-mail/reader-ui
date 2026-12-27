@@ -50,7 +50,7 @@ export function CollapsedMessage({
 			</div>
 			<span
 				className={cn(
-					"w-36 truncate text-dense",
+					"w-36 truncate text-dense max-md:flex-1",
 					isUnread
 						? "font-semibold text-foreground"
 						: "font-medium text-muted-foreground",
@@ -58,7 +58,7 @@ export function CollapsedMessage({
 			>
 				{message.fromName}
 			</span>
-			<span className="min-w-0 flex-1 truncate text-xs text-faint">
+			<span className="min-w-0 flex-1 truncate text-xs text-faint max-md:hidden">
 				{message.snippet}
 			</span>
 			{trailing}
@@ -110,8 +110,8 @@ export function ExpandedMessage({
 	body,
 }: {
 	message: ThreadMessageData;
-	/** Collapse handler on the sender block. */
-	onHeaderClick: () => void;
+	/** Collapse handler on the sender block. Without it the message can't collapse. */
+	onHeaderClick?: () => void;
 	/**
 	 * Keyboard cursor. Rings the sender row, the way it rings a collapsed row —
 	 * never the message, which would draw an accent line down both sides of the
@@ -161,25 +161,31 @@ export function ExpandedMessage({
 				    what a reader aims at to put a message away, so it carries the
 				    collapse itself rather than sitting beside the sender block that
 				    does. */}
-				<Button
-					variant="ghost"
-					size="icon-xs"
-					onClick={onHeaderClick}
-					aria-expanded={true}
-					aria-label="Collapse message"
-					className="-mx-1.25 text-faint aria-expanded:not-hover:bg-transparent aria-expanded:not-hover:text-faint"
-				>
-					<ChevronDown className="size-3.5" />
-				</Button>
+				{onHeaderClick && (
+					<Button
+						variant="ghost"
+						size="icon-xs"
+						onClick={onHeaderClick}
+						aria-expanded={true}
+						aria-label="Collapse message"
+						className="-mx-1.25 text-faint aria-expanded:not-hover:bg-transparent aria-expanded:not-hover:text-faint"
+					>
+						<ChevronDown className="size-3.5" />
+					</Button>
+				)}
 				<SenderAvatar name={message.fromName} />
 				<div className="min-w-0 flex-1">
-					<button
-						type="button"
-						onClick={onHeaderClick}
-						className="w-full text-left"
-					>
-						{sender}
-					</button>
+					{onHeaderClick ? (
+						<button
+							type="button"
+							onClick={onHeaderClick}
+							className="w-full text-left"
+						>
+							{sender}
+						</button>
+					) : (
+						sender
+					)}
 					{indicators}
 				</div>
 				{actionMenu && <div className="shrink-0">{actionMenu}</div>}

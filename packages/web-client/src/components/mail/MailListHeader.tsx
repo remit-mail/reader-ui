@@ -524,7 +524,8 @@ export function MailListHeader({
 			),
 			titleMeta: (
 				<>
-					{unreadCount === null ? null : (
+					{unreadCount === null ||
+					(tier === "phone" && unreadCount === 0) ? null : (
 						<span className="shrink-0 text-xs text-faint">
 							{unreadCount.toLocaleString()} unread
 						</span>
@@ -538,6 +539,7 @@ export function MailListHeader({
 		[
 			title,
 			unreadCount,
+			tier,
 			searchExpanded,
 			resultsPane,
 			makeFilterAction,

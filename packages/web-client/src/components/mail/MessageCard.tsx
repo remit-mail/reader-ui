@@ -23,7 +23,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useNoConnection } from "../../hooks/useNoConnection";
 import { toDisplayCategory } from "../../lib/display-category";
 import { whyItFailed } from "../../lib/error-classifier";
-import { formatDatePreset } from "../../lib/format";
+import { formatDatePreset, formatEmailDateTime } from "../../lib/format";
 import {
 	isMessageGoneFromServerError,
 	isMessageNotFoundError,
@@ -116,6 +116,8 @@ interface MessageCardProps {
 	 * card shows no star and no menu of its own.
 	 */
 	mobile?: boolean;
+	/** The only email in its conversation. In one pane it then has nothing to fold for. */
+	alone?: boolean;
 	/**
 	 * Mobile only: opens the bar's drawer for this message. Left out for an email
 	 * that is alone in its conversation, and while the bar isn't there.
@@ -129,14 +131,18 @@ const CollapsedCard = ({
 	onToggle,
 	onToggleStar,
 	isStarPending,
+	mobile,
 }: {
 	threadMessage: RemitImapThreadMessageResponse;
 	isFocused?: boolean;
 	onToggle: () => void;
 	onToggleStar: () => void;
 	isStarPending?: boolean;
+	mobile?: boolean;
 }) => {
-	const date = formatDatePreset(threadMessage.sentDate, "datetime");
+	const date = mobile
+		? formatEmailDateTime(threadMessage.sentDate)
+		: formatDatePreset(threadMessage.sentDate, "datetime");
 	const message = toThreadMessageData(threadMessage);
 
 	return (
@@ -188,6 +194,7 @@ const ExpandedCard = ({
 	showRaw,
 	onToggleRaw,
 	mobile,
+	alone,
 	onMore,
 }: {
 	threadMessage: RemitImapThreadMessageResponse;
@@ -205,10 +212,13 @@ const ExpandedCard = ({
 	showRaw: boolean;
 	onToggleRaw: () => void;
 	mobile?: boolean;
+	alone?: boolean;
 	onMore?: () => void;
 }) => {
 	const checkAgain = useCheckAgain();
-	const date = formatDatePreset(threadMessage.sentDate, "long");
+	const date = mobile
+		? formatEmailDateTime(threadMessage.sentDate)
+		: formatDatePreset(threadMessage.sentDate, "long");
 	const isUnread = !threadMessage.isRead;
 	const isTrusted =
 		messageData?.envelope.from[0]?.flags?.trusted?.value === true;
@@ -237,7 +247,7 @@ const ExpandedCard = ({
 		<ExpandedMessage
 			message={message}
 			isFocused={mobile ? false : isFocused}
-			onHeaderClick={onToggle}
+			onHeaderClick={mobile && alone ? undefined : onToggle}
 			senderBadge={isTrusted && !isBlocked ? <TrustedSenderBadge /> : undefined}
 			trailing={
 				<span data-testid="message-date" className="text-xs text-faint">
@@ -392,6 +402,7 @@ export const MessageCard = ({
 	showRaw,
 	onToggleRaw,
 	mobile,
+	alone,
 	onMore,
 }: MessageCardProps) => {
 	const {
@@ -423,6 +434,7 @@ export const MessageCard = ({
 				onToggle={onToggle}
 				onToggleStar={onToggleStar}
 				isStarPending={isStarPending}
+				mobile={mobile}
 			/>
 		);
 	}
@@ -444,6 +456,7 @@ export const MessageCard = ({
 			showRaw={showRaw}
 			onToggleRaw={onToggleRaw}
 			mobile={mobile}
+			alone={alone}
 			onMore={onMore}
 		/>
 	);

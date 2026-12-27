@@ -15,7 +15,6 @@ import {
 	useSelection,
 	type Verb,
 } from "@remit/ui";
-import { useBlocker } from "@tanstack/react-router";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { RefObject } from "react";
 import {
@@ -27,6 +26,7 @@ import {
 	useState,
 } from "react";
 import { useJunkMailbox } from "../../hooks/useArchiveMailbox";
+import { useBackLeavesSelection } from "../../hooks/useBackLeavesSelection";
 import type { OnDeleteMessages } from "../../hooks/useDeleteMessages";
 import { useDeleteOutcome } from "../../hooks/useDeleteOutcome";
 import {
@@ -64,13 +64,8 @@ import { tabStopId } from "../../lib/list-focus";
 import { useListHeaderChrome } from "../../lib/list-header-chrome";
 import { listVerbRequest } from "../../lib/list-verb-request";
 import { resolveSelectionAccountScope } from "../../lib/selection-account-scope";
-import { shouldExitSelectionOnNavigate } from "../../lib/selection-mode";
 import type { WizardSelectionMessage } from "../../lib/wizard-selection";
-import {
-	useOpenThread,
-	useSelectionWizard,
-	useWizardStepValue,
-} from "../../routing";
+import { useOpenThread, useSelectionWizard } from "../../routing";
 import { useErrorBanners } from "../ui/error-banner-context";
 import { checkAgainRequestOfThread, useCheckAgain } from "./CheckAgainProvider";
 import { DeleteConfirmDialog } from "./DeleteConfirmDialog";
@@ -255,7 +250,6 @@ export const MessageList = ({
 	const isDesktop = useIsDesktop();
 	const wizard = useSelectionWizard();
 	const { verb: wizardVerb, start: startWizard, startFromSearch } = wizard;
-	const wizardStep = useWizardStepValue();
 	const isSearching = !!searchQuery?.trim();
 	const listHeaderChrome = useListHeaderChrome();
 	const { labels } = useSidebar();
@@ -390,6 +384,8 @@ export const MessageList = ({
 		ticks,
 		selectedCount,
 		hasSelection,
+		isSelecting,
+		startSelecting,
 		isSelected: isChecked,
 		toggle: toggleCheck,
 		select,
@@ -401,10 +397,7 @@ export const MessageList = ({
 		intersectWith,
 	} = useSelection(endsSelection ? undefined : wholeSearchRows);
 
-	// The selection count is the only source of truth for whether the list is
-	// in multi-select mode (#115). A separate flag needs an effect to reconcile
-	// it back to the count, and across that render the two disagree.
-	const isMultiSelectMode = deriveIsMultiSelectMode(selectedCount, isDesktop);
+	const isMultiSelectMode = deriveIsMultiSelectMode(isSelecting, isDesktop);
 
 	// The whole search stays selected only while the ticks stay as they were. A row
 	// that is unticked, Escape and Back end it, and its count. A run goes on, and
@@ -887,8 +880,7 @@ export const MessageList = ({
 		onMoveMessages,
 	});
 
-	// Mobile: a long press enters multi-select mode by starting a selection —
-	// the mode follows from the count, there is no flag to set.
+	// Mobile: a long press enters multi-select mode by starting a selection.
 	const handleLongPress = useCallback(
 		(messageId: string) => {
 			if (!isDesktop) {
@@ -1029,21 +1021,7 @@ export const MessageList = ({
 		exitSelection();
 	}, [mailboxId, exitSelection]);
 
-	// The back gesture (Android's back button, the browser's back) leaves
-	// selection mode rather than the route. Only `BACK` is intercepted, so a
-	// navigation the app itself starts — opening a message, switching mailboxes
-	// — is never blocked, and the blocker is off entirely with nothing selected.
-	useBlocker({
-		shouldBlockFn: ({ action }) => {
-			if (!shouldExitSelectionOnNavigate(action, hasSelection, wizardStep)) {
-				return false;
-			}
-			exitSelection();
-			return true;
-		},
-		enableBeforeUnload: false,
-		disabled: !hasSelection || wizardStep !== undefined,
-	});
+	useBackLeavesSelection(isSelecting, exitSelection);
 
 	// Load more when scrolling near the bottom
 	useEffect(() => {
@@ -1101,7 +1079,7 @@ export const MessageList = ({
 			extendSelectUp: extendRangeUp,
 			selectAll: handleSelectAll,
 			clearSelection: () => {
-				if (!hasSelection) return false;
+				if (!isSelecting) return false;
 				exitSelection();
 				return true;
 			},
@@ -1123,7 +1101,7 @@ export const MessageList = ({
 		extendRangeDown,
 		extendRangeUp,
 		handleSelectAll,
-		hasSelection,
+		isSelecting,
 		exitSelection,
 		requestVerb,
 		toggleDensity,
@@ -1276,6 +1254,8 @@ export const MessageList = ({
 			searchField={listHeaderChrome.searchField}
 			idleSlot={listHeaderChrome.idleSlot}
 			count={selectionCount}
+			selecting={isMultiSelectMode}
+			onSelect={startSelecting}
 			onCancel={handleSelectionCancel}
 			onDelete={() => startWizard("delete")}
 			onMove={() => startWizard("move")}

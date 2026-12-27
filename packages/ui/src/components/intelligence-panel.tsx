@@ -354,7 +354,7 @@ export function IntelligencePanel({
 
 					<IntelligenceSection
 						label="Coming soon"
-						className="border-b-0 opacity-70"
+						className="border-b-0 opacity-70 max-md:hidden"
 					>
 						<div className="space-y-2">
 							<div className="flex items-start gap-2 rounded-md border border-dashed border-border p-2">

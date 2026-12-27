@@ -548,6 +548,7 @@ export const ConversationView = ({
 						showRaw={rawIds.has(message.messageId)}
 						onToggleRaw={() => toggleRaw(message.messageId)}
 						mobile={mobile}
+						alone={messageCount === 1 && !hasNextPage}
 						// The bar holds the drawer.
 						onMore={
 							barEmail && messageCount > 1

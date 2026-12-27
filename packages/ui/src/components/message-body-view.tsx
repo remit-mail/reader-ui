@@ -6,6 +6,8 @@ import {
 	type EmailRenderCategory,
 } from "../lib/email-render-treatment.js";
 import { createEmailSanitizer } from "../lib/email-sanitizer.js";
+import { PHONE_MEDIA_QUERY } from "../lib/layout-breakpoints.js";
+import { useMatchMedia } from "../lib/use-match-media.js";
 import { IsolatedEmailFrame } from "./isolated-email-frame.js";
 
 export type { EmailRenderCategory } from "../lib/email-render-treatment.js";
@@ -107,6 +109,7 @@ export const MessageBodyView = ({
 	className,
 	renderBlockedNotice,
 }: MessageBodyViewProps) => {
+	const isPhone = useMatchMedia(PHONE_MEDIA_QUERY);
 	const plan = useMemo(
 		() => ({
 			html,
@@ -129,6 +132,7 @@ export const MessageBodyView = ({
 		const sanitize = createEmailSanitizer({
 			allowExternalImages: allowImages,
 			resolveCid,
+			skeletonImages: isPhone,
 			resolveExternalImage: loadExternalImage
 				? (url) => {
 						plan.urls.add(url);
@@ -137,7 +141,7 @@ export const MessageBodyView = ({
 				: undefined,
 		});
 		return sanitize(html);
-	}, [html, allowImages, resolveCid, loadExternalImage, loaded, plan]);
+	}, [html, allowImages, resolveCid, isPhone, loadExternalImage, loaded, plan]);
 	useEffect(() => {
 		if (!allowImages || !loadExternalImage) return;
 		let stopped = false;

@@ -16,7 +16,7 @@ import { useFolderLabelTranslator } from "../../hooks/useFolderLabelTranslator";
 import { useAccountFolders } from "../../hooks/useSidebar";
 import { useToggleTrusted } from "../../hooks/useToggleTrusted";
 import { buildMailboxRoleMap } from "../../lib/folder-roles";
-import { formatDatePreset } from "../../lib/format";
+import { formatEmailDateTime } from "../../lib/format";
 import { useMailContext } from "../../lib/mail-context";
 import { buildMoveOptions, folderDelimiter } from "../../lib/move-options";
 import type { ReplyMode } from "../../routing";
@@ -50,14 +50,6 @@ interface OpenEmailBarProps {
 }
 
 const senderOf = (email: Email) => email.fromName ?? email.fromEmail ?? "?";
-
-const timeOf = ({ sentDate }: Email) =>
-	formatDatePreset(
-		sentDate,
-		new Date(sentDate).toDateString() === new Date().toDateString()
-			? "time"
-			: "datetime",
-	);
 
 /** The bar at the foot of an open email on a phone, on this email's own data. */
 export function OpenEmailBar({
@@ -108,7 +100,9 @@ export function OpenEmailBar({
 		<ReadingBar
 			from={senderOf(about)}
 			actsOn={
-				saysWhich ? { from: senderOf(email), at: timeOf(email) } : undefined
+				saysWhich
+					? { from: senderOf(email), at: formatEmailDateTime(email.sentDate) }
+					: undefined
 			}
 			onTrash={bar.trash}
 			inTrash={bar.inTrash}
