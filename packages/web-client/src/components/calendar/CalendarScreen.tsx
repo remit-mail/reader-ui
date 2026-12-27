@@ -28,7 +28,6 @@ import {
 import {
 	calendarInstanceId,
 	deviceTimeZone,
-	type TickRefused,
 	useAgendaFreeTime,
 	useCalendars,
 	useTaskTicks,
@@ -135,29 +134,24 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 	const { errors, pushError } = useErrorBanners();
 	const toggleTask = useCallback(
 		(calendarTaskId: string) => {
-			const tick = async (last?: TickRefused) => {
-				// Its week can be let go or lose it while the banner of a failure stands.
-				const task = storedTask(calendarTaskId) ?? last?.task;
-				// It went a moment ago, and the calendar still has to lose it.
-				if (!task) return;
-				const outcome = await tickTask(task, last?.completed);
-				if (!outcome) return;
-				const why = outcome.conflict
-					? "it changed while you were looking at it."
-					: outcome.message;
+			const task = storedTask(calendarTaskId);
+			// It went a moment ago, and the calendar still has to lose it.
+			if (!task) return;
+			const tick = async (completed?: boolean) => {
+				const refused = await tickTask(task, completed);
+				if (!refused) return;
 				pushError({
 					title: "Couldn't save this task",
-					detail: `${task.summary}: ${why}`,
-					reportDetail: why,
+					detail: `${task.summary}: ${refused.message}`,
+					reportDetail: refused.message,
 					target: calendarTaskId,
 					unsolved: { wanted: "ticked", ids: [calendarTaskId] },
-					onRetry: outcome.conflict ? retry : () => void tick(outcome),
-					retryLabel: outcome.conflict ? "Reload the week" : undefined,
+					onRetry: () => void tick(refused.completed),
 				});
 			};
 			void tick();
 		},
-		[storedTask, tickTask, pushError, retry],
+		[storedTask, tickTask, pushError],
 	);
 	const moves = useEventMoves(
 		storedEvents,
