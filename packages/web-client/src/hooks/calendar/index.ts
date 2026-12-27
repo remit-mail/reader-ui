@@ -113,7 +113,7 @@ export {
 } from "./useCalendarWrites";
 export { useDraftClashes } from "./useDraftClashes";
 export { type MoveEvent, useMoveEvent } from "./useMoveEvent";
-export { type TickRefused, useTaskTicks } from "./useTaskTicks";
+export { useTaskTicks } from "./useTaskTicks";
 export {
 	addDays,
 	type CalendarWindow,
