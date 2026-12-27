@@ -84,6 +84,8 @@ let onMove: (() => Promise<Response>) | undefined;
 let isListedEverywhere = false;
 /** Starred and labels list the mail too when it is in Trash. */
 let isTrashListed = false;
+/** Holds the answer to a delete back. */
+let deleteIsAnswered: Promise<void> | undefined;
 /** Holds the conversation back until it is there. */
 let conversationIsHere: Promise<void> | undefined;
 
@@ -91,6 +93,7 @@ afterEach(() => {
 	facts = {};
 	onMove = undefined;
 	conversationIsHere = undefined;
+	deleteIsAnswered = undefined;
 	isListedEverywhere = false;
 	isTrashListed = false;
 	harness?.close();
@@ -124,11 +127,12 @@ const openMail = async (
 	{
 		folder = INBOX,
 		list = options === PHONE ? "inbox" : folder,
-	}: { folder?: string; list?: string } = {},
+		othersIn = "sent",
+	}: { folder?: string; list?: string; othersIn?: string } = {},
 ) => {
 	folderOf = new Map([
 		[MESSAGE_ID, folder],
-		...others.map((id) => [id, "sent"] as const),
+		...others.map((id) => [id, othersIn] as const),
 	]);
 	http = mockFetch(async ({ path, body }) => {
 		if (path === "/config") return makeConfig([account]);
@@ -139,6 +143,7 @@ const openMail = async (
 			return { successCount: 1, failureCount: 0 };
 		}
 		if (path === "/messages/delete") {
+			await deleteIsAnswered;
 			const { messageIds, expectedMailboxId, permanent } = body as {
 				messageIds: string[];
 				expectedMailboxId?: string;
@@ -178,7 +183,11 @@ const openMail = async (
 		}
 		if (path.endsWith(`/threads/${THREAD_ID}/messages`)) {
 			await conversationIsHere;
-			return { items: rowsWhere(() => true).items.reverse() };
+			return {
+				items: rowsWhere(() => true)
+					.items.filter(({ threadId }) => threadId === THREAD_ID)
+					.reverse(),
+			};
 		}
 		if (path.includes("/messages/")) return describedMessage;
 		const listed = path.match(/\/mailboxes\/([^/]+)\/threads/)?.[1];
@@ -391,39 +400,76 @@ describe("mail that was put in another folder after it was opened", () => {
 		});
 	}
 
-	for (const list of ["flagged", "label/label-1", "inbox?q=project"])
-		it(`stays there on # in /${list}, which still lists it, until # is pressed again`, async () => {
-			isListedEverywhere = true;
-			const inEveryList = {
-				accountId: "acc-1",
-				hasStars: true,
-				subject: "project",
-			};
-			facts = {
-				[MESSAGE_ID]: inEveryList,
-				"msg-next": { ...inEveryList, threadId: "thread-next" },
-			};
-			const { mounted } = await openMail(DESKTOP, ["msg-next"], { list });
-			assert.equal(mounted.queryAll("[data-message-id]").length, 2);
-			folderOf.set(MESSAGE_ID, "invoices");
-			mounted.queryClient.invalidateQueries();
-			await settle(mounted);
+	/** Two mails of two conversations, in every list, with the first one open. */
+	const openFirstOfTwo = async (list: string) => {
+		isListedEverywhere = true;
+		const inEveryList = {
+			accountId: "acc-1",
+			hasStars: true,
+			subject: "project",
+		};
+		facts = {
+			[MESSAGE_ID]: inEveryList,
+			"msg-next": { ...inEveryList, threadId: "thread-next" },
+		};
+		return openMail(DESKTOP, ["msg-next"], { list, othersIn: INBOX });
+	};
 
-			await pressKey(mounted, "#");
+	for (const list of ["flagged", "label/label-1", "inbox?q=project", INBOX])
+		for (const isReadAgain of [false, true])
+			it(`stays there on # in /${list}, and so does the next mail, until # is pressed again, ${isReadAgain ? "once the list was read again" : "while the app doesn't know yet"}`, async () => {
+				const { mounted } = await openFirstOfTwo(list);
+				folderOf.set(MESSAGE_ID, "invoices");
+				if (isReadAgain) mounted.queryClient.invalidateQueries();
+				await settle(mounted);
 
-			assert.deepEqual(inFolders(), {
-				[MESSAGE_ID]: "invoices",
-				"msg-next": "sent",
+				await pressKey(mounted, "#");
+
+				assert.deepEqual(inFolders(), {
+					[MESSAGE_ID]: "invoices",
+					"msg-next": INBOX,
+				});
+				assert.match(mounted.text(), LEFT_ALONE);
+
+				await pressKey(mounted, "#");
+
+				assert.deepEqual(inFolders(), {
+					[MESSAGE_ID]: "trash",
+					"msg-next": INBOX,
+				});
 			});
-			assert.match(mounted.text(), LEFT_ALONE);
 
-			await pressKey(mounted, "#");
+	it("stays there on # in its folder, and the rest of its conversation too", async () => {
+		const { mounted } = await openMail(DESKTOP, [REPLY_ID]);
+		folderOf.set(MESSAGE_ID, "invoices");
+		mounted.queryClient.invalidateQueries();
+		await settle(mounted);
 
-			assert.deepEqual(inFolders(), {
-				[MESSAGE_ID]: "trash",
-				"msg-next": "sent",
-			});
+		await pressKey(mounted, "#");
+		await pressKey(mounted, "#");
+
+		assert.deepEqual(inFolders(), {
+			[MESSAGE_ID]: "trash",
+			[REPLY_ID]: "sent",
 		});
+	});
+
+	it("does not take the place of a reply the person began on the next mail", async () => {
+		const { mounted, router } = await openFirstOfTwo(INBOX);
+		const answer = Promise.withResolvers<void>();
+		deleteIsAnswered = answer.promise;
+		folderOf.set(MESSAGE_ID, "invoices");
+		await pressKey(mounted, "#");
+		assert.match(router.state.location.pathname, /msg-next$/);
+		await pressKey(mounted, "r");
+		const reply = router.state.location.pathname;
+
+		answer.resolve();
+		await settle(mounted);
+
+		assert.match(mounted.text(), LEFT_ALONE);
+		assert.equal(router.state.location.pathname, reply);
+	});
 });
 
 describe("mail that was put in another folder after Remit gave a copy of it up", () => {
@@ -531,6 +577,27 @@ describe("mail that was put in Trash after it was opened", () => {
 			assert.deepEqual(inFolders(), { [MESSAGE_ID]: "trash" });
 			assert.equal(router.state.location.pathname, `/mail/${list}`);
 		});
+
+	it("stays there on a second # in /flagged, after the first one was refused", async () => {
+		isListedEverywhere = true;
+		isTrashListed = true;
+		facts[MESSAGE_ID] = { accountId: "acc-1", hasStars: true };
+		facts["msg-next"] = { ...facts[MESSAGE_ID], threadId: "thread-next" };
+		const { mounted } = await openMail(DESKTOP, ["msg-next"], {
+			list: "flagged",
+		});
+		folderOf.set(MESSAGE_ID, "trash");
+		await pressKey(mounted, "#");
+		assert.match(mounted.text(), LEFT_ALONE);
+
+		await pressKey(mounted, "#");
+
+		assert.doesNotMatch(mounted.text(), /Permanently delete|Couldn't/);
+		assert.deepEqual(inFolders(), {
+			[MESSAGE_ID]: "trash",
+			"msg-next": "sent",
+		});
+	});
 
 	for (const [where, options] of [
 		["a phone", PHONE],

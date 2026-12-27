@@ -27,7 +27,10 @@ import {
 	useState,
 } from "react";
 import { useJunkMailbox } from "../../hooks/useArchiveMailbox";
-import type { OnDeleteMessages } from "../../hooks/useDeleteMessages";
+import type {
+	OnDeleteMessages,
+	PlacedTarget,
+} from "../../hooks/useDeleteMessages";
 import { useDeleteOutcome } from "../../hooks/useDeleteOutcome";
 import {
 	type EscalationSearchQuery,
@@ -63,10 +66,13 @@ import { junkDestination } from "../../lib/junk-destination";
 import { tabStopId } from "../../lib/list-focus";
 import { useListHeaderChrome } from "../../lib/list-header-chrome";
 import { listVerbRequest } from "../../lib/list-verb-request";
+import { asOpened } from "../../lib/opened-folders";
 import { resolveSelectionAccountScope } from "../../lib/selection-account-scope";
 import { shouldExitSelectionOnNavigate } from "../../lib/selection-mode";
 import type { WizardSelectionMessage } from "../../lib/wizard-selection";
 import {
+	useIsComposing,
+	useIsReplying,
 	useOpenThread,
 	useSelectionWizard,
 	useWizardStepValue,
@@ -116,6 +122,8 @@ interface MessageListProps {
 	mailboxId: string;
 	threads: RemitImapThreadMessageResponse[];
 	selectedMessageId?: string;
+	/** The open mail itself, which can have left this folder and its rows. */
+	openMessage?: RemitImapThreadMessageResponse;
 	/** The row to come back to when the list takes the open mail's place. */
 	returnTo?: RefObject<string | undefined>;
 	isLoading: boolean;
@@ -224,6 +232,7 @@ export const MessageList = ({
 	mailboxId,
 	threads,
 	selectedMessageId,
+	openMessage,
 	returnTo,
 	isLoading,
 	stale = false,
@@ -450,6 +459,7 @@ export const MessageList = ({
 	// the route fall through to its own unconfirmed delete on a second Delete
 	// press. The dialog is on the overlay stack, which suspends every layer.
 	const commandsAvailable = !isLoading && threads.length > 0;
+	const takesVerbs = commandsAvailable || (!isLoading && !!openMessage);
 
 	const virtualizer = useVirtualizer({
 		count: threads.length,
@@ -519,10 +529,10 @@ export const MessageList = ({
 
 	// Toggle selection on the focused row with x.
 	const toggleFocusedSelection = useCallback(() => {
-		if (focusedMessageId) {
+		if (focusedMessageId && focusIndex >= 0) {
 			toggleCheck(focusedMessageId);
 		}
-	}, [focusedMessageId, toggleCheck]);
+	}, [focusedMessageId, focusIndex, toggleCheck]);
 
 	// The checked rows as the wizard reads them: the sample it shows under every
 	// screen that names a match, and the senders its properties prefill reads.
@@ -649,6 +659,45 @@ export const MessageList = ({
 		}
 	}, [escalationPhase.kind, orderedIds, selectAll]);
 
+	// Where the person is by the time the server answers a delete.
+	const isComposing = useIsComposing();
+	const isReplying = useIsReplying();
+	const hereRef = useRef<{ focused?: string; open?: string }>(undefined);
+	useEffect(() => {
+		if (isComposing || isReplying) return;
+		hereRef.current = { focused: focusedMessageId, open: selectedMessageId };
+		return () => {
+			hereRef.current = undefined;
+		};
+	}, [focusedMessageId, selectedMessageId, isComposing, isReplying]);
+
+	// Mail the server refused to delete, which the cursor stays on without a row.
+	const refusedRef = useRef<string>(undefined);
+
+	// Deletes a mail, with the cursor on `next`. Mail that the server refused to
+	// delete comes back on screen, and the cursor with it, unless the person went on.
+	const deleteWithCursorOn = useCallback(
+		async (
+			target: PlacedTarget,
+			threadId: string,
+			next: string | undefined,
+			eraseConfirmed = false,
+		) => {
+			const refusedIds = await onDeleteMessages([target], eraseConfirmed);
+			const here = hereRef.current;
+			if (!refusedIds.includes(target.id) || !here) return;
+			if (here.focused !== next) return;
+			refusedRef.current = target.id;
+			// The browser gives a row the focus again after a switch of windows.
+			if (parentRef.current?.contains(document.activeElement))
+				(document.activeElement as HTMLElement).blur();
+			setFocusedMessageId(target.id);
+			if (isDesktop && here.open === next)
+				openThread({ threadId, messageId: target.id }, { replace: true });
+		},
+		[onDeleteMessages, setFocusedMessageId, isDesktop, openThread],
+	);
+
 	// A keyboard verb, routed by `listVerbRequest` — the same routing the bar
 	// renders from, so a verb the bar withholds is not still reachable by
 	// shortcut. Over a selection every verb opens the wizard (#477 1.4), whatever
@@ -664,7 +713,7 @@ export const MessageList = ({
 				hasSelection,
 				junkMailboxId,
 				currentMailboxId: mailboxId,
-				deletableMessageId: focusedMessageId,
+				deletableMessageId: focusIndex >= 0 ? focusedMessageId : undefined,
 			});
 			if (request.kind === "openWizard") {
 				startWizard(verb);
@@ -680,6 +729,29 @@ export const MessageList = ({
 				pushError({ severity: "warning", title: request.reason });
 				return true;
 			}
+			// The mail on screen has no row any more, and no other mail takes its place.
+			if (
+				request.kind === "declined" &&
+				verb === "delete" &&
+				selectedMessageId !== undefined
+			) {
+				if (!openMessage) return true;
+				const { messageId, threadId } = openMessage;
+				const opened = asOpened(openMessage);
+				setFocusedMessageId(undefined);
+				void deleteWithCursorOn(
+					{
+						id: messageId,
+						accountId: openMessage.accountId ?? accountId,
+						mailboxId: openMessage.mailboxId,
+						seenIn: opened.mailboxId,
+						firstSeenIn: opened.firstSeenIn,
+					},
+					threadId,
+					undefined,
+				);
+				return true;
+			}
 			return request.kind === "withheld";
 		},
 		[
@@ -689,8 +761,14 @@ export const MessageList = ({
 			mailboxId,
 			startWizard,
 			focusedMessageId,
+			focusIndex,
 			requestDelete,
 			pushError,
+			selectedMessageId,
+			openMessage,
+			accountId,
+			setFocusedMessageId,
+			deleteWithCursorOn,
 		],
 	);
 
@@ -805,12 +883,11 @@ export const MessageList = ({
 				}
 			}
 
-			onDeleteMessages(
-				deleted.map(({ messageId, mailboxId, accountId }) => ({
-					id: messageId,
-					mailboxId,
-					accountId,
-				})),
+			const [{ messageId, threadId, mailboxId, accountId }] = deleted;
+			void deleteWithCursorOn(
+				{ id: messageId, mailboxId, accountId },
+				threadId,
+				nextFocus,
 				deleteExpunges(deleteOutcome),
 			);
 			exitSelection();
@@ -835,7 +912,7 @@ export const MessageList = ({
 		},
 		[
 			threads,
-			onDeleteMessages,
+			deleteWithCursorOn,
 			exitSelection,
 			openRow,
 			isDesktop,
@@ -974,8 +1051,11 @@ export const MessageList = ({
 	useEffect(() => {
 		if (!focusedMessageId) return;
 		if (threads.some((t) => t.messageId === focusedMessageId)) return;
+		// The keys go on acting on the mail on screen, also when its row has left.
+		if (focusedMessageId === selectedMessageId) return;
+		if (focusedMessageId === refusedRef.current) return;
 		setFocusedMessageId(threads[0]?.messageId);
-	}, [threads, focusedMessageId, setFocusedMessageId]);
+	}, [threads, focusedMessageId, selectedMessageId, setFocusedMessageId]);
 
 	// Bridge the roving cursor + selection up to the route's global keyboard
 	// dispatcher (#429) so the action verbs can target the focused row, or the
@@ -1086,7 +1166,7 @@ export const MessageList = ({
 
 	useEffect(() => {
 		if (!commandsRef) return;
-		if (!commandsAvailable) {
+		if (!takesVerbs) {
 			commandsRef.current = null;
 			return;
 		}
@@ -1113,7 +1193,7 @@ export const MessageList = ({
 		};
 	}, [
 		commandsRef,
-		commandsAvailable,
+		takesVerbs,
 		focusNext,
 		focusPrevious,
 		focusFirst,

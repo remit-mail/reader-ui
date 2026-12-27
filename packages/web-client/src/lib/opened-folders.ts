@@ -67,6 +67,14 @@ export const forgetOpenedFolders = (messageIds: readonly string[]): void => {
 	for (const messageId of messageIds) opened.delete(messageId);
 };
 
+/**
+ * The server refused to delete this message, which closed on the way. When it is
+ * in Trash by now, the next delete leaves it there and doesn't ask to erase it.
+ */
+export const keepFirstSeen = (messageId: string, mailboxId: string): void => {
+	firstSeen.set(messageId, mailboxId);
+};
+
 /** The app itself put these open messages in `mailboxId`, as the person asked. */
 export const filedByPerson = (
 	messageIds: readonly string[],

@@ -32,16 +32,18 @@ import {
 	useState,
 } from "react";
 import { useTrashByAccount } from "../../hooks/useArchiveMailbox";
-import type { OnDeleteMessages } from "../../hooks/useDeleteMessages";
+import type {
+	OnDeleteMessages,
+	PlacedTarget,
+} from "../../hooks/useDeleteMessages";
 import { useDeleteOutcome } from "../../hooks/useDeleteOutcome";
 import { useFollowFocusOpen } from "../../hooks/useFollowFocusOpen";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
 import type { TriageContextUpdate } from "../../hooks/useTriageLayer";
-import type { BulkActionTarget } from "../../lib/bulk-actions";
 import { deleteExpunges } from "../../lib/format";
 import { tabStopId } from "../../lib/list-focus";
 import { useListHeaderChrome } from "../../lib/list-header-chrome";
-import { asOpened } from "../../lib/opened-folders";
+import { asOpened, keepFirstSeen } from "../../lib/opened-folders";
 import { useErrorBanners } from "../ui/error-banner-context";
 import { checkAgainRequestOfRow, useCheckAgain } from "./CheckAgainProvider";
 import { DeleteConfirmDialog } from "./DeleteConfirmDialog";
@@ -49,7 +51,7 @@ import type { MessageListCommands } from "./MessageList";
 import type { MessageRowSelection } from "./MessageRow";
 
 /** Nothing pending, as a stable identity so the outcome memo does not churn. */
-const NO_TARGETS: readonly BulkActionTarget[] = [];
+const NO_TARGETS: readonly PlacedTarget[] = [];
 
 interface ThreadRowInteraction {
 	focused: boolean;
@@ -277,7 +279,7 @@ export function ThreadListInteraction({
 	// retarget it or change the question it is asking. A delete over a selection
 	// is a bulk action and walks the wizard instead — the same contract the
 	// mailbox list's delete has.
-	const [pendingDelete, setPendingDelete] = useState<BulkActionTarget[] | null>(
+	const [pendingDelete, setPendingDelete] = useState<PlacedTarget[] | null>(
 		null,
 	);
 	const {
@@ -356,14 +358,36 @@ export function ThreadListInteraction({
 		],
 	);
 
+	// Where the person is by the time the server answers a delete.
+	const hereRef = useRef<{ focused?: string; open?: string }>(undefined);
+	useEffect(() => {
+		hereRef.current = { focused: focusedMessageId, open: selectedMessageId };
+		return () => {
+			hereRef.current = undefined;
+		};
+	}, [focusedMessageId, selectedMessageId]);
+
 	// The rows as they were asked about, not as the list holds them by now. The
 	// cursor goes to the next row, or to the one before the last. It goes before
-	// the question closes, which else gives the focus back to the deleted row.
+	// the question closes, which else gives the focus back to the deleted row. It
+	// comes back to mail the server refused to delete, unless the person went on.
 	const confirmDelete = useCallback(() => {
 		if (!pendingDelete) return;
-		onDeleteMessages(pendingDelete, deleteExpunges(deleteOutcome));
-		const at = orderedIds.indexOf(pendingDelete[0].id);
+		const [{ id, mailboxId, firstSeenIn = mailboxId }] = pendingDelete;
+		const at = orderedIds.indexOf(id);
 		const next = orderedIds[at + 1] ?? orderedIds[at - 1];
+		void onDeleteMessages(pendingDelete, deleteExpunges(deleteOutcome)).then(
+			(refusedIds) => {
+				const here = hereRef.current;
+				if (!refusedIds.includes(id) || here?.focused !== (next ?? id)) return;
+				if (here.open && here.open !== selectedMessageId) return;
+				keepFirstSeen(id, firstSeenIn);
+				// The browser gives a row the focus again after a switch of windows.
+				if (containerRef.current?.contains(document.activeElement))
+					(document.activeElement as HTMLElement).blur();
+				setFocusedMessageId(id);
+			},
+		);
 		if (at >= 0 && next) {
 			setFocusedMessageId(next);
 			containerRef.current
@@ -378,6 +402,7 @@ export function ThreadListInteraction({
 		exitSelection,
 		deleteOutcome,
 		orderedIds,
+		selectedMessageId,
 		setFocusedMessageId,
 	]);
 
