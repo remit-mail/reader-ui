@@ -25,4 +25,7 @@ export type {
 	ComposeInsertion,
 	RichTextValue,
 } from "./components/rich-text-value.js";
-export type { ComposeLanguageSource } from "./components/use-compose-language.js";
+export type {
+	ComposeLanguageSource,
+	ComposeLanguageState,
+} from "./components/use-compose-language.js";

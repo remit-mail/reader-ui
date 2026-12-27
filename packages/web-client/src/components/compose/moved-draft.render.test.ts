@@ -49,6 +49,7 @@ const account = {
 	accountId: "acc-1",
 	email: "me@example.com",
 	smtpEnabled: true,
+	composeLanguages: ["en", "nl"],
 } as unknown as RemitImapAccountResponse;
 const saved = {
 	outboxMessageId: "draft-a",
@@ -279,6 +280,10 @@ const sentDrafts = {
 		textBody: "Tot morgen.",
 		htmlBody: '<div lang="nl"><p>Tot morgen.</p></div>',
 	},
+	"a draft without a language": {
+		textBody: "Zullen we morgen om tien uur afspreken?",
+		htmlBody: "<p>Zullen we morgen om tien uur afspreken?</p>",
+	},
 	"a draft with a quote": {
 		textBody: "Fine by me.\n\n> Are we still on?",
 		htmlBody:
@@ -295,7 +300,8 @@ for (const [name, body] of Object.entries(sentDrafts)) {
 
 		goBack();
 		await harness.waitFor(() => subject() !== undefined, "the form to open");
-		await harness.wait(300);
+		// The composer guesses a language 400 ms after it opens.
+		for (let step = 0; step < 6; step += 1) await harness.wait(100);
 		moved = true;
 		await harness.waitFor(() => closed === 2, "the composer to close", 4000);
 		assert.equal(subject(), undefined);
