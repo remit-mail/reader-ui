@@ -37,6 +37,7 @@ import { calendarEventReportHref } from "../../lib/calendar-report";
 import type { CalendarSearch } from "../../lib/calendar-route";
 import { useCalendarAddress, useCalendarNavigation } from "../../routing";
 import { useCalendarSession } from "./CalendarSession";
+import { focusOnMount, useFocusBack } from "./card-focus";
 
 const ATTENDEE_RSVP: Record<
 	RemitImapCalendarAttendee["status"],
@@ -99,8 +100,6 @@ export function CalendarEventPopup({
 		CalendarFailure | undefined
 	>();
 	const headingId = useId();
-	const headingRef = useRef<HTMLHeadingElement>(null);
-	const closeRef = useRef<HTMLButtonElement>(null);
 	const failureRef = useRef<HTMLDivElement>(null);
 	const [asking, setAsking] = useState(false);
 	const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -133,20 +132,11 @@ export function CalendarEventPopup({
 
 	const gone = search.kind === "Deleted" || search.kind === "NoOccurrenceFound";
 
-	// By its id: the event is drawn anew each time the calendars were read again.
-	const shownId = event?.id;
-	useEffect(() => {
-		if (gone) closeRef.current?.focus();
-		else if (shownId) headingRef.current?.focus();
-	}, [gone, shownId]);
-
 	useEffect(() => {
 		if (failure) failureRef.current?.focus();
 	}, [failure]);
 
-	const opener = useRef(anchor);
-	opener.current = anchor;
-	useEffect(() => () => opener.current?.focus(), []);
+	useFocusBack(anchor);
 
 	const write = (scope: RecurrenceScope | undefined): ScopedWrite => ({
 		calendarObjectId,
@@ -311,7 +301,7 @@ export function CalendarEventPopup({
 				<CalendarEventGone
 					headingId={headingId}
 					onClose={closeToView}
-					closeRef={closeRef}
+					closeRef={focusOnMount}
 				/>
 			</CalendarPopover>
 		);
@@ -327,8 +317,9 @@ export function CalendarEventPopup({
 				labelledBy={headingId}
 			>
 				<CalendarEventPopupCard
+					key={event.id}
 					headingId={headingId}
-					headingRef={headingRef}
+					headingRef={focusOnMount}
 					title={event.title}
 					color={calendar?.color ?? "cal-1"}
 					when={formatEventWhen(event).replace(", ", " · ")}
