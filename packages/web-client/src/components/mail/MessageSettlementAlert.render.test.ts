@@ -12,9 +12,11 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
+import { RouterProvider } from "@tanstack/react-router";
 import { createElement } from "react";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { type HttpMock, mockFetch } from "../../test-support/http";
+import { threadRouter } from "../../test-support/thread-router";
 import { MessageSettlementAlert } from "./MessageSettlementAlert";
 
 const ACCOUNT = "acc-1";
@@ -76,9 +78,11 @@ const mount = (
 	accountId: string | undefined,
 ): void => {
 	harness = createDomHarness();
-	harness.renderApp(
-		createElement(MessageSettlementAlert, { threadMessage, accountId }),
+	const router = threadRouter(
+		() => createElement(MessageSettlementAlert, { threadMessage, accountId }),
+		"/mail/inbox/th-1/msg-1",
 	);
+	harness.renderApp(createElement(RouterProvider, { router }));
 };
 
 const settle = async (done: () => boolean = () => false): Promise<void> => {

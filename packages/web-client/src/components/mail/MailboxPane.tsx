@@ -631,13 +631,19 @@ function MailboxPaneProvider({
 			"Couldn't delete this conversation",
 			(messages) =>
 				triageDelete(
-					messages.map((message) => ({
-						id: message.messageId,
-						mailboxId: message.mailboxId,
-						seenIn: asOpened(message).mailboxId,
-						accountId:
-							message.accountId ?? focusedThread.accountId ?? mailboxAccountId,
-					})),
+					messages.map((message) => {
+						const opened = asOpened(message);
+						return {
+							id: message.messageId,
+							mailboxId: message.mailboxId,
+							seenIn: opened.mailboxId,
+							firstSeenIn: opened.firstSeenIn,
+							accountId:
+								message.accountId ??
+								focusedThread.accountId ??
+								mailboxAccountId,
+						};
+					}),
 				),
 		);
 	}, [

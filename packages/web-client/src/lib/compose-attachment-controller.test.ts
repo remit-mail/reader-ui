@@ -7,6 +7,7 @@ import {
 	type MintedAttachment,
 } from "./compose-attachment-controller";
 import { newOpenDraft } from "./open-draft";
+import { canUpdate } from "./pwa-update";
 
 const DRAFT = "draft-1";
 
@@ -217,6 +218,26 @@ describe("ComposeAttachmentController", () => {
 		bytes.resolve();
 		await attaching;
 		assert.equal(rowFor(controller, "report.pdf")?.state.status, "attached");
+	});
+
+	it("has an app update wait for an upload whose draft is closed", async () => {
+		const { server, controller } = setup();
+		const bytes = deferred<void>();
+		server.transport.put = () => bytes.promise;
+		const attaching = controller.attach([file("report.pdf")]);
+		await settle();
+		server.answerMint("report.pdf", "att-1");
+		await settle();
+		const next = newOpenDraft("draft-2");
+		controller.deps = { ...controller.deps, openDraft: () => next };
+		controller.reset();
+		const couldUpdate = canUpdate();
+		// Before any assertion: the timer of an open upload keeps the process alive.
+		bytes.resolve();
+		await attaching;
+		assert.equal(couldUpdate, false);
+		assert.deepEqual(server.completed, ["att-1"]);
+		assert.equal(canUpdate(), true);
 	});
 
 	it("renews a slow upload before expiry without restarting its PUT", async (t) => {

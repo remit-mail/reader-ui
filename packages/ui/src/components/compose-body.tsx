@@ -16,7 +16,10 @@ import type {
 	ComposeInsertion,
 	RichTextValue,
 } from "./rich-text-value.js";
-import { useComposeLanguage } from "./use-compose-language.js";
+import {
+	type ComposeLanguageState,
+	useComposeLanguage,
+} from "./use-compose-language.js";
 
 export interface ConversionFailure {
 	title: string;
@@ -66,8 +69,11 @@ export interface ComposeBodyProps {
 	languages: readonly string[];
 	/** The tag a reopened draft was stored under. */
 	initialLanguage?: string;
-	/** Reports the language the message is being written in, so the form can tag it. */
-	onLanguageChange: (language: string) => void;
+	/**
+	 * Reports the language the message is being written in, so the form can tag it,
+	 * and whether the app guessed it or somebody picked it.
+	 */
+	onLanguageChange: (state: ComposeLanguageState) => void;
 	/**
 	 * Where checking comes from, for the language the composer is currently in.
 	 * Left out, the browser does its own. Plain text is a textarea and is always
@@ -127,8 +133,8 @@ export const ComposeBody = ({
 	});
 
 	useEffect(() => {
-		onLanguageChange(language);
-	}, [language, onLanguageChange]);
+		onLanguageChange({ language, source });
+	}, [language, source, onLanguageChange]);
 
 	const handleRichChange = (value: RichTextValue) => {
 		richValue.current = value;

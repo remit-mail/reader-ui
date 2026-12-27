@@ -50,7 +50,11 @@ import {
 	unwrapLanguage,
 } from "@remit/ui";
 import { TriangleAlert } from "@remit/ui/icons";
-import type { ComposeBodyMode, ComposeInsertion } from "@remit/ui/rich-text";
+import type {
+	ComposeBodyMode,
+	ComposeInsertion,
+	ComposeLanguageState,
+} from "@remit/ui/rich-text";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactNode, RefObject } from "react";
 import {
@@ -658,8 +662,12 @@ export const ComposeForm = ({
 	// What the body is tagged with on the way out. The composer owns the value —
 	// it is the surface that has the text detection reads — and reports it here,
 	// because this is where a draft is written and where a send is assembled.
-	const [composeLanguage, setComposeLanguage] = useState("en");
+	const [{ language: composeLanguage, source: languageSource }, setLanguage] =
+		useState<ComposeLanguageState>({ language: "en", source: "account" });
 	const [draftLanguage, setDraftLanguage] = useState<string | undefined>();
+	/** A language that the app guessed is no edit, so it doesn't count as one. */
+	const editedLanguage =
+		languageSource === "manual" ? composeLanguage : (draftLanguage ?? "");
 	const [body, setBody] = useState<RichTextValue>(() => ({
 		...freshDocument(signature.plainText, seed),
 		formatting: [],
@@ -1400,9 +1408,9 @@ export const ComposeForm = ({
 				payload.ccAddresses,
 				payload.bccAddresses,
 				payload.subject,
-				outgoingBody(bodyMode, body, composeLanguage, undefined),
+				outgoingBody(bodyMode, body, editedLanguage, undefined),
 			]),
-		[bodyMode, body, composeLanguage],
+		[bodyMode, body, editedLanguage],
 	);
 	const draftIsUnchanged = useCallback(
 		(payload: DraftData) =>
@@ -1755,6 +1763,15 @@ export const ComposeForm = ({
 		},
 		[openDraft],
 	);
+	// A reload closes no composer, and the draft has the account from before. A page
+	// that is put aside can come back, and then the choice can still be taken back.
+	useEffect(() => {
+		const keep = ({ persisted }: PageTransitionEvent) => {
+			if (!persisted) onUnmountRef.current.keepChoice();
+		};
+		window.addEventListener("pagehide", keep);
+		return () => window.removeEventListener("pagehide", keep);
+	}, []);
 	// Every refusal carries the sentence that explains it. Send is never a
 	// no-op: the state it reads has no way to be blocked without a reason. A
 	// ready state carries the account the message goes out from, so the send
@@ -2692,7 +2709,7 @@ export const ComposeForm = ({
 						onConversionError={pushError}
 						languages={accountLanguages}
 						initialLanguage={draftLanguage}
-						onLanguageChange={setComposeLanguage}
+						onLanguageChange={setLanguage}
 						spellcheck={spellcheck}
 						insertion={pendingInsertion}
 						onInserted={setInsertedVersion}
