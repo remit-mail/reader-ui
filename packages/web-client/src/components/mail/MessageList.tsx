@@ -278,8 +278,8 @@ export const MessageList = ({
 		string | undefined
 	>();
 
-	// Every non-keyboard move — a click, Tab, a thread opening, a refetch snapping
-	// the cursor to a survivor — drops the keyboard mark, so nothing follows it.
+	// Every non-keyboard move — a click, Tab, a thread opening, its row leaving
+	// the list — drops the keyboard mark, so nothing follows it.
 	// A row taking DOM focus as the *consequence* of a keyboard move arrives here
 	// with the id that move just set; keeping the mark in that case is what stops
 	// the browser's own focus event from cancelling the load the move started.
@@ -968,13 +968,12 @@ export const MessageList = ({
 		setFocusedMessageId(selectedMessageId);
 	}, [selectedMessageId, setFocusedMessageId]);
 
-	// Keep the focus cursor valid as the thread list changes (after delete /
-	// move / refetch). If the focused row vanished, snap to the nearest
-	// surviving row so j/k never dead-ends.
+	// The cursor leaves the list with its row (after a move or a refetch). The verbs
+	// then act on the open conversation, as the toolbar does, and j starts at the top.
 	useEffect(() => {
 		if (!focusedMessageId) return;
 		if (threads.some((t) => t.messageId === focusedMessageId)) return;
-		setFocusedMessageId(threads[0]?.messageId);
+		setFocusedMessageId(undefined);
 	}, [threads, focusedMessageId, setFocusedMessageId]);
 
 	// Bridge the roving cursor + selection up to the route's global keyboard

@@ -115,8 +115,8 @@ const rowsWhere = (isListed: (mailboxId: string) => boolean) => ({
 });
 
 /**
- * Opens the mail in the inbox, in a conversation with `others` in Sent. On a phone
- * it opens from the unified inbox, on a desktop from its folder.
+ * Opens the mail in the inbox, in a conversation with `others` in Sent, unless
+ * `facts` give those a conversation of their own. On a phone it opens from the unified inbox, on a desktop from its folder.
  */
 const openMail = async (
 	options: DomOptions,
@@ -124,13 +124,14 @@ const openMail = async (
 	{
 		folder = INBOX,
 		list = options === PHONE ? "inbox" : folder,
-	}: { folder?: string; list?: string } = {},
+		othersIn = "sent",
+	}: { folder?: string; list?: string; othersIn?: string } = {},
 ) => {
 	folderOf = new Map([
 		[MESSAGE_ID, folder],
-		...others.map((id) => [id, "sent"] as const),
+		...others.map((id) => [id, othersIn] as const),
 	]);
-	http = mockFetch(async ({ path, body }) => {
+	http = mockFetch(async ({ path, body, url }) => {
 		if (path === "/config") return makeConfig([account]);
 		if (path === "/settings") return makeUserSettings();
 		if (path === "/sidebar") return makeSidebar(folders);
@@ -178,11 +179,19 @@ const openMail = async (
 		}
 		if (path.endsWith(`/threads/${THREAD_ID}/messages`)) {
 			await conversationIsHere;
-			return { items: rowsWhere(() => true).items.reverse() };
+			const { items } = rowsWhere(() => true);
+			return {
+				items: items.filter((row) => row.threadId === THREAD_ID).reverse(),
+			};
 		}
 		if (path.includes("/messages/")) return describedMessage;
 		const listed = path.match(/\/mailboxes\/([^/]+)\/threads/)?.[1];
-		if (listed) return rowsWhere((mailboxId) => mailboxId === listed);
+		if (listed) {
+			const { items } = rowsWhere((mailboxId) => mailboxId === listed);
+			return url.includes("unread=true")
+				? { items: items.filter((row) => !row.isRead) }
+				: { items };
+		}
 		if (path === "/threads" && isListedEverywhere)
 			return rowsWhere((mailboxId) => mailboxId !== "trash" || isTrashListed);
 		return { items: [] };
@@ -424,6 +433,56 @@ describe("mail that was put in another folder after it was opened", () => {
 				"msg-next": "sent",
 			});
 		});
+});
+
+describe("# in a folder's list, once the row under the cursor has left it", () => {
+	const openFirstOfTwo = async (folder: string) => {
+		facts = {
+			[MESSAGE_ID]: { isRead: false },
+			"msg-next": { isRead: false, threadId: "thread-next" },
+		};
+		const { mounted } = await openMail(DESKTOP, ["msg-next"], {
+			folder,
+			othersIn: folder,
+		});
+		return mounted;
+	};
+	const readListAgain = async (mounted: DomHarness) => {
+		mounted.queryClient.invalidateQueries();
+		await settle(mounted);
+	};
+
+	it("deletes the open mail, which the Unread filter left out once it was read", async () => {
+		const mounted = await openFirstOfTwo(INBOX);
+		mounted.click(mounted.byText("button", "Unread"));
+		await settle(mounted);
+		await pressKey(mounted, "j");
+		facts[MESSAGE_ID] = { isRead: true };
+		await readListAgain(mounted);
+
+		await pressKey(mounted, "#");
+
+		assert.deepEqual(inFolders(), {
+			[MESSAGE_ID]: "trash",
+			"msg-next": INBOX,
+		});
+	});
+
+	it("asks nothing about the top row of Trash when the open mail was moved out", async () => {
+		const mounted = await openFirstOfTwo("trash");
+		await pressKey(mounted, "j");
+		folderOf.set(MESSAGE_ID, "invoices");
+		await readListAgain(mounted);
+
+		await pressKey(mounted, "#");
+
+		assert.doesNotMatch(mounted.text(), /Permanently delete/);
+		assert.match(mounted.text(), LEFT_ALONE);
+		assert.deepEqual(inFolders(), {
+			[MESSAGE_ID]: "invoices",
+			"msg-next": "trash",
+		});
+	});
 });
 
 describe("mail that was put in another folder after Remit gave a copy of it up", () => {
