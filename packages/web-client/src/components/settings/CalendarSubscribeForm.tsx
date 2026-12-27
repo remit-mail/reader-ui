@@ -39,8 +39,54 @@ export interface CalendarSubscribeFormProps {
 	onSubscribe: (request: TypedCalendar) => void;
 }
 
+/** The address leads to nothing Remit may read, so waiting doesn't help. */
+const NO_CALENDAR = [401, 403, 404, 410];
+
+/** Why the address couldn't be read, where the server says so in words this knows. */
+function unreadableText(
+	t: TFunction,
+	{ reason, httpStatus }: Record<string, unknown>,
+): string | undefined {
+	const status = Number(httpStatus);
+	switch (reason) {
+		case "http_status":
+			if (NO_CALENDAR.includes(status))
+				return t(
+					"subscribeCalendar.failedNoCalendar",
+					"There is no calendar at this address, or Remit isn't allowed to read it. Copy it again and check that it is the secret one: Google's public address only works for a calendar that everyone can see.",
+				);
+			if (status === 429 || status >= 500)
+				return t(
+					"subscribeCalendar.failedSiteFault",
+					"The website of this calendar can't send it right now. Try again later. If it still fails, copy the address again.",
+				);
+			return undefined;
+		case "unreachable":
+			return t(
+				"subscribeCalendar.failedNoConnection",
+				"Remit couldn't connect to the website of this calendar. Copy the whole address again. If it is the right one, try again later.",
+			);
+		case "timeout":
+			return t(
+				"subscribeCalendar.failedTimeout",
+				"This calendar took too long to arrive. Try again later.",
+			);
+		// Another kind of page, or a calendar that broke off: the answer doesn't say which.
+		case "not_a_calendar":
+			return t(
+				"subscribeCalendar.failedNotACalendar",
+				"Remit couldn't read a calendar at this address. Check that it is the address of the calendar itself: Google's ends in .ics. If it is the right one, try again later.",
+			);
+		case "several_calendars":
+			return t(
+				"subscribeCalendar.failedSeveral",
+				"There is more than one calendar at this address, and Remit adds one at a time. Copy the address of just one of them.",
+			);
+	}
+}
+
 /** What went wrong and what to do next. */
-function failureText(t: TFunction, error: unknown): string {
+export function failureText(t: TFunction, error: unknown): string {
 	const { code, details } = codedApiErrorBody(error) ?? {};
 	if (code === "invalid_subscription_url")
 		return t(
@@ -48,9 +94,12 @@ function failureText(t: TFunction, error: unknown): string {
 			"That isn't the web address of a calendar. Copy the whole address again. It starts with https:// and Google's ends in .ics.",
 		);
 	if (code === "subscription_unreachable")
-		return t(
-			"subscribeCalendar.failedRead",
-			"Remit couldn't read a calendar at this address. Copy it again and check that it is the secret one: Google's public address only works for a calendar that everyone can see. If it still fails, try again later.",
+		return (
+			unreadableText(t, details ?? {}) ??
+			t(
+				"subscribeCalendar.failedRead",
+				"Remit couldn't read a calendar at this address. Copy it again and check that it is the secret one: Google's public address only works for a calendar that everyone can see. If it still fails, try again later.",
+			)
 		);
 	// Every host sets its own limit, so the server says what it is.
 	if (code === "subscription_too_large")
