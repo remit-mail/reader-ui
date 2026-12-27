@@ -168,7 +168,7 @@ export function MakeFilterAction({
 	const reasonId = useId();
 	const [nudged, setNudged] = useState(false);
 	return (
-		<div className="border-b border-border px-3 py-1.5">
+		<div className="border-border px-3 py-1.5 md:border-b">
 			<div className="flex items-center">
 				<Button
 					variant="ghost"
@@ -182,7 +182,7 @@ export function MakeFilterAction({
 					}}
 					aria-describedby={blockedReason ? reasonId : undefined}
 					className={cn(
-						"min-w-0 flex-1 justify-start px-1.75",
+						"min-w-0 flex-1 justify-start px-1.75 max-md:h-11",
 						blockedReason ? "text-faint opacity-55" : "text-primary",
 					)}
 				>

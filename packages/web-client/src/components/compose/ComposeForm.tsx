@@ -161,6 +161,7 @@ const LazyComposeBody = lazy(() =>
 );
 
 import { useHoldUpdates } from "../../hooks/useHoldUpdates";
+import { useLayoutTier } from "../../hooks/useLayoutTier";
 import { useIsDesktop } from "../../hooks/useMediaQuery.js";
 import { useVisualViewport } from "../../hooks/useVisualViewport.js";
 import type { ComposeMode } from "./ComposeProvider";
@@ -363,6 +364,8 @@ const isFormEmpty = (
 // ---------------------------------------------------------------------------
 
 interface WiredComposeHeaderProps {
+	/** The account a reply goes out from. Its fields are filled in already. */
+	replyFrom?: { email?: string };
 	isLoading: boolean;
 	documentGeneration: number;
 	selectedAccountId?: string;
@@ -386,6 +389,7 @@ interface WiredComposeHeaderProps {
 }
 
 const WiredComposeHeader = ({
+	replyFrom,
 	isLoading,
 	documentGeneration,
 	selectedAccountId,
@@ -406,8 +410,10 @@ const WiredComposeHeader = ({
 	onToPendingChange,
 	notice,
 }: WiredComposeHeaderProps) => {
-	const isDesktop = useIsDesktop();
+	const tier = useLayoutTier();
 	const { isKeyboardOpen } = useVisualViewport();
+	const startsFolded = tier === "phone" && replyFrom !== undefined;
+	const writes = tier !== "desktop" && isKeyboardOpen;
 	// What the user asked to see belongs to the document being written, not to
 	// the keyboard. Tying it to the keyboard collapsed the rows again the moment
 	// one came back up — over the recipient field being typed into, which took
@@ -415,8 +421,8 @@ const WiredComposeHeader = ({
 	const [expandedFor, setExpandedFor] = useState<number | undefined>(undefined);
 	const expanded = expandedFor === documentGeneration;
 	const [focusWithin, setFocusWithin] = useState(false);
-	const collapsed = !isDesktop && isKeyboardOpen && !expanded && !focusWithin;
-	if (collapsed && notice) return notice;
+	const collapsed = (startsFolded || writes) && !expanded && !focusWithin;
+	if (collapsed && writes && notice) return notice;
 
 	return (
 		<div
@@ -435,8 +441,9 @@ const WiredComposeHeader = ({
 					to: toAddresses,
 					cc: ccAddresses,
 					bcc: bccAddresses,
-					subject,
+					subject: startsFolded ? "" : subject,
 				})}
+				summaryFrom={startsFolded ? replyFrom.email : undefined}
 				from={
 					<FromSelector
 						selectedAccountId={selectedAccountId}
@@ -501,6 +508,8 @@ export const ComposeForm = ({
 	const { pushError, dismissError } = useErrorBanners();
 	const configureSmtp = useConfigureAccountSmtp();
 	const isDesktop = useIsDesktop();
+	const isPhone = useLayoutTier() === "phone";
+	const [formattingIsOpen, setFormattingIsOpen] = useState(false);
 
 	const [toAddresses, setToAddresses] = useState<AddressEntry[]>([]);
 	const [ccAddresses, setCcAddresses] = useState<AddressEntry[]>([]);
@@ -2562,6 +2571,11 @@ export const ComposeForm = ({
 			}
 			header={
 				<WiredComposeHeader
+					replyFrom={
+						mode === "reply" || mode === "reply-all"
+							? { email: selectedAccount?.email }
+							: undefined
+					}
 					isLoading={isLoading}
 					documentGeneration={documentGeneration}
 					selectedAccountId={selectedAccountId}
@@ -2662,6 +2676,14 @@ export const ComposeForm = ({
 						onAttach={(files) => {
 							void attach(files);
 						}}
+						formatting={
+							isPhone
+								? {
+										isOpen: formattingIsOpen,
+										onToggle: () => setFormattingIsOpen((isOpen) => !isOpen),
+									}
+								: undefined
+						}
 					/>
 					<ConfirmPrompt
 						isOpen={asks === "draft"}
@@ -2725,6 +2747,7 @@ export const ComposeForm = ({
 						insertion={pendingInsertion}
 						onInserted={setInsertedVersion}
 						inlineImages={inlineImages}
+						toolbarHidden={isPhone && !formattingIsOpen}
 					/>
 				</div>
 			</Suspense>
