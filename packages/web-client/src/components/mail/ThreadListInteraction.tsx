@@ -336,13 +336,30 @@ export function ThreadListInteraction({
 		],
 	);
 
-	// The rows as they were asked about, not as the list holds them by now.
+	// The rows as they were asked about, not as the list holds them by now. The
+	// cursor goes to the next row, or to the one before the last. It goes before
+	// the question closes, which else gives the focus back to the deleted row.
 	const confirmDelete = useCallback(() => {
 		if (!pendingDelete) return;
 		onDeleteMessages(pendingDelete, deleteExpunges(deleteOutcome));
+		const at = orderedIds.indexOf(pendingDelete[0].id);
+		const next = orderedIds[at + 1] ?? orderedIds[at - 1];
+		if (at >= 0 && next) {
+			setFocusedMessageId(next);
+			containerRef.current
+				?.querySelector<HTMLElement>(`[data-message-id="${next}"]`)
+				?.focus();
+		}
 		setPendingDelete(null);
 		exitSelection();
-	}, [pendingDelete, onDeleteMessages, exitSelection, deleteOutcome]);
+	}, [
+		pendingDelete,
+		onDeleteMessages,
+		exitSelection,
+		deleteOutcome,
+		orderedIds,
+		setFocusedMessageId,
+	]);
 
 	const cancelDelete = useCallback(() => setPendingDelete(null), []);
 
@@ -411,6 +428,19 @@ export function ThreadListInteraction({
 		orderedIds,
 		hasList,
 	]);
+
+	// A phone drops the list while a conversation is open, and its cursor with it.
+	const bridgeRef = useRef(onTriageContextChange);
+	bridgeRef.current = onTriageContextChange;
+	useEffect(
+		() => () =>
+			bridgeRef.current?.({
+				focusedMessageId: undefined,
+				selectedIds: [],
+				hasList: false,
+			}),
+		[],
+	);
 
 	const tabStop = tabStopId(orderedIds, focusedMessageId);
 
