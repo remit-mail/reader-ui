@@ -1,6 +1,6 @@
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
 import { ConfirmPrompt } from "@remit/ui";
-import { hasMail, openChangesText, signInOf } from "../../lib/sign-in";
+import { hasMail, signInOf } from "../../lib/sign-in";
 import { inlineLink } from "../../routing";
 import { lookOf } from "../sign-in/provider-looks";
 
@@ -27,7 +27,6 @@ export function RemoveAccountPrompt({
 		: hasCalendars
 			? "Its mail and calendars go"
 			: "Its mail goes";
-	const openChanges = signIn && openChangesText(signIn);
 	const appsUrl = signIn && lookOf(signIn.provider).appsUrl;
 	return (
 		<ConfirmPrompt
@@ -45,9 +44,6 @@ export function RemoveAccountPrompt({
 					<ul className="list-outside list-disc space-y-1 pl-5 text-sm text-muted-foreground">
 						<li>{goes} from Remit.</li>
 						<li>Nothing changes at {signIn?.name ?? "your mail provider"}.</li>
-						{openChanges && (
-							<li className="font-medium text-foreground">{openChanges}</li>
-						)}
 					</ul>
 					{appsUrl && (
 						<p className="text-sm text-muted-foreground">

@@ -15,6 +15,7 @@
  */
 
 import {
+	calendarChangeOperationsListOpenCalendarChangesQueryKey,
 	calendarEventDetailOperationsDeleteCalendarEventMutation,
 	calendarEventDetailOperationsUpdateCalendarEventMutation,
 	calendarEventOperationsCreateCalendarEventMutation,
@@ -117,6 +118,9 @@ export function useCalendarWrites(): CalendarWrites {
 		sends: RemitImapCalendarSchedulingSend[];
 	}) => {
 		invalidate();
+		void queryClient.invalidateQueries({
+			queryKey: calendarChangeOperationsListOpenCalendarChangesQueryKey(),
+		});
 		if (sends.length === 0) return;
 		void queryClient.invalidateQueries({
 			queryKey: outboxOperationsListOutboxMessagesQueryKey(),

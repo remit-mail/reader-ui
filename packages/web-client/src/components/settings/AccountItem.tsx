@@ -172,7 +172,6 @@ export function AccountItem({
 					title={`${ended.name} ended the sign-in.`}
 					error={[
 						"Sign in again to go on.",
-						ended.openChanges > 0 && "Your changes are kept until then.",
 						mailSignIn
 							? hasMail(account) && lookOf(ended.provider).ended
 							: "Your mail still works.",
