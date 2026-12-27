@@ -4,6 +4,7 @@ import type { RemitImapAccountSignIn } from "@remit/api-http-client/types.gen.ts
 import { makeAccount } from "../test-support/fixtures";
 import {
 	addedServicesOf,
+	bringsCalendars,
 	hasMail,
 	openChangesText,
 	providerOf,
@@ -95,6 +96,22 @@ describe("signInTask", () => {
 		assert.deepEqual(task.services, ["Mail", "Calendar"]);
 		assert.deepEqual(addedServicesOf(task), ["Calendar"]);
 		assert.deepEqual(addedServicesOf(signInTask(GOOGLE, calendarOnly)), []);
+	});
+});
+
+describe("bringsCalendars", () => {
+	it("is true while a sign-in shares calendars that Remit reads", () => {
+		assert.equal(bringsCalendars(calendarOnly), true);
+		assert.equal(bringsCalendars(passwordAndCalendar), true);
+		assert.equal(bringsCalendars(password), false);
+		for (const other of [
+			{ state: "Ended" },
+			{ provider: "microsoft" },
+		] as const)
+			assert.equal(
+				bringsCalendars({ ...calendarOnly, signIn: { ...signIn, ...other } }),
+				false,
+			);
 	});
 });
 
