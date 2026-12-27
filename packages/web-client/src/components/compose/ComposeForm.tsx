@@ -1755,9 +1755,12 @@ export const ComposeForm = ({
 		},
 		[openDraft],
 	);
-	// A reload closes no composer, and the draft has the account from before.
+	// A reload closes no composer, and the draft has the account from before. A page
+	// that is put aside can come back, and then the choice can still be taken back.
 	useEffect(() => {
-		const keep = () => onUnmountRef.current.keepChoice();
+		const keep = ({ persisted }: PageTransitionEvent) => {
+			if (!persisted) onUnmountRef.current.keepChoice();
+		};
 		window.addEventListener("pagehide", keep);
 		return () => window.removeEventListener("pagehide", keep);
 	}, []);

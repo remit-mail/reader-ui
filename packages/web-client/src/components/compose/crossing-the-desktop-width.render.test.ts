@@ -510,3 +510,34 @@ test("keeps the choice in From that waits for a file after a reload", async () =
 	assert.deepEqual(drafts(), [{ ...LUNCH, subject: "Dinner" }]);
 	assert.equal(stored.get("draft-1")?.attachments.length, 1);
 });
+
+test("leaves no choice in From behind that was taken back after the page was put aside", async () => {
+	accountIds = ["acc-1", "acc-2"];
+	onUpload = () => new Promise(() => {});
+	await open(WIDE);
+	await write();
+	await address();
+	dom.select(field("#from-account-selector"), "acc-1@example.com");
+	await attach();
+	await dom.waitFor(() => files()[0]?.[1] === "uploading", "the upload");
+	await dom.wait(AUTOSAVE_MS);
+	dom.select(field("#from-account-selector"), "acc-2@example.com");
+	const aside = (type: string) =>
+		dom.dispatch(window, Object.assign(new Event(type), { persisted: true }));
+	aside("pagehide");
+	aside("pageshow");
+	dom.select(field("#from-account-selector"), "acc-1@example.com");
+	const draft = window.location.pathname;
+	await act(() => history.push("/mail/inbox"));
+	await dom.waitFor(() => dom.query(SUBJECT) === null, "the inbox", 5000);
+	await act(() => history.push(draft));
+	await dom.waitFor(
+		() => dom.query<HTMLInputElement>(SUBJECT)?.value === "Lunch",
+		"the draft",
+		5000,
+	);
+	assert.equal(
+		dom.selected(field("#from-account-selector")),
+		"acc-1@example.com",
+	);
+});
