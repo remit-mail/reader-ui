@@ -45,8 +45,11 @@ export const useProviderSignIn = ({
 }: {
 	provider: SignInProvider;
 	initialError?: string;
-	/** `isNew`: the account wasn't here when the window left. */
-	isDone: (account: RemitImapAccountResponse, isNew: boolean) => boolean;
+	/** `before` is the account as it was when the window left, when it was here. */
+	isDone: (
+		account: RemitImapAccountResponse,
+		before: RemitImapAccountResponse | undefined,
+	) => boolean;
 	onConnected: (accountId: string) => void;
 }): ProviderSignIn => {
 	const [error, setError] = useState<string | null>(initialError ?? null);
@@ -65,7 +68,7 @@ export const useProviderSignIn = ({
 	// The accounts this instance held when the redirect started. It has to be a
 	// real list: against an empty stand-in every account already here reads as
 	// the one just connected.
-	const accountIdsBefore = useRef<ReadonlySet<string>>(new Set());
+	const accountsBefore = useRef<RemitImapAccountResponse[]>([]);
 
 	const { refetch: refetchConfig } = useQuery(
 		configOperationsGetConfigOptions(),
@@ -90,7 +93,12 @@ export const useProviderSignIn = ({
 			}
 			setError(null);
 			const connected = data.accounts.find((account) =>
-				isDone(account, !accountIdsBefore.current.has(account.accountId)),
+				isDone(
+					account,
+					accountsBefore.current.find(
+						({ accountId }) => accountId === account.accountId,
+					),
+				),
 			);
 			if (connected) onConnected(connected.accountId);
 		});
@@ -133,9 +141,7 @@ export const useProviderSignIn = ({
 				);
 				return;
 			}
-			accountIdsBefore.current = new Set(
-				data.accounts.map((account) => account.accountId),
-			);
+			accountsBefore.current = data.accounts;
 			startMutation.mutate({ path: { provider: provider.key }, body: request });
 		});
 	};

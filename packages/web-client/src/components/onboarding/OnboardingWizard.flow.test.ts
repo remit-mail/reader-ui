@@ -14,6 +14,11 @@ import {
 	redirectStallMessage,
 } from "../../hooks/useRedirectEnded";
 import type { SignInProvider, SignInTask } from "../../lib/sign-in";
+import {
+	ACCOUNT,
+	appPassword,
+	mailAndCalendar,
+} from "../../mocks/story-frame/sign-in-world";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { makeSidebar } from "../../test-support/fixtures";
 import { type HttpMock, mockFetch } from "../../test-support/http";
@@ -47,8 +52,8 @@ interface Backend {
 	lastError?: string;
 	mailboxCountTotal?: number;
 	mailboxCountSynced?: number;
-	accounts?: Record<string, unknown>[];
-	accountsAfterSignIn?: Record<string, unknown>[];
+	accounts?: object[];
+	accountsAfterSignIn?: object[];
 	/** What the server's provider list holds. An older server sends none. */
 	signInProviders?: SignInProvider[];
 	/** What the server's answer to an account creation waits for. */
@@ -80,17 +85,14 @@ const start = (
 			await backend.lookup;
 			return new Response(null, { status: 404 });
 		}
-		if (call.path === "/config" && backend.accounts) {
-			return {
-				accounts: backend.accounts,
-				signInProviders: backend.signInProviders,
-				mailboxes: [],
-			};
-		}
-		if (call.path === "/config" && backend.accountsAfterSignIn) {
+		if (
+			call.path === "/config" &&
+			(backend.accounts || backend.accountsAfterSignIn)
+		) {
+			const before = backend.accounts ?? [];
 			const isBack = http.calls.some(({ path }) => path.endsWith("/start"));
 			return {
-				accounts: isBack ? backend.accountsAfterSignIn : [],
+				accounts: isBack ? (backend.accountsAfterSignIn ?? before) : before,
 				signInProviders: backend.signInProviders,
 				mailboxes: [],
 			};
@@ -866,26 +868,29 @@ describe("OnboardingWizard — the server's provider list (reader#1817)", () => 
 		});
 	});
 
-	it("opens the account when the sign-in ended in another window", async () => {
-		const dom = start(
-			{
-				signInProviders: [GOOGLE],
-				accountsAfterSignIn: [
-					{ accountId: "acc-google", email: "a@b.example" },
-				],
-			},
-			true,
-		);
-		await dom.waitFor(() => dom.text().includes("Google Calendar"));
-		clickText(dom, "Continue");
-		pressSignIn(dom, "Google");
-		await dom.waitFor(() => http.to("/oauth/google/start").length > 0);
-		await settle(dom);
-		// The list that was read before the window left had no such account.
-		comeBack(dom);
-		await dom.waitFor(() => signedIn.length > 0, "the connected account");
-		assert.deepEqual(signedIn, ["acc-google"]);
-	});
+	for (const [who, accounts] of Object.entries({
+		"a new account": [],
+		"an account with an app password": [appPassword()],
+	}))
+		it(`opens ${who} when the sign-in ended in another window`, async () => {
+			const dom = start(
+				{
+					signInProviders: [GOOGLE],
+					accounts,
+					accountsAfterSignIn: [mailAndCalendar()],
+				},
+				true,
+			);
+			await dom.waitFor(() => dom.text().includes("Google Calendar"));
+			clickText(dom, "Continue");
+			pressSignIn(dom, "Google");
+			await dom.waitFor(() => http.to("/oauth/google/start").length > 0);
+			await settle(dom);
+			// The list that was read before the window left had no such account.
+			comeBack(dom);
+			await dom.waitFor(() => signedIn.length > 0, "the connected account");
+			assert.deepEqual(signedIn, [ACCOUNT]);
+		});
 
 	it("puts a failed sign-in back on the same step, with what went wrong", async () => {
 		const dom = start(
