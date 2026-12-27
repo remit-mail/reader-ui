@@ -336,13 +336,30 @@ export function ThreadListInteraction({
 		],
 	);
 
-	// The rows as they were asked about, not as the list holds them by now.
+	// The rows as they were asked about, not as the list holds them by now. The
+	// cursor goes to the next row, or to the one before the last.
 	const confirmDelete = useCallback(() => {
 		if (!pendingDelete) return;
 		onDeleteMessages(pendingDelete, deleteExpunges(deleteOutcome));
 		setPendingDelete(null);
 		exitSelection();
-	}, [pendingDelete, onDeleteMessages, exitSelection, deleteOutcome]);
+		const at = orderedIds.indexOf(pendingDelete[0].id);
+		const next =
+			at < 0 ? undefined : (orderedIds[at + 1] ?? orderedIds[at - 1]);
+		if (next === undefined) return;
+		pendingDomFocusRef.current = next;
+		cursorMovedByPointerRef.current = false;
+		setFocusedMessageId(next);
+	}, [
+		pendingDelete,
+		onDeleteMessages,
+		exitSelection,
+		deleteOutcome,
+		orderedIds,
+		pendingDomFocusRef,
+		cursorMovedByPointerRef,
+		setFocusedMessageId,
+	]);
 
 	const cancelDelete = useCallback(() => setPendingDelete(null), []);
 
