@@ -650,11 +650,14 @@ describe("the Storybook build published under a path prefix", () => {
 			await opener.tap();
 			await opened();
 			// A choice moves nothing: the chips stay under the thumb.
-			const unread = drawer.getByRole("button", { name: "Unread" });
-			const spot = await unread.boundingBox();
+			// Their row, because a pressed chip itself dips for a moment.
+			const chips = drawer
+				.getByRole("button", { name: "Unread" })
+				.locator("..");
+			const spot = await chips.boundingBox();
 			for (const choice of ["Marketing", "Personal", "Unread"]) {
 				await drawer.getByRole("button", { name: choice, exact: true }).tap();
-				assert.deepEqual(await unread.boundingBox(), spot, choice);
+				assert.deepEqual(await chips.boundingBox(), spot, choice);
 			}
 			await back(page);
 			await gone();
@@ -1264,8 +1267,8 @@ describe("the Storybook build published under a path prefix", () => {
 					await listIsBack(page);
 				},
 				Reply: async (page) => {
-					const subject = page.getByPlaceholder("Subject");
-					await subject.waitFor();
+					await page.getByRole("button", { name: /^To: / }).tap();
+					await page.getByPlaceholder("Subject").waitFor();
 					await page.waitForFunction(
 						() =>
 							document.querySelector<HTMLInputElement>(
