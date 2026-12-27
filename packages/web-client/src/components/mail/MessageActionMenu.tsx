@@ -175,7 +175,7 @@ export const MessageActionMenu = ({
 				mailboxId,
 				accountId: accountId ?? mailboxAccountId,
 				seenIn: opened.mailboxId,
-				openedIn: opened.openedIn,
+				firstSeenIn: opened.firstSeenIn,
 			},
 		]);
 	};

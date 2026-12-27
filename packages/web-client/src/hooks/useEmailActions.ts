@@ -47,7 +47,7 @@ export const useEmailActions = (
 	return {
 		accountId,
 		// Mail that was opened elsewhere and is in Trash by now is not erased.
-		inTrash: role === "trash" && asOpened(email).openedIn === mailboxId,
+		inTrash: role === "trash" && asOpened(email).firstSeenIn === mailboxId,
 		trash: () => {
 			const opened = asOpened(email);
 			void deleteMessages([
@@ -56,7 +56,7 @@ export const useEmailActions = (
 					mailboxId,
 					accountId,
 					seenIn: opened.mailboxId,
-					openedIn: opened.openedIn,
+					firstSeenIn: opened.firstSeenIn,
 				},
 			]);
 		},

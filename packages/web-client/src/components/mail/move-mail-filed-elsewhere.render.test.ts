@@ -249,6 +249,20 @@ const deleteFromBar = async (mounted: DomHarness, label = "Trash") => {
 	await settle(mounted);
 };
 
+/** What the server says of a mail whose delete was given up. */
+const GIVEN_UP_DELETE = {
+	syncStatus: "abandoned",
+	abandonedMutation: "delete",
+} as const;
+
+const deleteAgain = async (mounted: DomHarness) => {
+	mounted.click(mounted.byText("button", "Delete again"));
+	await settle(mounted);
+};
+
+const isListed = (mounted: DomHarness) =>
+	mounted.queryAll(`[data-message-id="${MESSAGE_ID}"]`).length > 0;
+
 const ERASES = /Permanently delete 1 message\?/;
 
 const eraseAfterQuestion = async (mounted: DomHarness) => {
@@ -394,18 +408,20 @@ describe("mail that was put in Trash after it was opened", () => {
 		assert.doesNotMatch(mounted.text(), /Couldn't/);
 	});
 
-	for (const { how, options, list, press } of [
-		{
-			how: "on a phone",
+	for (const { how, options, list, press, isListRead } of [
+		...["inbox", INBOX].map((list) => ({
+			how: `on a phone in /${list}`,
 			options: PHONE,
-			list: "inbox",
+			list,
 			press: deleteFromBar,
-		},
+			isListRead: false,
+		})),
 		{
 			how: "from the keyboard on a phone",
 			options: PHONE,
 			list: "inbox",
 			press: (mounted: DomHarness) => pressKey(mounted, "#"),
+			isListRead: false,
 		},
 		...[INBOX, "inbox"].flatMap((list) => [
 			{
@@ -413,18 +429,22 @@ describe("mail that was put in Trash after it was opened", () => {
 				options: DESKTOP,
 				list,
 				press: deleteFromMenu,
+				isListRead: false,
 			},
 			{
 				how: `from the bar in /${list}`,
 				options: DESKTOP,
 				list,
 				press: deleteAll,
+				isListRead: false,
 			},
 			{
 				how: `from the keyboard in /${list}`,
 				options: DESKTOP,
 				list,
 				press: (mounted: DomHarness) => pressKey(mounted, "#"),
+				// While the list still has the mail, the key acts on its row there.
+				isListRead: true,
 			},
 		]),
 	])
@@ -433,7 +453,7 @@ describe("mail that was put in Trash after it was opened", () => {
 			const { mounted, router } = await openMail(options, [], { list });
 			folderOf.set(MESSAGE_ID, "trash");
 			await readConversationAgain(mounted);
-			mounted.queryClient.invalidateQueries();
+			if (isListRead) mounted.queryClient.invalidateQueries();
 			await settle(mounted);
 
 			await press(mounted);
@@ -441,7 +461,42 @@ describe("mail that was put in Trash after it was opened", () => {
 			assert.doesNotMatch(mounted.text(), /Permanently delete|Couldn't/);
 			assert.deepEqual(inFolders(), { [MESSAGE_ID]: "trash" });
 			assert.equal(router.state.location.pathname, `/mail/${list}`);
+			assert.equal(isListed(mounted), false);
 		});
+
+	for (const [where, options] of [
+		["a phone", PHONE],
+		["a desktop", DESKTOP],
+	] as const)
+		it(`stays there without a word on "Delete again" on ${where}`, async () => {
+			facts[MESSAGE_ID] = GIVEN_UP_DELETE;
+			const { mounted, router } = await openMail(options, [], { list: INBOX });
+			folderOf.set(MESSAGE_ID, "trash");
+			await readConversationAgain(mounted);
+
+			await deleteAgain(mounted);
+
+			assert.doesNotMatch(mounted.text(), /Permanently delete|Couldn't/);
+			assert.deepEqual(inFolders(), { [MESSAGE_ID]: "trash" });
+			assert.equal(router.state.location.pathname, `/mail/${INBOX}`);
+			assert.equal(isListed(mounted), false);
+		});
+
+	it('stays there on "Delete again" after the person\'s own delete was given up', async () => {
+		const { mounted } = await openMail(DESKTOP, [REPLY_ID]);
+		await deleteFromMenu(mounted);
+		assert.equal(folderOf.get(REPLY_ID), "trash");
+		facts[REPLY_ID] = GIVEN_UP_DELETE;
+		folderOf.set(REPLY_ID, "sent");
+		await readConversationAgain(mounted);
+		folderOf.set(REPLY_ID, "trash");
+		await readConversationAgain(mounted);
+
+		await deleteAgain(mounted);
+
+		assert.doesNotMatch(mounted.text(), /Permanently delete|Couldn't/);
+		assert.equal(folderOf.get(REPLY_ID), "trash");
+	});
 
 	it("stays there when its delete had to wait for the mail", async () => {
 		const loaded = Promise.withResolvers<void>();
@@ -495,6 +550,16 @@ describe("mail the person knows to be in Trash", () => {
 
 			assert.deepEqual(inFolders(), {});
 		});
+
+	it('is erased after a question on "Delete again" when it was opened there', async () => {
+		facts[MESSAGE_ID] = GIVEN_UP_DELETE;
+		const { mounted } = await openMail(DESKTOP, [], { folder: "trash" });
+
+		await deleteAgain(mounted);
+		await eraseAfterQuestion(mounted);
+
+		assert.deepEqual(inFolders(), {});
+	});
 
 	it("is erased after a question once the person moved it there", async () => {
 		const { mounted } = await openMail(DESKTOP, [REPLY_ID]);

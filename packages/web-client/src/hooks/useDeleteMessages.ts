@@ -61,7 +61,7 @@ interface PlacedTarget extends BulkActionTarget {
 	 */
 	seenIn?: string;
 	/** The folder the person first saw it in, also after a delete that was refused. */
-	openedIn?: string;
+	firstSeenIn?: string;
 }
 
 /** Mail to delete. A press can come before the folders, which say whose it is. */
@@ -273,20 +273,32 @@ export const useDeleteMessages = ({
 			const staysInTrash = (target: PlacedTarget) =>
 				target.mailboxId === trashByAccount.get(target.accountId)?.mailboxId &&
 				(target.mailboxId !== openedIn ||
-					target.mailboxId !== (target.openedIn ?? openedIn));
+					target.mailboxId !== (target.firstSeenIn ?? openedIn));
 			const rows = targets.filter((target) => !staysInTrash(target));
 			const leaveInTrash = () => {
-				const left = targets.filter(staysInTrash).map(({ id }) => id);
+				const left = targets.filter(staysInTrash);
 				if (left.length === 0) return;
-				solved("filed", left);
-				onAfterOptimisticRemove?.(left);
+				const ids = left.map(({ id }) => id);
+				// The folder it was opened in can still list it.
+				const lists = threadListCacheKeys([
+					openedIn,
+					...left.map(({ firstSeenIn }) => firstSeenIn ?? openedIn),
+				]);
+				patchThreadListQueries(queryClient, lists, (items) =>
+					items.filter(
+						(item) =>
+							!left.some(
+								({ id, mailboxId }) =>
+									id === item.messageId && mailboxId !== item.mailboxId,
+							),
+					),
+				);
+				invalidateThreadListQueries(queryClient, lists);
+				solved("filed", ids);
+				onAfterOptimisticRemove?.(ids);
 			};
 			if (rows.length === 0) {
 				leaveInTrash();
-				invalidateThreadListQueries(
-					queryClient,
-					threadListCacheKeys([openedIn]),
-				);
 				return;
 			}
 			const outcome = deleteOutcomeFor({

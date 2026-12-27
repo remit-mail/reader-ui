@@ -3,6 +3,7 @@ import { abandonedMutationOf } from "@remit/data-ports/message-settlement";
 import { MessageMutation } from "@remit/domain-enums";
 import { MessageSettlementNotice, messageSettlementCopy } from "@remit/ui";
 import { useCallback, useMemo } from "react";
+import { useCloseRemovedThread } from "../../hooks/useCloseRemovedThread";
 import { useDeleteMessages } from "../../hooks/useDeleteMessages";
 import { useMailboxAccount } from "../../hooks/useMailboxAccount";
 import { useMoveMessages } from "../../hooks/useMoveMessages";
@@ -11,6 +12,7 @@ import {
 	buildGitHubIssueUrl,
 } from "../../lib/bug-report";
 import { asOpened } from "../../lib/opened-folders";
+import { useOpenThreadPath } from "../../routing";
 import { MoveToTrigger } from "./MoveToTrigger";
 
 /**
@@ -63,9 +65,11 @@ export function MessageSettlementAlert({
 	const scopedAccountId =
 		accountId ?? threadMessage.accountId ?? mailboxAccountId;
 
+	const closeIfRemoved = useCloseRemovedThread(useOpenThreadPath()?.messageId);
 	const { deleteMessages, isPending: isDeleting } = useDeleteMessages({
 		mailboxId: threadMessage.mailboxId,
 		threadId: threadMessage.threadId,
+		onAfterOptimisticRemove: closeIfRemoved,
 	});
 	const { moveMessages, isPending: isMoving } = useMoveMessages({
 		mailboxId: threadMessage.mailboxId,
@@ -78,7 +82,7 @@ export function MessageSettlementAlert({
 				id: threadMessage.messageId,
 				mailboxId: threadMessage.mailboxId,
 				accountId: scopedAccountId,
-				openedIn: asOpened(threadMessage).openedIn,
+				firstSeenIn: asOpened(threadMessage).firstSeenIn,
 			},
 		]);
 	}, [deleteMessages, threadMessage, scopedAccountId]);

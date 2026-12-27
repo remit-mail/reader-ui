@@ -107,7 +107,7 @@ export const useThreadActions = ({
 		const asOpened = asOpenedNow();
 		// Nothing says yet where mail is that has still to load. The person sent it to
 		// Trash, so where it is there, it stays.
-		const openedIn = mailboxId ?? (thread ? asOpened(thread).openedIn : "");
+		const openedIn = mailboxId ?? (thread ? asOpened(thread).firstSeenIn : "");
 		void onConversation(
 			thread ?? { threadId },
 			"delete",
@@ -121,7 +121,7 @@ export const useThreadActions = ({
 							accountId: message.accountId ?? resolvedAccountId,
 							mailboxId: message.mailboxId,
 							seenIn: opened.mailboxId,
-							openedIn: opened.openedIn,
+							firstSeenIn: opened.firstSeenIn,
 						};
 					}),
 					false,

@@ -637,7 +637,7 @@ function MailboxPaneProvider({
 							id: message.messageId,
 							mailboxId: message.mailboxId,
 							seenIn: opened.mailboxId,
-							openedIn: opened.openedIn,
+							firstSeenIn: opened.firstSeenIn,
 							accountId:
 								message.accountId ??
 								focusedThread.accountId ??
