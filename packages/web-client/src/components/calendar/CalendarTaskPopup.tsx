@@ -280,8 +280,6 @@ function OpenTask({
 			if (isOpen.current) closeToView();
 			return;
 		}
-		// The calendar shows it if it was saved after all.
-		if (outcome.kind === "unanswered") void readAgain();
 		setIsBusy(false);
 		setRefusal({
 			...refused,

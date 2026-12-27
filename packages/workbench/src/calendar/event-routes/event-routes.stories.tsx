@@ -503,13 +503,12 @@ const taskThatAnswers = (write: () => Response) =>
 const changedTask = taskThatAnswers(refuseWrite);
 const goneTask = taskThatAnswers(missTask);
 
-/** The popup takes the focus back right after Edit, which would cut typing short. */
 const saveTypedTitle = async (card: ReturnType<typeof within>) => {
 	await userEvent.click(await card.findByRole("button", { name: "Edit" }));
 	const title = card.getByRole("textbox", { name: "Title" });
-	await fireEvent.change(title, {
-		target: { value: "Send staffing numbers to Sam" },
-	});
+	// The popup takes the focus back before the form is painted. Only a script is faster.
+	await new Promise(requestAnimationFrame);
+	await userEvent.type(title, " to Sam");
 	await userEvent.click(card.getByRole("button", { name: "Save" }));
 	return title;
 };

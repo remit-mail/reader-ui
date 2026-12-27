@@ -256,40 +256,46 @@ export function CalendarTaskPopupCard({
 					<h2 id={headingId} className="sr-only">
 						Edit task
 					</h2>
-					<Input
-						aria-label="Title"
-						value={editing.title}
-						onChange={(event) =>
-							onChange({ ...editing, title: event.target.value })
-						}
-					/>
-					<div className="flex gap-2">
+					{/* The popup closes once the new task is there, and what was typed since would go with it. */}
+					<fieldset
+						disabled={busy && changed?.onSaveAsNew !== undefined}
+						className="contents"
+					>
 						<Input
-							type="date"
-							aria-label="Due date"
-							value={editing.dueDate}
+							aria-label="Title"
+							value={editing.title}
 							onChange={(event) =>
-								event.target.value !== "" &&
-								onChange({ ...editing, dueDate: event.target.value })
+								onChange({ ...editing, title: event.target.value })
 							}
 						/>
-						<Input
-							type="time"
-							aria-label="Due time"
-							value={editing.dueTime}
+						<div className="flex gap-2">
+							<Input
+								type="date"
+								aria-label="Due date"
+								value={editing.dueDate}
+								onChange={(event) =>
+									event.target.value !== "" &&
+									onChange({ ...editing, dueDate: event.target.value })
+								}
+							/>
+							<Input
+								type="time"
+								aria-label="Due time"
+								value={editing.dueTime}
+								onChange={(event) =>
+									onChange({ ...editing, dueTime: event.target.value })
+								}
+							/>
+						</div>
+						<Textarea
+							aria-label="Description"
+							rows={3}
+							value={editing.description}
 							onChange={(event) =>
-								onChange({ ...editing, dueTime: event.target.value })
+								onChange({ ...editing, description: event.target.value })
 							}
 						/>
-					</div>
-					<Textarea
-						aria-label="Description"
-						rows={3}
-						value={editing.description}
-						onChange={(event) =>
-							onChange({ ...editing, description: event.target.value })
-						}
-					/>
+					</fieldset>
 					{!changed?.onDiscardMine && (
 						<div className="flex justify-end gap-2">
 							<Button

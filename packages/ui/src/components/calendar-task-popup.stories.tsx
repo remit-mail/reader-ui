@@ -104,6 +104,17 @@ export const SaveMeetsDeletedTask: Story = {
 	},
 };
 
+/** The popup closes after this, so nothing can be typed that isn't sent. */
+export const NewTaskOnItsWay: Story = {
+	name: "New task on its way",
+	args: { ...SaveMeetsDeletedTask.args, busy: true },
+	play: async ({ canvasElement }) => {
+		const card = within(canvasElement);
+		for (const name of ["Title", "Description"])
+			await expect(card.getByRole("textbox", { name })).toBeDisabled();
+	},
+};
+
 /** Another try could make a second task, so there is none. */
 export const NewTaskWithoutAnswer: Story = {
 	name: "New task without an answer",

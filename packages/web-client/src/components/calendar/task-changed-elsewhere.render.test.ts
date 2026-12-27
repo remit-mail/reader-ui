@@ -396,6 +396,7 @@ test("a new task that was refused can be tried again", async (t) => {
 			: undefined;
 	await task.press("Save as a new task");
 	await task.shows("Couldn't save the new task: The title is too long");
+	assert.ok(task.dom.byLabel("Title").matches(":enabled"));
 	assert.equal(task.title(), "Lunch");
 
 	task.server.instead = () => undefined;
@@ -444,6 +445,8 @@ test("an answer that comes after the popup was closed moves nobody", async (t) =
 	// Were it gone now, a second press would land on the calendar behind it.
 	assert.equal(task.button("Save as a new task")?.disabled, true);
 	assert.equal(task.button("Discard mine")?.disabled, true);
+	// The popup closes after this, with whatever was typed since the press.
+	assert.ok(task.dom.byLabel("Title").matches(":disabled"));
 	await task.press("Close");
 	await task.closed();
 	await task.router.navigate({ to: "/mail" });

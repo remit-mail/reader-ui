@@ -169,7 +169,8 @@ export function useCalendarTaskWrites() {
 	const invalidate = useInvalidateCalendarReads();
 	const create = useMutation({
 		...calendarTaskOperationsCreateCalendarTaskMutation(),
-		onSuccess: invalidate,
+		// Without an answer the task can still be there.
+		onSettled: invalidate,
 	});
 	const update = useMutation({
 		...calendarTaskDetailOperationsUpdateCalendarTaskMutation(),
