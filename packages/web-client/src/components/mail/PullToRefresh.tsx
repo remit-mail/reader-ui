@@ -1,38 +1,32 @@
 import { PullToRefresh as FabricPullToRefresh } from "@remit/ui";
-import type { ReactNode } from "react";
-
-import { useTriggerSync } from "../../hooks/useTriggerSync";
+import { type ReactNode, useRef } from "react";
 import { useErrorBanners } from "../ui/error-banner-context";
-import { buildMutationErrorBanner } from "../ui/error-banners";
 
 interface PullToRefreshProps {
-	/** Empty until the folder's account is known, and then a pull does nothing. */
-	accountIds: readonly string[];
+	/** `refresh` of `useRefreshControl`. */
+	onRefresh: () => Promise<string | undefined>;
 	children: ReactNode;
 }
 
-/** A pull syncs the accounts; while a sync runs, another pull starts none. */
-export const PullToRefresh = ({ accountIds, children }: PullToRefreshProps) => {
-	const { triggerAsync, isPending } = useTriggerSync();
+/** A pull asks for new mail; while one runs, another pull starts none. */
+export const PullToRefresh = ({ onRefresh, children }: PullToRefreshProps) => {
 	const { pushError } = useErrorBanners();
+	const running = useRef<Promise<void>>(undefined);
 
-	const refresh = (): Promise<unknown> =>
-		Promise.all(accountIds.map(triggerAsync)).catch((error) =>
+	const refresh = (): Promise<void> => {
+		running.current ??= onRefresh().then((failure) => {
+			running.current = undefined;
+			if (!failure) return;
 			pushError({
-				...buildMutationErrorBanner(
-					"Couldn't check for new mail",
-					"The mail server could not be asked.",
-					error,
-				),
+				title: "Couldn't check for new mail",
+				detail: failure,
 				onRetry: () => void refresh(),
-			}),
-		);
+			});
+		});
+		return running.current;
+	};
 
 	return (
-		<FabricPullToRefresh
-			onRefresh={() => (isPending ? Promise.resolve() : refresh())}
-		>
-			{children}
-		</FabricPullToRefresh>
+		<FabricPullToRefresh onRefresh={refresh}>{children}</FabricPullToRefresh>
 	);
 };

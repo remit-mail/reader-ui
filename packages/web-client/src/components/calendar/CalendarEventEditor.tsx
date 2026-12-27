@@ -100,9 +100,21 @@ function useFirstFocus(
 	}, [carriedFocus, titleRef, ready]);
 }
 
+/** What Esc does while the form is open. */
+function useRequestClose(close: () => void) {
+	const { requestClose } = useCalendarSession();
+	const closeRef = useRef(close);
+	closeRef.current = close;
+	useEffect(() => {
+		requestClose.current = () => closeRef.current();
+		return () => {
+			requestClose.current = null;
+		};
+	}, [requestClose]);
+}
+
 /** Cancel, Close and Esc: changes to a stored event ask before they are thrown away. */
 function useSidebarClose(touched: boolean) {
-	const { requestClose } = useCalendarSession();
 	const { closeToView } = useCalendarNavigation();
 	const [confirming, setConfirming] = useState(false);
 	const discarding = useRef(false);
@@ -120,14 +132,7 @@ function useSidebarClose(touched: boolean) {
 		}
 		closeToView();
 	};
-	const closeRef = useRef(close);
-	closeRef.current = close;
-	useEffect(() => {
-		requestClose.current = () => closeRef.current();
-		return () => {
-			requestClose.current = null;
-		};
-	}, [requestClose]);
+	useRequestClose(close);
 	const confirm = (
 		<ConfirmPrompt
 			isOpen={confirming}
@@ -155,7 +160,7 @@ export function CalendarNewEventSidebar() {
 	const { session, dispatch, focusSaved } = useCalendarSession();
 	const { date } = useCalendarAddress();
 	const bounds = useNewEventBounds();
-	const { setNewEventBounds } = useCalendarNavigation();
+	const { closeToView, setNewEventBounds } = useCalendarNavigation();
 	const {
 		calendars: all,
 		defaultCalendarId,
@@ -211,7 +216,7 @@ export function CalendarNewEventSidebar() {
 		});
 	}, [draft, fallbackCalendar, dispatch]);
 
-	const { close, leave } = useSidebarClose(false);
+	useRequestClose(closeToView);
 
 	if (!draft) return null;
 	const senderId =
@@ -254,7 +259,7 @@ export function CalendarNewEventSidebar() {
 			if (outcome.kind === "created") {
 				dispatch({ type: "saved" });
 				focusSaved(outcome.calendarObjectId);
-				leave();
+				closeToView();
 				return;
 			}
 			const text =
@@ -308,7 +313,7 @@ export function CalendarNewEventSidebar() {
 				senderEditable: true,
 			}}
 			onSave={save}
-			onCancel={close}
+			onCancel={closeToView}
 			saving={isWriting}
 			problem={problem}
 			failure={failure && { ...failure, onRetry: save }}

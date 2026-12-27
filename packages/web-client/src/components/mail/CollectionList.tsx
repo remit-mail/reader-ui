@@ -442,7 +442,7 @@ export function CollectionList({
 			refreshControl={refreshControl}
 		>
 			{pullsToRefresh ? (
-				<PullToRefresh accountIds={feedingIds}>{interactiveList}</PullToRefresh>
+				<PullToRefresh onRefresh={refresh}>{interactiveList}</PullToRefresh>
 			) : (
 				interactiveList
 			)}

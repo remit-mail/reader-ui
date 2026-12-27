@@ -992,7 +992,7 @@ function MailboxList({
 				searchLoading={isLoading}
 			>
 				{tier === "phone" ? (
-					<PullToRefresh accountIds={refreshAccountIds}>{drafts}</PullToRefresh>
+					<PullToRefresh onRefresh={onRefreshMailbox}>{drafts}</PullToRefresh>
 				) : (
 					drafts
 				)}
@@ -1035,9 +1035,7 @@ function MailboxList({
 
 	const listBody =
 		tier === "phone" ? (
-			<PullToRefresh accountIds={refreshAccountIds}>
-				{messageList}
-			</PullToRefresh>
+			<PullToRefresh onRefresh={onRefreshMailbox}>{messageList}</PullToRefresh>
 		) : (
 			messageList
 		);
