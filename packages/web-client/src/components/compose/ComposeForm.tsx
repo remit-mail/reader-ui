@@ -2068,6 +2068,9 @@ export const ComposeForm = ({
 					halfway && !(await settledDraftId(openDraft))
 						? await saveImmediately(openDraft, halfway)
 						: undefined;
+				// That save has the text of the press, and nothing else has what came after.
+				if (made && openDraft.typedSince)
+					keepEdits(openDraft, JSON.parse(openDraft.typedSince));
 				const missing =
 					halfway && made?.outcome !== "failed"
 						? await addAllFiles(openDraft)

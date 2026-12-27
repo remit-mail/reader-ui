@@ -831,6 +831,43 @@ describe("a connection that is lost halfway", () => {
 		assertSent("plan.pdf", "film.mp4");
 		assert.equal(sent[0].subject, "The new plans");
 	});
+
+	it("has the text again that was typed after Send, when no save of it arrives", async () => {
+		await mount(PLAN);
+		const drop = waitsFor(isNew, lost);
+		addressed();
+		await until(() => http.calls.some(isNew), "the first save");
+		press("Send");
+		harness.type(subject(), "The new plans");
+		show({ isOpen: false });
+		drop();
+		await until(() => /wasn't sent/.test(harness.text()), "the notice");
+
+		onCall = () => undefined;
+		show({ isOpen: true, mode: "forward", id: undefined });
+		await until(() => subject().value === "The new plans", "the text");
+		press("Send");
+		await goesOut();
+		assertSent("plan.pdf");
+		assert.equal(sent[0].subject, "The new plans");
+	});
+
+	it("has the text again that was typed after Send, when a file isn't added", async () => {
+		await mount(PLAN);
+		const drop = waitsFor(isNew, lost);
+		addressed();
+		await until(() => http.calls.some(isNew), "the first save");
+		press("Send");
+		harness.type(subject(), "The new plans");
+		show({ isOpen: false });
+		onCall = (call) => (isCopy(call) ? lost() : undefined);
+		drop();
+		await until(() => /wasn't sent/.test(harness.text()), "the notice");
+
+		onCall = () => undefined;
+		show({ isOpen: true, mode: "new", id: "draft-1" });
+		await until(() => subject().value === "The new plans", "the text");
+	});
 });
 
 it("isn't sent over newer text that was chosen while its files were added", async () => {
