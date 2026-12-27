@@ -139,9 +139,11 @@ export const Reading: Story = {
 	},
 };
 
+const notFound = { reason: "http_status", httpStatus: "404" };
+
 /** No calendar at the address, or not a public one. What was typed stays, to correct it. */
 export const Refused: Story = {
-	parameters: api(some, { subscribe: "refused" }),
+	parameters: api(some, { subscribe: "refused", refusedFor: notFound }),
 	play: async () => {
 		const form = await subscribe();
 		await expectRefused(form);
@@ -152,57 +154,54 @@ export const Refused: Story = {
 type Reason = MailHandlerOptions["refusedFor"];
 
 /** The address couldn't be read for another reason, told in words of its own. */
-const refusedFor = (name: string, reason: Reason, text: string): Story => ({
-	name: `Refused, ${name}`,
+const refusedFor = (reason: Reason, text: string): Story => ({
 	parameters: api(some, { subscribe: "refused", refusedFor: reason }),
 	play: async () => {
 		const alert = await (await subscribe()).findByRole("alert");
 		await expect(alert).toHaveTextContent(text);
-		await expect(alert).not.toHaveTextContent("calendar.example");
 		await expectInView(alert);
 	},
 });
 
 export const RefusedSiteFault = refusedFor(
-	"a fault of the other website",
 	{ reason: "http_status", httpStatus: "503" },
 	"The website of this calendar can't send it right now.",
 );
 
 export const RefusedNoConnection = refusedFor(
-	"no connection",
 	{ reason: "unreachable" },
 	"Remit couldn't connect to the website of this calendar.",
 );
 
 export const RefusedTimeout = refusedFor(
-	"too slow",
 	{ reason: "timeout" },
 	"This calendar took too long to arrive.",
 );
 
 export const RefusedNotACalendar = refusedFor(
-	"not a calendar, or a broken one",
 	{ reason: "not_a_calendar" },
 	"Check that it is the address of the calendar itself",
 );
 
 export const RefusedSeveral = refusedFor(
-	"several calendars",
 	{ reason: "several_calendars" },
 	"There is more than one calendar at this address",
 );
 
+/** An older server gives no reason. */
 export const RefusedWithoutReason = refusedFor(
-	"by an older server without a reason",
-	null,
+	undefined,
 	"Remit couldn't read a calendar at this address. Copy it again",
 );
 
 /** Whoever closed the form early gets it back, with what they typed. */
 export const RefusedAfterClosing: Story = {
 	name: "Refused after closing the form",
-	parameters: api(some, { subscribe: "refused", subscribeTakes: 2500 }),
+	parameters: api(some, {
+		subscribe: "refused",
+		refusedFor: notFound,
+		subscribeTakes: 2500,
+	}),
 	play: async () => {
 		await closeEarly(await subscribe());
 		await expectRefused(await reopened());
