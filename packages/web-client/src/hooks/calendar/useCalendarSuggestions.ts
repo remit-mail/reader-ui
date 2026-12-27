@@ -168,13 +168,12 @@ export interface CalendarSuggestionAnswers {
 export function useCalendarSuggestionAnswers(): CalendarSuggestionAnswers {
 	const queryClient = useQueryClient();
 	const onSuccess = useCallback(
-		() =>
-			Promise.all([
-				invalidateAnswered(queryClient),
-				queryClient.invalidateQueries({
-					queryKey: calendarChangeOperationsListOpenCalendarChangesQueryKey(),
-				}),
-			]),
+		() => {
+			void queryClient.invalidateQueries({
+				queryKey: calendarChangeOperationsListOpenCalendarChangesQueryKey(),
+			});
+			return invalidateAnswered(queryClient);
+		},
 		[queryClient],
 	);
 
