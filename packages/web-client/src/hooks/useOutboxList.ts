@@ -1,21 +1,29 @@
 import { outboxOperationsListOutboxMessagesQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import { outboxOperationsListOutboxMessages } from "@remit/api-http-client/sdk.gen.ts";
 import type { RemitImapOutboxMessageResponse } from "@remit/api-http-client/types.gen.ts";
+import { OutboxMessageStatus } from "@remit/domain-enums";
 import type { SearchFailure } from "@remit/ui";
 import {
 	type QueryClient,
 	queryOptions,
 	useQuery,
 } from "@tanstack/react-query";
-import { whyItFailed } from "../lib/error-classifier";
+import { getErrorStatus, whyItFailed } from "../lib/error-classifier";
 import { listPages } from "../lib/list-pages";
 import { useNoConnection } from "./useNoConnection";
 
-const loadOutbox = async (signal: AbortSignal) => {
+type Status = RemitImapOutboxMessageResponse["status"];
+
+/** In one list, because a mail that moves between two lists can be in neither. */
+const NOT_SENT: Status[] = Object.values(OutboxMessageStatus).filter(
+	(status) => status !== OutboxMessageStatus.sent,
+);
+
+const loadOutbox = async (signal: AbortSignal, status?: Status[]) => {
 	const items: RemitImapOutboxMessageResponse[] = [];
 	const pages = listPages(async (continuationToken) => {
 		const { data } = await outboxOperationsListOutboxMessages({
-			query: { continuationToken },
+			query: { continuationToken, status },
 			signal,
 			throwOnError: true,
 		});
@@ -25,14 +33,21 @@ const loadOutbox = async (signal: AbortSignal) => {
 	return { items };
 };
 
+/** A server that doesn't know `status` refuses it. It gives sent mail too. */
+const loadNotSent = (signal: AbortSignal) =>
+	loadOutbox(signal, NOT_SENT).catch((error: unknown) => {
+		if (getErrorStatus(error) !== 400) throw error;
+		return loadOutbox(signal);
+	});
+
 /**
- * Every mail written in remit, of every account and status. A page holds the
- * newest of them all, so an older draft can be on any page.
+ * Every mail written in remit that isn't sent, of every account. One that is
+ * missing isn't gone for sure: it can be sent.
  */
 export const outboxListOptions = () =>
 	queryOptions({
 		queryKey: outboxOperationsListOutboxMessagesQueryKey(),
-		queryFn: ({ signal }) => loadOutbox(signal),
+		queryFn: ({ signal }) => loadNotSent(signal),
 	});
 
 const NO_MAILS: RemitImapOutboxMessageResponse[] = [];

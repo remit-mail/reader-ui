@@ -89,6 +89,8 @@ let canBeDeleted: boolean;
 let onCreate: () => Promise<void>;
 /** Before the list goes out, which holds what was there when it was asked for. */
 let onList: () => Promise<void>;
+/** An older server refuses a list of some statuses. */
+let knowsStatus: boolean;
 
 beforeEach(() => {
 	run += 1;
@@ -100,6 +102,7 @@ beforeEach(() => {
 	canBeDeleted = true;
 	onCreate = async () => undefined;
 	onList = async () => undefined;
+	knowsStatus = true;
 	sessionStorage.clear();
 });
 afterEach(() => {
@@ -111,7 +114,7 @@ afterEach(() => {
 });
 
 const open = async (at: string, width = 1440) => {
-	http = mockFetch(async ({ path, method, body }) => {
+	http = mockFetch(async ({ path, url, method, body }) => {
 		if (path === "/api/session")
 			return { partitionKey: "tenant", expiresAt: null };
 		if (path === "/config")
@@ -146,7 +149,13 @@ const open = async (at: string, width = 1440) => {
 		}
 		const [, wanted] = /\/outbox\/([^/]+)/.exec(path) ?? [];
 		if (path.endsWith("/outbox")) {
-			const items = [...stored.values()];
+			const asked = new URL(url, "http://localhost").searchParams.getAll(
+				"status",
+			);
+			if (asked.length > 0 && !knowsStatus) return httpError(400);
+			const items = [...stored.values()].filter(
+				({ status }) => asked.length === 0 || asked.includes(status),
+			);
 			await onList();
 			return { items };
 		}
@@ -298,28 +307,52 @@ test("leaves the texts of a draft that is still there with that draft", async ()
 	assert.doesNotMatch(shown(), /Not saved yet/);
 });
 
-test("saves the text of a draft that another device is sending", async () => {
+for (const [status, server] of [
+	["sending", "the server"],
+	["sent", "the server"],
+	["sent", "an older server"],
+]) {
+	test(`saves the text of a draft that another device sent, ${status} on ${server}`, async () => {
+		knowsStatus = server === "the server";
+		keepUnsaved();
+		stored = new Map([[id, { ...mail(id, "Lunch"), status }]]);
+		await open("/mail/inbox");
+		await dom.waitFor(() => stored.size === 2, "the new draft", 5000);
+
+		assert.deepEqual(subjects(), ["Lunch", "Lunch, unsaved"]);
+		assert.deepEqual(isKept(), []);
+	});
+
+	test(`saves no text by itself that a Send from here may have taken, ${status} on ${server}`, async () => {
+		knowsStatus = server === "the server";
+		keepUnsaved(undefined, true);
+		stored = new Map([[id, { ...mail(id, "Lunch"), status }]]);
+		await open(DRAFTS);
+		await shows(/No drafts/);
+		await dom.wait(200);
+		assert.deepEqual(isKept(), [`remit:unsaved-draft:${id}`]);
+
+		stored.clear();
+		await act(() => dom.queryClient.invalidateQueries());
+		await shows(/Lunch, unsaved.*May have been sent\. Look in Sent first\./);
+		assert.deepEqual(subjects(), []);
+	});
+}
+
+test("keeps the text of a sent mail that can't be read, until it can", async () => {
 	keepUnsaved();
-	stored = new Map([[id, { ...mail(id, "Lunch"), status: "sending" }]]);
-	await open("/mail/inbox");
-	await dom.waitFor(() => stored.size === 2, "the new draft", 5000);
-
-	assert.deepEqual(subjects(), ["Lunch", "Lunch, unsaved"]);
-	assert.deepEqual(isKept(), []);
-});
-
-test("saves no text by itself that a Send from here may have taken", async () => {
-	keepUnsaved(undefined, true);
-	stored = new Map([[id, { ...mail(id, "Lunch"), status: "sending" }]]);
+	stored = new Map([[id, { ...mail(id, "Lunch"), status: "sent" }]]);
+	canBeRead = false;
 	await open(DRAFTS);
 	await shows(/No drafts/);
 	await dom.wait(200);
+	assert.deepEqual(subjects(), ["Lunch"]);
 	assert.deepEqual(isKept(), [`remit:unsaved-draft:${id}`]);
 
-	stored.clear();
-	await act(() => dom.queryClient.invalidateQueries());
-	await shows(/Lunch, unsaved.*May have been sent\. Look in Sent first\./);
-	assert.deepEqual(subjects(), []);
+	canBeRead = true;
+	await readListAgain();
+	await dom.waitFor(() => stored.size === 2, "the new draft", 5000);
+	assert.deepEqual(isKept(), []);
 });
 
 test("makes no second draft of a text that is in Drafts already", async () => {

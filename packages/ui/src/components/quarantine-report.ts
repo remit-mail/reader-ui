@@ -30,7 +30,10 @@ export type QuarantineFailureStage = "BodyParse";
  * `UnreadableBody`, and the parser's own words stay in `failureMessage`, which
  * is shown on screen and never published.
  */
-export type QuarantineFailureCode = "UnknownCharset" | "UnreadableBody";
+export type QuarantineFailureCode =
+	| "UnknownCharset"
+	| "UnreadableBody"
+	| "TooLarge";
 
 /**
  * One node of the message's MIME tree, in a pre-order walk.

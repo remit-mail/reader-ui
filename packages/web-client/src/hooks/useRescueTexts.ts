@@ -22,8 +22,10 @@ import {
 	waitingTexts,
 } from "./useSaveDraft";
 
-const isGone = (outboxMessageId: string): Promise<boolean> =>
-	readMail(outboxMessageId).then(() => false, isNotFound);
+const readOne = (outboxMessageId: string) =>
+	readMail(outboxMessageId).catch((error: unknown) =>
+		isNotFound(error) ? "gone" : "unknown",
+	);
 
 /** The others wait for a person, or the composer at their address takes them. */
 const isLeftToSave = ({
@@ -71,10 +73,14 @@ export const useRescueTexts = (): void => {
 		);
 		checkKeptTexts(partitionKey);
 		for (const id of draftsWithKeptText()) {
-			const mail = data?.items.find((mail) => mail.outboxMessageId === id);
+			// The list doesn't have a mail that is sent.
+			const mail =
+				data?.items.find((mail) => mail.outboxMessageId === id) ??
+				(await readOne(id));
+			if (mail === "unknown") continue;
 			// Sent from here, it can still fail, and then that mail has the text.
-			if (mail && (!remitHasMail(mail.status) || keptMayBeSent(id))) continue;
-			if (!mail && !(await isGone(id))) continue;
+			if (mail !== "gone" && (!remitHasMail(mail.status) || keptMayBeSent(id)))
+				continue;
 			// Somebody can have opened it since.
 			if (!draftsWithKeptText().includes(id)) continue;
 			dropNotices({ id, keptUnder: undefined }, "save", "send");
