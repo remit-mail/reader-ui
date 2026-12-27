@@ -231,9 +231,11 @@ describe("ComposeAttachmentController", () => {
 		const next = newOpenDraft("draft-2");
 		controller.deps = { ...controller.deps, openDraft: () => next };
 		controller.reset();
-		assert.equal(canUpdate(), false);
+		const couldUpdate = canUpdate();
+		// Before any assertion: the timer of an open upload keeps the process alive.
 		bytes.resolve();
 		await attaching;
+		assert.equal(couldUpdate, false);
 		assert.deepEqual(server.completed, ["att-1"]);
 		assert.equal(canUpdate(), true);
 	});

@@ -82,18 +82,31 @@ let stored: Map<string, Stored>;
 /** Before remit answers to a new draft, and to the bytes of a file. */
 let onCreate: () => Promise<void>;
 let onUpload: () => Promise<void>;
+/** Drops the connection of an upload that `held` holds. */
+let dropUploads: () => void;
+let held: () => Promise<void>;
 let accountIds: string[];
 
 beforeEach(() => {
 	stored = new Map();
 	onCreate = async () => undefined;
 	onUpload = async () => undefined;
+	const dropped = new Promise<void>((resolve) => {
+		dropUploads = resolve;
+	});
+	held = async () => {
+		await dropped;
+		throw new Error("the connection dropped");
+	};
 	accountIds = ["acc-1"];
 	sessionStorage.clear();
 });
 afterEach(async () => {
 	// Left, so the next test doesn't go on with this message.
 	await act(() => history.push("/mail/inbox"));
+	// The renewal timer of an open upload keeps the process alive for 14 minutes.
+	dropUploads();
+	await dom.flush();
 	dom.close();
 	history.destroy();
 	http.restore();
@@ -481,7 +494,7 @@ for (const [from, to] of [
 
 test("keeps the choice in From that waits for a file after a reload", async () => {
 	accountIds = ["acc-1", "acc-2"];
-	onUpload = () => new Promise(() => {});
+	onUpload = held;
 	await open(WIDE);
 	await write();
 	await address();
@@ -513,7 +526,7 @@ test("keeps the choice in From that waits for a file after a reload", async () =
 
 test("leaves no choice in From behind that was taken back after the page was put aside", async () => {
 	accountIds = ["acc-1", "acc-2"];
-	onUpload = () => new Promise(() => {});
+	onUpload = held;
 	await open(WIDE);
 	await write();
 	await address();
