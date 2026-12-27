@@ -38,7 +38,8 @@ const rereadEvents = async (
 
 /**
  * The listing of the calendars. It is also what tells that a subscribed calendar
- * has new events, whichever screen asked, so it asks for those itself.
+ * has new events, or that another device added a calendar, whichever screen asked,
+ * so it asks for those events itself.
  */
 export const calendarListOptions = () => {
 	const options = calendarOperationsListCalendarsOptions();
@@ -52,15 +53,13 @@ export const calendarListOptions = () => {
 			const held =
 				client.getQueryData<CalendarOperationsListCalendarsResponse>(
 					options.queryKey,
-				)?.items ?? [];
+				)?.items ?? data.items;
 			const changed = data.items.filter(
-				({ calendarId, source, syncSequence }) =>
-					source === "Subscribed" &&
-					held.some(
-						(before) =>
-							before.calendarId === calendarId &&
-							before.syncSequence < syncSequence,
-					),
+				({ calendarId, source, syncSequence }) => {
+					const before = held.find((item) => item.calendarId === calendarId);
+					if (!before) return true;
+					return source === "Subscribed" && before.syncSequence < syncSequence;
+				},
 			);
 			if (changed.length > 0)
 				void rereadEvents(

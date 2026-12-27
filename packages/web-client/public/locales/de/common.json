@@ -44,6 +44,12 @@
     "failed": "Der Kalender wurde nicht hinzugefügt.",
     "failedAddress": "Das ist nicht die Webadresse eines Kalenders. Kopieren Sie die ganze Adresse noch einmal. Sie beginnt mit https:// und endet bei Google mit .ics.",
     "failedRead": "Remit konnte unter dieser Adresse keinen Kalender lesen. Kopieren Sie sie noch einmal und prüfen Sie, ob es die Privatadresse ist: Die öffentliche Adresse von Google funktioniert nur bei einem Kalender, den alle sehen dürfen. Klappt es noch nicht, versuchen Sie es später erneut.",
+    "failedNoCalendar": "Unter dieser Adresse gibt es keinen Kalender, oder Remit darf ihn nicht lesen. Kopieren Sie sie noch einmal und prüfen Sie, ob es die Privatadresse ist: Die öffentliche Adresse von Google funktioniert nur bei einem Kalender, den alle sehen dürfen.",
+    "failedSiteFault": "Die Website dieses Kalenders kann ihn gerade nicht senden. Versuchen Sie es später erneut. Klappt es noch nicht, kopieren Sie die Adresse noch einmal.",
+    "failedNoConnection": "Remit konnte keine Verbindung zur Website dieses Kalenders herstellen. Kopieren Sie die ganze Adresse noch einmal. Wenn sie stimmt, versuchen Sie es später erneut.",
+    "failedTimeout": "Es hat zu lange gedauert, bis dieser Kalender da war. Versuchen Sie es später erneut.",
+    "failedNotACalendar": "Remit konnte unter dieser Adresse keinen Kalender lesen. Prüfen Sie, ob es die Adresse des Kalenders selbst ist: Bei Google endet sie mit .ics. Wenn sie stimmt, versuchen Sie es später erneut.",
+    "failedSeveral": "Unter dieser Adresse gibt es mehr als einen Kalender, und Remit fügt immer nur einen hinzu. Kopieren Sie die Adresse eines einzelnen Kalenders.",
     "failedTooLarge": "Dieser Kalender ist zu groß für Remit: Ein Kalender darf höchstens {{limit}} MB groß sein. Fügen Sie einen kleineren hinzu: In Google können Sie einen neuen Kalender anlegen, nur die benötigten Termine dorthin kopieren und diesen Kalender hinzufügen.",
     "failedOther": "Das ging gerade nicht. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut."
   }

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent, within } from "storybook/test";
 import "../../lib/i18n";
+import { clearTypedCalendar } from "../../lib/typed-calendar";
 import { CalendarSubscribeCard } from "./CalendarSubscribeCard";
 
 /**
@@ -17,6 +18,7 @@ const meta: Meta<typeof CalendarSubscribeCard> = {
 		error: undefined,
 		onSubscribe: fn(),
 	},
+	beforeEach: clearTypedCalendar,
 };
 export default meta;
 
@@ -45,13 +47,10 @@ export const Filled: Story = {
 			"webcal://calendar.example/harbour/basic.ics",
 		);
 		await userEvent.click(canvas.getByRole("button", { name: "Subscribe" }));
-		await expect(args.onSubscribe).toHaveBeenCalledWith(
-			{
-				displayName: "Harbour rota",
-				url: "webcal://calendar.example/harbour/basic.ics",
-			},
-			expect.any(Function),
-		);
+		await expect(args.onSubscribe).toHaveBeenCalledWith({
+			displayName: "Harbour rota",
+			url: "webcal://calendar.example/harbour/basic.ics",
+		});
 	},
 };
 

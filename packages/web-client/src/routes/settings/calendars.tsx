@@ -1,6 +1,6 @@
 import { Skeleton } from "@remit/ui";
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { CalendarLoadFailed } from "../../components/calendar/CalendarLoadFailed";
 import { CalendarCreateCard } from "../../components/settings/CalendarCreateCard";
 import { CalendarDefaultSenderCard } from "../../components/settings/CalendarDefaultSenderCard";
@@ -8,6 +8,7 @@ import { CalendarSettingsPanel } from "../../components/settings/CalendarSetting
 import { CalendarSubscribeCard } from "../../components/settings/CalendarSubscribeCard";
 import { CalendarSubscriptionStatus } from "../../components/settings/CalendarSubscriptionStatus";
 import { SettingsPage } from "../../components/settings/SettingsPage";
+import { useAddCalendarAttempt } from "../../hooks/calendar/useAddCalendarAttempt";
 import { useCalendarCollectionWrites } from "../../hooks/calendar/useCalendarCollectionWrites";
 import { useCalendarSubscriptions } from "../../hooks/calendar/useCalendarSubscriptions";
 import { useCalendars } from "../../hooks/calendar/useCalendars";
@@ -57,6 +58,13 @@ function CalendarsSettings() {
 		retry,
 	} = useCalendars();
 	const subscriptions = useCalendarSubscriptions();
+	const { attempt, subscribe, forget } = useAddCalendarAttempt(isListed);
+	// The list shows the new calendar, so nothing is left to tell.
+	const isAdded = attempt?.status === "success";
+	const letGo = useEffectEvent(forget);
+	useEffect(() => {
+		if (isAdded) letGo();
+	}, [isAdded]);
 	const { createCalendar, isWriting } = useCalendarCollectionWrites();
 	const [createProblem, setCreateProblem] = useState("");
 
@@ -117,9 +125,9 @@ function CalendarsSettings() {
 						);
 					})}
 					<CalendarSubscribeCard
-						isBusy={subscriptions.isSubscribing}
-						error={subscriptions.subscribeError}
-						onSubscribe={subscriptions.subscribe}
+						isBusy={attempt?.status === "pending"}
+						error={attempt?.error}
+						onSubscribe={subscribe}
 					/>
 					<CalendarCreateCard
 						isBusy={isWriting}

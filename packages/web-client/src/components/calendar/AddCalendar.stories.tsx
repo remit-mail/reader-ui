@@ -94,18 +94,22 @@ const expectRefused = async (form: ReturnType<typeof within>) => {
 	const alert = await form.findByRole("alert", {}, { timeout: 5000 });
 	await expect(alert).toHaveTextContent("The calendar was not added.");
 	await expect(alert).toHaveTextContent(
-		"Remit couldn't read a calendar at this address.",
+		"There is no calendar at this address, or Remit isn't allowed to read it.",
 	);
 	await expect(form.getByLabelText("Calendar name")).toHaveValue("Family");
 	await expect(page().getAllByRole("alert")).toHaveLength(1);
 	await expectInView(alert);
+	await expectInView(form.getByRole("button", { name: "Close" }));
 };
 
 /** With a keyboard the cursor is back in the address, to correct it. */
 const expectAddressFocused = (form: ReturnType<typeof within>) =>
 	waitFor(() => expect(form.getByLabelText("Calendar address")).toHaveFocus());
 
-/** A field with the focus would raise the keyboard over the form. */
+/**
+ * A field with the focus would raise a phone's keyboard over the form, or take
+ * the keys that were meant for the calendar.
+ */
 const expectNoFieldFocused = () =>
 	expect(document.activeElement?.tagName).not.toBe("INPUT");
 
@@ -135,9 +139,11 @@ export const Reading: Story = {
 	},
 };
 
-/** The address can't be read. What was typed stays, to correct it. */
+const notFound = { reason: "http_status", httpStatus: "404" };
+
+/** No calendar at the address, or not a public one. What was typed stays, to correct it. */
 export const Refused: Story = {
-	parameters: api(some, { subscribe: "refused" }),
+	parameters: api(some, { subscribe: "refused", refusedFor: notFound }),
 	play: async () => {
 		const form = await subscribe();
 		await expectRefused(form);
@@ -145,15 +151,79 @@ export const Refused: Story = {
 	},
 };
 
+type Reason = MailHandlerOptions["refusedFor"];
+
+/** The address couldn't be read for another reason, told in words of its own. */
+const refusedFor = (reason: Reason, text: string): Story => ({
+	parameters: api(some, { subscribe: "refused", refusedFor: reason }),
+	play: async () => {
+		const alert = await (await subscribe()).findByRole("alert");
+		await expect(alert).toHaveTextContent(text);
+		await expectInView(alert);
+	},
+});
+
+export const RefusedSiteFault = refusedFor(
+	{ reason: "http_status", httpStatus: "503" },
+	"The website of this calendar can't send it right now.",
+);
+
+export const RefusedNoConnection = refusedFor(
+	{ reason: "unreachable" },
+	"Remit couldn't connect to the website of this calendar.",
+);
+
+export const RefusedTimeout = refusedFor(
+	{ reason: "timeout" },
+	"This calendar took too long to arrive.",
+);
+
+export const RefusedNotACalendar = refusedFor(
+	{ reason: "not_a_calendar" },
+	"Check that it is the address of the calendar itself",
+);
+
+export const RefusedSeveral = refusedFor(
+	{ reason: "several_calendars" },
+	"There is more than one calendar at this address",
+);
+
+/** An older server gives no reason. */
+export const RefusedWithoutReason = refusedFor(
+	undefined,
+	"Remit couldn't read a calendar at this address. Copy it again",
+);
+
 /** Whoever closed the form early gets it back, with what they typed. */
 export const RefusedAfterClosing: Story = {
 	name: "Refused after closing the form",
-	parameters: api(some, { subscribe: "refused", subscribeTakes: 2500 }),
+	parameters: api(some, {
+		subscribe: "refused",
+		refusedFor: notFound,
+		subscribeTakes: 2500,
+	}),
 	play: async () => {
 		await closeEarly(await subscribe());
-		const form = await reopened();
-		await expectRefused(form);
-		await expectAddressFocused(form);
+		await expectRefused(await reopened());
+		await expectNoFieldFocused();
+	},
+};
+
+/** Closed by accident, for example with a press beside the panel. */
+export const ClosedAndOpened: Story = {
+	name: "Closed and opened again",
+	play: async () => {
+		const form = await openForm();
+		await userEvent.type(
+			form.getByLabelText("Calendar address"),
+			"https://calendar.example/family/basic.ics",
+		);
+		await userEvent.click(form.getByRole("button", { name: "Close" }));
+		await expectFormGone();
+		const again = await openForm();
+		await expect(again.getByLabelText("Calendar address")).toHaveValue(
+			"https://calendar.example/family/basic.ics",
+		);
 	},
 };
 
@@ -240,11 +310,12 @@ export const PhoneRefused: Story = {
 export const PhoneRefusedAfterClosing: Story = {
 	...RefusedAfterClosing,
 	name: "Phone, refused after closing the form",
-	play: async () => {
-		await closeEarly(await subscribe());
-		await expectRefused(await reopened());
-		await expectNoFieldFocused();
-	},
+	globals: phone,
+};
+
+export const PhoneClosedAndOpened: Story = {
+	...ClosedAndOpened,
+	name: "Phone, closed and opened again",
 	globals: phone,
 };
 
