@@ -5,15 +5,18 @@
  */
 import type { RemitImapCalendarTaskResponse } from "@remit/api-http-client/types.gen.ts";
 import { useCallback, useRef } from "react";
-import { type TaskRefused, useCalendarTaskWrites } from "./useCalendarTasks";
+import {
+	type TaskUpdateOutcome,
+	useCalendarTaskWrites,
+} from "./useCalendarTasks";
 
 /** A tick that wasn't saved: what was asked last, and over which version. */
-export interface TickRefused extends TaskRefused {
+type TickRefused = Exclude<TaskUpdateOutcome, { kind: "written" }> & {
 	task: RemitImapCalendarTaskResponse;
 	completed: boolean;
-}
+};
 
-export type TickTask = (
+type TickTask = (
 	task: RemitImapCalendarTaskResponse,
 	/** Left out, it is the opposite of what the task is, or is about to be. */
 	completed?: boolean,

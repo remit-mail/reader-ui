@@ -92,7 +92,7 @@ export function useCalendarTask(calendarTaskId: string): CalendarTaskRead {
 	};
 }
 
-export interface TaskRefused {
+interface TaskRefused {
 	kind: "refused";
 	message: string;
 	/** The task changed elsewhere, so the same write fails again. */
@@ -101,7 +101,8 @@ export interface TaskRefused {
 
 export type TaskWriteOutcome = { kind: "written" } | TaskRefused;
 
-type TaskUpdateOutcome =
+/** With the version it made, which the next write of the task goes over. */
+export type TaskUpdateOutcome =
 	| { kind: "written"; task: RemitImapCalendarTaskResponse }
 	| TaskRefused;
 

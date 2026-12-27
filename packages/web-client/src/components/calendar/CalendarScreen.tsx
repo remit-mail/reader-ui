@@ -139,8 +139,8 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 	const toggleTask = useCallback(
 		(calendarTaskId: string) => {
 			const stored = storedTask(calendarTaskId);
-			if (!stored)
-				throw new Error(`task ${calendarTaskId} is drawn but was not read`);
+			// It went a moment ago, and the calendar still has to lose it.
+			if (!stored) return;
 			const tick = async (task: typeof stored, completed?: boolean) => {
 				const outcome = await tickTask(task, completed);
 				if (!outcome) return;
