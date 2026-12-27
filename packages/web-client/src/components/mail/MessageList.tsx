@@ -459,7 +459,13 @@ export const MessageList = ({
 	// the route fall through to its own unconfirmed delete on a second Delete
 	// press. The dialog is on the overlay stack, which suspends every layer.
 	const commandsAvailable = !isLoading && threads.length > 0;
-	const takesVerbs = commandsAvailable || (!isLoading && !!openMessage);
+
+	// Mail the server refused to delete, which the cursor stays on without a row. The
+	// keys are for that mail alone, also when it was the last one in the list.
+	const [refusedId, setRefusedId] = useState<string>();
+	const isRefusedOpen =
+		refusedId !== undefined && openMessage?.messageId === refusedId;
+	const takesVerbs = commandsAvailable || (!isLoading && isRefusedOpen);
 
 	const virtualizer = useVirtualizer({
 		count: threads.length,
@@ -671,9 +677,6 @@ export const MessageList = ({
 		};
 	}, [mailboxId, focusedMessageId, isComposing, isReplying]);
 
-	// Mail the server refused to delete, which the cursor stays on without a row.
-	const refusedRef = useRef<string>(undefined);
-
 	// Deletes a mail, with the cursor on `next`. Mail that the server refused to
 	// delete comes back on screen, and the cursor with it, unless the person went on.
 	const deleteWithCursorOn = useCallback(
@@ -687,7 +690,7 @@ export const MessageList = ({
 			const here = hereRef.current;
 			if (!refusedIds.includes(target.id)) return;
 			if (here?.folder !== mailboxId || here.focused !== next) return;
-			refusedRef.current = target.id;
+			setRefusedId(target.id);
 			// The browser gives a row the focus again after a switch of windows.
 			if (parentRef.current?.contains(document.activeElement))
 				(document.activeElement as HTMLElement).blur();
@@ -730,13 +733,14 @@ export const MessageList = ({
 				pushError({ severity: "warning", title: request.reason });
 				return true;
 			}
-			// The mail on screen has no row any more, and no other mail takes its place.
+			// The cursor's mail is on screen but has no row any more, and no other mail
+			// takes its place.
 			if (
 				request.kind === "declined" &&
 				verb === "delete" &&
-				selectedMessageId !== undefined
+				focusedMessageId !== undefined
 			) {
-				if (!openMessage) return true;
+				if (openMessage?.messageId !== focusedMessageId) return true;
 				const { messageId, threadId } = openMessage;
 				const opened = asOpened(openMessage);
 				setFocusedMessageId(undefined);
@@ -765,7 +769,6 @@ export const MessageList = ({
 			focusIndex,
 			requestDelete,
 			pushError,
-			selectedMessageId,
 			openMessage,
 			accountId,
 			setFocusedMessageId,
@@ -1053,10 +1056,16 @@ export const MessageList = ({
 		if (!focusedMessageId) return;
 		if (threads.some((t) => t.messageId === focusedMessageId)) return;
 		// The keys go on acting on the mail on screen, also when its row has left.
-		if (focusedMessageId === selectedMessageId) return;
-		if (focusedMessageId === refusedRef.current) return;
+		if (threads.length > 0 && focusedMessageId === selectedMessageId) return;
+		if (focusedMessageId === refusedId) return;
 		setFocusedMessageId(threads[0]?.messageId);
-	}, [threads, focusedMessageId, selectedMessageId, setFocusedMessageId]);
+	}, [
+		threads,
+		focusedMessageId,
+		selectedMessageId,
+		refusedId,
+		setFocusedMessageId,
+	]);
 
 	// Bridge the roving cursor + selection up to the route's global keyboard
 	// dispatcher (#429) so the action verbs can target the focused row, or the

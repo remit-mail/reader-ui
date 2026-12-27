@@ -246,6 +246,9 @@ const pressKey = async (mounted: DomHarness, key: string) => {
 	await settle(mounted);
 };
 
+/** Puts the cursor of a folder's list on the open mail, which is at the top. */
+const pointAtOpenMail = (mounted: DomHarness) => pressKey(mounted, "j");
+
 /** Deletes the whole conversation. */
 const deleteAll = async (mounted: DomHarness) => {
 	mounted.click(mounted.byLabel("Move to Trash"));
@@ -412,7 +415,12 @@ describe("mail that was put in another folder after it was opened", () => {
 			[MESSAGE_ID]: inEveryList,
 			"msg-next": { ...inEveryList, threadId: "thread-next" },
 		};
-		return openMail(DESKTOP, ["msg-next"], { list, othersIn: INBOX });
+		const opened = await openMail(DESKTOP, ["msg-next"], {
+			list,
+			othersIn: INBOX,
+		});
+		if (list === INBOX) await pointAtOpenMail(opened.mounted);
+		return opened;
 	};
 
 	for (const list of ["flagged", "label/label-1", "inbox?q=project", INBOX])
@@ -439,11 +447,10 @@ describe("mail that was put in another folder after it was opened", () => {
 				});
 			});
 
-	it("stays there on # in its folder, and the rest of its conversation too", async () => {
+	it("goes to Trash without its conversation on a second #, as the last mail of its folder", async () => {
 		const { mounted } = await openMail(DESKTOP, [REPLY_ID]);
+		await pointAtOpenMail(mounted);
 		folderOf.set(MESSAGE_ID, "invoices");
-		mounted.queryClient.invalidateQueries();
-		await settle(mounted);
 
 		await pressKey(mounted, "#");
 		await pressKey(mounted, "#");
@@ -588,6 +595,7 @@ describe("mail that was put in Trash after it was opened", () => {
 				list,
 				othersIn: INBOX,
 			});
+			if (list === INBOX) await pointAtOpenMail(mounted);
 			folderOf.set(MESSAGE_ID, "trash");
 			await pressKey(mounted, "#");
 			assert.match(mounted.text(), LEFT_ALONE);
@@ -867,6 +875,7 @@ describe("mail that is where it was opened", () => {
 		const { mounted } = await openMail(DESKTOP, ["msg-next"], {
 			othersIn: INBOX,
 		});
+		await pointAtOpenMail(mounted);
 
 		await pressKey(mounted, "#");
 		assert.deepEqual(inFolders(), {
