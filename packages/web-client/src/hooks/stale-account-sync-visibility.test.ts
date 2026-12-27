@@ -27,8 +27,10 @@ import {
 import { syncOperationsGetSyncStatusQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type {
 	RemitImapConfigDescriptionResponse,
+	RemitImapConnectionState,
 	RemitImapSyncPhase,
 } from "@remit/api-http-client/types.gen.ts";
+import { QueryObserver } from "@tanstack/react-query";
 import { act, createElement } from "react";
 import { ErrorBannerContext } from "../components/ui/error-banner-context";
 import type { PushErrorInput } from "../components/ui/error-banners";
@@ -205,9 +207,18 @@ const seedStatus = (
 	});
 };
 
+const settingsWith = (connectionState: RemitImapConnectionState) =>
+	({
+		accounts: [makeAccount({ accountId: ACCOUNT_ID, connectionState })],
+	}) as RemitImapConfigDescriptionResponse;
+
 const mountStale = async (t: TestContext) => {
 	const dom = createDomHarness();
-	const fetch = mockFetch(() => ({ triggered: true, requestedAt: T0 }));
+	const fetch = mockFetch(({ path }) =>
+		path.endsWith("/config")
+			? settingsWith("reauth_required")
+			: { triggered: true, requestedAt: T0 },
+	);
 	const pushError = t.mock.fn((_input: PushErrorInput) => "banner");
 	const solved = t.mock.fn();
 	t.after(() => {
@@ -293,14 +304,10 @@ test("the third failed round in a row raises one banner, and one that works take
 
 test("an account that waits for a sign-in says so at the first failed round", async (t) => {
 	const { dom, pushError } = await mountStale(t);
-	dom.queryClient.setQueryData(configOptions().queryKey, {
-		accounts: [
-			makeAccount({
-				accountId: ACCOUNT_ID,
-				connectionState: "reauth_required",
-			}),
-		],
-	} as RemitImapConfigDescriptionResponse);
+	dom.queryClient.setQueryData(
+		configOptions().queryKey,
+		settingsWith("reauth_required"),
+	);
 
 	for (const round of [0, 1, 2]) {
 		seedStatus(dom, "error", T0 + round);
@@ -311,6 +318,31 @@ test("an account that waits for a sign-in says so at the first failed round", as
 	assert.match(
 		pushError.mock.calls[0]?.arguments[0].detail ?? "",
 		/Open Settings › Accounts to sign in again/,
+	);
+});
+
+test("a sign-in that ended while the app was open is read from the settings at the third failed round", async (t) => {
+	const { dom, fetch, pushError } = await mountStale(t);
+	dom.queryClient.setQueryData(
+		configOptions().queryKey,
+		settingsWith("authenticated"),
+	);
+	// The mail layout reads them for as long as it is open.
+	t.after(
+		new QueryObserver(dom.queryClient, configOptions()).subscribe(() => {}),
+	);
+
+	for (const round of [0, 1]) {
+		seedStatus(dom, "error", T0 + round);
+		await dom.wait(1);
+	}
+	assert.equal(fetch.to("/config").length, 0);
+
+	seedStatus(dom, "error", T0 + 2);
+	await dom.waitFor(() => pushError.mock.callCount() === 1);
+	assert.match(
+		pushError.mock.calls[0]?.arguments[0].detail ?? "",
+		/The sign-in ended/,
 	);
 });
 
