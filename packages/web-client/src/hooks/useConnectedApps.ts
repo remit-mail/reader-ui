@@ -13,14 +13,17 @@ export interface ConnectedApp {
 }
 
 export interface ConnectedAppsResponse {
-	apps: ConnectedApp[];
+	items: ConnectedApp[];
 }
 
 const CONNECTED_APPS_KEY = ["connected-apps"];
 
 const CONNECTOR_METADATA_PATH = "/.well-known/oauth-protected-resource/mcp";
 
-/** Whether the server has its MCP connector on. It answers 404 when it is off. */
+/**
+ * Whether the server has its MCP connector on. It answers 404 when it is off. The
+ * list can't tell: a self-hosted server with the connector off sends an empty one.
+ */
 export const useHasConnector = () =>
 	useQuery({
 		queryKey: ["has-connector"],
@@ -63,7 +66,7 @@ export const useDisconnectApp = () => {
 				CONNECTED_APPS_KEY,
 				(list) =>
 					list && {
-						apps: list.apps.filter((app) => app.clientId !== clientId),
+						items: list.items.filter((app) => app.clientId !== clientId),
 					},
 			);
 			// A list asked for before this would bring the app back.

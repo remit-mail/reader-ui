@@ -47,7 +47,7 @@ const connected = (...connectedApps: ConnectedApp[]): HttpHandler[] => {
 	return [
 		connectorOn,
 		http.get("/api/connected-apps", () =>
-			HttpResponse.json<ConnectedAppsResponse>({ apps }),
+			HttpResponse.json<ConnectedAppsResponse>({ items: apps }),
 		),
 		http.delete("/api/connected-apps/:clientId", ({ params }) => {
 			apps = apps.filter(({ clientId }) => clientId !== params.clientId);

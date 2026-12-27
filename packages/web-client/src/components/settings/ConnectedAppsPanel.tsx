@@ -154,7 +154,7 @@ export function ConnectedAppsPanel() {
 	if (isOffline) return <SettingsOffline />;
 	if (connector.data === false) return <ConnectorMissing />;
 	if (connectedApps.data) {
-		return <ConnectedAppsList apps={connectedApps.data.apps} />;
+		return <ConnectedAppsList apps={connectedApps.data.items} />;
 	}
 	const failed = [connector, connectedApps].find((query) => query.isError);
 	if (failed) {
