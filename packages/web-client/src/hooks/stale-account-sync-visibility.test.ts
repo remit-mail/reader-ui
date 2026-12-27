@@ -25,9 +25,14 @@ import {
 	test,
 } from "node:test";
 import { syncOperationsGetSyncStatusQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
-import type { RemitImapSyncPhase } from "@remit/api-http-client/types.gen.ts";
+import type {
+	RemitImapConfigDescriptionResponse,
+	RemitImapSyncPhase,
+} from "@remit/api-http-client/types.gen.ts";
 import { act, createElement } from "react";
 import { ErrorBannerContext } from "../components/ui/error-banner-context";
+import type { PushErrorInput } from "../components/ui/error-banners";
+import { configOptions } from "../lib/config-options";
 import {
 	__resetHotSyncWindow,
 	HOT_POLL_INTERVAL_MS,
@@ -203,7 +208,8 @@ const seedStatus = (
 const mountStale = async (t: TestContext) => {
 	const dom = createDomHarness();
 	const fetch = mockFetch(() => ({ triggered: true, requestedAt: T0 }));
-	const pushError = t.mock.fn(() => "banner");
+	const pushError = t.mock.fn((_input: PushErrorInput) => "banner");
+	const solved = t.mock.fn();
 	t.after(() => {
 		dom.close();
 		fetch.restore();
@@ -218,7 +224,7 @@ const mountStale = async (t: TestContext) => {
 					errors: [],
 					pushError,
 					dismissError: () => {},
-					solved: () => {},
+					solved,
 					clearAll: () => {},
 				},
 			},
@@ -231,7 +237,7 @@ const mountStale = async (t: TestContext) => {
 	);
 	await dom.waitFor(() => fetch.to("/sync").length === 1);
 	await dom.flush();
-	return { dom, fetch, pushError };
+	return { dom, fetch, pushError, solved };
 };
 
 test("an old error and a round that never starts leave nothing to handle", async (t) => {
@@ -249,24 +255,63 @@ test("an old error and a round that never starts leave nothing to handle", async
 	assert.equal(pushError.mock.callCount(), 0);
 });
 
-test("an unpressed errored round raises one banner", async (t) => {
-	const { dom, pushError } = await mountStale(t);
+test("the third failed round in a row raises one banner, and one that works takes it down", async (t) => {
+	const { dom, pushError, solved } = await mountStale(t);
 
-	seedStatus(dom, "error", T0);
-	await dom.waitFor(() => pushError.mock.callCount() === 1);
-	seedStatus(dom, "syncing_inbox", T0);
+	for (const round of [0, 1, 1]) {
+		seedStatus(dom, "error", T0 + round);
+		await dom.wait(1);
+	}
+	assert.equal(pushError.mock.callCount(), 0);
+
+	for (const round of [2, 3]) {
+		seedStatus(dom, "error", T0 + round);
+		await dom.wait(1);
+	}
+	assert.deepEqual(
+		pushError.mock.calls.map((call) => call.arguments),
+		[
+			[
+				{
+					title: `Couldn't sync ${staleAccounts[0]?.email}`,
+					detail: "Sync failed for this account",
+					error: undefined,
+					unsolved: { wanted: "synced", ids: [ACCOUNT_ID] },
+				},
+			],
+		],
+	);
+	assert.equal(solved.mock.callCount(), 0);
+
+	seedStatus(dom, "complete", T0 + 4);
 	await dom.wait(1);
-	seedStatus(dom, "error", T0);
-	await dom.wait(1);
+	assert.deepEqual(
+		solved.mock.calls.map((call) => call.arguments),
+		[["synced", [ACCOUNT_ID]]],
+	);
+});
+
+test("an account that waits for a sign-in says so at the first failed round", async (t) => {
+	const { dom, pushError } = await mountStale(t);
+	dom.queryClient.setQueryData(configOptions().queryKey, {
+		accounts: [
+			makeAccount({
+				accountId: ACCOUNT_ID,
+				connectionState: "reauth_required",
+			}),
+		],
+	} as RemitImapConfigDescriptionResponse);
+
+	for (const round of [0, 1, 2]) {
+		seedStatus(dom, "error", T0 + round);
+		await dom.wait(1);
+	}
 
 	assert.equal(pushError.mock.callCount(), 1);
-	assert.deepEqual(pushError.mock.calls[0]?.arguments, [
-		{
-			title: `Couldn't sync ${staleAccounts[0]?.email}`,
-			detail: "Sync failed for this account",
-			error: undefined,
-		},
-	]);
+	assert.match(
+		pushError.mock.calls[0]?.arguments[0].detail ?? "",
+		/Open Settings › Accounts to sign in again/,
+	);
 });
 
 test("the provider sends one status request per ambient or hot interval", async (t) => {

@@ -1,9 +1,7 @@
 import { syncOperationsTriggerSync } from "@remit/api-http-client/sdk.gen.ts";
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
 import pLimit from "p-limit";
-import { useCallback, useEffect, useRef } from "react";
-import { useErrorBanners } from "../components/ui/error-banner-context";
-import { buildMutationErrorBanner } from "../components/ui/error-banners";
+import { useEffect, useRef } from "react";
 import { isAbortError } from "../lib/error-classifier";
 import {
 	HOT_POLL_INTERVAL_MS,
@@ -198,29 +196,12 @@ export const useStaleAccountSync = (
 	accounts: RemitImapAccountResponse[],
 	tracker: SyncRoundTracker,
 ): void => {
-	const { pushError } = useErrorBanners();
 	// Hold the latest accounts in a ref so the polling effect can read them without
 	// re-running on every render; it re-runs only when the joined accountId
 	// list actually changes (account added / removed).
 	const accountsRef = useRef(accounts);
 	accountsRef.current = accounts;
 	const stableKey = accounts.map((a) => a.accountId).join(",");
-	const onFailure = useCallback(
-		(accountId: string, error: unknown) => {
-			handleBackgroundSyncFailure(accountId, error);
-			const email = accountsRef.current.find(
-				(account) => account.accountId === accountId,
-			)?.email;
-			pushError(
-				buildMutationErrorBanner(
-					email ? `Couldn't sync ${email}` : "Couldn't sync mail",
-					"The background sync failed.",
-					error,
-				),
-			);
-		},
-		[pushError],
-	);
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: stableKey re-runs the poll loop when the account list changes; accountsRef supplies the live list each tick
 	useEffect(() => {
@@ -228,8 +209,14 @@ export const useStaleAccountSync = (
 		let timeoutId: ReturnType<typeof setTimeout> | undefined;
 		const runPoll = (accountIds: string[]) => {
 			lastPollAt = Date.now();
-			requestSyncs(accountIds, onFailure, (accountId, requestedAt) =>
-				tracker.noteRequested(accountId, requestedAt),
+			requestSyncs(
+				accountIds,
+				(accountId, error) => {
+					handleBackgroundSyncFailure(accountId, error);
+					tracker.noteRequestFailed(accountId, error);
+				},
+				(accountId, requestedAt) =>
+					tracker.noteRequested(accountId, requestedAt),
 			);
 		};
 
@@ -294,5 +281,5 @@ export const useStaleAccountSync = (
 			window.removeEventListener("online", poll);
 			unsubscribeHotWindow();
 		};
-	}, [stableKey, tracker, onFailure]);
+	}, [stableKey, tracker]);
 };

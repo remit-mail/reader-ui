@@ -46,6 +46,9 @@ import {
 export const FRESHNESS_POLL_MS = 60_000;
 const REFRESH_POLL_MS = 2000;
 
+/** The next round runs by itself, so fewer failed ones in a row are not worth a word. */
+const KEEPS_FAILING = 3;
+
 /**
  * Whether the server still has to read a new account's inbox, which it does once
  * it has all the folders. Nothing of the account can be on screen before that.
@@ -287,26 +290,54 @@ export function MailFreshnessProvider({
 	children,
 }: MailFreshnessProviderProps) {
 	const queryClient = useQueryClient();
-	const { pushError } = useErrorBanners();
+	const { pushError, solved } = useErrorBanners();
 	const { resultFolderIndex } = useMailContext();
 	const accountsRef = useRef(accounts);
 	accountsRef.current = accounts;
-	const tracker = useMemo(
-		() =>
-			new SyncRoundTracker(queryClient, (accountId) => {
-				const email = accountsRef.current.find(
-					(account) => account.accountId === accountId,
-				)?.email;
-				pushError(
-					buildMutationErrorBanner(
-						email ? `Couldn't sync ${email}` : "Couldn't sync mail",
-						SYNC_ROUND_ERROR,
-						undefined,
-					),
-				);
-			}),
-		[queryClient, pushError],
-	);
+	const tracker = useMemo(() => {
+		/** The accounts whose failure was told, until a round works again. */
+		const told = new Set<string>();
+		const { queryKey } = configOptions();
+		// The status doesn't say that a sign-in has ended. The settings do.
+		const needsSignIn = (accountId: string) =>
+			queryClient
+				.getQueryData(queryKey)
+				?.accounts.find((account) => account.accountId === accountId)
+				?.connectionState === "reauth_required";
+		const onFailed = async (
+			accountId: string,
+			failures: number,
+			error?: unknown,
+		) => {
+			if (told.has(accountId)) return;
+			if (failures < KEEPS_FAILING && !needsSignIn(accountId)) return;
+			told.add(accountId);
+			// It can have ended since they were read. Not asked for any earlier, because
+			// a failed read of the settings has a banner of its own.
+			if (error === undefined)
+				await queryClient.invalidateQueries({ queryKey });
+			if (!told.has(accountId)) return;
+			const email = accountsRef.current.find(
+				(account) => account.accountId === accountId,
+			)?.email;
+			const title = email ? `Couldn't sync ${email}` : "Couldn't sync mail";
+			pushError({
+				...(needsSignIn(accountId)
+					? {
+							title,
+							detail:
+								"The sign-in ended. Open Settings › Accounts to sign in again.",
+							isNoFault: true,
+						}
+					: buildMutationErrorBanner(title, SYNC_ROUND_ERROR, error)),
+				unsolved: { wanted: "synced", ids: [accountId] },
+			});
+		};
+		return new SyncRoundTracker(queryClient, onFailed, (accountId) => {
+			told.delete(accountId);
+			solved("synced", [accountId]);
+		});
+	}, [queryClient, pushError, solved]);
 	useStaleAccountSync(accounts, tracker);
 
 	const baselineRef = useRef(new Map<string, MailboxHighWaterMarks>());
