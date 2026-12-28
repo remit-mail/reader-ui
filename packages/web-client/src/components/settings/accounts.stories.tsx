@@ -575,9 +575,9 @@ export const StopSyncing: Story = {
 	play: async () => {
 		const mail = await page.findByRole("switch", { name: "Mail" });
 		await userEvent.click(mail);
+		await userEvent.click(
+			await page.findByRole("button", { name: "Turn mail off" }),
+		);
 		await waitFor(() => expect(mail).not.toBeChecked());
-		await expect(
-			page.queryByText("Stop syncing mail for this account?"),
-		).toBeNull();
 	},
 };
