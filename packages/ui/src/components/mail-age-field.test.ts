@@ -16,7 +16,7 @@ describe("how much mail an account syncs", () => {
 		const today = format(new Date(), "yyyy-MM-dd");
 		for (const day of ["1970-01-01", "2025-12-28", today])
 			assert.equal(mailAgeError(from(day)), undefined, day);
-		for (const day of ["", "0025-12-28", "9999-12-31"])
+		for (const day of ["", "0025-12-28", "9999-12-31", "12025-12-28"])
 			assert.ok(mailAgeError(from(day)), day);
 		assert.equal(mailAgeError({ limited: false, day: "" }), undefined);
 	});

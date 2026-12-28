@@ -21,13 +21,13 @@ export interface MailAge {
 export const ALL_MAIL: MailAge = { limited: false, day: "" };
 
 const FIRST_DAY = "1970-01-01";
-const today = (): string => format(new Date(), "yyyy-MM-dd");
 
-/** Not every phone's date picker keeps to the field's own limits. */
-export const mailAgeError = ({ limited, day }: MailAge): string | undefined =>
-	limited && (day < FIRST_DAY || day > today())
-		? "Choose a date from 1970 up to today."
-		: undefined;
+/** Not every date picker keeps to the field's own limits. */
+export const mailAgeError = ({ limited, day }: MailAge): string | undefined => {
+	const date = parseISO(day);
+	const fits = date >= parseISO(FIRST_DAY) && date <= new Date();
+	return limited && !fits ? "Choose a date from 1970 up to today." : undefined;
+};
 
 export const sameMailAge = (one: MailAge, other: MailAge): boolean =>
 	one.limited === other.limited && (!one.limited || one.day === other.day);
@@ -91,7 +91,7 @@ export function MailAgeField({
 				<RadioItem
 					id={`${id}-limited`}
 					value="limited"
-					aria-label={`Start synchronizing mail from ${value.day ? format(parseISO(value.day), "d MMMM yyyy") : "a date"}`}
+					aria-label={`Start synchronizing mail from ${value.day || "a date"}`}
 					aria-describedby={`${id}-note`}
 					className="mt-3.5! desktop:mt-2!"
 				/>
@@ -108,7 +108,7 @@ export function MailAgeField({
 							aria-label="Start date"
 							className="h-11 w-40 desktop:h-8"
 							min={FIRST_DAY}
-							max={today()}
+							max={format(new Date(), "yyyy-MM-dd")}
 							value={value.day}
 							aria-invalid={Boolean(error)}
 							aria-describedby={error ? `${id}-error` : undefined}

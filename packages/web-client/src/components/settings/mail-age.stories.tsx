@@ -74,7 +74,7 @@ export const InSettings: Story = {
 		const work = await cardOf(WORK);
 		await expect(
 			work.getByRole("radio", {
-				name: "Start synchronizing mail from 28 June 2025",
+				name: "Start synchronizing mail from 2025-06-28",
 			}),
 		).toBeChecked();
 		await startFrom(google, DAY);
