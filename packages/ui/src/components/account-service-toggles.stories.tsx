@@ -37,11 +37,13 @@ function Toggles({
 	enabled,
 	consented = bothServices,
 	offered = bothServices,
+	keepsMail,
 	onRequestChange = () => {},
 }: {
 	enabled: AccountService[];
 	consented?: AccountService[];
 	offered?: AccountService[];
+	keepsMail?: boolean;
 	onRequestChange?: (
 		service: AccountService,
 		intent: AccountServiceIntent,
@@ -53,6 +55,7 @@ function Toggles({
 			offered={offered}
 			enabled={enabled}
 			consented={consented}
+			keepsMail={keepsMail}
 			onRequestChange={onRequestChange}
 		/>
 	);
@@ -63,12 +66,17 @@ export const BothOn: Story = {
 	render: () => <Toggles enabled={bothServices} />,
 };
 
-/**
- * Mail off. The switch is the only thing that changed — the account keeps its
- * place and its stored mail, which the other surfaces say for themselves.
- */
 export const MailOff: Story = {
 	render: () => <Toggles enabled={["Calendar"]} />,
+};
+
+/** Remit couldn't reach the mailbox, so its copy of the mail stays. */
+export const MailOffAndKept: Story = {
+	render: () => <Toggles enabled={["Calendar"]} keepsMail />,
+};
+
+export const CalendarOff: Story = {
+	render: () => <Toggles enabled={["Mail"]} />,
 };
 
 /**
