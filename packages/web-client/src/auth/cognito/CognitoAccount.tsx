@@ -1,5 +1,6 @@
 import { useAuthenticator } from "@aws-amplify/ui-react";
 import { signOut } from "aws-amplify/auth";
+import { sessionEnded } from "../../lib/session";
 import { isCognitoConfigured } from "../amplify-config";
 import type { AuthAccountProps } from "../provider";
 import { navigateToSignIn } from "../provider";
@@ -9,6 +10,7 @@ export const signOutCognito = async (): Promise<void> => {
 	try {
 		await signOut();
 	} finally {
+		sessionEnded();
 		navigateToSignIn();
 	}
 };

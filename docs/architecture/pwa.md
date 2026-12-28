@@ -200,6 +200,16 @@ The initiating tab invokes `AuthProvider.signOut` in the cleanup's final step.
 On Access this is the form POST to `/signout`. Host code can import the facade
 from `@remit/web-client/session`.
 
+Signing out also works without a connection. `remit:signing-out` stays in local
+storage until the server has ended the session, and while it is there every tab
+that starts shows `SigningOut` in place of the app and asks again. A provider
+that gets an answer calls `sessionEnded()`. On Access the answer to `/signout`
+clears the storage of the origin.
+
+When the app starts and `/sw.js` answers 404, the host went back to a release
+from before the service worker. The browser then removes its downloads and its
+worker, and reloads into the app of that release.
+
 # Durable reading (U2)
 
 The offline boundary renders the app immediately and starts the runtime in an

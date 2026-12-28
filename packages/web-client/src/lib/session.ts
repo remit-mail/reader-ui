@@ -18,10 +18,14 @@ interface SessionOptions {
 	signOut(): void | Promise<void>;
 	signInUrl: string;
 	stop(): void | Promise<void>;
+	/** Takes over a sign-out that did not reach the server. */
+	finishSignOut?(): void;
 	sessionUrl?: string;
 }
 
 const SIGN_OUT = "remit:sign-out";
+/** Kept from a sign-out until the server has ended the session. */
+const SIGNING_OUT = "remit:signing-out";
 const THREE_DAYS = 3 * 24 * 60 * 60 * 1000;
 const controller = new AbortController();
 export const sessionSignal = controller.signal;
@@ -132,6 +136,22 @@ export const checkSession = (
 	return checking;
 };
 
+export const isSigningOut = (): boolean =>
+	localStorage.getItem(SIGNING_OUT) !== null;
+
+/** For the provider to call once the server has ended the session. */
+export const sessionEnded = (): void => localStorage.removeItem(SIGNING_OUT);
+
+/** Rejects while the server has not ended the session. */
+export const endSession = async (
+	providerAction: () => void | Promise<void>,
+): Promise<void> => {
+	// Another tab was first, and somebody may have signed in again since.
+	if (!isSigningOut()) return location.replace(options?.signInUrl ?? "/");
+	providerSignOut = true;
+	await providerAction();
+};
+
 export const signOut = (
 	providerAction?: () => void | Promise<void>,
 ): Promise<void> => leave(true, providerAction);
@@ -189,9 +209,8 @@ async function leave(
 		else await cleanup();
 	} finally {
 		if (initiator && providerAction) {
-			providerSignOut = true;
-			await providerAction();
-			providerSignOut = false;
+			localStorage.setItem(SIGNING_OUT, "true");
+			await endSession(providerAction).catch(() => options?.finishSignOut?.());
 		} else {
 			location.replace(options?.signInUrl ?? "/");
 		}

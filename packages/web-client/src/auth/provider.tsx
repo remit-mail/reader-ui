@@ -34,7 +34,11 @@ export const navigateToSignIn = (): void => {
 export interface AuthProvider {
 	/** Access renewal leaves once through the login session. */
 	renewOnce?: () => boolean;
-	/** Provider logout action used on an automatic session refusal. */
+	/**
+	 * Ends the session on the server and leaves the page. Rejects when it could
+	 * not, and calls `sessionEnded` when it did. A host whose sign-out is a
+	 * navigation has the answer clear this origin's storage instead.
+	 */
 	signOut?: () => void | Promise<void>;
 	signInUrl?: string;
 	/** Called once at boot, before render, to initialize the identity SDK. */

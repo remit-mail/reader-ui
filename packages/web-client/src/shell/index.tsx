@@ -3,6 +3,7 @@ import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { RouterProvider } from "@tanstack/react-router";
 import { Fragment, type ReactNode, StrictMode, useEffect } from "react";
 import { type AuthProvider, AuthProviderProvider } from "../auth/provider";
+import { SigningOut } from "../auth/SigningOut";
 import { InstallProvider } from "../components/install/InstallProvider";
 import { AppShellSkeleton } from "../components/layout/AppShellSkeleton";
 import { AppPage } from "../components/ui/ErrorBannerProvider";
@@ -24,7 +25,13 @@ import {
 } from "../lib/offline-support";
 import { installPwaUpdateCoordinator } from "../lib/pwa-update";
 import { initRum } from "../lib/rum-adapter";
-import { checkSession, installSession, sessionSignal } from "../lib/session";
+import {
+	checkSession,
+	endSession,
+	installSession,
+	isSigningOut,
+	sessionSignal,
+} from "../lib/session";
 import { installStaleBuildReload } from "../lib/stale-build";
 import { TelemetryContext } from "../lib/telemetry-context";
 import { installThemeSync } from "../lib/theme";
@@ -104,6 +111,15 @@ export const mountApp = ({
 	const app = <RouterProvider router={router} />;
 	const page = <AppPage>{app}</AppPage>;
 
+	const finishSignOut = (signOut: () => void | Promise<void>) =>
+		createAppRoot(rootElement).render(
+			<SigningOut end={() => endSession(signOut)} />,
+		);
+	if (authProvider.signOut && isSigningOut()) {
+		finishSignOut(authProvider.signOut);
+		return;
+	}
+
 	const root = createAppRoot(rootElement);
 	let registration: Promise<boolean> | undefined;
 	installSession({
@@ -113,6 +129,8 @@ export const mountApp = ({
 			authProvider.signOut ??
 			(() => location.replace(authProvider.signInUrl ?? "/")),
 		signInUrl: authProvider.signInUrl ?? "/",
+		finishSignOut: () =>
+			authProvider.signOut && finishSignOut(authProvider.signOut),
 		sessionUrl: offline?.sessionUrl,
 		stop: async () => {
 			await queryClient.cancelQueries();
