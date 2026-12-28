@@ -310,6 +310,97 @@ export const RemoveTheSignInPhone: Story = {
 	globals: phone,
 };
 
+const askMailOff = async () => {
+	await userEvent.click((await switchesOf(ALICE)).mail);
+	return within(await page.findByRole("dialog", { name: "Turn mail off?" }));
+};
+
+export const TurnMailOff: Story = {
+	name: "Mail, before it goes off",
+	parameters: having({
+		signInProviders: [GOOGLE_WITH_MAIL],
+		accounts: [mailAndCalendar()],
+	}),
+	play: async () => {
+		const asks = await askMailOff();
+		await expect(
+			asks.getByText("The mail server keeps everything."),
+		).toBeVisible();
+		await expect(
+			asks.getByText(
+				"Changes you just made are still sent to the mail server.",
+			),
+		).toBeVisible();
+	},
+};
+
+export const TurnMailOffPhone: Story = {
+	...TurnMailOff,
+	name: "Mail, before it goes off — phone",
+	globals: phone,
+};
+
+const outOfReach = { lastError: "Invalid credentials" };
+
+export const TurnMailOffOutOfReach: Story = {
+	name: "Mail out of reach, before it goes off",
+	parameters: having({
+		accounts: [{ ...appPassword(googleSignIn()), ...outOfReach }],
+	}),
+	play: async () => {
+		const asks = await askMailOff();
+		await expect(
+			asks.getByText(/^Remit couldn't reach this mailbox, .* hidden\.$/),
+		).toBeVisible();
+	},
+};
+
+export const TurnMailOffOutOfReachPhone: Story = {
+	...TurnMailOffOutOfReach,
+	name: "Mail out of reach, before it goes off — phone",
+	globals: phone,
+};
+
+export const MailTurnedOff: Story = {
+	parameters: having({
+		signInProviders: [GOOGLE_WITH_MAIL],
+		accounts: [mailAndCalendar({ syncedServices: ["Calendar"] })],
+	}),
+	play: async () => {
+		await expect(
+			await page.findByText(/^Off\. Your mail doesn't show/),
+		).toBeVisible();
+	},
+};
+
+export const MailTurnedOffPhone: Story = { ...MailTurnedOff, globals: phone };
+
+/** The card says why the copy stays, and what went wrong. */
+export const MailTurnedOffOutOfReach: Story = {
+	name: "Mail out of reach, turned off",
+	parameters: having({
+		accounts: [
+			{
+				...appPassword(googleSignIn()),
+				...outOfReach,
+				syncedServices: ["Calendar"],
+			},
+		],
+	}),
+	play: async () => {
+		await expect(
+			await page.findByText(/^Off\. Remit couldn't reach this mailbox/),
+		).toBeVisible();
+		await expect(page.getByText(outOfReach.lastError)).toBeVisible();
+	},
+};
+
+export const MailTurnedOffOutOfReachPhone: Story = {
+	...MailTurnedOffOutOfReach,
+	name: "Mail out of reach, turned off — phone",
+	globals: phone,
+};
+
 export const CalendarTurnedOff: Story = {
 	parameters: having({
 		signInProviders: [GOOGLE_WITH_MAIL],
@@ -317,7 +408,9 @@ export const CalendarTurnedOff: Story = {
 	}),
 	play: async () => {
 		await expect(
-			await page.findByText("Off. Your events are kept, but they don't show."),
+			await page.findByText(
+				"Off. Your events are only hidden. Remit keeps them.",
+			),
 		).toBeVisible();
 	},
 };

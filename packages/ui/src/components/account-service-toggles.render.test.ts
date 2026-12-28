@@ -91,8 +91,14 @@ describe("AccountServiceToggles", () => {
 	});
 
 	it("says what a service that is off but shared leaves behind", () => {
-		const html = render({ enabled: ["Mail"] });
-		assert.match(html, /Your events are kept, but they don&#x27;t show\./);
+		assert.match(render({ enabled: ["Mail"] }), /events are only hidden/);
+		const mailOff = {
+			enabled: ["Calendar"],
+		} satisfies Partial<AccountServiceTogglesProps>;
+		assert.match(render(mailOff), /may remove its own copy/);
+		const kept = render({ ...mailOff, keepsMail: true });
+		assert.match(kept, /couldn&#x27;t reach this mailbox/);
+		assert.doesNotMatch(kept, /may remove/);
 	});
 
 	it("shows what a person can do with a calendar only while it is on", () => {
