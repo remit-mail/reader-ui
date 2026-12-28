@@ -31,28 +31,36 @@ export const mailSignInOf = (
 ): RemitImapAccountSignIn | undefined =>
 	account.authType === "password" ? undefined : account.signIn;
 
+/** What can go on without a new sign-in. An app password brings its mail. */
+export const sharedServicesOf = (
+	account: Pick<SignedInAccount, "authType" | "signIn">,
+): AccountService[] =>
+	SERVICES.filter(
+		(service) =>
+			(service === "Mail" && !mailSignInOf(account)) ||
+			account.signIn?.grantedServices.includes(service),
+	);
+
 /**
  * False for an account that only ever shared its calendar. It has no folders,
  * no server settings and no sender. Mail that was turned off still counts.
  */
 export const hasMail = (account: SignedInAccount): boolean =>
-	!mailSignInOf(account) ||
-	account.syncedServices.includes("Mail") ||
-	Boolean(account.signIn?.grantedServices.includes("Mail"));
+	sharedServicesOf(account).includes("Mail") ||
+	account.syncedServices.includes("Mail");
 
 /** The accounts the mail screens show. */
 export const mailAccountsOf = (
 	config: Pick<RemitImapConfigDescriptionResponse, "accounts"> | undefined,
 ): RemitImapAccountResponse[] => (config?.accounts ?? []).filter(hasMail);
 
-/**
- * The services that are on through the sign-in. A password account lists its mail
- * alone, so what its sign-in brings is what the provider shares.
- */
-const signedInServicesOf = (account: SignedInAccount): AccountService[] =>
+/** What is on through the sign-in. An app password brings its mail by itself. */
+export const signedInServicesOf = (
+	account: SignedInAccount,
+): AccountService[] =>
 	mailSignInOf(account)
 		? account.syncedServices
-		: (account.signIn?.grantedServices ?? []);
+		: account.syncedServices.filter((service) => service !== "Mail");
 
 export const bringsCalendars = (account: SignedInAccount): boolean =>
 	account.signIn?.state === "Active" &&
@@ -80,11 +88,17 @@ export interface SignInTask {
 	account?: RemitImapAccountResponse;
 	/** The address that came back, when Remit doesn't have the account. */
 	email?: string;
-	/** The services to ask for. A new account starts with all of them. */
+	/** The services to ask for. Empty when a person still has to choose. */
 	services: AccountService[];
 	/** What went wrong the last time. */
 	wrong?: string;
 }
+
+/** For an account that Remit doesn't have yet. A single service is no choice. */
+export const newAccountTask = (provider: SignInProvider): SignInTask => ({
+	provider,
+	services: provider.services.length > 1 ? [] : provider.services,
+});
 
 /**
  * Signs in for the services that are on, and for one more when it is given. An

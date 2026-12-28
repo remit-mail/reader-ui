@@ -1,5 +1,6 @@
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
 import {
+	newAccountTask,
 	SERVICES,
 	type SignInProvider,
 	type SignInTask,
@@ -58,12 +59,13 @@ export const failedSignInTask = (
 			: candidate.email.toLowerCase() === email,
 	);
 	const wrong = wrongOf(provider, failed, account);
-	if (!account)
-		return {
-			provider,
-			email: failed.oauthEmail,
-			services: provider.services,
-			wrong,
-		};
-	return { ...signInTask(provider, account, missingOf(failed)), wrong };
+	const missing = missingOf(failed);
+	if (account) return { ...signInTask(provider, account, missing), wrong };
+	return {
+		...newAccountTask(provider),
+		email: failed.oauthEmail,
+		// The provider shared nothing then, so this is all that was picked.
+		...(missing.length > 0 && { services: missing }),
+		wrong,
+	};
 };

@@ -57,7 +57,7 @@ function LiveChoice({
 	);
 }
 
-/** A provider that has both. Both on is the default a host arrives with. */
+/** Both picked. A host starts with none, so a person makes the choice. */
 export const BothServices: Story = {
 	render: () => <LiveChoice initial={bothServices} />,
 };

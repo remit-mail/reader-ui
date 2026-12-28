@@ -25,6 +25,7 @@ import {
 	syncOperationsGetSyncStatusOptions,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import {
+	ALL_MAIL,
 	Button,
 	CheckRow,
 	ConnectorTile,
@@ -33,14 +34,19 @@ import {
 	FieldDescription,
 	FieldGroup,
 	FieldLabel,
+	FieldTitle,
 	Input,
 	InputGroup,
 	InputGroupAddon,
 	InputGroupInput,
 	Kbd,
+	type MailAge,
+	MailAgeField,
+	mailAgeError,
 	ServerFields,
 	securityToApi,
 	stepsAround,
+	syncMonthsOf,
 	type WizardStep,
 } from "@remit/ui";
 import {
@@ -70,7 +76,11 @@ import {
 } from "../../lib/autodiscovery.js";
 import { getPresetById, presetIdForEmail } from "../../lib/provider-presets.js";
 import { invalidateSidebar } from "../../lib/sidebar";
-import type { SignInProvider, SignInTask } from "../../lib/sign-in";
+import {
+	newAccountTask,
+	type SignInProvider,
+	type SignInTask,
+} from "../../lib/sign-in";
 import { ProviderSelect } from "../ProviderSelect";
 import { computeSmtpAutoFill } from "../settings/account-form-helpers.js";
 import { ProviderSignInStep } from "../sign-in/ProviderSignInStep";
@@ -128,6 +138,7 @@ const IMAP_PATH: readonly StepId[] = [
 interface WizardState {
 	email: string;
 	displayName: string;
+	mailAge: MailAge;
 	imapConfig: ServerConfig;
 	smtpConfig: ServerConfig;
 	username: string;
@@ -321,21 +332,26 @@ function StepAddress({
 	flow,
 	initialEmail,
 	initialDisplayName,
+	initialMailAge,
 	onContinue,
 	onBack,
 }: {
 	flow: Flow;
 	initialEmail: string;
 	initialDisplayName: string;
+	initialMailAge: MailAge;
 	onContinue: (
 		email: string,
 		displayName: string,
+		mailAge: MailAge,
 		result: DiscoveryResult | null,
 	) => void;
 	onBack?: () => void;
 }) {
 	const [email, setEmail] = useState(initialEmail);
 	const [displayName, setDisplayName] = useState(initialDisplayName);
+	const [mailAge, setMailAge] = useState(initialMailAge);
+	const [mailAgeWrong, setMailAgeWrong] = useState<string>();
 	const [discovering, setDiscovering] = useState(false);
 	const [statusMsg, setStatusMsg] = useState("");
 	const [error, setError] = useState<string | null>(null);
@@ -350,6 +366,9 @@ function StepAddress({
 			return;
 		}
 		setError(null);
+		const ageWrong = mailAgeError(mailAge);
+		setMailAgeWrong(ageWrong);
+		if (ageWrong) return;
 
 		setDiscovering(true);
 		setStatusMsg(getDiscoveryStatusMessage(trimmed));
@@ -358,11 +377,11 @@ function StepAddress({
 			// fall through to the heuristic; see discoverSettings docs.
 			const result = await discoverSettings(trimmed);
 			if (!stepIsMounted.current) return;
-			onContinue(trimmed, displayName.trim(), result);
+			onContinue(trimmed, displayName.trim(), mailAge, result);
 		} finally {
 			setDiscovering(false);
 		}
-	}, [email, displayName, onContinue, stepIsMounted]);
+	}, [email, displayName, mailAge, onContinue, stepIsMounted]);
 
 	useStepKeys({
 		onEnter: () => !discovering && void handleSubmit(),
@@ -422,6 +441,18 @@ function StepAddress({
 						derived from the address.
 					</FieldDescription>
 				</Field>
+				<div>
+					<FieldTitle>Mail</FieldTitle>
+					<MailAgeField
+						isNew
+						value={mailAge}
+						error={mailAgeWrong}
+						onChange={(next) => {
+							setMailAgeWrong(undefined);
+							setMailAge(next);
+						}}
+					/>
+				</div>
 				{discovering && (
 					<div className="flex items-center gap-2 text-sm text-muted-foreground">
 						<LoaderCircle className="size-3.5 animate-spin text-primary" />
@@ -619,6 +650,7 @@ function StepSync({
 	flow,
 	email,
 	displayName,
+	mailAge,
 	imapConfig,
 	smtpConfig,
 	username,
@@ -628,6 +660,7 @@ function StepSync({
 	flow: Flow;
 	email: string;
 	displayName: string;
+	mailAge: MailAge;
 	imapConfig: ServerConfig;
 	smtpConfig: ServerConfig;
 	username: string;
@@ -639,6 +672,7 @@ function StepSync({
 	const [createError, setCreateError] = useState<string | null>(null);
 	const hasCreatedRef = useRef(false);
 
+	const syncMonths = syncMonthsOf(mailAge) || undefined;
 	const imapTls = securityToApi(imapConfig.security);
 	const smtpTls = securityToApi(smtpConfig.security);
 
@@ -658,12 +692,7 @@ function StepSync({
 		},
 	});
 
-	// Create the account once on mount
-	// biome-ignore lint/correctness/useExhaustiveDependencies: mount-only effect guarded by hasCreatedRef; re-running on field change would trigger duplicate account creation
-	useEffect(() => {
-		if (hasCreatedRef.current) return;
-		hasCreatedRef.current = true;
-
+	const create = () => {
 		// SMTP is optional. When the user left the host blank the account is
 		// receive-only: send no SMTP host so the backend derives smtpEnabled=false.
 		// Only when a host was supplied do we autofill the remaining SMTP fields.
@@ -690,6 +719,7 @@ function StepSync({
 				displayName: displayName || undefined,
 				username: username !== email ? username : undefined,
 				password,
+				syncMonths,
 				imapHost: imapConfig.host,
 				imapPort: imapConfig.port,
 				imapTls: imapTls.tls,
@@ -700,6 +730,14 @@ function StepSync({
 				smtpStartTls: effectiveSmtp?.smtpStartTls ?? false,
 			},
 		});
+	};
+
+	// Create the account once on mount
+	// biome-ignore lint/correctness/useExhaustiveDependencies: mount-only effect guarded by hasCreatedRef; re-running on field change would trigger duplicate account creation
+	useEffect(() => {
+		if (hasCreatedRef.current) return;
+		hasCreatedRef.current = true;
+		create();
 	}, []);
 
 	// Poll sync status every 2s once account is created. Stop polling once the
@@ -782,24 +820,8 @@ function StepSync({
 				actions={
 					<Button
 						onClick={() => {
-							hasCreatedRef.current = false;
 							setCreateError(null);
-							createMutation.mutate({
-								body: {
-									email,
-									displayName: displayName || undefined,
-									username: username !== email ? username : undefined,
-									password,
-									imapHost: imapConfig.host,
-									imapPort: imapConfig.port,
-									imapTls: imapTls.tls,
-									imapStartTls: imapTls.startTls,
-									smtpHost: smtpConfig.host || undefined,
-									smtpPort: smtpConfig.port || undefined,
-									smtpTls: smtpTls.tls,
-									smtpStartTls: smtpTls.startTls,
-								},
-							});
+							create();
 						}}
 					>
 						Retry
@@ -853,16 +875,20 @@ function StepSync({
 							<div className="flex items-baseline justify-between text-xs">
 								<span className="font-medium text-foreground">INBOX</span>
 								<span className="text-faint tabular-nums">
-									{inboxSynced.toLocaleString()} / {inboxTotal.toLocaleString()}{" "}
+									{inboxSynced.toLocaleString()}
+									{!mailAge.limited && ` / ${inboxTotal.toLocaleString()}`}{" "}
 									messages
 								</span>
 							</div>
-							<div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
-								<div
-									className="h-full rounded-full bg-primary transition-all duration-500"
-									style={{ width: `${Math.max(2, inboxProgress * 100)}%` }}
-								/>
-							</div>
+							{/* The server's total counts older mail too. */}
+							{!mailAge.limited && (
+								<div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
+									<div
+										className="h-full rounded-full bg-primary transition-all duration-500"
+										style={{ width: `${Math.max(2, inboxProgress * 100)}%` }}
+									/>
+								</div>
+							)}
 						</div>
 					)}
 					<div className="divide-y divide-border">
@@ -959,6 +985,7 @@ export interface OnboardingWizardProps {
 const EMPTY_STATE: WizardState = {
 	email: "",
 	displayName: "",
+	mailAge: ALL_MAIL,
 	imapConfig: DEFAULT_IMAP,
 	smtpConfig: DEFAULT_SMTP,
 	username: "",
@@ -1001,7 +1028,12 @@ export function OnboardingWizard({
 
 	// Address → Servers
 	const handleAddressContinue = useCallback(
-		(email: string, displayName: string, result: DiscoveryResult | null) => {
+		(
+			email: string,
+			displayName: string,
+			mailAge: MailAge,
+			result: DiscoveryResult | null,
+		) => {
 			let imap = DEFAULT_IMAP;
 			let smtp = DEFAULT_SMTP;
 			let discovered = false;
@@ -1025,6 +1057,7 @@ export function OnboardingWizard({
 				...s,
 				email,
 				displayName,
+				mailAge,
 				imapConfig: imap,
 				smtpConfig: smtp,
 				discoveryResult: result,
@@ -1114,7 +1147,7 @@ export function OnboardingWizard({
 					onSelect={setPicked}
 					onContinue={() => {
 						setPicked(connector);
-						setTask(provider && { provider, services: provider.services });
+						setTask(provider && newAccountTask(provider));
 						setStep(path[activeStep + 1]);
 					}}
 					onBack={goBack}
@@ -1137,6 +1170,7 @@ export function OnboardingWizard({
 					flow={flow}
 					initialEmail={state.email}
 					initialDisplayName={state.displayName}
+					initialMailAge={state.mailAge}
 					onContinue={handleAddressContinue}
 					onBack={goBack}
 				/>
@@ -1192,6 +1226,7 @@ export function OnboardingWizard({
 					flow={flow}
 					email={state.email}
 					displayName={state.displayName}
+					mailAge={state.mailAge}
 					imapConfig={state.imapConfig}
 					smtpConfig={state.smtpConfig}
 					username={state.username}

@@ -3,11 +3,16 @@ import {
 	AccountServiceChoice,
 	Button,
 	FailureAlert,
+	MailAgeField,
+	mailAgeError,
+	mailAgeOf,
+	syncMonthsOf,
 } from "@remit/ui";
 import { LoaderCircle } from "@remit/ui/icons";
 import { useState } from "react";
 import {
 	addedServicesOf,
+	hasMail,
 	type SignInTask,
 	servicesText,
 } from "../../lib/sign-in";
@@ -36,6 +41,8 @@ export function ProviderSignInStep({
 	const email = account?.email ?? task.email;
 	const [services, setServices] = useState(task.services);
 	const [nothingTicked, setNothingTicked] = useState(false);
+	const [mailAge, setMailAge] = useState(mailAgeOf(account?.syncMonths ?? 0));
+	const [mailAgeWrong, setMailAgeWrong] = useState<string>();
 	const { error, redirecting, start } = useProviderSignIn({
 		provider,
 		initialError: wrong,
@@ -59,6 +66,19 @@ export function ProviderSignInStep({
 		onConnected,
 	});
 	const choose = !account && provider.services.length > 1;
+	const bringsNewMail =
+		services.includes("Mail") && !(account && hasMail(account));
+	const mailAgeField = bringsNewMail && (
+		<MailAgeField
+			isNew
+			value={mailAge}
+			error={mailAgeWrong}
+			onChange={(next) => {
+				setMailAgeWrong(undefined);
+				setMailAge(next);
+			}}
+		/>
+	);
 	const pages = [
 		email ? `Choose ${email}.` : "Choose your account.",
 		...provider.look.pages,
@@ -67,7 +87,18 @@ export function ProviderSignInStep({
 	const submit = () => {
 		setNothingTicked(services.length === 0);
 		if (services.length === 0) return;
-		start({ email, services, accountId: account?.accountId });
+		const ageWrong = bringsNewMail ? mailAgeError(mailAge) : undefined;
+		setMailAgeWrong(ageWrong);
+		if (ageWrong) return;
+		// A new account that takes all mail has nothing to say. One that is here
+		// can have a limit, which only a 0 takes away.
+		const syncMonths = syncMonthsOf(mailAge) || (account ? 0 : undefined);
+		start({
+			email,
+			services,
+			accountId: account?.accountId,
+			syncMonths: bringsNewMail ? syncMonths : undefined,
+		});
 	};
 
 	useStepKeys({ onEnter: submit, onEscape: onBack ?? flow.onExit });
@@ -78,7 +109,7 @@ export function ProviderSignInStep({
 			title={`Sign in with ${provider.name}`}
 			subtitle={
 				choose
-					? "Choose what you want to use in Remit."
+					? "What do you want to use in Remit: mail, calendar or both?"
 					: services.includes("Mail")
 						? `Use your ${provider.name} ${servicesText(services)} in Remit.`
 						: `See and change your ${provider.name} events in Remit.`
@@ -123,8 +154,10 @@ export function ProviderSignInStep({
 							setNothingTicked(false);
 						}}
 						error={nothingTicked ? ACCOUNT_SERVICE_EMPTY_MESSAGE : undefined}
+						mailSettings={mailAgeField}
 					/>
 				)}
+				{!choose && mailAgeField}
 				{services.length > 0 && (
 					<div className="text-sm text-foreground">
 						<p>At {provider.name}:</p>
