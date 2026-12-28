@@ -56,7 +56,7 @@ export const serviceOf = (
 	{ baseUrl }: RemitImapClassificationConfigured,
 	preset: RemitImapClassificationPreset | undefined,
 ): { service: string; isCompany: boolean } =>
-	preset?.group === "Hosted"
+	preset?.group === "Hosted" && preset.defaultBaseUrl === baseUrl
 		? { service: preset.label, isCompany: true }
 		: { service: new URL(baseUrl).host, isCompany: false };
 

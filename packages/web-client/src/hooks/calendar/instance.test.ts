@@ -2,7 +2,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { RemitImapCalendarEventInstance } from "@remit/api-http-client/types.gen.ts";
-import { GOOGLE_CALENDARS } from "../../mocks/story-frame/sign-in-world";
+import {
+	GOOGLE_CALENDARS,
+	mailAndCalendar,
+} from "../../mocks/story-frame/sign-in-world";
 import {
 	anchorZoneFor,
 	calendarJumpOf,
@@ -217,12 +220,16 @@ describe("toCalendarDescriptor", () => {
 			);
 	});
 
-	it("takes no event into a connected calendar that is off", () => {
+	it("takes no event into a connected calendar that is off, by itself or with its account", () => {
 		const [calendar] = GOOGLE_CALENDARS;
-		const { readOnly, sync } = toCalendarDescriptor({
-			...calendar,
-			subscriptionEnabled: false,
-		});
-		assert.deepEqual({ readOnly, sync }, { readOnly: true, sync: "paused" });
+		for (const descriptor of [
+			toCalendarDescriptor({ ...calendar, subscriptionEnabled: false }),
+			toCalendarDescriptor(calendar, [
+				mailAndCalendar({ syncedServices: ["Mail"] }),
+			]),
+		]) {
+			assert.equal(descriptor.readOnly, true);
+			assert.equal(descriptor.sync, "paused");
+		}
 	});
 });

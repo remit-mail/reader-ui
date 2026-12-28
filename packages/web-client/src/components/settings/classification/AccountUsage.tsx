@@ -109,9 +109,11 @@ function ServiceAnswer({
 				/>
 				<ConfirmPrompt
 					isOpen={isAsking}
-					title={`May ${service} help sort your mail?`}
+					title={`May ${isCompany ? service : "this service"} help sort your mail?`}
 					description={
-						isCompany ? `${service} is another company, at ${host}.` : undefined
+						isCompany
+							? `${service} is another company, at ${host}.`
+							: `It runs at ${host}.`
 					}
 					confirmLabel="Yes, send it"
 					cancelLabel="No, keep it in Remit"

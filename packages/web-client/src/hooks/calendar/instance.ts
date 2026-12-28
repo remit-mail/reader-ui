@@ -6,6 +6,7 @@
  * recurrence: the server returns instances, and this reads them.
  */
 import type {
+	RemitImapAccountResponse,
 	RemitImapCalendarEventInstance,
 	RemitImapCalendarResponse,
 } from "@remit/api-http-client/types.gen.ts";
@@ -175,11 +176,24 @@ export function calendarJumpOf(
 	};
 }
 
+/** The calendar of the whole account is off, so none of its calendars is on. */
+export const isAccountOff = (
+	calendar: RemitImapCalendarResponse,
+	accounts: readonly RemitImapAccountResponse[] = [],
+): boolean =>
+	calendar.source === "Connected" &&
+	accounts.some(
+		({ accountId, syncedServices }) =>
+			accountId === calendar.accountId && !syncedServices.includes("Calendar"),
+	);
+
 export function toCalendarDescriptor(
 	calendar: RemitImapCalendarResponse,
+	accounts?: readonly RemitImapAccountResponse[],
 ): CalendarDescriptor {
 	const isOff =
-		calendar.source === "Connected" && !calendar.subscriptionEnabled;
+		(calendar.source === "Connected" && !calendar.subscriptionEnabled) ||
+		isAccountOff(calendar, accounts);
 	return {
 		id: calendar.calendarId,
 		accountId: calendar.accountConfigId,

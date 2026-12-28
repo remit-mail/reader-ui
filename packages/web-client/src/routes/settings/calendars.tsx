@@ -16,6 +16,7 @@ import {
 	CalendarSubscriptionStatus,
 } from "../../components/settings/CalendarSubscriptionStatus";
 import { SettingsPage } from "../../components/settings/SettingsPage";
+import { isAccountOff } from "../../hooks/calendar/instance";
 import { useAddCalendarAttempt } from "../../hooks/calendar/useAddCalendarAttempt";
 import { useCalendarCollectionWrites } from "../../hooks/calendar/useCalendarCollectionWrites";
 import { useCalendarSubscriptions } from "../../hooks/calendar/useCalendarSubscriptions";
@@ -63,20 +64,17 @@ const calendarsHelp = (
 /** Absent for a calendar that is Remit's own. */
 const originOf = (
 	calendar: RemitImapCalendarResponse,
-	accounts: readonly RemitImapAccountResponse[] = [],
+	accounts?: readonly RemitImapAccountResponse[],
 ): CalendarOrigin | undefined => {
 	if (calendar.source === "Subscribed")
 		return { kind: "Address", url: calendar.subscriptionUrl };
 	if (calendar.source !== "Connected") return undefined;
-	const account = accounts.find(
-		({ accountId }) => accountId === calendar.accountId,
-	);
 	return {
 		kind: "Account",
-		email: account?.email,
+		email: accounts?.find(({ accountId }) => accountId === calendar.accountId)
+			?.email,
 		readOnly: calendar.readOnly,
-		isAccountOff:
-			account !== undefined && !account.syncedServices.includes("Calendar"),
+		isAccountOff: isAccountOff(calendar, accounts),
 	};
 };
 

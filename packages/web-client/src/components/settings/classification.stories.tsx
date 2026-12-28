@@ -809,3 +809,22 @@ export const SaidYesDesktop: Story = {
 	parameters: withoutYes(),
 	globals: { viewport: { value: "desktop", isRotated: false } },
 };
+
+/** An address of one's own is no company, so the question says the address. */
+export const AskedForYesOwnAddress: Story = {
+	parameters: {
+		msw: {
+			handlers: settingsHandlers(local, passed, "stores a key", waitsForYes()),
+		},
+	},
+	play: async ({ canvasElement }) => {
+		await userEvent.click(
+			await within(canvasElement).findByRole("switch", {
+				name: /^Send mail of /,
+			}),
+		);
+		await expect(
+			await screen.findByText("It runs at gpu-box.lan:11434."),
+		).toBeVisible();
+	},
+};

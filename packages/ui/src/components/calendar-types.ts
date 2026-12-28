@@ -41,11 +41,8 @@ export interface CalendarDescriptor {
 	name: string;
 	color: CalendarColorId;
 	/**
-	 * Whether the provider still fills this calendar. `paused` is a provider
-	 * calendar whose account has calendar sync off: its stored events stay on the
-	 * grid and its tick keeps working, and only new changes have stopped.
-	 * A calendar that was turned off by itself is `paused` too, and has no events
-	 * on the grid. Defaults to `live`.
+	 * `paused` is a calendar that was turned off. A feed keeps its stored events on
+	 * the grid, a connected calendar hides them. Defaults to `live`.
 	 */
 	sync?: "live" | "paused";
 	/** A calendar filled from a subscribed feed, so nothing in it is edited here. */
