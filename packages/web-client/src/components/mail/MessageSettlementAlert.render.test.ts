@@ -66,7 +66,6 @@ const thread = (
 		senderTrust: "unknown",
 		category: "uncategorized",
 		status: "active",
-		syncStatus: "abandoned",
 		abandonedMutation: "none",
 		createdAt: 0,
 		updatedAt: 0,
@@ -113,10 +112,7 @@ afterEach(() => {
 
 describe("MessageSettlementAlert", () => {
 	it("says nothing about a row no mutation gave up on", async () => {
-		mount(
-			thread({ syncStatus: "synced", abandonedMutation: "delete" }),
-			ACCOUNT,
-		);
+		mount(thread({}), ACCOUNT);
 		await settle();
 
 		assert.equal(notice(), "");
@@ -145,7 +141,7 @@ describe("MessageSettlementAlert", () => {
 	});
 
 	it("asks for none on a healthy row either", async () => {
-		mount(thread({ syncStatus: "synced" }), undefined);
+		mount(thread({}), undefined);
 		await settle();
 
 		assert.deepEqual(http.to("/config"), []);
