@@ -153,10 +153,12 @@ export function AccountItem({
 						onRemoveAccount={onRemove}
 					/>
 				) : hasMail(account) ? (
-					<>
-						<p className="text-sm font-medium">Mail</p>
-						<AccountMailAge account={account} />
-					</>
+					account.syncFrom !== undefined && (
+						<>
+							<p className="text-sm font-medium">Mail</p>
+							<AccountMailAge account={account} />
+						</>
+					)
 				) : (
 					<ChooseCalendars onClick={onChooseCalendars} />
 				)}
