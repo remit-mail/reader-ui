@@ -191,19 +191,20 @@ for (const [verb, button, action] of [
 	});
 }
 
-it("asks for a Trash folder when the account has none, and says nothing was deleted", async () => {
-	const { mounted, press, creates, finished } = await askAbout(
-		"delete",
-		() =>
-			new Response(
-				JSON.stringify({
-					status: 409,
-					message: "This account has no Trash folder.",
-					code: "folder_role_unresolved",
-					details: { reason: "none", role: "Trash", accountId: "acc-1" },
-				}),
-				{ status: 409, headers: { "content-type": "application/json" } },
-			),
+it("asks for a Trash folder when the account has none, and then goes on", async () => {
+	let isAppointed = false;
+	const { mounted, press, creates, finished } = await askAbout("delete", () =>
+		isAppointed
+			? { organizeJobId: "job", state: "Pending" }
+			: new Response(
+					JSON.stringify({
+						status: 409,
+						message: "This account has no Trash folder.",
+						code: "folder_role_unresolved",
+						details: { reason: "none", role: "Trash", accountId: "acc-1" },
+					}),
+					{ status: 409, headers: { "content-type": "application/json" } },
+				),
 	);
 
 	await press("Delete");
@@ -214,6 +215,15 @@ it("asks for a Trash folder when the account has none, and says nothing was dele
 	);
 	assert.match(mounted.text(), /Nothing has been deleted/);
 	assert.doesNotMatch(mounted.text(), /isn't sure/);
-	assert.equal(creates().length, 1);
 	assert.equal(finished(), false);
+
+	isAppointed = true;
+	mounted.click(mounted.byLabel("Set Junk, 0 messages, as Trash"));
+	await press("Set as Trash and delete");
+	await mounted.waitFor(finished, "the wizard to close");
+
+	const [refused, again, ...more] = creates();
+	assert.deepEqual(more, []);
+	assert.deepEqual(again, refused);
+	assert.equal(again?.startPosition, "counted");
 });

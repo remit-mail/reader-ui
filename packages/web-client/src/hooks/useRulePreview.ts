@@ -19,16 +19,16 @@ import {
 /** One page of a match, as the server answers it. */
 type PreviewPage = RemitImapOrganizePreviewResponse & {
 	/** Stands for exactly the mail that is counted. */
-	startPosition?: string;
+	startPosition: string;
 	/** Empty on the last page. */
-	nextPosition?: string;
+	nextPosition: string;
 };
 
 interface CountedMatch {
 	count: number;
 	/** The ids of the first page, for a sample. */
 	matchedIds: readonly string[];
-	startPosition: string | undefined;
+	startPosition: string;
 }
 
 /** Counts a whole match, page after page. The server has no bound on its size. */
@@ -37,15 +37,15 @@ const countMatch = async (
 	draft: OrganizeMatchPredicate & OrganizeAction,
 	signal: AbortSignal,
 ): Promise<CountedMatch> => {
-	const read = async (startPosition?: string): Promise<PreviewPage> =>
-		(
-			await organizeOperationsPreviewOrganize({
-				path: { accountId },
-				body: { ...buildOrganizeInput(draft), startPosition },
-				signal,
-				throwOnError: true,
-			})
-		).data;
+	const read = async (startPosition?: string): Promise<PreviewPage> => {
+		const { data } = await organizeOperationsPreviewOrganize({
+			path: { accountId },
+			body: { ...buildOrganizeInput(draft), startPosition },
+			signal,
+			throwOnError: true,
+		});
+		return data as PreviewPage;
+	};
 	const first = await read();
 	let count = first.matchedCount;
 	let next = first.nextPosition;

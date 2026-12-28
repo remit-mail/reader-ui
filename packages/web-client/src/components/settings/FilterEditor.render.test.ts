@@ -88,7 +88,12 @@ const backend = (
 ): Responder => {
 	return (call) => {
 		if (call.path.endsWith("/organize/preview")) {
-			return { matchedCount: previewCount, messageIds: [] };
+			return {
+				matchedCount: previewCount,
+				messageIds: [],
+				startPosition: "counted",
+				nextPosition: "",
+			};
 		}
 		if (call.path.endsWith("/filters/f-1") && call.method === "PATCH") {
 			const body = call.body ?? {};
@@ -240,16 +245,15 @@ describe("FilterEditor — rule change offers the re-back-apply", () => {
 			(call) => call.path.endsWith("/organize") && call.method === "POST",
 		);
 		assert.equal(applied.length, 1);
-		// Apply carries exactly the predicate the settled preview counted.
-		assert.equal(applied[0].body?.matchOperator, "And");
-		assert.deepEqual(
-			applied[0].body?.literalClauses,
-			lastPreview.body?.literalClauses,
-		);
-		assert.deepEqual(applied[0].body?.literalClauses, [
+		// Apply covers exactly the mail that the settled preview counted.
+		const { body } = applied[0];
+		assert.equal(body?.matchOperator, "And");
+		assert.notEqual(body?.actionMailboxId, "None");
+		assert.deepEqual(body?.literalClauses, [
 			{ field: "From", value: "receipts@stripe.com" },
 			{ field: "Subject", value: "invoice" },
 		]);
+		assert.deepEqual(body, { ...lastPreview.body, startPosition: "counted" });
 	});
 });
 

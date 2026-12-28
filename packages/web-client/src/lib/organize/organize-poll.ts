@@ -17,9 +17,8 @@ const MAX_POLL_MS = 15_000;
  * Exponential backoff for job polling: 1s, 2s, 4s, 8s, capped at 15s. `attempt`
  * is the number of polls already made (0 for the first delay). Backoff keeps a
  * long-running back-apply from hammering the job endpoint while staying
- * responsive for the common fast case — and there is never a client-side loop
- * over message pages (remit is data-heavy; the corpus is queried once, server
- * side, by the job itself).
+ * responsive for the common fast case. The job itself goes over the mail, on the
+ * server. The browser only adds up the pages of a count, in `useRulePreview`.
  */
 export const nextPollDelayMs = (attempt: number): number => {
 	const clampedAttempt = Math.max(0, attempt);

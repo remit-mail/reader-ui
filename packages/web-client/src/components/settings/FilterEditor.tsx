@@ -81,7 +81,11 @@ export function FilterEditor({
 	const [offerReapply, setOfferReapply] = useState(false);
 	const nextClauseId = useRef(0);
 
-	const { count: preview } = useRulePreview(accountId, rulePredicate(rule));
+	const { count: preview, startPosition } = useRulePreview(
+		accountId,
+		rulePredicate(rule),
+		{ moveMailboxId: rule.moveMailboxId, labelId: rule.labelId },
+	);
 	const update = useUpdateFilter(accountId, filter.filterId);
 	const organizeJob = useOrganizeJob(accountId);
 	const { createFolderIn } = useCreateMailbox(accountId);
@@ -194,7 +198,7 @@ export function FilterEditor({
 		update.updateFilter(body);
 	};
 
-	const reapply = () => organizeJob.start(ruleToDraft(rule));
+	const reapply = () => organizeJob.start(ruleToDraft(rule), startPosition);
 
 	const { progress, failure } = organizeJob;
 	// A count that failed, or that is still on its way, says nothing about the mail

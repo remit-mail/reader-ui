@@ -1368,7 +1368,6 @@ export const RunRuleSavedRefusedAndUnsure: Story = {
 	),
 };
 
-/** The mail server takes a match in passes. This one ended with more to go. */
 export const CrossAccountDestination: Story = {
 	name: "Folder — selection spans accounts",
 	play: shows([/A destination only works within one account/]),

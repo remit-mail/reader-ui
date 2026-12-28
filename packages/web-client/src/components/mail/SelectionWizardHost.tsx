@@ -725,12 +725,7 @@ function SelectionWizardSession({
 		}
 		if (scope === "all-like-these") {
 			if (!matchAction) {
-				setBulkRun({
-					matched: 0,
-					sent: [],
-					isInDoubt: false,
-					failureReason: noDestinationReason(verb),
-				});
+				void runBulk([]);
 				return;
 			}
 			const startMatch = (): void =>
@@ -755,7 +750,6 @@ function SelectionWizardSession({
 		escalated,
 		door,
 		named,
-		verb,
 		rows,
 		matchAction,
 		countedMatches,
@@ -877,15 +871,14 @@ function SelectionWizardSession({
 		[organizeJob, countedMatches],
 	);
 
-	// Every row the wizard has seen a description of, so a run that names what it
-	// did not reach can name it rather than listing an id.
-	const rowsById = useMemo(() => {
-		const known = new Map<string, WizardMessage>();
-		for (const message of [...rows, ...matchSample.messages]) {
-			known.set(message.id, message);
-		}
-		return known;
-	}, [rows, matchSample.messages]);
+	// So a run that names what it did not reach can name it rather than listing an id.
+	const rowsById = useMemo(
+		() =>
+			new Map<string, WizardMessage>(
+				rows.map((message) => [message.id, message]),
+			),
+		[rows],
+	);
 
 	const runProgress = escalated ? escalatedProgress : bulk.progress;
 
