@@ -32,6 +32,15 @@ export interface ThreadMutationContext {
 	previousThreadsList: ThreadListSnapshotEntry[];
 }
 
+/** The list and search caches of these folders alone, as query-key prefixes. */
+export const folderListCacheKeys = (
+	mailboxIds: Iterable<string>,
+): Array<readonly unknown[]> =>
+	[...new Set(mailboxIds)].flatMap((mailboxId) => [
+		threadOperationsListThreadsQueryKey({ path: { mailboxId } }),
+		threadOperationsSearchThreadsQueryKey({ path: { mailboxId } }),
+	]);
+
 /**
  * Every cached thread listing the given mailboxes feed, as query-key prefixes:
  * each mailbox's list and search caches, plus the unified cross-account listing
@@ -51,11 +60,7 @@ export const threadListCacheKeys = (
 	mailboxIds: Iterable<string>,
 	threadId?: string,
 ): ReadonlyArray<readonly unknown[]> => {
-	const keys: Array<readonly unknown[]> = [];
-	for (const mailboxId of new Set(mailboxIds)) {
-		keys.push(threadOperationsListThreadsQueryKey({ path: { mailboxId } }));
-		keys.push(threadOperationsSearchThreadsQueryKey({ path: { mailboxId } }));
-	}
+	const keys = folderListCacheKeys(mailboxIds);
 	keys.push(unifiedThreadOperationsListAllThreadsQueryKey());
 	if (threadId)
 		keys.push(
