@@ -57,5 +57,5 @@ export const leaveWhenHostHasNoWorker = async (): Promise<void> => {
 	await wipeDownloads();
 	const registration = await navigator.serviceWorker.getRegistration();
 	await registration?.unregister();
-	window.location.reload();
+	if (canUpdate()) window.location.reload();
 };

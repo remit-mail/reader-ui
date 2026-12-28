@@ -35,9 +35,9 @@ export interface AuthProvider {
 	/** Access renewal leaves once through the login session. */
 	renewOnce?: () => boolean;
 	/**
-	 * Ends the session on the server and leaves the page. Rejects when it could
-	 * not, and calls `sessionEnded` when it did. A host whose sign-out is a
-	 * navigation has the answer clear this origin's storage instead.
+	 * Ends the session on the server and leaves the page. A promise confirms it,
+	 * or rejects, and then the next start of the app tries again. A sign-out that
+	 * is a navigation returns nothing, and is asked for once.
 	 */
 	signOut?: () => void | Promise<void>;
 	signInUrl?: string;

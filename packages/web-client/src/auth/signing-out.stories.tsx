@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { SigningOut } from "./SigningOut";
 
-/** What a sign-out without a connection leads to, until the server answers. */
+/** A page that loads after signing out without a connection, while the server refuses. */
 const meta: Meta<typeof SigningOut> = {
-	title: "Playground/Shipped/Sign in/Signing out without a connection",
+	title: "Playground/Shipped/Sign in/Signing out",
 	component: SigningOut,
 	parameters: { layout: "fullscreen" },
 	args: { end: () => Promise.reject(new TypeError("Failed to fetch")) },

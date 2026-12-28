@@ -27,7 +27,7 @@ import { installPwaUpdateCoordinator } from "../lib/pwa-update";
 import { initRum } from "../lib/rum-adapter";
 import {
 	checkSession,
-	endSession,
+	finishSignOut,
 	installSession,
 	isSigningOut,
 	sessionSignal,
@@ -114,7 +114,7 @@ export const mountApp = ({
 	const { signOut } = authProvider;
 	const root = createAppRoot(rootElement);
 	if (signOut && isSigningOut()) {
-		root.render(<SigningOut end={() => endSession(signOut)} />);
+		root.render(<SigningOut end={() => finishSignOut(signOut)} />);
 		return;
 	}
 	let registration: Promise<boolean> | undefined;

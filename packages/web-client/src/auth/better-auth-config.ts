@@ -1,5 +1,5 @@
 import { createAuthClient } from "better-auth/react";
-import { sessionEnded, sessionFetch } from "../lib/session";
+import { sessionFetch } from "../lib/session";
 import { getRuntimeConfig } from "../runtime-config";
 
 /**
@@ -32,6 +32,5 @@ export const authClient = createAuthClient({
 export const signOutBetterAuth = async (): Promise<void> => {
 	const { error } = await authClient.signOut();
 	if (error) throw new Error(error.message ?? error.statusText);
-	sessionEnded();
 	location.replace("/");
 };

@@ -69,6 +69,5 @@ test("the provider signs out after the wipe settles, also when one deletion is r
 	await signedOut;
 	assert.equal(providerSignOut.mock.callCount(), 1);
 	assert.deepEqual(await indexedDB.databases(), []);
-	// Only what makes a next start finish a sign-out that the server missed.
-	assert.deepEqual(Object.keys(localStorage), ["remit:signing-out"]);
+	assert.equal(localStorage.length, 0);
 });

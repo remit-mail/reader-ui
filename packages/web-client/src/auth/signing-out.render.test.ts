@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createElement } from "react";
-import { endSession, isSigningOut } from "../lib/session";
+import { finishSignOut, isSigningOut } from "../lib/session";
 import { createDomHarness } from "../test-support/dom";
 import { mockFetch } from "../test-support/http";
 import { signOutBetterAuth } from "./better-auth-config";
@@ -25,7 +25,7 @@ test("a sign-out is repeated until the server confirms it, and not after that", 
 	const comeOnline = () => dom.dispatch(window, new Event("online"));
 
 	dom.render(
-		createElement(SigningOut, { end: () => endSession(signOutBetterAuth) }),
+		createElement(SigningOut, { end: () => finishSignOut(signOutBetterAuth) }),
 	);
 	await dom.waitFor(() => dom.text().includes("You signed out"));
 	assert.equal(asked(), 1);
