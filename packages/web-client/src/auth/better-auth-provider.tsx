@@ -1,15 +1,25 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
+import { renew } from "../lib/session";
 import { BetterAuthShell } from "./BetterAuthShell";
 import { BetterAuthAccount } from "./better-auth/BetterAuthAccount";
 import { authClient, signOutBetterAuth } from "./better-auth-config";
 import type { AuthProvider } from "./provider";
+import { classifySessionQuery } from "./session-state";
 
 /**
  * Keeps the session lookup running, because only its answer renews the cookie.
  * Remembered offline reading mounts no gate, and a phone shows no account menu.
+ *
+ * A session that ended under the open app leads to the sign-in page the way a
+ * 401 does.
  */
 const BetterAuthProvider = ({ children }: { children: ReactNode }) => {
-	authClient.useSession();
+	const { kind } = classifySessionQuery(authClient.useSession());
+	const held = useRef(false);
+	useEffect(() => {
+		if (kind === "active") held.current = true;
+		else if (held.current) renew();
+	}, [kind]);
 	return <>{children}</>;
 };
 
