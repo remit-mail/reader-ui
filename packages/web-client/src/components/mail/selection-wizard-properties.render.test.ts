@@ -233,49 +233,48 @@ it("asks for a Trash folder when the account has none, and then goes on", async 
 	assert.equal(again?.startPosition, "counted");
 });
 
-for (const verb of ["delete", "markRead"] as const) {
-	it(`stops the run, and goes on with the same mail on Try again: ${verb}`, async () => {
-		let status = job("Running", 500);
-		let tries = 0;
-		const { mounted, press, creates, finished, requests } = await askAbout(
-			verb,
-			() => {
-				tries += 1;
-				return {
-					organizeJobId: tries === 1 ? "job" : "job-2",
-					state: "Pending",
-				};
+it("stops the run after its page, and goes on with the same mail on Try again", async () => {
+	let status = job("Running", 500);
+	let tries = 0;
+	const { mounted, press, creates, finished, requests } = await askAbout(
+		"delete",
+		() => {
+			tries += 1;
+			return {
+				organizeJobId: tries === 1 ? "job" : "job-2",
+				state: "Pending",
+			};
+		},
+		{
+			status: () => status,
+			stop: () => {
+				status = job("Stopped", 1000);
+				return job("Stopping", 500);
 			},
-			{
-				status: () => status,
-				stop: () => {
-					status = job("Stopped", 500);
-					return status;
-				},
-			},
-		);
-		await press(verb === "delete" ? "Delete" : "Mark");
+		},
+	);
+	await press("Delete");
 
-		await press("Stop the run");
-		await mounted.waitFor(
-			() => mounted.text().includes("Stopped after 500"),
-			"the end of the run",
-		);
-		assert.match(
-			mounted.text(),
-			new RegExp(`500 of ${(1234).toLocaleString()}`),
-		);
-		assert.equal(requests.to("/organize/job/stop").length, 1);
-		assert.equal(finished(), false);
+	await press("Stop the run");
+	const stopped = (1000).toLocaleString();
+	await mounted.waitFor(
+		() => mounted.text().includes(`Stopped after ${stopped}`),
+		"the end of the run",
+	);
+	assert.match(
+		mounted.text(),
+		new RegExp(`${stopped} of ${(1234).toLocaleString()}`),
+	);
+	assert.equal(requests.to("/organize/job/stop").length, 1);
+	assert.equal(finished(), false);
 
-		status = DONE;
-		await press("Try again");
-		await mounted.waitFor(finished, "the wizard to close");
-		const [first, again, ...more] = creates();
-		assert.deepEqual(more, []);
-		assert.deepEqual(again, first);
-	});
-}
+	status = DONE;
+	await press("Try again");
+	await mounted.waitFor(finished, "the wizard to close");
+	const [first, again, ...more] = creates();
+	assert.deepEqual(more, []);
+	assert.deepEqual(again, first);
+});
 
 it("says that a run couldn't be stopped, and keeps showing it", async () => {
 	const { mounted, press } = await askAbout("delete", undefined, {

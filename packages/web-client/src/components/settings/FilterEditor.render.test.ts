@@ -248,7 +248,7 @@ describe("FilterEditor — rule change offers the re-back-apply", () => {
 		// Apply covers exactly the mail that the settled preview counted.
 		const { body } = applied[0];
 		assert.equal(body?.matchOperator, "And");
-		assert.notEqual(body?.actionMailboxId, "None");
+		assert.equal(body?.actionMailboxId, "mbx-receipts");
 		assert.deepEqual(body?.literalClauses, [
 			{ field: "From", value: "receipts@stripe.com" },
 			{ field: "Subject", value: "invoice" },

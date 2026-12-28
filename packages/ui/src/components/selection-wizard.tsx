@@ -836,7 +836,7 @@ export interface RunStepProps {
 	 * Ends the run. Leaving the screen and ending the run are two intents and
 	 * two presses: the screen says the run keeps going once it is closed, so
 	 * stopping it has to be asked for. Supplied only where there is something
-	 * to stop — a server-side pass runs to its own end.
+	 * to stop.
 	 */
 	onCancelRun?: () => void;
 }

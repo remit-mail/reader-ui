@@ -122,6 +122,7 @@ export const useOrganizeJob = (accountId: string | undefined) => {
 			if (isTerminalJobState(state)) return false;
 			return nextPollDelayMs(
 				query.state.dataUpdateCount + query.state.errorUpdateCount,
+				state,
 			);
 		},
 	});
@@ -167,6 +168,7 @@ export const useOrganizeJob = (accountId: string | undefined) => {
 	const job = createMutation.isPending ? undefined : lastPass;
 	const state = job?.state ?? createMutation.data?.state;
 	const isDone = isTerminalJobState(job?.state);
+	const canStop = job?.state === "Pending" || job?.state === "Running";
 
 	const queryClient = useQueryClient();
 	const { pushError } = useErrorBanners();
@@ -200,7 +202,7 @@ export const useOrganizeJob = (accountId: string | undefined) => {
 	return {
 		start,
 		startForFilter,
-		stop: () => stopMutation.mutate(),
+		stop: canStop ? () => stopMutation.mutate() : undefined,
 		watch: setOrganizeJobId,
 		refreshStatus,
 		progress,

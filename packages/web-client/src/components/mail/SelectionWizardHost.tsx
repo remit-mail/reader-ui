@@ -1041,9 +1041,7 @@ function SelectionWizardSession({
 	const { stop: stopBulk } = bulk;
 	const stopRun = (() => {
 		if (runIsInFlight(bulkRun)) return () => stopRunner(escalated, stopBulk);
-		return committedScope === "all-like-these" && organizeJob.isRunning
-			? organizeJob.stop
-			: undefined;
+		return committedScope === "all-like-these" ? organizeJob.stop : undefined;
 	})();
 
 	// Hardware back on the run screen leaves the wizard, the movement the header

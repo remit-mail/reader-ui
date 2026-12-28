@@ -418,9 +418,8 @@ export const stepBlockedReason = (
  *
  * `backApplyFailed` and `runStopped` are two different endings and must not be
  * confused. A back-apply that failed was run by the server, which reports how
- * many messages it could not apply the rule to. A run that stopped hit an
- * infrastructure failure part-way: the batches it never reached were never
- * sent, so nothing rejected them and nothing happened to them.
+ * many messages it could not apply the rule to. A run that stopped never
+ * reached the rest, so nothing rejected that mail and nothing happened to it.
  */
 export type RunState =
 	| "saving"
@@ -484,9 +483,8 @@ export interface RunCopy {
 	dismissLabel: string;
 	/**
 	 * What ending the run is called, on a state where a run is in flight. Whether
-	 * this one can be ended at all is the caller's answer — a server-side pass
-	 * runs to its own end — so the control appears only alongside
-	 * `RunStepProps.onCancelRun`.
+	 * this one can be ended at all is the caller's answer, so the control appears
+	 * only alongside `RunStepProps.onCancelRun`.
 	 */
 	cancelLabel?: string;
 	/** Offers the part that did not happen again. Absent when nothing is outstanding. */
