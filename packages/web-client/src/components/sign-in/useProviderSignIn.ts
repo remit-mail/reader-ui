@@ -13,13 +13,14 @@ import {
 	useRedirectEnded,
 } from "../../hooks/useRedirectEnded";
 import type { SignInProvider } from "../../lib/sign-in";
+import type { SyncFrom } from "../../lib/sync-from";
 
 export interface ProviderSignIn {
 	/** Why it didn't start, or why its end can't be seen. */
 	error: string | null;
 	/** The window is about to leave. */
 	redirecting: boolean;
-	start: (request: OAuthStartRequest) => void;
+	start: (request: OAuthStartRequest & Partial<SyncFrom>) => void;
 }
 
 /**
@@ -123,7 +124,7 @@ export const useProviderSignIn = ({
 	// the window that comes back has something to recognise a new account
 	// against. A list that cannot be read stops the flow here, where it can be
 	// retried, rather than at the return leg where nothing can be concluded.
-	const start = (request: OAuthStartRequest) => {
+	const start = (request: OAuthStartRequest & Partial<SyncFrom>) => {
 		if (redirecting) return;
 		setError(null);
 		setPreparing(true);
