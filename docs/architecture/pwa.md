@@ -205,10 +205,11 @@ returns a promise. The cookie `remit-signing-out` stays until that promise
 resolves, and while it is there every page that loads asks again in place of
 opening the app. It shows `SigningOut` when that fails. The server must treat a
 request that carries this cookie as signed out, and must still answer the
-sign-out itself: only that answer removes the cookie. A form POST can't confirm
-anything, so on Access the GET before it does: the Worker refuses it with 403,
-which shows that it can be reached. After any other answer, or none, the form is
-not posted and the cookie stays.
+sign-out itself: only that answer removes the cookie. On Access the GET shows
+that the Worker can be reached: it refuses it with 403. After any other answer,
+or none, the form is not posted and the cookie stays. The page can't read the
+answer to the form, so there `signOut` never resolves and the answer removes the
+cookie itself. A page that is still open after 30 seconds tries again.
 
 When the app starts and `/sw.js` answers 404, the host went back to a release
 from before the service worker. The browser then removes its downloads and its
