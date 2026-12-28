@@ -8,7 +8,6 @@
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
-import { syncFromOf } from "@remit/ui";
 import { act, createElement } from "react";
 import {
 	REDIRECT_STALL_MS,
@@ -166,8 +165,10 @@ const clickText = (dom: DomHarness, text: string): void => {
 	dom.click(dom.byText("button", text));
 };
 
+// What goes to the server holds the offset of the time zone here.
+process.env.TZ = "Europe/Amsterdam";
 const DAY = "2025-12-28";
-const SYNC_FROM = syncFromOf({ limited: true, day: DAY });
+const SYNC_FROM = "2025-12-28T00:00:00+01:00";
 
 const startFrom = (dom: DomHarness, day: string): void => {
 	const field = dom.query<HTMLInputElement>('input[type="date"]');

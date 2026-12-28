@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { configOperationsGetConfigOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
-import { syncFromOf } from "@remit/ui";
 import { useQuery } from "@tanstack/react-query";
 import { createElement } from "react";
 import type { SignInTask } from "../../lib/sign-in";
@@ -349,6 +348,9 @@ describe("AccountServices", () => {
 });
 
 describe("AccountMailAge (reader#2199)", () => {
+	// What goes to the server holds the offset of the time zone here.
+	process.env.TZ = "Europe/Amsterdam";
+
 	const startFrom = (mounted: DomHarness, day: string) => {
 		const field = mounted.query<HTMLInputElement>('input[type="date"]');
 		assert.ok(field, "expected the start date");
@@ -367,7 +369,7 @@ describe("AccountMailAge (reader#2199)", () => {
 		await mounted.waitFor(() => !/Save/.test(mounted.text()), "the save");
 		assert.deepEqual(
 			patches().map(({ body }) => body),
-			[{ syncFrom: syncFromOf({ limited: true, day: "2025-12-28" }) }],
+			[{ syncFrom: "2025-12-28T00:00:00+01:00" }],
 		);
 	});
 
