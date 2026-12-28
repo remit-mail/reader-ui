@@ -17,7 +17,7 @@ const OFF: Record<AccountService, string> = {
 };
 
 const MAIL_OFF_KEPT =
-	"Off. Remit couldn't reach this mailbox, so it keeps the mail it still has, hidden.";
+	"Off. Remit couldn't reach this mailbox, so any mail it still has stays, hidden.";
 
 export interface AccountServiceTogglesProps {
 	/** Where a service that isn't shared yet signs in, e.g. "Google". */
