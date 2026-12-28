@@ -255,6 +255,20 @@ export const WrongAddress: Story = {
 	},
 };
 
+/** An address that Remit doesn't add calendars from. Copying it again doesn't help. */
+export const AddressRefused: Story = {
+	name: "Address that can't be used",
+	parameters: api(some, {
+		subscribe: "invalid",
+		refusedFor: { reason: "address_refused" },
+	}),
+	play: async () => {
+		const alert = await (await subscribe()).findByRole("alert");
+		await expect(alert).toHaveTextContent("This address can't be used.");
+		await expectInView(alert);
+	},
+};
+
 export const Loading: Story = {
 	name: "Calendars loading",
 	parameters: api(some, { calendars: "holds" }),

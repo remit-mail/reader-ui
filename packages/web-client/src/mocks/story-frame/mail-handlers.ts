@@ -88,7 +88,7 @@ export interface MailHandlerOptions {
 	calendars?: "answers" | "fails" | "holds";
 	/** Adding a calendar: read, or refused for one of three reasons, or never answered. */
 	subscribe?: "reads" | "refused" | "tooLarge" | "invalid" | "holds";
-	/** Why the address can't be read. Left out for an older server, which gives no reason. */
+	/** Why the address is refused. Left out for an older server, which gives no reason. */
 	refusedFor?: { reason: string; httpStatus?: string };
 	/** How long the address of a calendar takes to read, in milliseconds. */
 	subscribeTakes?: number;
@@ -888,6 +888,7 @@ export const mailHandlers = (
 					{
 						code: "invalid_subscription_url",
 						message: `not an address: ${input.subscriptionUrl}`,
+						details: options.refusedFor,
 					},
 					{ status: 400 },
 				);

@@ -46,6 +46,7 @@
     "busy": "Subscribing…",
     "failed": "The calendar was not added.",
     "failedAddress": "That isn't the web address of a calendar. Copy the whole address again. It starts with https:// and Google's ends in .ics.",
+    "failedRefused": "This address can't be used. Remit only adds a calendar from an address on the public internet.",
     "failedRead": "Remit couldn't read a calendar at this address. Copy it again and check that it is the secret one: Google's public address only works for a calendar that everyone can see. If it still fails, try again later.",
     "failedNoCalendar": "There is no calendar at this address, or Remit isn't allowed to read it. Copy it again and check that it is the secret one: Google's public address only works for a calendar that everyone can see.",
     "failedSiteFault": "The website of this calendar can't send it right now. Try again later. If it still fails, copy the address again.",

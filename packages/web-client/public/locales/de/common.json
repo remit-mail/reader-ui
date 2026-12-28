@@ -43,6 +43,7 @@
     "busy": "Wird abonniert…",
     "failed": "Der Kalender wurde nicht hinzugefügt.",
     "failedAddress": "Das ist nicht die Webadresse eines Kalenders. Kopieren Sie die ganze Adresse noch einmal. Sie beginnt mit https:// und endet bei Google mit .ics.",
+    "failedRefused": "Diese Adresse kann nicht verwendet werden. Remit fügt nur Kalender von einer Adresse im öffentlichen Internet hinzu.",
     "failedRead": "Remit konnte unter dieser Adresse keinen Kalender lesen. Kopieren Sie sie noch einmal und prüfen Sie, ob es die Privatadresse ist: Die öffentliche Adresse von Google funktioniert nur bei einem Kalender, den alle sehen dürfen. Klappt es noch nicht, versuchen Sie es später erneut.",
     "failedNoCalendar": "Unter dieser Adresse gibt es keinen Kalender, oder Remit darf ihn nicht lesen. Kopieren Sie sie noch einmal und prüfen Sie, ob es die Privatadresse ist: Die öffentliche Adresse von Google funktioniert nur bei einem Kalender, den alle sehen dürfen.",
     "failedSiteFault": "Die Website dieses Kalenders kann ihn gerade nicht senden. Versuchen Sie es später erneut. Klappt es noch nicht, kopieren Sie die Adresse noch einmal.",
