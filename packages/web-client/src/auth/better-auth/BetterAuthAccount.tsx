@@ -1,11 +1,7 @@
 import { authClient, signOutBetterAuth } from "../better-auth-config";
 import type { AuthAccountProps } from "../provider";
 
-/**
- * better-auth identity for the account affordances. Reads the active session
- * from its session hook; signing out also clears the cached bearer token so a
- * stale token never rides a post-sign-out request.
- */
+/** better-auth identity for the account affordances. */
 export const BetterAuthAccount = ({
 	children,
 	fallback = null,

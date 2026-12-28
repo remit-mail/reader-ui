@@ -42,9 +42,9 @@ export interface AuthProvider {
 	/**
 	 * The current session's bearer token. The session facade reads it here, so the identity SDK stays inside the provider.
 	 *
-	 * `null` means this deployment has no identity to present — no identity system
-	 * is composed, or none is configured — and the request is expected to travel
-	 * unauthenticated. It never means the token could not be produced: a provider
+	 * `null` means there is no token to present — the session is a cookie that the
+	 * browser sends itself, or no identity system is composed or configured — and
+	 * the request travels without an Authorization header. It never means the token could not be produced: a provider
 	 * that holds a session and fails to mint a token throws, because a request
 	 * that cannot be authenticated must not be sent.
 	 */

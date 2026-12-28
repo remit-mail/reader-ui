@@ -46,7 +46,6 @@ const OTHER_PATHS = [
 	"/api/auth/sign-in/email",
 	"/api/auth/sign-out",
 	"/api/auth/sign-up/email",
-	"/api/auth/token",
 	"/api/offline/downloads",
 ];
 
