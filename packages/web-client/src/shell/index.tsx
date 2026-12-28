@@ -9,7 +9,11 @@ import { AppPage } from "../components/ui/ErrorBannerProvider";
 import { install as installConsoleErrorCatcher } from "../lib/console-errors";
 import { setFatalErrorTelemetry } from "../lib/fatal-error";
 import { OfflineChoicePrompt, OfflineProvider } from "../lib/OfflineProvider";
-import { chooseOffline, readOfflineChoice } from "../lib/offline-choice";
+import {
+	chooseOffline,
+	leaveWhenHostHasNoWorker,
+	readOfflineChoice,
+} from "../lib/offline-choice";
 import {
 	installOfflineRuntime,
 	type OfflineOptions,
@@ -133,7 +137,8 @@ export const mountApp = ({
 			sessionSignal,
 		);
 		void registration.then((registered) => {
-			if (!registered) reloadWhenStale();
+			if (registered) void leaveWhenHostHasNoWorker();
+			else reloadWhenStale();
 		});
 	} else {
 		reloadWhenStale();
