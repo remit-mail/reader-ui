@@ -140,8 +140,10 @@ export const SIGN_OUT_FAILED =
  * The person signs out. The server ends the session first: when it can't, this
  * rejects, and the person stays signed in with everything as it was.
  */
-export const signOut = async (endSession = options?.signOut): Promise<void> => {
-	await endSession?.();
+export const signOut = async (
+	endSession: () => Promise<void>,
+): Promise<void> => {
+	await endSession();
 	await leave(true);
 };
 
@@ -151,22 +153,6 @@ const dropSession = (): Promise<void> =>
 		providerSignOut = true;
 		await options?.signOut?.();
 	});
-
-const EARLIER_SIGN_OUT = "remit-signing-out=";
-
-/**
- * Releases up to ui-v0.2.124 kept a sign-out that the server had not confirmed
- * in a cookie, for 400 days at most. From 2028-02-01 this can go, together with
- * `forgetEarlierSignOut`, the branch in `mountApp`, the step in
- * `offline-consumer.ts` and the paragraph in `pwa.md`.
- */
-export const hasEarlierSignOut = (): boolean =>
-	document.cookie.includes(EARLIER_SIGN_OUT);
-
-export const forgetEarlierSignOut = (): void => {
-	// biome-ignore lint/suspicious/noDocumentCookie: the Cookie Store API is missing without HTTPS, and answers later
-	document.cookie = `${EARLIER_SIGN_OUT}; Path=/; Max-Age=0`;
-};
 
 async function leave(
 	initiator: boolean,

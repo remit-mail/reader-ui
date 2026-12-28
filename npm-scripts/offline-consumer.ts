@@ -1370,17 +1370,6 @@ export async function testOfflineChoice(
 		assert.equal(server.signOuts(), signOuts + 1);
 		await wiped(page);
 		assert.equal(await page.evaluate(() => !!window.pwaTest.offline()), false);
-
-		// A sign-out that an earlier release kept is asked for once.
-		server.signIn(true);
-		await page.evaluate(() => {
-			// biome-ignore lint/suspicious/noDocumentCookie: how that release wrote it
-			document.cookie = "remit-signing-out=true; Path=/";
-		});
-		await page.goto(origin);
-		await signedOut(page);
-		assert.equal(server.signOuts(), signOuts + 2);
-		assert.equal(await page.evaluate(() => document.cookie), "");
 		await page.close();
 
 		// 5. The setting off and on, with both stores populated.

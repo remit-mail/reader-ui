@@ -207,12 +207,6 @@ server answers, and submits the form in `AuthProvider.afterSignOut`, which takes
 the place of opening `signInUrl`. Host code can import the facade from
 `@remit/web-client/session`.
 
-Releases up to `ui-v0.2.124` kept an unconfirmed sign-out in the cookie
-`remit-signing-out`, and a server of that time refuses every request that carries
-it except the sign-out. A page that loads with this cookie signs out once, before
-it shows the app, and then removes the cookie whatever the answer was. When that
-fails, the page says that the person is still signed in.
-
 When the app starts and `/sw.js` answers 404, the host went back to a release
 from before the service worker. The browser then removes its downloads and its
 worker, and reloads into the app of that release.
