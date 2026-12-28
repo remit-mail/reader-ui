@@ -5,6 +5,9 @@ import {
 import type { RemitImapOrganizeJobResponse } from "@remit/api-http-client/types.gen.ts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
+import { useErrorBanners } from "../components/ui/error-banner-context";
+import { callFailureBanner } from "../lib/bulk-action-copy";
+import { client } from "../lib/client";
 import { mayHaveHappened } from "../lib/error-classifier";
 import {
 	buildOrganizeInput,
@@ -14,6 +17,7 @@ import {
 import {
 	isTerminalJobState,
 	nextPollDelayMs,
+	type OrganizeJobState,
 } from "../lib/organize/organize-poll";
 import { invalidateSidebar } from "../lib/sidebar";
 import {
@@ -22,7 +26,7 @@ import {
 } from "../lib/thread-list-cache";
 
 export interface OrganizeJobProgress {
-	state: RemitImapOrganizeJobResponse["state"] | undefined;
+	state: OrganizeJobState | undefined;
 	matchedCount: number;
 	appliedCount: number;
 	failedCount: number;
@@ -66,11 +70,25 @@ const organizeJobFailure = (
 	return undefined;
 };
 
+/** Ends a job on the server before its next page. The API client doesn't have it yet. */
+const stopJob = async (path: {
+	accountId: string;
+	organizeJobId: string;
+}): Promise<RemitImapOrganizeJobResponse> =>
+	(
+		await client.post<{ 200: RemitImapOrganizeJobResponse }, unknown, true>({
+			security: [{ name: "Authorization", type: "apiKey" }],
+			url: "/accounts/{accountId}/organize/{organizeJobId}/stop",
+			path,
+			throwOnError: true,
+		})
+	).data;
+
 /**
  * "All like these" — start a one-time retroactive back-apply (POST /organize)
  * and poll its status to completion (GET /organize/{organizeJobId}). Polling
  * backs off exponentially and stops the instant the job reaches a terminal
- * state (Complete / Failed), surfacing matched / applied / failed counts. The
+ * state (Complete / Failed / Stopped), surfacing matched / applied / failed counts. The
  * back-apply itself scans the corpus server-side; the client only reads a
  * single job row per poll.
  */
@@ -91,13 +109,13 @@ export const useOrganizeJob = (accountId: string | undefined) => {
 	});
 	const { mutate: createJob } = createMutation;
 
+	const path = {
+		accountId: accountId ?? "",
+		organizeJobId: organizeJobId ?? "",
+	};
+	const jobOptions = organizeJobDetailOperationsGetOrganizeJobOptions({ path });
 	const jobQuery = useQuery({
-		...organizeJobDetailOperationsGetOrganizeJobOptions({
-			path: {
-				accountId: accountId ?? "",
-				organizeJobId: organizeJobId ?? "",
-			},
-		}),
+		...jobOptions,
 		enabled: !!accountId && !!organizeJobId,
 		refetchInterval: (query) => {
 			const state = query.state.data?.state;
@@ -151,6 +169,18 @@ export const useOrganizeJob = (accountId: string | undefined) => {
 	const isDone = isTerminalJobState(job?.state);
 
 	const queryClient = useQueryClient();
+	const { pushError } = useErrorBanners();
+	const stopMutation = useMutation({
+		mutationFn: () => stopJob(path),
+		onSuccess: (stopped) =>
+			queryClient.setQueryData(jobOptions.queryKey, stopped),
+		onError: (error) =>
+			pushError({
+				title: "Couldn't stop the run",
+				...callFailureBanner(error),
+			}),
+	});
+
 	const applied = job?.appliedCount ?? 0;
 	// The mail that a page moved or marked shows in every list that had it.
 	useEffect(() => {
@@ -170,6 +200,7 @@ export const useOrganizeJob = (accountId: string | undefined) => {
 	return {
 		start,
 		startForFilter,
+		stop: () => stopMutation.mutate(),
 		watch: setOrganizeJobId,
 		refreshStatus,
 		progress,

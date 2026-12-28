@@ -1,13 +1,17 @@
 import type { RemitImapOrganizeJobState } from "@remit/api-http-client/types.gen.ts";
 
+/** `Stopped` is when the person ended the job. The API client doesn't have it yet. */
+export type OrganizeJobState = RemitImapOrganizeJobState | "Stopped";
+
 /** States a back-apply job stops at — polling ends here (RFC 034, #1278). */
-const TERMINAL_STATES: ReadonlySet<RemitImapOrganizeJobState> = new Set([
+const TERMINAL_STATES: ReadonlySet<OrganizeJobState> = new Set([
 	"Complete",
 	"Failed",
+	"Stopped",
 ]);
 
 export const isTerminalJobState = (
-	state: RemitImapOrganizeJobState | undefined,
+	state: OrganizeJobState | undefined,
 ): boolean => state !== undefined && TERMINAL_STATES.has(state);
 
 const BASE_POLL_MS = 1_000;

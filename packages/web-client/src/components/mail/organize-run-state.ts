@@ -66,6 +66,8 @@ export interface OrganizeJobReading {
 	isDone: boolean;
 	/** The job ended as failed, which says nothing about single messages. */
 	isFailed: boolean;
+	/** The person ended the job before its last page. */
+	isStopped: boolean;
 	failedCount: number;
 	/**
 	 * The pass belongs to a rule that already saved, so a pass that never started
@@ -90,6 +92,7 @@ export const organizeRunState = ({
 	isRunning,
 	isDone,
 	isFailed,
+	isStopped,
 	failedCount,
 	ruleSaved,
 }: OrganizeJobReading): RunState => {
@@ -97,6 +100,7 @@ export const organizeRunState = ({
 	if (failure?.kind === "startFailed") {
 		return ruleSaved ? "backApplyStartFailed" : "commitFailed";
 	}
+	if (isStopped) return "runStopped";
 	if (isDone)
 		return isFailed || failedCount > 0
 			? "backApplyFailed"

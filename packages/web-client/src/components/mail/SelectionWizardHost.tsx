@@ -841,6 +841,7 @@ function SelectionWizardSession({
 				isRunning: organizeJob.isRunning,
 				isDone: organizeJob.isDone,
 				isFailed: progress.state === "Failed",
+				isStopped: progress.state === "Stopped",
 				failedCount: progress.failedCount,
 				ruleSaved,
 			});
@@ -1038,9 +1039,12 @@ function SelectionWizardSession({
 	}, [finished, dismiss]);
 
 	const { stop: stopBulk } = bulk;
-	const stopRun = useCallback(() => {
-		stopRunner(escalated, stopBulk);
-	}, [escalated, stopBulk]);
+	const stopRun = (() => {
+		if (runIsInFlight(bulkRun)) return () => stopRunner(escalated, stopBulk);
+		return committedScope === "all-like-these" && organizeJob.isRunning
+			? organizeJob.stop
+			: undefined;
+	})();
 
 	// Hardware back on the run screen leaves the wizard, the movement the header
 	// arrow and the footer already make there (`backExits`). Run is an ordinary
@@ -1163,7 +1167,7 @@ function SelectionWizardSession({
 					wasInTrash: run.wasInTrash,
 					onRetry: retry,
 					onDismiss: dismiss,
-					onCancelRun: runIsInFlight(bulkRun) ? stopRun : undefined,
+					onCancelRun: stopRun,
 				}}
 			/>
 		</WizardOverlay>

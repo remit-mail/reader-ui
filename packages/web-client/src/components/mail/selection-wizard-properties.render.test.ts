@@ -25,6 +25,7 @@ import {
 import {
 	type HttpCall,
 	type HttpMock,
+	httpError,
 	mockFetch,
 } from "../../test-support/http";
 import { SelectionWizardHost } from "./SelectionWizardHost";
@@ -42,6 +43,15 @@ const PAGES: Record<string, object> = {
 	third: { matchedCount: 234, nextPosition: "" },
 };
 
+const job = (state: string, appliedCount: number): object => ({
+	organizeJobId: "job",
+	state,
+	matchedCount: appliedCount,
+	appliedCount,
+	failedCount: 0,
+});
+const DONE = job("Complete", 1234);
+
 const isCreate = ({ method, path }: HttpCall) =>
 	method === "POST" && path.endsWith("/organize");
 
@@ -49,6 +59,7 @@ const isCreate = ({ method, path }: HttpCall) =>
 const askAbout = async (
 	verb: Verb,
 	create: () => unknown = () => ({ organizeJobId: "job", state: "Pending" }),
+	{ status = () => DONE, stop = () => DONE } = {},
 ) => {
 	let finished = false;
 	const requests = mockFetch((call) => {
@@ -75,14 +86,8 @@ const askAbout = async (
 				...PAGES[String(call.body?.startPosition ?? "first")],
 			};
 		if (isCreate(call)) return create();
-		if (call.path.endsWith("/organize/job"))
-			return {
-				organizeJobId: "job",
-				state: "Complete",
-				matchedCount: 1234,
-				appliedCount: 1234,
-				failedCount: 0,
-			};
+		if (/\/organize\/job(-2)?$/.test(call.path)) return status();
+		if (call.path.endsWith("/organize/job/stop")) return stop();
 		if (call.path.endsWith("/messages/m0"))
 			return {
 				envelope: {
@@ -226,4 +231,65 @@ it("asks for a Trash folder when the account has none, and then goes on", async 
 	assert.deepEqual(more, []);
 	assert.deepEqual(again, refused);
 	assert.equal(again?.startPosition, "counted");
+});
+
+for (const verb of ["delete", "markRead"] as const) {
+	it(`stops the run, and goes on with the same mail on Try again: ${verb}`, async () => {
+		let status = job("Running", 500);
+		let tries = 0;
+		const { mounted, press, creates, finished, requests } = await askAbout(
+			verb,
+			() => {
+				tries += 1;
+				return {
+					organizeJobId: tries === 1 ? "job" : "job-2",
+					state: "Pending",
+				};
+			},
+			{
+				status: () => status,
+				stop: () => {
+					status = job("Stopped", 500);
+					return status;
+				},
+			},
+		);
+		await press(verb === "delete" ? "Delete" : "Mark");
+
+		await press("Stop the run");
+		await mounted.waitFor(
+			() => mounted.text().includes("Stopped after 500"),
+			"the end of the run",
+		);
+		assert.match(
+			mounted.text(),
+			new RegExp(`500 of ${(1234).toLocaleString()}`),
+		);
+		assert.equal(requests.to("/organize/job/stop").length, 1);
+		assert.equal(finished(), false);
+
+		status = DONE;
+		await press("Try again");
+		await mounted.waitFor(finished, "the wizard to close");
+		const [first, again, ...more] = creates();
+		assert.deepEqual(more, []);
+		assert.deepEqual(again, first);
+	});
+}
+
+it("says that a run couldn't be stopped, and keeps showing it", async () => {
+	const { mounted, press } = await askAbout("delete", undefined, {
+		status: () => job("Running", 500),
+		stop: () => httpError(500, "The server is busy."),
+	});
+	await press("Delete");
+
+	await press("Stop the run");
+
+	await mounted.waitFor(
+		() => mounted.text().includes("Couldn't stop the run"),
+		"the message",
+	);
+	assert.match(mounted.text(), /Stop the run/);
+	assert.doesNotMatch(mounted.text(), /Stopped after/);
 });

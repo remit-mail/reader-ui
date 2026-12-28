@@ -21,6 +21,7 @@ const reading = (
 	isRunning: false,
 	isDone: false,
 	isFailed: false,
+	isStopped: false,
 	failedCount: 0,
 	ruleSaved: false,
 	...over,
