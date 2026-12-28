@@ -22,8 +22,13 @@ interface SessionOptions {
 }
 
 const SIGN_OUT = "remit:sign-out";
-/** Kept from a sign-out until the provider confirms it. */
-const SIGNING_OUT = "remit:signing-out";
+/**
+ * Kept from a sign-out until the provider confirms it. It is a cookie, so that
+ * the server sees it too, and goes along wherever the session cookie does.
+ */
+const SIGNING_OUT = "remit-signing-out=true";
+/** The longest that a browser keeps a cookie. */
+const SIGNING_OUT_SECONDS = 400 * 24 * 60 * 60;
 const THREE_DAYS = 3 * 24 * 60 * 60 * 1000;
 const controller = new AbortController();
 export const sessionSignal = controller.signal;
@@ -135,7 +140,12 @@ export const checkSession = (
 };
 
 export const isSigningOut = (): boolean =>
-	localStorage.getItem(SIGNING_OUT) !== null;
+	document.cookie.split("; ").includes(SIGNING_OUT);
+
+const keepSigningOut = (seconds: number): void => {
+	// biome-ignore lint/suspicious/noDocumentCookie: the Cookie Store API is missing without HTTPS, and answers later
+	document.cookie = `${SIGNING_OUT}; Path=/; SameSite=Lax; Max-Age=${seconds}`;
+};
 
 /** Rejects while the server has not ended the session. */
 const endSession = async (
@@ -144,9 +154,9 @@ const endSession = async (
 	providerSignOut = true;
 	const answer = providerAction();
 	if (!answer) return;
-	localStorage.setItem(SIGNING_OUT, "true");
+	keepSigningOut(SIGNING_OUT_SECONDS);
 	await answer;
-	localStorage.removeItem(SIGNING_OUT);
+	keepSigningOut(0);
 };
 
 /** Repeats the sign-out that an earlier page could not finish. */

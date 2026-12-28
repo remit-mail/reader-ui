@@ -201,10 +201,11 @@ On Access this is the form POST to `/signout`. Host code can import the facade
 from `@remit/web-client/session`.
 
 Signing out also works without a connection, with a provider whose `signOut`
-returns a promise. `remit:signing-out` stays in local storage until that promise
+returns a promise. The cookie `remit-signing-out` stays until that promise
 resolves, and while it is there every page that loads asks again in place of
-opening the app. It shows `SigningOut` when that fails. A form POST can't confirm
-anything, so on Access nothing is kept and nothing is asked again.
+opening the app. It shows `SigningOut` when that fails. A server that sees the
+cookie treats the person as signed out. A form POST can't confirm anything, so on
+Access nothing is kept and nothing is asked again.
 
 When the app starts and `/sw.js` answers 404, the host went back to a release
 from before the service worker. The browser then removes its downloads and its
