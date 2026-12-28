@@ -6,9 +6,8 @@ import { type AuthProvider, AuthProviderProvider } from "../auth/provider";
 import { InstallProvider } from "../components/install/InstallProvider";
 import { AppShellSkeleton } from "../components/layout/AppShellSkeleton";
 import { AppPage } from "../components/ui/ErrorBannerProvider";
-import { FatalErrorScreen } from "../components/ui/FatalErrorOverlay";
 import { install as installConsoleErrorCatcher } from "../lib/console-errors";
-import { reportFatalError, setFatalErrorTelemetry } from "../lib/fatal-error";
+import { setFatalErrorTelemetry } from "../lib/fatal-error";
 import { OfflineChoicePrompt, OfflineProvider } from "../lib/OfflineProvider";
 import {
 	chooseOffline,
@@ -25,15 +24,7 @@ import {
 } from "../lib/offline-support";
 import { installPwaUpdateCoordinator } from "../lib/pwa-update";
 import { initRum } from "../lib/rum-adapter";
-import {
-	checkSession,
-	forgetEarlierSignOut,
-	hasEarlierSignOut,
-	installSession,
-	SIGN_OUT_FAILED,
-	sessionSignal,
-	signOut,
-} from "../lib/session";
+import { checkSession, installSession, sessionSignal } from "../lib/session";
 import { installStaleBuildReload } from "../lib/stale-build";
 import { TelemetryContext } from "../lib/telemetry-context";
 import { installThemeSync } from "../lib/theme";
@@ -129,16 +120,6 @@ export const mountApp = ({
 			await registration;
 		},
 	});
-	if (hasEarlierSignOut()) {
-		root.render(<AppShellSkeleton />);
-		void signOut()
-			.catch((cause) => {
-				const fatal = reportFatalError(new Error(SIGN_OUT_FAILED, { cause }));
-				root.render(<FatalErrorScreen fatal={fatal} />);
-			})
-			.finally(forgetEarlierSignOut);
-		return;
-	}
 	const pendingWrites = () => queryClient.isMutating() > 0;
 	const reloadWhenStale = () =>
 		installStaleBuildReload(pendingWrites, sessionSignal);
