@@ -4,6 +4,7 @@ import type {
 	RemitImapCalendarResponse,
 	RemitImapSignInProvider,
 } from "@remit/api-http-client/types.gen.ts";
+import type { SyncFrom } from "../../lib/sync-from";
 import { accountWithFolders, MINUTE } from "./mail-world";
 
 export const ALICE = "alice.tan@gmail.example";
@@ -119,7 +120,7 @@ export const outlookEnded = (
 
 /** Google brings its mail too. */
 export const mailAndCalendar = (
-	overrides: Partial<RemitImapAccountResponse> = {},
+	overrides: Partial<RemitImapAccountResponse & SyncFrom> = {},
 	signIn: Partial<RemitImapAccountSignIn> = {},
 ): RemitImapAccountResponse => ({
 	...alice,

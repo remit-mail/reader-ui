@@ -225,7 +225,8 @@ export {
 	MailAgeField,
 	mailAgeError,
 	mailAgeOf,
-	syncMonthsOf,
+	sameMailAge,
+	syncFromOf,
 } from "./components/mail-age-field.js";
 export {
 	MailRowSwipes,

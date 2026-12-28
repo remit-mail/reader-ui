@@ -165,10 +165,15 @@ const clickText = (dom: DomHarness, text: string): void => {
 	dom.click(dom.byText("button", text));
 };
 
-const limitTo = (dom: DomHarness, months: string): void => {
-	const field = dom.query<HTMLInputElement>('input[aria-label="Months"]');
-	assert.ok(field, "expected the number of months");
-	dom.type(field, months);
+// What goes to the server holds the offset of the time zone here.
+process.env.TZ = "Europe/Amsterdam";
+const DAY = "2025-12-28";
+const SYNC_FROM = "2025-12-28T00:00:00+01:00";
+
+const startFrom = (dom: DomHarness, day: string): void => {
+	const field = dom.query<HTMLInputElement>('input[type="date"]');
+	assert.ok(field, "expected the start date");
+	dom.type(field, day);
 };
 
 /** Welcome → Connector → Address, with an address the provider table knows. */
@@ -287,20 +292,20 @@ describe("OnboardingWizard — the first-run path", () => {
 		assert.equal(created.body?.email, "alice@fastmail.com");
 		assert.equal(created.body?.imapHost, "imap.fastmail.com");
 		assert.equal(created.body?.password, "app-password");
-		assert.equal("syncMonths" in (created.body ?? {}), false);
+		assert.equal("syncFrom" in (created.body ?? {}), false);
 		assert.match(dom.text(), /120 \/ 120 messages/);
 	});
 
-	it("creates the account with the limit, and shows no total then (reader#2199)", async () => {
+	it("creates the account with the date, and shows no total then (reader#2199)", async () => {
 		const dom = start({ syncPhase: "syncing_inbox" });
 		clickText(dom, "Add your first account");
-		limitTo(dom, "6");
+		startFrom(dom, DAY);
 		await walkToSync(dom);
 
 		const [created] = http.calls.filter(
 			(call) => call.path === "/accounts" && call.method === "POST",
 		);
-		assert.equal(created?.body?.syncMonths, 6);
+		assert.equal(created?.body?.syncFrom, SYNC_FROM);
 		assert.match(dom.text(), /INBOX120 messages/);
 	});
 
@@ -552,21 +557,21 @@ describe("OnboardingWizard — the server's provider list (reader#1817)", () => 
 		});
 	});
 
-	it("signs in with the limit, and not with a number that can't be (reader#2199)", async () => {
+	it("signs in with the date, and not with a day in the future (reader#2199)", async () => {
 		const dom = await openPicker([NORTHWIND]);
 		clickText(dom, "Continue");
 		dom.click(serviceBoxes(dom).mail);
-		limitTo(dom, "0");
+		startFrom(dom, "9999-12-31");
 		pressSignIn(dom, "Northwind");
-		assert.match(dom.text(), /Enter a whole number from 1 to 600/);
+		assert.match(dom.text(), /Choose a date from 1970 up to today/);
 		assert.deepEqual(http.to("/oauth/northwind/start"), []);
 
-		limitTo(dom, "3");
+		startFrom(dom, DAY);
 		pressSignIn(dom, "Northwind");
 		await settle(dom);
 		assert.deepEqual(http.to("/oauth/northwind/start")[0]?.body, {
 			services: ["Mail"],
-			syncMonths: 3,
+			syncFrom: SYNC_FROM,
 		});
 	});
 

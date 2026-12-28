@@ -25,7 +25,7 @@ const world = mailWorld({
 			email: WORK,
 			displayName: "Work",
 			lastSyncAt: NOW,
-			syncMonths: 6,
+			syncFrom: "2025-06-28T00:00:00+02:00",
 		}),
 	],
 });
@@ -51,12 +51,15 @@ const press = async (name: string | RegExp) =>
 const cardOf = async (email: string) =>
 	within(await page.findByRole("region", { name: email }));
 
-const limitTo = async (canvas: Canvas, months: string) => {
-	const field = await canvas.findByRole("textbox", { name: "Months" });
+const DAY = "2025-12-28";
+
+const startFrom = async (canvas: Canvas, day: string) => {
+	const choice = within(await canvas.findByRole("radiogroup"));
+	const field = choice.getByLabelText("Start date");
 	await userEvent.clear(field);
-	if (months) await userEvent.type(field, months);
+	await userEvent.type(field, day);
 	await expect(
-		canvas.getByRole("radio", { name: /^Only sync mail/ }),
+		canvas.getByRole("radio", { name: /^Start synchronizing mail from/ }),
 	).toBeChecked();
 };
 
@@ -71,24 +74,24 @@ export const InSettings: Story = {
 		const work = await cardOf(WORK);
 		await expect(
 			work.getByRole("radio", {
-				name: "Only sync mail from the last 6 months",
+				name: "Start synchronizing mail from 2025-06-28",
 			}),
 		).toBeChecked();
-		await limitTo(google, "12");
+		await startFrom(google, DAY);
 		await expect(google.getByRole("button", { name: "Save" })).toBeVisible();
 	},
 };
 
 export const InSettingsPhone: Story = { ...InSettings, globals: phone };
 
-export const WrongNumberInSettings: Story = {
+export const FutureDateInSettings: Story = {
 	globals: phone,
 	play: async () => {
 		const work = await cardOf(WORK);
-		await limitTo(work, "0");
+		await startFrom(work, "9999-12-31");
 		await userEvent.click(work.getByRole("button", { name: "Save" }));
 		await expect(
-			work.getByText("Enter a whole number from 1 to 600."),
+			work.getByText("Choose a date from 1970 up to today."),
 		).toBeVisible();
 	},
 };
@@ -110,7 +113,7 @@ export const RefusedInSettings: Story = {
 	},
 	play: async () => {
 		const work = await cardOf(WORK);
-		await limitTo(work, "3");
+		await startFrom(work, DAY);
 		await userEvent.click(work.getByRole("button", { name: "Save" }));
 		await expect(
 			await work.findByText("Couldn't save how much mail to sync"),
@@ -127,26 +130,29 @@ const addAccount = async (name: RegExp) => {
 export const WithGoogle: Story = {
 	play: async () => {
 		await addAccount(/^Google/);
-		await expect(page.queryByRole("textbox", { name: "Months" })).toBeNull();
+		await expect(page.queryByRole("radiogroup")).toBeNull();
 		const mail = await page.findByRole("checkbox", { name: "Mail" });
 		await userEvent.click(mail);
-		await limitTo(page, "12");
-		await userEvent.click(page.getByText(/^Older mail isn't in Remit's lists/));
+		await startFrom(page, DAY);
+		await userEvent.click(page.getByText(/you can change the date later\.$/));
 		await expect(mail).toBeChecked();
 	},
 };
 
 export const WithGooglePhone: Story = { ...WithGoogle, globals: phone };
 
-export const WrongNumberWithGoogle: Story = {
+export const NoDateWithGoogle: Story = {
 	globals: phone,
 	play: async () => {
 		await addAccount(/^Google/);
 		await userEvent.click(await page.findByRole("checkbox", { name: "Mail" }));
-		await limitTo(page, "");
+		await userEvent.click(
+			page.getByRole("radio", { name: "Start synchronizing mail from a date" }),
+		);
+		await userEvent.tab();
 		await userEvent.keyboard("{Enter}");
 		await expect(
-			await page.findByText("Enter a whole number from 1 to 600."),
+			await page.findByText("Choose a date from 1970 up to today."),
 		).toBeVisible();
 	},
 };
@@ -154,7 +160,7 @@ export const WrongNumberWithGoogle: Story = {
 export const WithOutlook: Story = {
 	play: async () => {
 		await addAccount(/^Microsoft/);
-		await limitTo(page, "12");
+		await startFrom(page, DAY);
 	},
 };
 
@@ -185,7 +191,7 @@ export const AddingMailToACalendar: Story = {
 const fillAddress = async () => {
 	await addAccount(/^Another mail provider/);
 	await userEvent.type(await page.findByLabelText("Email address"), WORK);
-	await limitTo(page, "12");
+	await startFrom(page, DAY);
 };
 
 export const WithAPassword: Story = { play: fillAddress };
