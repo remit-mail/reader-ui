@@ -29,7 +29,7 @@ const missingOf = ({ missingServices = "" }: FailedSignIn) => {
 };
 
 const wrongOf = (
-	{ name }: SignInProvider,
+	{ name, look }: SignInProvider,
 	failed: FailedSignIn,
 	account: RemitImapAccountResponse | undefined,
 ): string => {
@@ -43,7 +43,9 @@ const wrongOf = (
 		return `You stopped at ${name}. Nothing changed in Remit.`;
 	if (isAdminNeeded(code))
 		return "Your organisation's admin needs to approve Remit. Ask them to allow it, then sign in again.";
-	return `Signing in with ${name} didn't work. Nothing changed in Remit. (${failed.oauthError})`;
+	// An older server has no such help.
+	const help = code === "mail_login_failed" ? look.mailHelp : undefined;
+	return `Signing in with ${name} didn't work. Nothing changed in Remit. ${help ?? `(${failed.oauthError})`}`;
 };
 
 /** The sign-in a person does again, with what went wrong. */
