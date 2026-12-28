@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { unifiedThreadOperationsListAllThreadsOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
-import { onlineManager, useQuery } from "@tanstack/react-query";
+import {
+	MutationObserver,
+	onlineManager,
+	useQuery,
+} from "@tanstack/react-query";
 import { createElement } from "react";
 import { sidebarOptions } from "../lib/sidebar";
 import { createDomHarness } from "../test-support/dom";
@@ -49,4 +53,15 @@ test("reconnecting replaces the offline copy of the sidebar", async (t) => {
 
 	onlineManager.setOnline(true);
 	await dom.waitFor(() => http.to("/sidebar").length === 2);
+});
+
+test("a change without a connection fails at once", async (t) => {
+	onlineManager.setOnline(false);
+	t.after(() => onlineManager.setOnline(true));
+	const change = new MutationObserver(createShellQueryClient(false), {
+		mutationFn: () => Promise.reject(new Error("Failed to fetch")),
+		gcTime: 0,
+	});
+
+	await assert.rejects(change.mutate(), /Failed to fetch/);
 });
