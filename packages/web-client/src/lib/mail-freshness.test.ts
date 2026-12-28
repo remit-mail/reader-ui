@@ -3,6 +3,7 @@ import { describe, test } from "node:test";
 import {
 	syncOperationsGetSyncStatusQueryKey,
 	threadDetailOperationsListThreadMessagesOptions,
+	threadOperationsListThreadsOptions,
 	unifiedThreadOperationsListAllThreadsOptions,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapMailboxSyncProgress } from "@remit/api-http-client/types.gen.ts";
@@ -18,6 +19,7 @@ import {
 	hasGrown,
 	highWaterMarksFrom,
 	MailFreshnessProvider,
+	useMailFreshness,
 } from "./mail-freshness.js";
 import type { ResultFolderIndex } from "./result-folder";
 
@@ -176,7 +178,7 @@ describe("grownMailboxIds", () => {
 	});
 });
 
-test("mail landing only in Sent refreshes the open thread once and no thread list", async (t) => {
+test("mail landing only in Sent reloads Sent and the open thread once, and no dot lights", async (t) => {
 	const accounts = ["a", "b"].map((accountId) =>
 		makeAccount({ accountId, lastSyncAt: Date.now() }),
 	);
@@ -199,13 +201,16 @@ test("mail landing only in Sent refreshes the open thread once and no thread lis
 					},
 				);
 		});
+	let dot = false;
 	function OpenThread() {
+		dot = useMailFreshness().hasNewMail(["a", "b"]);
 		useQueries({
 			queries: [
 				threadDetailOperationsListThreadMessagesOptions({
 					path: { threadId: "t" },
 				}),
 				unifiedThreadOperationsListAllThreadsOptions(),
+				threadOperationsListThreadsOptions({ path: { mailboxId: "sent-a" } }),
 			],
 		});
 		return null;
@@ -225,12 +230,16 @@ test("mail landing only in Sent refreshes the open thread once and no thread lis
 		http.calls.filter(({ method }) => method === "GET").map(({ path }) => path);
 	reportSentUid(1);
 	dom.renderApp(createElement(Mail));
-	await dom.waitFor(() => reads().length === 2);
+	await dom.waitFor(() => reads().length === 3);
 	await dom.flush();
 
 	reportSentUid(2);
-	await dom.waitFor(() => reads().length > 2);
+	await dom.waitFor(() => reads().length > 3);
 	await dom.wait(10);
 
-	assert.deepEqual(reads().slice(2), ["/threads/t/messages"]);
+	assert.deepEqual(reads().slice(3).sort(), [
+		"/mailboxes/sent-a/threads",
+		"/threads/t/messages",
+	]);
+	assert.equal(dot, false);
 });

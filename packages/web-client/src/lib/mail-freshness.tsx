@@ -31,6 +31,7 @@ import type { ResultFolderIndex } from "./result-folder";
 import { invalidateSidebar, sidebarOptions } from "./sidebar";
 import { SYNC_ROUND_ERROR, SyncRoundTracker } from "./sync-round-tracker";
 import {
+	folderListCacheKeys,
 	invalidateThreadListQueries,
 	OPEN_THREAD,
 	threadListCacheKeys,
@@ -213,7 +214,7 @@ export const hasGrown = (
 
 /** What the status answers reported and the lists have not been asked for yet. */
 const nothingHeld = () => ({
-	changedIn: [] as string[],
+	lists: [] as Array<readonly unknown[]>,
 	thread: false,
 	sidebar: false,
 });
@@ -257,7 +258,8 @@ interface MailFreshnessProviderProps {
  * A tick that sees a folder take a new highest UID also invalidates that
  * folder's thread listing and the open thread. It reorders nothing and asks the mail server for
  * nothing — the message is already on our side, so an open list showing it is a
- * cache read, not IMAP work. The dot is still the account-level signal.
+ * cache read, not IMAP work. That goes for Sent and the other folders the dot
+ * leaves out too. The dot is still the account-level signal.
  *
  * The sidebar is asked for again, once however many accounts changed, when new
  * mail arrived, or when an attempt at a round finished and its rows are behind the
@@ -343,10 +345,9 @@ export function MailFreshnessProvider({
 	const waitRef = useRef({ before: reads, over: false });
 	const heldRef = useRef(nothingHeld());
 	const refreshHeld = useCallback(() => {
-		const { changedIn, thread, sidebar } = heldRef.current;
+		const { lists, thread, sidebar } = heldRef.current;
 		heldRef.current = nothingHeld();
-		if (changedIn.length > 0)
-			invalidateThreadListQueries(queryClient, threadListCacheKeys(changedIn));
+		if (lists.length > 0) invalidateThreadListQueries(queryClient, lists);
 		if (thread) void queryClient.invalidateQueries({ queryKey: OPEN_THREAD });
 		if (sidebar) void invalidateSidebar(queryClient);
 	}, [queryClient]);
@@ -394,9 +395,12 @@ export function MailFreshnessProvider({
 			const grown = previous ? grownMailboxIds(previous, everyFolder) : [];
 			const arrivals = grown.filter((mailboxId) => current.has(mailboxId));
 			// A reply in the thread on screen can land in any folder, Sent included.
-			if (grown.length > 0) held.thread = true;
+			if (grown.length > 0) {
+				held.lists.push(...folderListCacheKeys(grown));
+				held.thread = true;
+			}
 			if (arrivals.length > 0) {
-				held.changedIn.push(...arrivals);
+				held.lists.push(...threadListCacheKeys(arrivals));
 				// The rows can hold new mail that the count, read a moment earlier, missed.
 				held.sidebar = true;
 			}
@@ -408,7 +412,7 @@ export function MailFreshnessProvider({
 				undoneAtRef.current.set(accountId, lastChangeUndoneAt);
 				// It does not say which mail, so it can be in any folder of the account.
 				if (changeUndone) {
-					held.changedIn.push(...everyFolder.keys());
+					held.lists.push(...threadListCacheKeys(everyFolder.keys()));
 					held.thread = true;
 					held.sidebar = true;
 				}
