@@ -18,7 +18,7 @@ interface DeleteAccountDialogProps {
 
 interface DeleteAccountDialogViewProps extends DeleteAccountDialogProps {
 	accountEmail: string;
-	signOut: () => void | Promise<void>;
+	signOut: () => Promise<void>;
 }
 
 function DeleteAccountDialogView({
@@ -176,7 +176,7 @@ export function DeleteAccountDialog(props: DeleteAccountDialogProps) {
 				<DeleteAccountDialogView
 					{...props}
 					accountEmail=""
-					signOut={() => {}}
+					signOut={async () => {}}
 				/>
 			}
 		>

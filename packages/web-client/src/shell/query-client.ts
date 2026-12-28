@@ -8,10 +8,8 @@ import { sidebarOptions } from "../lib/sidebar";
 export const createShellQueryClient = (offline: boolean): QueryClient => {
 	const queryClient = new QueryClient({
 		defaultOptions: {
-			mutations: {
-				networkMode: offline ? "always" : "online",
-				retry: false,
-			},
+			// Without a connection it fails at once. A paused one would go out later.
+			mutations: { networkMode: "always" },
 			queries: {
 				staleTime: 30_000,
 				retry: false,

@@ -30,10 +30,13 @@ const FROM_DRAFTS = "Open it from Drafts in this tab.";
 const wayBack = ({ hasId }: LeftMessage): string =>
 	hasId ? "Open it again: your text is still there." : FROM_DRAFTS;
 
-/** Every reason why an open draft was not saved leaves the person something to do. */
+/**
+ * Every reason why an open draft was not saved leaves the person something to do.
+ * The notice stays when the message is left, so it says where the text is then.
+ */
 export const saveFailedDetail = (error: unknown): string =>
 	mayHaveHappened(error)
-		? `${plainReason(error)} Your text is still here. Change something to save it again.`
+		? `${plainReason(error)} Your text is still in this tab. Change something to save it again, or open it from Drafts.`
 		: plainReason(error);
 
 /** The question before unsaved text goes, from Discard and from Close on a phone. */

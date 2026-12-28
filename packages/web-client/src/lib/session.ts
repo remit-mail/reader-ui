@@ -15,20 +15,14 @@ interface Session {
 interface SessionOptions {
 	getToken(): Promise<string | null>;
 	renewOnce?: () => boolean;
-	signOut(): void | Promise<void>;
+	signOut?: () => Promise<void>;
+	afterSignOut?: () => void;
 	signInUrl: string;
 	stop(): void | Promise<void>;
 	sessionUrl?: string;
 }
 
 const SIGN_OUT = "remit:sign-out";
-/**
- * Kept from a sign-out until the provider confirms it. It is a cookie, so that
- * the server sees it too, and goes along wherever the session cookie does.
- */
-const SIGNING_OUT = "remit-signing-out=true";
-/** The longest that a browser keeps a cookie. */
-const SIGNING_OUT_SECONDS = 400 * 24 * 60 * 60;
 const THREE_DAYS = 3 * 24 * 60 * 60 * 1000;
 const controller = new AbortController();
 export const sessionSignal = controller.signal;
@@ -62,7 +56,7 @@ export const sessionFetch: typeof fetch = async (input, init) => {
 	const sameOrigin = !globalThis.location || target.origin === location.origin;
 	const identity = sameOrigin && target.pathname.startsWith("/api/auth/");
 	const locale = sameOrigin && target.pathname.startsWith("/locales/");
-	// Better Auth's provider action clears its HttpOnly cookie after the wipe.
+	// A session that the server refused still ends there, after the wipe.
 	const logout =
 		providerSignOut && sameOrigin && target.pathname === "/api/auth/sign-out";
 	if (logout) providerSignOut = false;
@@ -90,7 +84,7 @@ export const sessionFetch: typeof fetch = async (input, init) => {
 export const renew = (signOutOnFailure = true): void => {
 	if (!options || leaving || !navigator.onLine) return;
 	if (options.renewOnce?.()) leaving = true;
-	else if (signOutOnFailure) void signOut();
+	else if (signOutOnFailure) void dropSession();
 };
 
 export const checkSession = (
@@ -121,7 +115,7 @@ export const checkSession = (
 		if (!options) return session;
 		const offline = await offlineRecord<Partition>("partition");
 		if (offline && offline.key !== session.partitionKey) {
-			await signOut();
+			await dropSession();
 			return null;
 		}
 		if (firstCheck) {
@@ -139,46 +133,52 @@ export const checkSession = (
 	return checking;
 };
 
-export const isSigningOut = (): boolean =>
-	document.cookie.split("; ").includes(SIGNING_OUT);
+export const SIGN_OUT_FAILED =
+	"Couldn't sign you out. You are still signed in.";
 
-const keepSigningOut = (seconds: number): void => {
+/**
+ * The person signs out. The server ends the session first: when it can't, this
+ * rejects, and the person stays signed in with everything as it was.
+ */
+export const signOut = async (endSession = options?.signOut): Promise<void> => {
+	await endSession?.();
+	await leave(true);
+};
+
+/** The server refused the session, or answered for another person. */
+const dropSession = (): Promise<void> =>
+	leave(true, async () => {
+		providerSignOut = true;
+		await options?.signOut?.();
+	});
+
+const EARLIER_SIGN_OUT = "remit-signing-out=";
+
+/**
+ * Releases up to ui-v0.2.124 kept a sign-out that the server had not confirmed
+ * in a cookie, for 400 days at most. From 2028-02-01 this can go, together with
+ * `forgetEarlierSignOut`, the branch in `mountApp`, the step in
+ * `offline-consumer.ts` and the paragraph in `pwa.md`.
+ */
+export const hasEarlierSignOut = (): boolean =>
+	document.cookie.includes(EARLIER_SIGN_OUT);
+
+export const forgetEarlierSignOut = (): void => {
 	// biome-ignore lint/suspicious/noDocumentCookie: the Cookie Store API is missing without HTTPS, and answers later
-	document.cookie = `${SIGNING_OUT}; Path=/; SameSite=Lax; Max-Age=${seconds}`;
+	document.cookie = `${EARLIER_SIGN_OUT}; Path=/; Max-Age=0`;
 };
-
-/** Rejects while the server has not ended the session. */
-const endSession = async (
-	providerAction: () => void | Promise<void>,
-): Promise<void> => {
-	providerSignOut = true;
-	const answer = providerAction();
-	if (!answer) return;
-	keepSigningOut(SIGNING_OUT_SECONDS);
-	await answer;
-	keepSigningOut(0);
-};
-
-/** Repeats the sign-out that an earlier page could not finish. */
-export const finishSignOut = async (
-	providerAction: () => void | Promise<void>,
-): Promise<void> => {
-	// Another tab was first, and somebody may have signed in again since.
-	if (!isSigningOut()) return location.replace("/");
-	await endSession(providerAction);
-};
-
-export const signOut = (
-	providerAction?: () => void | Promise<void>,
-): Promise<void> => leave(true, providerAction);
 
 async function leave(
 	initiator: boolean,
-	providerAction = options?.signOut,
+	endSession?: () => Promise<void>,
 ): Promise<void> {
 	if (leaving) return;
 	leaving = true;
-	if (initiator) channel?.postMessage(SIGN_OUT);
+	if (initiator) {
+		// Until this page is gone the session can still be there, so the other tabs wait for that.
+		void navigator.locks?.request(SIGN_OUT, () => new Promise(() => {}));
+		channel?.postMessage(SIGN_OUT);
+	}
 	channel?.close();
 	controller.abort();
 	try {
@@ -224,13 +224,10 @@ async function leave(
 		if (initiator) await storageLock(cleanup);
 		else await cleanup();
 	} finally {
-		if (initiator && providerAction) {
-			// The next start finishes it. This page has to go, or it would keep the
-			// worker alive for whoever signs in next.
-			await endSession(providerAction).catch(() =>
-				location.replace(options?.signInUrl ?? "/"),
-			);
-		} else {
+		await endSession?.().catch(() => undefined);
+		if (initiator && options?.afterSignOut) options.afterSignOut();
+		else {
+			if (!initiator) await navigator.locks?.request(SIGN_OUT, () => {});
 			location.replace(options?.signInUrl ?? "/");
 		}
 	}

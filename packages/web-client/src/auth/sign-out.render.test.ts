@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { locks } from "node:worker_threads";
 import { indexedDB } from "fake-indexeddb";
-import { createElement } from "react";
+import { act, createElement } from "react";
 import { OFFLINE_FORMAT, writeOfflineRecords } from "../lib/offline-store";
+import { SIGN_OUT_FAILED } from "../lib/session";
 import { createDomHarness } from "../test-support/dom";
 import {
 	type AuthAccount,
@@ -12,18 +13,16 @@ import {
 	useAuthProvider,
 } from "./provider";
 
-test("the provider signs out after the wipe settles, also when one deletion is refused", async (t) => {
-	let finishDelete = (_deleted: boolean) => {};
-	const heldDelete = new Promise<boolean>((resolve) => {
-		finishDelete = resolve;
-	});
+test("a sign-out empties the browser only once the server has ended the session", async (t) => {
 	const deleteCache = t.mock.fn((name: string) =>
-		name === "refused" ? Promise.reject(new Error("refused")) : heldDelete,
+		name === "refused"
+			? Promise.reject(new Error("refused"))
+			: Promise.resolve(true),
 	);
 	Object.defineProperty(navigator, "locks", { value: locks });
 	Object.assign(globalThis, {
 		indexedDB,
-		caches: { keys: async () => ["refused", "held"], delete: deleteCache },
+		caches: { keys: async () => ["refused", "taken"], delete: deleteCache },
 		localStorage: window.localStorage,
 		sessionStorage: window.sessionStorage,
 	});
@@ -32,7 +31,9 @@ test("the provider signs out after the wipe settles, also when one deletion is r
 		partition: { key: "a", generation: "gen-a", format: OFFLINE_FORMAT },
 	});
 
-	const providerSignOut = t.mock.fn();
+	const providerSignOut = t.mock.fn(
+		(): Promise<void> => Promise.reject(new TypeError("Failed to fetch")),
+	);
 	let account: AuthAccount | undefined;
 	const Reader = () => {
 		const { Account } = useAuthProvider();
@@ -46,7 +47,7 @@ test("the provider signs out after the wipe settles, also when one deletion is r
 	};
 	const dom = createDomHarness();
 	t.after(() => dom.close());
-	dom.render(
+	dom.renderApp(
 		createElement(
 			AuthProviderProvider,
 			{
@@ -60,14 +61,15 @@ test("the provider signs out after the wipe settles, also when one deletion is r
 		),
 	);
 
-	const signedOut = account?.signOut();
-	await dom.waitFor(() => deleteCache.mock.callCount() === 2);
-	await dom.flush();
-	assert.equal(providerSignOut.mock.callCount(), 0);
+	await act(async () => account?.signOut());
+	assert.ok(dom.text().includes(SIGN_OUT_FAILED));
+	assert.equal(deleteCache.mock.callCount(), 0);
+	assert.equal(localStorage.getItem("remit:offline"), "yes");
 
-	finishDelete(true);
-	await signedOut;
-	assert.equal(providerSignOut.mock.callCount(), 1);
+	providerSignOut.mock.mockImplementation(() => Promise.resolve());
+	await account?.signOut();
+	assert.equal(providerSignOut.mock.callCount(), 2);
+	assert.equal(deleteCache.mock.callCount(), 2);
 	assert.deepEqual(await indexedDB.databases(), []);
 	assert.equal(localStorage.length, 0);
 });

@@ -19,8 +19,6 @@ export const useSendAgain = () => {
 	const queryClient = useQueryClient();
 	const { pushError } = useErrorBanners();
 	return useMutation({
-		// Offline it fails at once and says so, where a paused send goes out later.
-		networkMode: "always",
 		mutationFn: async (mails: readonly RemitImapOutboxMessageResponse[]) => {
 			for (const { outboxMessageId } of mails) {
 				// An edit made a draft of it, and nobody pressed Send on that text.

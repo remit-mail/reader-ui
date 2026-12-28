@@ -136,7 +136,6 @@ export const useEmptyTrash = ({
 				query: { confirmation },
 				throwOnError: true,
 			}),
-		networkMode: "always",
 		onError: (failure, confirmation) => {
 			if (isTrashChanged(failure) || isFolderRoleRefusal(failure)) return;
 			const unsure = mayHaveHappened(failure);

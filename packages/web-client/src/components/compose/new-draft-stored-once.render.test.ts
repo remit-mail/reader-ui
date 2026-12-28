@@ -45,7 +45,6 @@ globalThis.BroadcastChannel = class extends BroadcastChannel {
 } as unknown as typeof globalThis.BroadcastChannel;
 installSession({
 	getToken: async () => null,
-	signOut: () => {},
 	signInUrl: "/login",
 	stop: () => {},
 	sessionUrl: "/api/session",
@@ -266,6 +265,18 @@ const write = async (value: string) => {
 	addTo();
 	typeSubject(value);
 };
+/** A person finds the text in Drafts, where it says why it isn't saved. */
+const openUnsaved = async (name: string) => {
+	const unsaved = new RegExp(
+		`${name}.*Not saved yet\\. Remit didn't answer\\. Open it to try again\\.`,
+	);
+	await shows(unsaved);
+	const row = dom
+		.queryAll("button")
+		.find(({ textContent }) => unsaved.test(textContent ?? ""));
+	assert.ok(row);
+	dom.click(row);
+};
 const subjects = () => [...stored.values()].map((draft) => draft.subject);
 const posts = () =>
 	http.to("/outbox").filter(({ method }) => method === "POST");
@@ -313,10 +324,13 @@ test("has one draft of it after the page is loaded again", async () => {
 	await dom.waitFor(() => posts().length === 1, "the save", 4000);
 	await dom.wait(50);
 	losesAnswers = false;
-	await loadAgain("/mail/inbox");
+	await loadAgain(DRAFTS);
+	await openUnsaved("Lunch");
+	await opens("Lunch");
 	await dom.waitFor(() => isKept().length === 0, "the save", 5000);
 
 	assert.deepEqual(subjects(), ["Lunch"]);
+	assert.equal(posts().length, 1);
 	assert.equal(patches().length, 0);
 });
 
@@ -662,25 +676,19 @@ test("starts a new message of its own after a jump between the composers of two 
 	stored.set("other", mail("other", "Another draft"));
 	await go("/mail/inbox/compose/other");
 	await opens("Another draft");
+	await go(DRAFTS);
+	await openUnsaved("Lunch");
+	await opens("Lunch");
 	await dom.waitFor(() => isKept().length === 0, "the first message", 5000);
+	await go("/mail/inbox/compose/other");
+	await opens("Another draft");
 	await go("/mail/flagged/compose");
 	await opens("");
 	typeSubject("Dinner");
 	await dom.waitFor(() => subjects().includes("Dinner"), "the draft", 4000);
 	await dom.wait(100);
 	assert.deepEqual(subjects(), ["Lunch", "Another draft", "Dinner"]);
-});
-
-test("saves a message that was left also when the timer for it goes off before the clock gets there", async (t) => {
-	losesAnswers = true;
-	await write("Lunch");
-	await shows(/Couldn't save draft/);
-	losesAnswers = false;
-	await go("/mail/inbox");
-	const now = Date.now;
-	t.mock.method(Date, "now", () => now() - 60_000);
-	await dom.waitFor(() => isKept().length === 0, "the save", 5000);
-	assert.deepEqual(subjects(), ["Lunch"]);
+	assert.equal(usedKeys().size, 2);
 });
 
 for (const [where, to, next] of [

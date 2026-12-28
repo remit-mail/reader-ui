@@ -41,7 +41,6 @@ globalThis.BroadcastChannel = class extends BroadcastChannel {
 } as unknown as typeof globalThis.BroadcastChannel;
 installSession({
 	getToken: async () => null,
-	signOut: () => {},
 	signInUrl: "/login",
 	stop: () => {},
 	sessionUrl: "/api/session",

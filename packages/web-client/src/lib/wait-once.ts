@@ -17,7 +17,6 @@ export const waitOnce = async <T>(
 	const wait = new MutationObserver(queryClient, {
 		mutationKey,
 		mutationFn: (_variables: unknown) => load(),
-		networkMode: "always",
 		gcTime: 0,
 	});
 	try {

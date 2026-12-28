@@ -24,7 +24,7 @@ test("coming back to the tab asks for the session, and one that ended signs the 
 		},
 	});
 
-	const signOut = t.mock.fn();
+	const signOut = t.mock.fn(async () => {});
 	installSession({
 		getToken: betterAuthProvider.getToken,
 		signOut,

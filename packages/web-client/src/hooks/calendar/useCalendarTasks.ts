@@ -103,28 +103,16 @@ type TaskRef = Pick<
 	"calendarTaskId" | "calendarId"
 >;
 
-/**
- * A 409 says that other writes of the task landed at the same moment and that
- * nothing of this one was saved, so the same request is sent again.
- */
-const AGAIN_AFTER_409 = {
-	retry: (failures: number, error: unknown) =>
-		failures < 3 && getErrorStatus(error) === 409,
-	retryDelay: (failures: number) => 100 * 3 ** failures,
-};
-
 export function useCalendarTaskWrites() {
 	const queryClient = useQueryClient();
 	const { solved } = useErrorBanners();
 	const invalidate = useInvalidateCalendarReads();
 	const create = useMutation({
 		...calendarTaskOperationsCreateCalendarTaskMutation(),
-		...AGAIN_AFTER_409,
 		onSuccess: invalidate,
 	});
 	const update = useMutation({
 		...calendarTaskDetailOperationsUpdateCalendarTaskMutation(),
-		...AGAIN_AFTER_409,
 		onMutate: ({ path, body }) => {
 			// The "Try again" of an earlier tick would undo this one.
 			if (body.completed !== undefined) solved("ticked", [path.calendarTaskId]);
@@ -152,7 +140,6 @@ export function useCalendarTaskWrites() {
 	});
 	const remove = useMutation({
 		...calendarTaskDetailOperationsDeleteCalendarTaskMutation(),
-		...AGAIN_AFTER_409,
 		onSuccess: (_data, { path }) => {
 			solved("ticked", [path.calendarTaskId]);
 			invalidate();

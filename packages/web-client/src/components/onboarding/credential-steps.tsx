@@ -245,10 +245,7 @@ export function ConnectionTestStep({
 	const imapTls = securityToApi(imapConfig.security);
 	const smtpTls = securityToApi(smtpConfig.security);
 
-	const testMutation = useMutation({
-		...accountOperationsTestConnectionMutation(),
-		networkMode: "always",
-	});
+	const testMutation = useMutation(accountOperationsTestConnectionMutation());
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: runs on mount and each Retry via `attempt`; the connection inputs are read intentionally and must not re-trigger the test on every render
 	useEffect(() => {

@@ -89,7 +89,6 @@ globalThis.BroadcastChannel = class extends BroadcastChannel {
 } as unknown as typeof globalThis.BroadcastChannel;
 installSession({
 	getToken: async () => null,
-	signOut: () => {},
 	signInUrl: "/login",
 	stop: () => {},
 	sessionUrl: "/api/session",
@@ -1174,7 +1173,7 @@ it("says what to do next when a save got no answer", async () => {
 
 	assert.match(
 		harness.text(),
-		/Remit didn't answer\. Your text is still here\. Change something to save it again\./,
+		/Remit didn't answer\. Your text is still in this tab\. Change something to save it again, or open it from Drafts\./,
 	);
 });
 

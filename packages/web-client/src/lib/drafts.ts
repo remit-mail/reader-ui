@@ -27,7 +27,7 @@ import type {
 	RemitImapThreadMessageResponse,
 } from "@remit/api-http-client/types.gen.ts";
 import type { ThreadRowData, ThreadSection } from "@remit/ui";
-import { nextTryAt, type WaitingText } from "../hooks/useSaveDraft";
+import type { WaitingText } from "../hooks/useSaveDraft";
 import { formatEmailDate } from "./format.js";
 import { containsWords } from "./outbox-search.js";
 import { rowSettlement } from "./row-settlement.js";
@@ -54,19 +54,13 @@ export function toDraftRowData(
 	};
 }
 
-/** Why nothing saves this text by itself any more, and what a person can do. */
+/** Why this text isn't saved, and what a person can do. */
 export const waitingProblem = ({
 	failure,
 	mayBeSent,
 	isSaving,
 }: WaitingText): string | undefined => {
-	if (
-		!failure ||
-		mayBeSent ||
-		isSaving ||
-		nextTryAt(failure) !== Number.POSITIVE_INFINITY
-	)
-		return undefined;
+	if (!failure || mayBeSent || isSaving) return undefined;
 	return `Not saved yet. ${failure.reason} ${failure.isRefused ? "Open it to change or discard it." : "Open it to try again."}`;
 };
 

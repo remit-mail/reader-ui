@@ -5,7 +5,7 @@ type RuntimeConfig = NonNullable<typeof globalThis.__REMIT_CONFIG__>;
 export const signedInAs = (email: string): AuthProvider => ({
 	...noneAuthProvider,
 	Account: ({ children }) => (
-		<>{children({ email, signOut: () => undefined })}</>
+		<>{children({ email, signOut: async () => {} })}</>
 	),
 });
 
