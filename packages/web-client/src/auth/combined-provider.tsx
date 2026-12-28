@@ -21,7 +21,7 @@ const CombinedAccount = (props: AuthAccountProps) =>
  * directly and omits the other.
  */
 export const combinedAuthProvider: AuthProvider = {
-	signOut: () =>
+	signOut: async () =>
 		isBetterAuthEnabled()
 			? betterAuthProvider.signOut?.()
 			: cognitoAuthProvider.signOut?.(),

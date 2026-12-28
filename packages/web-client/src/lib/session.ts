@@ -15,7 +15,7 @@ interface Session {
 interface SessionOptions {
 	getToken(): Promise<string | null>;
 	renewOnce?: () => boolean;
-	signOut?: () => void | Promise<void>;
+	signOut?: () => Promise<void>;
 	afterSignOut?: () => void;
 	signInUrl: string;
 	stop(): void | Promise<void>;
@@ -156,7 +156,9 @@ const EARLIER_SIGN_OUT = "remit-signing-out=";
 
 /**
  * Releases up to ui-v0.2.124 kept a sign-out that the server had not confirmed
- * in a cookie, for 400 days at most. This can go when those are over.
+ * in a cookie, for 400 days at most. From 2028-02-01 this can go, together with
+ * `forgetEarlierSignOut`, the branch in `mountApp`, the step in
+ * `offline-consumer.ts` and the paragraph in `pwa.md`.
  */
 export const hasEarlierSignOut = (): boolean =>
 	document.cookie.includes(EARLIER_SIGN_OUT);

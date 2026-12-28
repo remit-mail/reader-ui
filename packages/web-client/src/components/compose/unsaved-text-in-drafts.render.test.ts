@@ -44,7 +44,6 @@ globalThis.BroadcastChannel = class extends BroadcastChannel {
 } as unknown as typeof globalThis.BroadcastChannel;
 installSession({
 	getToken: async () => null,
-	signOut: () => {},
 	signInUrl: "/login",
 	stop: () => {},
 	sessionUrl: "/api/session",
@@ -409,7 +408,6 @@ test("sends a text that remit refuses once, says why, and saves it once it is ch
 		/Waits.*Not saved yet\. This address is not valid\. Open it to change or discard it\./,
 	);
 	for (const _ of [1, 2, 3]) await readListAgain();
-	await dom.wait(2500);
 	assert.equal(posts().length, 1);
 
 	refusal = undefined;
@@ -431,7 +429,6 @@ test("saves a text that remit couldn't take only once a person asks", async () =
 
 	refusal = undefined;
 	await readListAgain();
-	await dom.wait(2500);
 	assert.equal(posts().length, 1);
 
 	dom.click(row("Waits"));

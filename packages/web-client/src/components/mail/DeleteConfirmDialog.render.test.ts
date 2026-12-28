@@ -136,7 +136,7 @@ afterEach(() => {
 });
 
 /** A deployment with an identity system and a live session to sign back into. */
-const sessionAuthProvider = (signOut: () => void): AuthProvider => ({
+const sessionAuthProvider = (signOut: () => Promise<void>): AuthProvider => ({
 	...noneAuthProvider,
 	Account: ({ children }) =>
 		createElement(
@@ -286,7 +286,7 @@ describe("DeleteConfirmDialog — a read that failed refuses the delete", () => 
 		const view = mount({
 			outcome: "unavailable",
 			settingsError: new Error("Folder settings connection lost"),
-			authProvider: sessionAuthProvider(() => {
+			authProvider: sessionAuthProvider(async () => {
 				signedOut += 1;
 			}),
 			onConfirm: () => {

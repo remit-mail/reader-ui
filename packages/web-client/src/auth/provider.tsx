@@ -18,7 +18,7 @@ import { SIGN_OUT_FAILED, signOut } from "../lib/session";
  */
 export interface AuthAccount {
 	email: string | null;
-	signOut: () => void | Promise<void>;
+	signOut: () => Promise<void>;
 }
 
 export interface AuthAccountProps {
@@ -34,7 +34,7 @@ export interface AuthProvider {
 	 * Ends the session on the server, before the app empties the browser. It
 	 * rejects when it can't, and the person then stays signed in.
 	 */
-	signOut?: () => void | Promise<void>;
+	signOut?: () => Promise<void>;
 	/**
 	 * Leaves the page once the browser is empty, in place of opening `signInUrl`.
 	 * A sign-out that is a navigation goes here, and `signOut` then checks that

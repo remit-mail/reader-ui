@@ -19,7 +19,7 @@ describe("what the composer says about a failure", () => {
 	it("gives the next step instead of a status", () => {
 		assert.equal(
 			saveFailedDetail(broken),
-			"Something went wrong in Remit. Your text is still here. Change something to save it again.",
+			"Something went wrong in Remit. Your text is still in this tab. Change something to save it again, or open it from Drafts.",
 		);
 	});
 

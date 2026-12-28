@@ -63,7 +63,6 @@ test("a session check that fails at startup opens the banner above the app", asy
 	});
 	installSession({
 		getToken: async () => null,
-		signOut: () => {},
 		signInUrl: "/",
 		stop: () => {},
 		...options,

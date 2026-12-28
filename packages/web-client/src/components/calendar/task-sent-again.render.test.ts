@@ -175,23 +175,11 @@ type App = Awaited<ReturnType<typeof open>>;
 const PRESSES: Record<
 	string,
 	{
-		address: string;
 		act: (app: App) => Promise<void>;
 		isDone: (app: App) => boolean;
 	}
 > = {
-	"a new task": {
-		address: STORY_WEEK,
-		act: async ({ press, dom }) => {
-			await press("New event");
-			await press("Task");
-			dom.type(dom.byLabel("Title"), "Pack");
-			await press("Save");
-		},
-		isDone: ({ dom }) => dom.query(TITLE) === null,
-	},
 	"a changed task": {
-		address: POPUP,
 		act: async ({ press, dom }) => {
 			await press("Edit");
 			dom.type(dom.byLabel("Title"), "Dinner");
@@ -200,12 +188,10 @@ const PRESSES: Record<
 		isDone: ({ dom }) => dom.query(TITLE) === null,
 	},
 	"a tick": {
-		address: POPUP,
 		act: ({ press }) => press("Mark done"),
 		isDone: ({ named }) => named("Mark not done") !== undefined,
 	},
 	"a delete": {
-		address: POPUP,
 		act: ({ press }) => press("Delete"),
 		isDone: ({ named }) => named("Delete") === undefined,
 	},
@@ -217,8 +203,8 @@ for (const [what, expected] of [
 	["a delete", undefined],
 ] as const)
 	test(`${what} goes through when the task changed elsewhere`, async (t) => {
-		const { address, act, isDone } = PRESSES[what];
-		const app = await open(t, address);
+		const { act, isDone } = PRESSES[what];
+		const app = await open(t, POPUP);
 		await app.shows("Edit");
 		app.stored.set(ID, {
 			...staffingTask,
