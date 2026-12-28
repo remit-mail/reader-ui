@@ -209,7 +209,7 @@ sign-out itself: only that answer removes the cookie. On Access the GET shows
 that the Worker can be reached: it refuses it with 403. After any other answer,
 or none, the form is not posted and the cookie stays. The page can't read the
 answer to the form, so there `signOut` never resolves and the answer removes the
-cookie itself. A page that is still open after 30 seconds tries again.
+cookie itself. Without that answer the next start signs out again.
 
 When the app starts and `/sw.js` answers 404, the host went back to a release
 from before the service worker. The browser then removes its downloads and its
