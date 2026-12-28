@@ -266,6 +266,24 @@ export const Stopped: Story = {
 	play: wrongIs("You stopped at Google. Nothing changed in Remit."),
 };
 
+export const MailLoginRefused: Story = {
+	name: "Back: the mail server refused the sign-in",
+	args: {
+		url: `/settings/accounts?provider=${MICROSOFT.key}&oauthError=mail_login_failed`,
+	},
+	parameters: having({ signInProviders: [MICROSOFT] }),
+	play: wrongIs(
+		`Signing in with Microsoft didn't work. Nothing changed in Remit. ${MICROSOFT.look.mailHelp}`,
+		"Microsoft",
+	),
+};
+
+export const MailLoginRefusedPhone: Story = {
+	...MailLoginRefused,
+	name: "Back: the mail server refused the sign-in — phone",
+	globals: phone,
+};
+
 /** Outlook goes through the same step. */
 export const SignInAgainOutlook: Story = {
 	parameters: having({

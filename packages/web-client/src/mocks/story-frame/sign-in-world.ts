@@ -38,6 +38,8 @@ export const MICROSOFT: RemitImapSignInProvider = {
 		logo: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 21 21"><path fill="#f25022" d="M1 1h9v9H1z"/><path fill="#00a4ef" d="M1 11h9v9H1z"/><path fill="#7fba00" d="M11 1h9v9h-9z"/><path fill="#ffb900" d="M11 11h9v9h-9z"/></svg>`,
 		description: "Outlook.com and Microsoft 365.",
 		pages: ["Allow what Remit asks for, or it can't show your mail."],
+		mailHelp:
+			'IMAP may be off for you. With Outlook.com, Hotmail or Live, let apps use IMAP: at outlook.com, open Settings, then "Mail", then "Forwarding and IMAP". With an account of work or school, ask your administrator to turn IMAP on. Then sign in again.',
 	},
 	imapHosts: ["outlook.office365.com"],
 };
@@ -51,6 +53,7 @@ export const NORTHWIND: RemitImapSignInProvider = {
 		logo: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#0b7285" d="M12 1 22 23 12 18 2 23z"/></svg>`,
 		description: "Northwind Post and Northwind Agenda.",
 		pages: ["Type the code that Northwind sends you."],
+		mailHelp: "Turn on Northwind Post for apps. Then sign in again.",
 		connectedAppsUrl: "https://northwind.example/apps",
 	},
 	imapHosts: ["imap.northwind.example"],
