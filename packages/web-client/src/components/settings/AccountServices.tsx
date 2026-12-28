@@ -11,6 +11,7 @@ import {
 	AccountServiceToggles,
 	Button,
 	ConfirmAction,
+	ConfirmPrompt,
 	FailureAlert,
 	formatErrorMessage,
 } from "@remit/ui";
@@ -54,6 +55,58 @@ const withService = (
 	SERVICES.filter(
 		(candidate) => candidate === service || services.includes(candidate),
 	);
+
+/**
+ * The mailbox Remit read before didn't answer the last time. The server then
+ * keeps its copy when mail goes off, by this same test.
+ */
+const keepsMail = ({
+	connectionState,
+	lastError,
+	lastSyncAt,
+}: RemitImapAccountResponse): boolean =>
+	lastSyncAt !== undefined &&
+	(connectionState !== "authenticated" || Boolean(lastError));
+
+/** Asks before mail goes off, and says what happens to the mail in Remit. */
+function MailOffPrompt({
+	account,
+	isOpen,
+	onConfirm,
+	onCancel,
+}: {
+	account: RemitImapAccountResponse;
+	isOpen: boolean;
+	onConfirm: () => void;
+	onCancel: () => void;
+}) {
+	const lines = keepsMail(account)
+		? [
+				"Your mail no longer shows in Remit.",
+				"Remit couldn't reach this mailbox, so it keeps the mail it still has, hidden.",
+			]
+		: [
+				"Your mail no longer shows in Remit, and Remit may remove its own copy.",
+				"The mail server keeps everything.",
+				"Changes you just made are still sent to the mail server.",
+			];
+	return (
+		<ConfirmPrompt
+			isOpen={isOpen}
+			title="Turn mail off?"
+			confirmLabel="Turn mail off"
+			onConfirm={onConfirm}
+			onCancel={onCancel}
+		>
+			<p className="text-sm font-medium wrap-anywhere">{account.email}</p>
+			<ul className="list-outside list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+				{lines.map((line) => (
+					<li key={line}>{line}</li>
+				))}
+			</ul>
+		</ConfirmPrompt>
+	);
+}
 
 export const ChooseCalendars = ({ onClick }: { onClick: () => void }) => (
 	<Button variant="secondary" className="h-11 desktop:h-8" onClick={onClick}>
@@ -118,6 +171,7 @@ export function AccountServices({
 	const queryClient = useQueryClient();
 	const shared = sharedServicesOf(account);
 	const [refusal, setRefusal] = useState<AccountServiceRefusal | null>(null);
+	const [asksMailOff, setAsksMailOff] = useState(false);
 
 	const save = useMutation({
 		...accountDetailOperationsUpdateAccountMutation(),
@@ -153,18 +207,21 @@ export function AccountServices({
 		);
 	};
 
+	const turnOff = (service: AccountService) =>
+		commit(
+			enabled.filter((candidate) => candidate !== service),
+			service,
+			"off",
+		);
+
 	const requestChange = (
 		service: AccountService,
 		intent: AccountServiceIntent,
 	) => {
 		if (intent === "off") {
 			if (enabled.length === 1) onRemoveAccount();
-			else
-				commit(
-					enabled.filter((candidate) => candidate !== service),
-					service,
-					"off",
-				);
+			else if (service === "Mail") setAsksMailOff(true);
+			else turnOff(service);
 			return;
 		}
 		if (!shared.includes(service)) {
@@ -181,6 +238,7 @@ export function AccountServices({
 				offered={offered}
 				enabled={enabled}
 				consented={shared}
+				keepsMail={keepsMail(account)}
 				disabled={save.isPending}
 				calendarActions={
 					onChooseCalendars && (
@@ -191,6 +249,15 @@ export function AccountServices({
 				}
 				mailSettings={<AccountMailAge account={account} />}
 				onRequestChange={requestChange}
+			/>
+			<MailOffPrompt
+				account={account}
+				isOpen={asksMailOff}
+				onConfirm={() => {
+					setAsksMailOff(false);
+					turnOff("Mail");
+				}}
+				onCancel={() => setAsksMailOff(false)}
 			/>
 			{refusal && (
 				<FailureAlert

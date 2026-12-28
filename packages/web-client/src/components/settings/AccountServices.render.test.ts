@@ -92,6 +92,14 @@ const switchFor = (mounted: DomHarness, name: string): HTMLElement => {
 	return found;
 };
 
+/** Presses the mail switch and answers the question. */
+const turnMailOff = async (mounted: DomHarness): Promise<void> => {
+	mounted.click(switchFor(mounted, "mail"));
+	await mounted.waitFor(() => /Turn mail off\?/.test(mounted.text()));
+	assert.equal(patches().length, 0);
+	mounted.click(mounted.byText("button", "Turn mail off"));
+};
+
 const checked = (mounted: DomHarness, name: string): string | null =>
 	switchFor(mounted, name).getAttribute("aria-checked");
 
@@ -188,13 +196,13 @@ describe("AccountServices", () => {
 		assert.equal(held(mounted, "calendar"), false);
 	});
 
-	it("switches mail off directly and restores it when the server refuses", async () => {
+	it("switches mail off after the question and restores it when the server refuses", async () => {
 		const mounted = await mount(
 			mailAndCalendar({ syncedServices: ["Mail", "Calendar"] }),
 			() => httpError(400, REFUSAL),
 		);
 
-		mounted.click(switchFor(mounted, "mail"));
+		await turnMailOff(mounted);
 		await mounted.waitFor(
 			() => mounted.text().includes(REFUSAL),
 			"the refusal to show",
@@ -282,10 +290,45 @@ describe("AccountServices", () => {
 			mailAndCalendar({ syncedServices: ["Mail", "Calendar"] }),
 			() => undefined,
 		);
-		mounted.click(switchFor(mounted, "mail"));
+		await turnMailOff(mounted);
 		await mounted.waitFor(() => checked(mounted, "mail") === "false");
 		assert.doesNotMatch(mounted.text(), /Undo|Stopped syncing/);
 	});
+
+	it("leaves mail on when the question is cancelled", async () => {
+		const mounted = await mount(mailAndCalendar());
+		mounted.click(switchFor(mounted, "mail"));
+		await mounted.waitFor(() => /Turn mail off\?/.test(mounted.text()));
+		mounted.click(mounted.byText("button", "Cancel"));
+		await mounted.waitFor(() => !/Turn mail off\?/.test(mounted.text()));
+		assert.equal(patches().length, 0);
+		assert.equal(checked(mounted, "mail"), "true");
+	});
+
+	for (const [why, state, keeps] of [
+		["the server took its sign-in", {}, false],
+		["its password is refused", { lastError: "Invalid credentials" }, true],
+		["its sign-in ended", { connectionState: "reauth_required" }, true],
+		[
+			"Remit never read it",
+			{ connectionState: "not_authenticated", lastSyncAt: undefined },
+			false,
+		],
+	] as const) {
+		it(`says that the copy ${keeps ? "stays" : "may go"} when ${why}`, async () => {
+			const mounted = await mount(
+				mailAndCalendar({ ...state, syncedServices: ["Calendar"] }),
+			);
+			assert.equal(
+				mounted.text().includes("Remit couldn't reach this mailbox"),
+				keeps,
+			);
+			assert.equal(
+				mounted.text().includes("Remit may remove its own copy"),
+				!keeps,
+			);
+		});
+	}
 
 	it("routes switching off the last service to removing the account", async () => {
 		let removals = 0;

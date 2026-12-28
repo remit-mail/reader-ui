@@ -7,11 +7,17 @@ import { Switch } from "./ui/switch.js";
 
 export type AccountServiceIntent = "on" | "off";
 
-/** What a service that is off leaves behind. Turning it off removes nothing. */
+/**
+ * What a service that is off leaves behind. "May", because not every server
+ * removes its copy of the mail.
+ */
 const OFF: Record<AccountService, string> = {
-	Mail: "Off. Your mail is kept, but it doesn't show, and nothing new comes in.",
-	Calendar: "Off. Your events are kept, but they don't show.",
+	Mail: "Off. Your mail doesn't show, and Remit may remove its own copy. The mail server keeps everything.",
+	Calendar: "Off. Your events are only hidden. Remit keeps them.",
 };
+
+const MAIL_OFF_KEPT =
+	"Off. Remit couldn't reach this mailbox, so it keeps the mail it still has, hidden.";
 
 export interface AccountServiceTogglesProps {
 	/** Where a service that isn't shared yet signs in, e.g. "Google". */
@@ -22,6 +28,8 @@ export interface AccountServiceTogglesProps {
 	enabled: AccountService[];
 	/** Services the provider shares already. The others cost a sign-in. */
 	consented: AccountService[];
+	/** Remit couldn't reach the mailbox, so its copy stays while mail is off. */
+	keepsMail?: boolean;
 	/** Holds every control still while the host has a change in flight. */
 	disabled?: boolean;
 	/** What a person can do with the calendar while it is on. */
@@ -48,6 +56,7 @@ export function AccountServiceToggles({
 	offered,
 	enabled,
 	consented,
+	keepsMail = false,
 	disabled = false,
 	calendarActions,
 	mailSettings,
@@ -64,9 +73,11 @@ export function AccountServiceToggles({
 			{rows.map((row) => {
 				const on = enabled.includes(row.id);
 				const id = `${groupId}-${row.id}`;
-				const off = consented.includes(row.id)
-					? OFF[row.id]
-					: `Off. To turn it on, you sign in with ${providerName}.`;
+				const off = !consented.includes(row.id)
+					? `Off. To turn it on, you sign in with ${providerName}.`
+					: row.id === "Mail" && keepsMail
+						? MAIL_OFF_KEPT
+						: OFF[row.id];
 				return (
 					<div key={row.id} className="py-3 first-of-type:pt-0 last:pb-0">
 						<div className="flex items-center gap-3">
