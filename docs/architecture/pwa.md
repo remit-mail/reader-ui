@@ -197,16 +197,19 @@ tab attempts every IndexedDB and Cache Storage deletion under the
 operation settles independently before the provider signs out. Other tabs
 clear their own session storage and hard-navigate to `AuthProvider.signInUrl`.
 The initiating tab invokes `AuthProvider.signOut` in the cleanup's final step.
-On Access this is the form POST to `/signout`. Host code can import the facade
-from `@remit/web-client/session`.
+On Access this is a GET of `/signout` and then a form POST to it. Host code can
+import the facade from `@remit/web-client/session`.
 
 Signing out also works without a connection, with a provider whose `signOut`
 returns a promise. The cookie `remit-signing-out` stays until that promise
 resolves, and while it is there every page that loads asks again in place of
 opening the app. It shows `SigningOut` when that fails. The server must treat a
 request that carries this cookie as signed out, and must still answer the
-sign-out itself: only that answer removes the cookie. A form POST can't confirm
-anything, so on Access nothing is kept and nothing is asked again.
+sign-out itself: only that answer removes the cookie. On Access the GET shows
+that the Worker can be reached: it refuses it with 403. After any other answer,
+or none, the form is not posted and the cookie stays. The page can't read the
+answer to the form, so there `signOut` never resolves and the answer removes the
+cookie itself. Without that answer the next start signs out again.
 
 When the app starts and `/sw.js` answers 404, the host went back to a release
 from before the service worker. The browser then removes its downloads and its
