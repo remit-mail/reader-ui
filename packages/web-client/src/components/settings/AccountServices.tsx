@@ -4,10 +4,7 @@ import {
 	calendarOperationsListCalendarsQueryKey,
 	configOperationsGetConfigQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
-import type {
-	RemitImapAccountResponse,
-	RemitImapAccountSignIn,
-} from "@remit/api-http-client/types.gen.ts";
+import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
 import {
 	type AccountService,
 	type AccountServiceIntent,
@@ -64,21 +61,13 @@ export const ChooseCalendars = ({ onClick }: { onClick: () => void }) => (
 	</Button>
 );
 
-/** The server drops these with the sign-in, for good. */
-const lostText = ({ openChanges, name }: RemitImapAccountSignIn): string => {
-	if (openChanges === 0) return "";
-	return openChanges === 1
-		? ` 1 calendar change that ${name} doesn't have yet is lost.`
-		: ` ${openChanges} calendar changes that ${name} doesn't have yet are lost.`;
-};
-
 /** Lets Remit forget a sign-in. Its account goes on with an app password. */
 function RemoveSignIn({
 	accountId,
-	signIn,
+	providerName,
 }: {
 	accountId: string;
-	signIn: RemitImapAccountSignIn;
+	providerName: string;
 }) {
 	const queryClient = useQueryClient();
 	const disconnect = useMutation({
@@ -93,9 +82,9 @@ function RemoveSignIn({
 	});
 	return (
 		<ConfirmAction
-			label={`Remove the sign-in with ${signIn.name}`}
+			label={`Remove the sign-in with ${providerName}`}
 			icon={<CalendarOff />}
-			description={`Your ${signIn.name} calendars go from Remit. Your mail stays, and nothing changes at ${signIn.name}.${lostText(signIn)}`}
+			description={`Your ${providerName} calendars go from Remit. Your mail stays, and nothing changes at ${providerName}.`}
 			confirmLabel="Remove the sign-in"
 			destructive
 			pending={disconnect.isPending}
@@ -210,7 +199,10 @@ export function AccountServices({
 			)}
 			{account.signIn && signedInServicesOf(account).length === 0 && (
 				<div className="[&_button]:h-11 desktop:[&_button]:h-8">
-					<RemoveSignIn accountId={account.accountId} signIn={account.signIn} />
+					<RemoveSignIn
+						accountId={account.accountId}
+						providerName={providerName}
+					/>
 				</div>
 			)}
 		</div>
