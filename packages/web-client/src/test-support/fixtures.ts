@@ -12,7 +12,6 @@ import type {
 	RemitImapThreadMessageResponse,
 	RemitImapUserSettingsResponse,
 } from "@remit/api-http-client/types.gen.ts";
-import type { SyncFrom } from "../lib/sync-from";
 
 export const makeMailbox = (
 	overrides: Partial<RemitImapMailboxResponse> & {
@@ -69,17 +68,15 @@ export const makeSidebar = (
 });
 
 export const makeAccount = (
-	overrides: Partial<RemitImapAccountResponse & SyncFrom> & {
+	overrides: Partial<RemitImapAccountResponse> & {
 		accountId: string;
 	},
-): RemitImapAccountResponse & SyncFrom => ({
+): RemitImapAccountResponse => ({
 	accountConfigId: "cfg-1",
 	username: "alice@example.com",
 	email: "alice@example.com",
 	authType: "password",
 	syncedServices: ["Mail"],
-	// Goes with `SyncFrom`: the server has no months any more.
-	syncMonths: 0,
 	syncFrom: "",
 	grantedScopes: [],
 	imapHost: "imap.example.com",
@@ -123,7 +120,6 @@ export const makeThreadMessage = (
 	hasStars: false,
 	isDeleted: false,
 	status: "active",
-	syncStatus: "pending",
 	abandonedMutation: "none",
 	senderTrust: "unknown",
 	muted: false,

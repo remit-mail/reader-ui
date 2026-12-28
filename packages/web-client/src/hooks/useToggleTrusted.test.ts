@@ -69,7 +69,6 @@ describe("patchDescribeMessage", () => {
 				rfc822Size: 1,
 				internalDate: 1,
 				status: "active",
-				syncStatus: "pending",
 				abandonedMutation: "none",
 				spamVerdict: { state: "NotChecked" },
 				spamCleared: false,

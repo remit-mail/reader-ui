@@ -2,10 +2,7 @@ import {
 	accountDetailOperationsUpdateAccountMutation,
 	configOperationsGetConfigQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
-import type {
-	RemitImapAccountResponse,
-	RemitImapUpdateAccountInput,
-} from "@remit/api-http-client/types.gen.ts";
+import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
 import {
 	Button,
 	FailureAlert,
@@ -19,7 +16,6 @@ import {
 } from "@remit/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import type { SyncFrom } from "../../lib/sync-from";
 
 /** Under the mail switch of an account, or alone when it has no switch. */
 export function AccountMailAge({
@@ -27,7 +23,7 @@ export function AccountMailAge({
 }: {
 	account: RemitImapAccountResponse;
 }) {
-	const { accountId, syncFrom } = account as typeof account & SyncFrom;
+	const { accountId, syncFrom } = account;
 	const queryClient = useQueryClient();
 	const [edited, setEdited] = useState<MailAge>();
 	const [error, setError] = useState<string>();
@@ -40,6 +36,9 @@ export function AccountMailAge({
 			setEdited(undefined);
 		},
 	});
+
+	// An older server doesn't say it, and "all mail" would be a guess.
+	if (syncFrom === undefined) return null;
 
 	const saved = mailAgeOf(syncFrom);
 	const value = edited ?? saved;
@@ -54,10 +53,10 @@ export function AccountMailAge({
 				const wrong = mailAgeError(value);
 				setError(wrong);
 				if (wrong || !changed || save.isPending) return;
-				const body: RemitImapUpdateAccountInput & SyncFrom = {
-					syncFrom: syncFromOf(value),
-				};
-				save.mutate({ path: { accountId }, body });
+				save.mutate({
+					path: { accountId },
+					body: { syncFrom: syncFromOf(value) },
+				});
 			}}
 		>
 			<MailAgeField

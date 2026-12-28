@@ -78,7 +78,6 @@ const describeMessage: RemitImapDescribeMessageResponse = {
 		rfc822Size: 512,
 		internalDate: 1_767_225_600_000,
 		status: "active",
-		syncStatus: "pending",
 		abandonedMutation: "none",
 		spamVerdict: { state: "NotChecked" },
 		spamCleared: false,

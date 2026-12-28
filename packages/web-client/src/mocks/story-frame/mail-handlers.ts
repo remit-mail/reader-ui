@@ -149,7 +149,6 @@ const describe = (
 		rfc822Size: 2048,
 		internalDate: row.sentDate,
 		status: row.status,
-		syncStatus: row.syncStatus,
 		abandonedMutation: row.abandonedMutation,
 		spamVerdict: row.spamVerdict,
 		spamCleared: row.spamCleared,

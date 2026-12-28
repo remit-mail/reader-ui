@@ -33,7 +33,6 @@ function threadResponse(
 		star: "none",
 		senderTrust: "unknown",
 		status: "active",
-		syncStatus: "pending",
 		abandonedMutation: "none",
 		muted: false,
 		createdAt: 0,

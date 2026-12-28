@@ -385,6 +385,22 @@ describe("AccountMailAge (reader#2199)", () => {
 		assert.deepEqual(patches()[0]?.body, { syncFrom: "" });
 	});
 
+	it("asks nothing when the server doesn't say from when", async () => {
+		const mounted = await mount(mailAndCalendar({ syncFrom: undefined }));
+		assert.ok(switchFor(mounted, "mail"));
+		assert.equal(mounted.query('[role="radio"]'), null);
+	});
+
+	it("leaves its heading out too for an account without switches", async () => {
+		const imap = { ...appPassword(), imapHost: "imap.example.com" };
+		const headings = (mounted: DomHarness) =>
+			mounted.queryAll("p").filter((p) => p.textContent === "Mail").length;
+		assert.equal(headings(await mount(imap)), 1);
+		harness?.close();
+		http?.restore();
+		assert.equal(headings(await mount({ ...imap, syncFrom: undefined })), 0);
+	});
+
 	it("doesn't save without a date", async () => {
 		const mounted = await mount(mailAndCalendar());
 		const [, limited] = mounted.queryAll('[role="radio"]');
