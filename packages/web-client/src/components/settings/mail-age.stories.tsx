@@ -54,7 +54,8 @@ const cardOf = async (email: string) =>
 const DAY = "2025-12-28";
 
 const startFrom = async (canvas: Canvas, day: string) => {
-	const field = await canvas.findByLabelText("Start date");
+	const choice = within(await canvas.findByRole("radiogroup"));
+	const field = choice.getByLabelText("Start date");
 	await userEvent.clear(field);
 	if (day) await userEvent.type(field, day);
 	await expect(
@@ -129,7 +130,7 @@ const addAccount = async (name: RegExp) => {
 export const WithGoogle: Story = {
 	play: async () => {
 		await addAccount(/^Google/);
-		await expect(page.queryByLabelText("Start date")).toBeNull();
+		await expect(page.queryByRole("radiogroup")).toBeNull();
 		const mail = await page.findByRole("checkbox", { name: "Mail" });
 		await userEvent.click(mail);
 		await startFrom(page, DAY);
