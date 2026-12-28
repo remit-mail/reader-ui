@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { GOOGLE_WITH_MAIL as GOOGLE } from "../../mocks/story-frame/sign-in-world";
+import {
+	GOOGLE_WITH_MAIL as GOOGLE,
+	NORTHWIND,
+} from "../../mocks/story-frame/sign-in-world";
 import { makeAccount } from "../../test-support/fixtures";
 import { failedSignInTask } from "./failed-sign-in";
 
@@ -69,6 +72,19 @@ describe("failedSignInTask", () => {
 			[],
 		);
 		assert.deepEqual(task.services, ["Calendar"]);
+	});
+
+	it("gives the provider's own help when its mail server refused, and the code without it", () => {
+		const failed = { oauthError: "mail_login_failed" };
+		const { mailHelp, ...olderLook } = NORTHWIND.look;
+		assert.equal(
+			failedSignInTask(NORTHWIND, failed, []).wrong,
+			`Signing in with Northwind didn't work. Nothing changed in Remit. ${mailHelp}`,
+		);
+		assert.equal(
+			failedSignInTask({ ...NORTHWIND, look: olderLook }, failed, []).wrong,
+			"Signing in with Northwind didn't work. Nothing changed in Remit. (mail_login_failed)",
+		);
 	});
 
 	it("sends a person to the admin, and gives any other code to report", () => {
