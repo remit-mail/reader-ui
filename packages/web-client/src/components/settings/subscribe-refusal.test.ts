@@ -38,16 +38,29 @@ const cases: [string, Record<string, string> | undefined][] = [
 	[fallback, undefined],
 ];
 
+const assertSays = (key: string, error: Record<string, unknown>) => {
+	for (const language of languages)
+		assert.equal(
+			failureText(i18n.getFixedT(language, "common"), error),
+			bundleOf(language).subscribeCalendar[key],
+		);
+};
+
 describe("why an address couldn't be read", () => {
 	for (const [key, details] of cases)
-		it(`says ${key} for ${JSON.stringify(details)}`, () => {
-			for (const language of languages)
-				assert.equal(
-					failureText(i18n.getFixedT(language, "common"), {
-						code: "subscription_unreachable",
-						details,
-					}),
-					bundleOf(language).subscribeCalendar[key],
-				);
-		});
+		it(`says ${key} for ${JSON.stringify(details)}`, () =>
+			assertSays(key, { code: "subscription_unreachable", details }));
+});
+
+describe("an address that isn't accepted", () => {
+	const code = "invalid_subscription_url";
+
+	it("can't be used when the server refuses it", () =>
+		assertSays("failedRefused", {
+			code,
+			details: { reason: "address_refused" },
+		}));
+
+	it("isn't the address of a calendar when the server gives no reason", () =>
+		assertSays("failedAddress", { code }));
 });

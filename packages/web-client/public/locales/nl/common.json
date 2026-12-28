@@ -43,6 +43,7 @@
     "busy": "Bezig met abonneren…",
     "failed": "De agenda is niet toegevoegd.",
     "failedAddress": "Dit is niet het webadres van een agenda. Kopieer het hele adres opnieuw. Het begint met https:// en dat van Google eindigt op .ics.",
+    "failedRefused": "Dit adres kan niet worden gebruikt. Remit voegt alleen een agenda toe van een adres op het openbare internet.",
     "failedRead": "Remit kon op dit adres geen agenda lezen. Kopieer het opnieuw en controleer of het het geheime adres is: het openbare adres van Google werkt alleen voor een agenda die iedereen mag zien. Lukt het nog niet, probeer het dan later opnieuw.",
     "failedNoCalendar": "Op dit adres staat geen agenda, of Remit mag die niet lezen. Kopieer het opnieuw en controleer of het het geheime adres is: het openbare adres van Google werkt alleen voor een agenda die iedereen mag zien.",
     "failedSiteFault": "De website van deze agenda kan hem nu niet sturen. Probeer het later opnieuw. Lukt het nog niet, kopieer het adres dan opnieuw.",

@@ -88,6 +88,14 @@ function unreadableText(
 /** What went wrong and what to do next. */
 export function failureText(t: TFunction, error: unknown): string {
 	const { code, details } = codedApiErrorBody(error) ?? {};
+	if (
+		code === "invalid_subscription_url" &&
+		details?.reason === "address_refused"
+	)
+		return t(
+			"subscribeCalendar.failedRefused",
+			"This address can't be used. Remit only adds a calendar from an address on the public internet.",
+		);
 	if (code === "invalid_subscription_url")
 		return t(
 			"subscribeCalendar.failedAddress",
