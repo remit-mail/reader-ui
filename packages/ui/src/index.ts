@@ -220,6 +220,14 @@ export {
 	MailActionToolbar,
 } from "./components/mail-action-toolbar.js";
 export {
+	ALL_MAIL,
+	type MailAge,
+	MailAgeField,
+	mailAgeError,
+	mailAgeOf,
+	syncMonthsOf,
+} from "./components/mail-age-field.js";
+export {
 	MailRowSwipes,
 	type MailRowSwipesProps,
 } from "./components/mail-row-swipes.js";
@@ -439,6 +447,7 @@ export {
 	FieldError,
 	FieldGroup,
 	FieldLabel,
+	FieldTitle,
 } from "./components/ui/field.js";
 export { Input } from "./components/ui/input.js";
 export {
@@ -542,6 +551,7 @@ export {
 	overlayIsOpen,
 	useOverlayScope,
 } from "./lib/overlay-scope.js";
+export { pictureUrl } from "./lib/picture-url.js";
 export { isPlainClick } from "./lib/plain-click.js";
 export { derivePropertyClauses } from "./lib/property-prefill.js";
 export { repeatChoices } from "./lib/recurrence.js";

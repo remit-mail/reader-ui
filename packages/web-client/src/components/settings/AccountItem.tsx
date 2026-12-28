@@ -26,6 +26,7 @@ import {
 	signedInServicesOf,
 	signInTask,
 } from "../../lib/sign-in";
+import { AccountMailAge } from "./AccountMailAge";
 import { AccountServices, ChooseCalendars } from "./AccountServices";
 import { SpecialFolderPrompt } from "./SpecialFolderPrompt";
 
@@ -151,8 +152,13 @@ export function AccountItem({
 						}
 						onRemoveAccount={onRemove}
 					/>
+				) : hasMail(account) ? (
+					<>
+						<p className="text-sm font-medium">Mail</p>
+						<AccountMailAge account={account} />
+					</>
 				) : (
-					!hasMail(account) && <ChooseCalendars onClick={onChooseCalendars} />
+					<ChooseCalendars onClick={onChooseCalendars} />
 				)}
 			</AccountHealthCard>
 			{ended && (

@@ -13,6 +13,7 @@ import {
 	type NodeKey,
 } from "lexical";
 import { type RefObject, useEffect } from "react";
+import { photoUrl } from "../lib/picture-url.js";
 import { ImageNode } from "./rich-text-image-node.js";
 
 export interface InlineImagePlacement {
@@ -53,7 +54,7 @@ export const $pasteFiles = (
 	const $createImage = (file: File, src: string): ImageNode => {
 		const node = $applyNodeReplacement(
 			new ImageNode(src, file.name),
-		).setPreview(URL.createObjectURL(file));
+		).setPreview(photoUrl(file));
 		placed.set(file, node.getKey());
 		return node;
 	};

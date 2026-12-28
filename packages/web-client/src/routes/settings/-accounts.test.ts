@@ -162,6 +162,25 @@ describe("a provider's sign-in on the accounts page (reader#1817)", () => {
 		});
 	});
 
+	test("adding the mail after all starts from the limit the account has (reader#2199)", async () => {
+		const account = { ...calendarOnly(), syncMonths: 3 };
+		const dom = await mountAccounts(
+			`/settings/accounts?provider=google&connected=${account.accountId}&missingServices=Mail`,
+			{ accounts: [account], signInProviders: [GOOGLE_WITH_MAIL] },
+		);
+		const months = () =>
+			dom.query<HTMLInputElement>('input[aria-label="Months"]');
+		await dom.waitFor(() => months() !== null, "the choice");
+		assert.equal(months()?.value, "3");
+		const [all, limited] = dom.queryAll('[role="radio"]');
+		assert.equal(limited?.getAttribute("aria-checked"), "true");
+
+		assert.ok(all);
+		dom.click(all);
+		await pressSignIn(dom);
+		assert.equal(http?.to("/oauth/google/start")[0]?.body?.syncMonths, 0);
+	});
+
 	test("another mailbox comes back to the account that was meant", async () => {
 		const account = calendarOnly({ state: "Ended" });
 		const dom = await mountAccounts(

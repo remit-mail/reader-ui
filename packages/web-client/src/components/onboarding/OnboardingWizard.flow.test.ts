@@ -165,6 +165,12 @@ const clickText = (dom: DomHarness, text: string): void => {
 	dom.click(dom.byText("button", text));
 };
 
+const limitTo = (dom: DomHarness, months: string): void => {
+	const field = dom.query<HTMLInputElement>('input[aria-label="Months"]');
+	assert.ok(field, "expected the number of months");
+	dom.type(field, months);
+};
+
 /** Welcome → Connector → Address, with an address the provider table knows. */
 const walkToServers = async (
 	dom: DomHarness,
@@ -281,6 +287,21 @@ describe("OnboardingWizard — the first-run path", () => {
 		assert.equal(created.body?.email, "alice@fastmail.com");
 		assert.equal(created.body?.imapHost, "imap.fastmail.com");
 		assert.equal(created.body?.password, "app-password");
+		assert.equal("syncMonths" in (created.body ?? {}), false);
+		assert.match(dom.text(), /120 \/ 120 messages/);
+	});
+
+	it("creates the account with the limit, and shows no total then (reader#2199)", async () => {
+		const dom = start({ syncPhase: "syncing_inbox" });
+		clickText(dom, "Add your first account");
+		limitTo(dom, "6");
+		await walkToSync(dom);
+
+		const [created] = http.calls.filter(
+			(call) => call.path === "/accounts" && call.method === "POST",
+		);
+		assert.equal(created?.body?.syncMonths, 6);
+		assert.match(dom.text(), /INBOX120 messages/);
 	});
 
 	for (const skipWelcome of [false, true]) {
@@ -528,6 +549,24 @@ describe("OnboardingWizard — the server's provider list (reader#1817)", () => 
 		await settle(dom);
 		assert.deepEqual(http.to("/oauth/northwind/start")[0]?.body, {
 			services: ["Calendar"],
+		});
+	});
+
+	it("signs in with the limit, and not with a number that can't be (reader#2199)", async () => {
+		const dom = await openPicker([NORTHWIND]);
+		clickText(dom, "Continue");
+		dom.click(serviceBoxes(dom).mail);
+		limitTo(dom, "0");
+		pressSignIn(dom, "Northwind");
+		assert.match(dom.text(), /Enter a whole number from 1 to 600/);
+		assert.deepEqual(http.to("/oauth/northwind/start"), []);
+
+		limitTo(dom, "3");
+		pressSignIn(dom, "Northwind");
+		await settle(dom);
+		assert.deepEqual(http.to("/oauth/northwind/start")[0]?.body, {
+			services: ["Mail"],
+			syncMonths: 3,
 		});
 	});
 

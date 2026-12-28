@@ -32,7 +32,7 @@ export const combinedAuthProvider: AuthProvider = {
 			: cognitoAuthProvider.getToken(),
 	Provider: ({ children }) =>
 		isBetterAuthEnabled() ? (
-			<>{children}</>
+			<betterAuthProvider.Provider>{children}</betterAuthProvider.Provider>
 		) : (
 			<CognitoProvider>{children}</CognitoProvider>
 		),

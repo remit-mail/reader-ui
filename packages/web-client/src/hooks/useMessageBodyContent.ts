@@ -85,11 +85,8 @@ export const isContentTypeMismatch = (
 
 /**
  * Fetch the renderable body part (HTML preferred, plain-text fallback) for a
- * message via CloudFront. The Lambda@Edge JWT verifier (`/content/*`) accepts
- * both `Cookie: id_token=…` and `Authorization: Bearer …`; same-origin
- * cookies aren't set in the SPA today, so we forward the session bearer token
- * from the auth seam via the Authorization header — same pattern as the API
- * auth interceptor.
+ * message via CloudFront. The Lambda@Edge JWT verifier (`/content/*`) reads the
+ * bearer token that the session facade adds, where a deployment has one.
  *
  * Throws on non-2xx so the surrounding `useQuery` exposes `isError` and the
  * caller can render an alert banner. Never silently substitutes an empty
