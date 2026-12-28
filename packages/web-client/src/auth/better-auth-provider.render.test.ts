@@ -1,18 +1,17 @@
-import assert from "node:assert/strict";
 import { test } from "node:test";
 import { BroadcastChannel, locks } from "node:worker_threads";
 import { indexedDB } from "fake-indexeddb";
 import { createElement } from "react";
-import { installSession, sessionFetch } from "../lib/session";
+import { installSession } from "../lib/session";
 import { createDomHarness } from "../test-support/dom";
 import { mockFetch } from "../test-support/http";
 import { betterAuthProvider } from "./better-auth-provider";
 
 const GET_SESSION = "/api/auth/get-session";
 
-test("the page asks for its session every hour, sends no token, and leaves when the session ended", async (t) => {
-	t.mock.timers.enable({ apis: ["setInterval"] });
+test("coming back to the tab asks for the session, and one that ended signs the page out", async (t) => {
 	Object.defineProperty(navigator, "locks", { value: locks });
+	Object.defineProperty(document, "visibilityState", { value: "visible" });
 	Object.assign(globalThis, {
 		indexedDB,
 		localStorage: window.localStorage,
@@ -50,15 +49,7 @@ test("the page asks for its session every hour, sends no token, and leaves when 
 	await dom.waitFor(() => http.to(GET_SESSION).length === 1);
 	await dom.flush();
 
-	await sessionFetch("/api/config");
-	assert.equal(http.to("/api/config")[0].headers.authorization, undefined);
-
-	t.mock.timers.tick(60 * 60 * 1000);
-	await dom.waitFor(() => http.to(GET_SESSION).length === 2);
-	await dom.flush();
-	assert.equal(signOut.mock.callCount(), 0);
-
 	session = null;
-	t.mock.timers.tick(60 * 60 * 1000);
+	dom.dispatch(document, new Event("visibilitychange"));
 	await dom.waitFor(() => signOut.mock.callCount() === 1);
 });

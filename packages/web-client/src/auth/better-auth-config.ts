@@ -23,16 +23,10 @@ export const isSignUpDisabledError = (error: unknown): boolean =>
 	error !== null &&
 	(error as { code?: unknown }).code === SIGN_UP_DISABLED_CODE;
 
-const HOUR_SECONDS = 60 * 60;
-
 // Same-origin: the client calls `/api/auth/*`, which the dev proxy forwards to
 // the backend's mounted better-auth handler.
-//
-// Only the answer to `/get-session` renews the session cookie, so a tab that
-// stays in view, and never gets the focus event, asks for it as well.
 export const authClient = createAuthClient({
 	fetchOptions: { customFetchImpl: sessionFetch, retry: 0 },
-	sessionOptions: { refetchInterval: HOUR_SECONDS },
 });
 
 export const signOutBetterAuth = async (): Promise<void> => {
