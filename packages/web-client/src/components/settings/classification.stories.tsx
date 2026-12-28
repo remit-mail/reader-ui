@@ -4,6 +4,7 @@ import type {
 	RemitImapClassificationSettings,
 	RemitImapClassificationTestResponse,
 	RemitImapClassificationUsage,
+	RemitImapUpdateAccountInput,
 	RemitImapUpdateUserSettingsInput,
 	RemitImapUserSettingsResponse,
 } from "@remit/api-http-client/types.gen.ts";
@@ -186,16 +187,17 @@ type TestAnswer = RemitImapClassificationTestResponse | "hold";
 const plainWorld = mailWorld();
 
 /** Personal signs in with Google, and its mail waits for a yes. */
-const waitsForYes = mailWorld({
-	accounts: plainWorld.accounts.map((account) =>
-		account.accountId === PERSONAL
-			? {
-					...account,
-					signIn: googleSignIn({ outsideClassification: "NotAsked" }),
-				}
-			: account,
-	),
-});
+const waitsForYes = () =>
+	mailWorld({
+		accounts: plainWorld.accounts.map((account) =>
+			account.accountId === PERSONAL
+				? {
+						...account,
+						signIn: googleSignIn({ outsideClassification: "NotAsked" }),
+					}
+				: account,
+		),
+	});
 
 const settingsHandlers = (
 	initial: RemitImapClassificationSettings,
@@ -272,6 +274,17 @@ const settingsHandlers = (
 				? new Promise<never>(() => undefined)
 				: HttpResponse.json(answer),
 		),
+		http.patch("/api/accounts/:accountId", async ({ params, request }) => {
+			const { outsideClassification } =
+				(await request.json()) as RemitImapUpdateAccountInput;
+			const account = world.accounts.find(
+				({ accountId }) => accountId === params.accountId,
+			);
+			if (!account?.signIn || !outsideClassification)
+				return new HttpResponse(null, { status: 400 });
+			account.signIn = { ...account.signIn, outsideClassification };
+			return HttpResponse.json(account);
+		}),
 		...mailHandlers(world),
 	];
 };
@@ -292,6 +305,11 @@ type Story = StoryObj<typeof meta>;
 
 const useTheModel = (canvasElement: HTMLElement) =>
 	within(canvasElement).findByRole("switch", { name: "Use the model" });
+
+const sendPersonalMail = (canvasElement: HTMLElement) =>
+	within(canvasElement).findByRole("switch", {
+		name: /^Send mail of .+ to Mistral$/,
+	});
 
 const pickProvider = async (canvasElement: HTMLElement, name: string) => {
 	await userEvent.click(
@@ -349,7 +367,7 @@ export const OpenRouterConnected: Story = {
 				{ state: "NotConfigured" },
 				passed,
 				"stores a key",
-				waitsForYes,
+				waitsForYes(),
 			),
 		},
 	},
@@ -735,4 +753,59 @@ export const Forbidden: Story = {
 			canvas.queryByRole("alertdialog", { name: "You're signed out" }),
 		).toBeNull();
 	},
+};
+
+const withoutYes = () => ({
+	msw: {
+		handlers: settingsHandlers(
+			mistralOn,
+			passed,
+			"stores a key",
+			waitsForYes(),
+		),
+	},
+});
+
+/** Some sign-ins need a yes before their mail goes to the service. */
+export const NeedsYes: Story = {
+	parameters: withoutYes(),
+	play: async ({ canvasElement }) => {
+		await expect(await sendPersonalMail(canvasElement)).not.toBeChecked();
+	},
+};
+
+export const AskedForYes: Story = {
+	parameters: withoutYes(),
+	play: async ({ canvasElement }) => {
+		await userEvent.click(await sendPersonalMail(canvasElement));
+		await expect(
+			await screen.findByRole("dialog", {
+				name: "May Mistral help sort your mail?",
+			}),
+		).toBeVisible();
+	},
+};
+
+export const AskedForYesDesktop: Story = {
+	...AskedForYes,
+	parameters: withoutYes(),
+	globals: { viewport: { value: "desktop", isRotated: false } },
+};
+
+export const SaidYes: Story = {
+	parameters: withoutYes(),
+	play: async ({ canvasElement }) => {
+		const toggle = await sendPersonalMail(canvasElement);
+		await userEvent.click(toggle);
+		await userEvent.click(
+			await screen.findByRole("button", { name: "Yes, send it" }),
+		);
+		await waitFor(() => expect(toggle).toBeChecked());
+	},
+};
+
+export const SaidYesDesktop: Story = {
+	...SaidYes,
+	parameters: withoutYes(),
+	globals: { viewport: { value: "desktop", isRotated: false } },
 };

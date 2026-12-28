@@ -178,6 +178,8 @@ export function calendarJumpOf(
 export function toCalendarDescriptor(
 	calendar: RemitImapCalendarResponse,
 ): CalendarDescriptor {
+	const isOff =
+		calendar.source === "Connected" && !calendar.subscriptionEnabled;
 	return {
 		id: calendar.calendarId,
 		accountId: calendar.accountConfigId,
@@ -190,7 +192,11 @@ export function toCalendarDescriptor(
 					sync: calendar.subscriptionEnabled ? "live" : "paused",
 					syncError: calendar.subscriptionError,
 				}
-			: { readOnly: calendar.readOnly }),
+			: {
+					// The server takes no event for a calendar that is off.
+					readOnly: calendar.readOnly || isOff,
+					...(isOff && { sync: "paused" }),
+				}),
 	};
 }
 

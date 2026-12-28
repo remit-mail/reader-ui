@@ -216,4 +216,13 @@ describe("toCalendarDescriptor", () => {
 				readOnly,
 			);
 	});
+
+	it("takes no event into a connected calendar that is off", () => {
+		const [calendar] = GOOGLE_CALENDARS;
+		const { readOnly, sync } = toCalendarDescriptor({
+			...calendar,
+			subscriptionEnabled: false,
+		});
+		assert.deepEqual({ readOnly, sync }, { readOnly: true, sync: "paused" });
+	});
 });

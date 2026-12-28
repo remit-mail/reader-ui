@@ -22,18 +22,20 @@ import { TimeZoneSelect } from "./TimeZoneSelect";
 
 export interface CalendarDetails {
 	displayName: string;
-	timezone: string;
+	timezone?: string;
 }
 
 export interface CalendarDetailsFormProps {
 	/** What the server holds now. */
 	calendarName: string;
-	timezone: string;
+	/** Absent when the calendar gets its zone from somewhere else. */
+	timezone?: string;
 	isBusy: boolean;
 	/** The server's words for the last write it turned down; empty when none. */
 	problem: string;
 	onSave: (details: CalendarDetails) => void;
-	onDelete: () => void;
+	/** Absent when the calendar can't be deleted here. */
+	onDelete?: () => void;
 }
 
 export function CalendarDetailsForm({
@@ -74,15 +76,17 @@ export function CalendarDetailsForm({
 							onChange={(event) => setDisplayName(event.target.value)}
 						/>
 					</Field>
-					<Field>
-						<FieldLabel htmlFor={zoneId}>Time zone</FieldLabel>
-						<TimeZoneSelect
-							id={zoneId}
-							value={zone}
-							disabled={isBusy}
-							onChange={setZone}
-						/>
-					</Field>
+					{zone !== undefined && (
+						<Field>
+							<FieldLabel htmlFor={zoneId}>Time zone</FieldLabel>
+							<TimeZoneSelect
+								id={zoneId}
+								value={zone}
+								disabled={isBusy}
+								onChange={setZone}
+							/>
+						</Field>
+					)}
 				</div>
 
 				{problem !== "" && (
@@ -105,15 +109,17 @@ export function CalendarDetailsForm({
 				</div>
 			</form>
 
-			<ConfirmAction
-				label="Delete calendar"
-				icon={<Trash />}
-				description={`${copy.title} ${copy.description}`}
-				confirmLabel="Delete calendar"
-				destructive
-				pending={isBusy}
-				onConfirm={onDelete}
-			/>
+			{onDelete && (
+				<ConfirmAction
+					label="Delete calendar"
+					icon={<Trash />}
+					description={`${copy.title} ${copy.description}`}
+					confirmLabel="Delete calendar"
+					destructive
+					pending={isBusy}
+					onConfirm={onDelete}
+				/>
+			)}
 		</div>
 	);
 }

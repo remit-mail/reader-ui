@@ -180,6 +180,31 @@ function ActiveFeed({
 	);
 }
 
+/**
+ * Named region: the settings page draws one of these per calendar, and every
+ * control in them is worded identically, so the calendar's name is the only
+ * thing telling two cards apart.
+ */
+export function CalendarCard({
+	calendarName,
+	children,
+}: {
+	calendarName: string;
+	children: ReactNode;
+}) {
+	const titleId = useId();
+	return (
+		<Card role="region" aria-labelledby={titleId}>
+			<CardHeader>
+				<CardTitle>
+					<h3 id={titleId}>{calendarName}</h3>
+				</CardTitle>
+			</CardHeader>
+			<CardContent>{children}</CardContent>
+		</Card>
+	);
+}
+
 export function CalendarFeedCard({
 	calendarName,
 	details,
@@ -192,80 +217,68 @@ export function CalendarFeedCard({
 	onDismissMinted,
 	onRetry,
 }: CalendarFeedCardProps) {
-	const titleId = useId();
-
 	return (
-		// Named region: the settings page draws one of these per calendar, and every
-		// control in them is worded identically, so the calendar's name is the only
-		// thing telling two cards apart.
-		<Card role="region" aria-labelledby={titleId}>
-			<CardHeader>
-				<CardTitle>
-					<h3 id={titleId}>{calendarName}</h3>
-				</CardTitle>
-			</CardHeader>
-			<CardContent>
-				{details && (
-					<div className="mb-4 border-b border-border pb-4">{details}</div>
-				)}
-				{state.status === "loading" && mintedUrl === "" && (
-					<Skeleton
-						className="h-12"
-						aria-busy="true"
-						aria-label={`Loading the subscription address for ${calendarName}`}
-					/>
-				)}
+		<CalendarCard calendarName={calendarName}>
+			{details && (
+				<div className="mb-4 border-b border-border pb-4">{details}</div>
+			)}
+			{state.status === "loading" && mintedUrl === "" && (
+				<Skeleton
+					className="h-12"
+					aria-busy="true"
+					aria-label={`Loading the subscription address for ${calendarName}`}
+				/>
+			)}
 
-				{state.status === "unreadable" && mintedUrl === "" && (
-					<FailureAlert
-						title={`Couldn't read whether ${calendarName} is shared`}
-						error={state.error}
-						onRetry={onRetry}
-					/>
-				)}
+			{state.status === "unreadable" && mintedUrl === "" && (
+				<FailureAlert
+					title={`Couldn't read whether ${calendarName} is shared`}
+					error={state.error}
+					onRetry={onRetry}
+				/>
+			)}
 
-				{state.status === "absent" && mintedUrl === "" && (
-					<div className="space-y-2">
-						<p className="text-dense text-muted-foreground">
-							Give this calendar a secret address and Apple Calendar, Google
-							Calendar, Outlook and Thunderbird can subscribe to it read-only.
-							Nobody signs in — the address is the credential, so treat it like
-							a password.
-						</p>
-						<Button size="sm" disabled={isBusy} onClick={onMint}>
-							<Link2 />
-							{isBusy ? "Creating…" : "Create subscription address"}
-						</Button>
-					</div>
-				)}
+			{state.status === "absent" && mintedUrl === "" && (
+				<div className="space-y-2">
+					<p className="text-dense text-muted-foreground">
+						Give this calendar a secret address and Apple Calendar, Google
+						Calendar, Outlook and Thunderbird can subscribe to it read-only.
+						Nobody signs in — the address is the credential, so treat it like a
+						password.
+					</p>
+					<Button size="sm" disabled={isBusy} onClick={onMint}>
+						<Link2 />
+						{isBusy ? "Creating…" : "Create subscription address"}
+					</Button>
+				</div>
+			)}
 
-				{state.status === "active" && (
-					<ActiveFeed
-						calendarName={calendarName}
-						createdAt={state.createdAt}
-						rotatedAt={state.rotatedAt}
-						isBusy={isBusy}
-						onRotate={onMint}
-						onRevoke={onRevoke}
-					/>
-				)}
+			{state.status === "active" && (
+				<ActiveFeed
+					calendarName={calendarName}
+					createdAt={state.createdAt}
+					rotatedAt={state.rotatedAt}
+					isBusy={isBusy}
+					onRotate={onMint}
+					onRevoke={onRevoke}
+				/>
+			)}
 
-				{actionError !== undefined && actionError !== null && (
-					<FailureAlert
-						className="mt-3"
-						title={`The subscription address for ${calendarName} was not changed.`}
-						error={actionError}
-					/>
-				)}
+			{actionError !== undefined && actionError !== null && (
+				<FailureAlert
+					className="mt-3"
+					title={`The subscription address for ${calendarName} was not changed.`}
+					error={actionError}
+				/>
+			)}
 
-				{mintedUrl !== "" && (
-					<MintedAddress
-						calendarName={calendarName}
-						url={mintedUrl}
-						onDismiss={onDismissMinted}
-					/>
-				)}
-			</CardContent>
-		</Card>
+			{mintedUrl !== "" && (
+				<MintedAddress
+					calendarName={calendarName}
+					url={mintedUrl}
+					onDismiss={onDismissMinted}
+				/>
+			)}
+		</CalendarCard>
 	);
 }

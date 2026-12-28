@@ -51,6 +51,15 @@ export const draftForPreset = (
 	};
 };
 
+/** What people call the service. An address of their own is no company. */
+export const serviceOf = (
+	{ baseUrl }: RemitImapClassificationConfigured,
+	preset: RemitImapClassificationPreset | undefined,
+): { service: string; isCompany: boolean } =>
+	preset?.group === "Hosted"
+		? { service: preset.label, isCompany: true }
+		: { service: new URL(baseUrl).host, isCompany: false };
+
 export interface PresetGroup {
 	group: RemitImapClassificationPresetGroup;
 	label: string;
