@@ -1,23 +1,14 @@
 import type { RemitImapOrganizeJobState } from "@remit/api-http-client/types.gen.ts";
 
-/**
- * The person ended the job. It is `Stopping` until the page that runs has ended, and
- * then `Stopped`. The API client doesn't have the two yet.
- */
-export type OrganizeJobState =
-	| RemitImapOrganizeJobState
-	| "Stopping"
-	| "Stopped";
-
 /** States a back-apply job stops at — polling ends here (RFC 034, #1278). */
-const TERMINAL_STATES: ReadonlySet<OrganizeJobState> = new Set([
+const TERMINAL_STATES: ReadonlySet<RemitImapOrganizeJobState> = new Set([
 	"Complete",
 	"Failed",
 	"Stopped",
 ]);
 
 export const isTerminalJobState = (
-	state: OrganizeJobState | undefined,
+	state: RemitImapOrganizeJobState | undefined,
 ): boolean => state !== undefined && TERMINAL_STATES.has(state);
 
 const BASE_POLL_MS = 1_000;
@@ -33,7 +24,7 @@ const MAX_POLL_MS = 15_000;
  */
 export const nextPollDelayMs = (
 	attempt: number,
-	state?: OrganizeJobState,
+	state?: RemitImapOrganizeJobState,
 ): number => {
 	if (state === "Stopping") return BASE_POLL_MS;
 	const clampedAttempt = Math.max(0, attempt);

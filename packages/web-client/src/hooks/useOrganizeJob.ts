@@ -1,13 +1,13 @@
 import {
 	organizeJobDetailOperationsGetOrganizeJobOptions,
+	organizeJobDetailOperationsStopOrganizeJobMutation,
 	organizeOperationsCreateOrganizeJobMutation,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
-import type { RemitImapOrganizeJobResponse } from "@remit/api-http-client/types.gen.ts";
+import type { RemitImapOrganizeJobState } from "@remit/api-http-client/types.gen.ts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { callFailureBanner } from "../lib/bulk-action-copy";
-import { client } from "../lib/client";
 import { mayHaveHappened } from "../lib/error-classifier";
 import {
 	buildOrganizeInput,
@@ -17,7 +17,6 @@ import {
 import {
 	isTerminalJobState,
 	nextPollDelayMs,
-	type OrganizeJobState,
 } from "../lib/organize/organize-poll";
 import { invalidateSidebar } from "../lib/sidebar";
 import {
@@ -26,7 +25,7 @@ import {
 } from "../lib/thread-list-cache";
 
 export interface OrganizeJobProgress {
-	state: OrganizeJobState | undefined;
+	state: RemitImapOrganizeJobState | undefined;
 	matchedCount: number;
 	appliedCount: number;
 	failedCount: number;
@@ -69,20 +68,6 @@ const organizeJobFailure = (
 		};
 	return undefined;
 };
-
-/** Ends a job on the server before its next page. The API client doesn't have it yet. */
-const stopJob = async (path: {
-	accountId: string;
-	organizeJobId: string;
-}): Promise<RemitImapOrganizeJobResponse> =>
-	(
-		await client.post<{ 200: RemitImapOrganizeJobResponse }, unknown, true>({
-			security: [{ name: "Authorization", type: "apiKey" }],
-			url: "/accounts/{accountId}/organize/{organizeJobId}/stop",
-			path,
-			throwOnError: true,
-		})
-	).data;
 
 /**
  * "All like these" — start a one-time retroactive back-apply (POST /organize)
@@ -173,7 +158,7 @@ export const useOrganizeJob = (accountId: string | undefined) => {
 	const queryClient = useQueryClient();
 	const { pushError } = useErrorBanners();
 	const stopMutation = useMutation({
-		mutationFn: () => stopJob(path),
+		...organizeJobDetailOperationsStopOrganizeJobMutation(),
 		onSuccess: (stopped) =>
 			queryClient.setQueryData(jobOptions.queryKey, stopped),
 		onError: (error) =>
@@ -202,7 +187,7 @@ export const useOrganizeJob = (accountId: string | undefined) => {
 	return {
 		start,
 		startForFilter,
-		stop: canStop ? () => stopMutation.mutate() : undefined,
+		stop: canStop ? () => stopMutation.mutate({ path }) : undefined,
 		watch: setOrganizeJobId,
 		refreshStatus,
 		progress,
