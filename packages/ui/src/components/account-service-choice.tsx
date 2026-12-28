@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 import { FailureAlert } from "./failure-alert.js";
 import { Checkbox } from "./ui/checkbox.js";
 import {
@@ -52,6 +52,8 @@ export interface AccountServiceChoiceProps {
 	onChange: (next: AccountService[]) => void;
 	/** Refusal shown under the rows, e.g. ACCOUNT_SERVICE_EMPTY_MESSAGE. */
 	error?: string;
+	/** What a person can set for the mail while it is ticked. */
+	mailSettings?: ReactNode;
 }
 
 export function AccountServiceChoice({
@@ -59,6 +61,7 @@ export function AccountServiceChoice({
 	selected,
 	onChange,
 	error,
+	mailSettings,
 }: AccountServiceChoiceProps) {
 	const groupId = useId();
 	const rows = ACCOUNT_SERVICE_ROWS.filter((row) => offered.includes(row.id));
@@ -90,23 +93,31 @@ export function AccountServiceChoice({
 				{rows.map((row) => {
 					const id = `${groupId}-${row.id}`;
 					return (
-						<FieldLabel key={row.id} htmlFor={id} className="bg-card">
-							<Field orientation="horizontal">
-								<Checkbox
-									id={id}
-									aria-labelledby={`${id}-title`}
-									aria-describedby={`${id}-note`}
-									checked={selected.includes(row.id)}
-									onCheckedChange={(checked) => toggle(row.id, checked)}
-								/>
-								<FieldContent>
-									<FieldTitle id={`${id}-title`}>{row.label}</FieldTitle>
-									<FieldDescription id={`${id}-note`}>
-										{row.description}
-									</FieldDescription>
-								</FieldContent>
-							</Field>
-						</FieldLabel>
+						<div key={row.id}>
+							<FieldLabel htmlFor={id} className="bg-card">
+								<Field orientation="horizontal">
+									<Checkbox
+										id={id}
+										aria-labelledby={`${id}-title`}
+										aria-describedby={`${id}-note`}
+										checked={selected.includes(row.id)}
+										onCheckedChange={(checked) => toggle(row.id, checked)}
+									/>
+									<FieldContent>
+										<FieldTitle id={`${id}-title`}>{row.label}</FieldTitle>
+										<FieldDescription id={`${id}-note`}>
+											{row.description}
+										</FieldDescription>
+									</FieldContent>
+								</Field>
+							</FieldLabel>
+							{/* Beside the label: a press in it would take the tick away. */}
+							{row.id === "Mail" &&
+								selected.includes("Mail") &&
+								mailSettings && (
+									<div className="py-1 pl-8.5">{mailSettings}</div>
+								)}
+						</div>
 					);
 				})}
 			</div>

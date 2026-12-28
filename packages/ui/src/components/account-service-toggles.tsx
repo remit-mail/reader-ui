@@ -26,6 +26,8 @@ export interface AccountServiceTogglesProps {
 	disabled?: boolean;
 	/** What a person can do with the calendar while it is on. */
 	calendarActions?: ReactNode;
+	/** What a person can set for the mail while it is on. */
+	mailSettings?: ReactNode;
 	/** Asks the host for a change. The host owns the question and the commit. */
 	onRequestChange: (
 		service: AccountService,
@@ -48,6 +50,7 @@ export function AccountServiceToggles({
 	consented,
 	disabled = false,
 	calendarActions,
+	mailSettings,
 	onRequestChange,
 }: AccountServiceTogglesProps) {
 	const groupId = useId();
@@ -85,6 +88,7 @@ export function AccountServiceToggles({
 								}
 							/>
 						</div>
+						{on && row.id === "Mail" && mailSettings}
 						{on && row.id === "Calendar" && calendarActions}
 					</div>
 				);

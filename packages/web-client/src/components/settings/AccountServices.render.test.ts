@@ -303,3 +303,58 @@ describe("AccountServices", () => {
 		assert.equal(patches().length, 0);
 	});
 });
+
+describe("AccountMailAge (reader#2199)", () => {
+	const limitTo = (mounted: DomHarness, months: string) => {
+		const field = mounted.query<HTMLInputElement>('input[aria-label="Months"]');
+		assert.ok(field, "expected the number of months");
+		mounted.type(field, months);
+	};
+
+	it("saves the limit alone, and shows Save only while it differs", async () => {
+		const mounted = await mount(
+			{ ...appPassword(), imapHost: "imap.example.com" },
+			() => undefined,
+		);
+		assert.doesNotMatch(mounted.text(), /Save/);
+
+		limitTo(mounted, "3");
+		mounted.click(mounted.byText("button", "Save"));
+		await mounted.waitFor(() => !/Save/.test(mounted.text()), "the save");
+		assert.deepEqual(
+			patches().map(({ body }) => body),
+			[{ syncMonths: 3 }],
+		);
+	});
+
+	it("goes back to all mail with a 0", async () => {
+		const mounted = await mount(mailAndCalendar({ syncMonths: 3 }));
+		const [all] = mounted.queryAll('[role="radio"]');
+		assert.ok(all);
+		mounted.click(all);
+		mounted.click(mounted.byText("button", "Save"));
+		await mounted.waitFor(() => patches().length === 1, "the save");
+		assert.deepEqual(patches()[0]?.body, { syncMonths: 0 });
+	});
+
+	it("keeps what was typed when the server refuses it", async () => {
+		const mounted = await mount(mailAndCalendar(), () =>
+			httpError(400, REFUSAL),
+		);
+		limitTo(mounted, "3");
+		mounted.click(mounted.byText("button", "Save"));
+		await mounted.waitFor(
+			() => mounted.text().includes(REFUSAL),
+			"the refusal to show",
+		);
+		assert.match(mounted.text(), /Couldn't save how much mail to sync/);
+		assert.match(mounted.text(), /Save/);
+	});
+
+	it("isn't there while mail is off", async () => {
+		const mounted = await mount(
+			mailAndCalendar({ syncedServices: ["Calendar"] }),
+		);
+		assert.equal(mounted.queryAll('[role="radio"]').length, 0);
+	});
+});
