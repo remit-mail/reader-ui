@@ -391,26 +391,24 @@ describe("FilterEditor — what became of the move of existing mail", () => {
 		assert.equal(passes().length, 1);
 	});
 
-	it("isn't sure about the rest when the answer to Continue is lost", async () => {
+	it("isn't sure about the rest when the answer to Try again is lost", async () => {
 		const dom = await moveExisting(({ method }) => {
 			if (method === "POST" && passes().length > 1)
 				throw new TypeError("Failed to fetch");
 			return {
 				organizeJobId: "job-1",
-				state: "Complete",
-				matchedCount: 500,
+				state: "Failed",
+				matchedCount: 1000,
 				appliedCount: 500,
 				failedCount: 0,
-				remainingCount: 320,
-				nextPosition: "p500",
 			};
 		});
-		await dom.waitFor(() => dom.text().includes("More mail may match"));
-		dom.click(primaryButton(dom, "Continue"));
+		await dom.waitFor(() => dom.text().includes("Move failed"));
+		dom.click(primaryButton(dom, "Try again"));
 		await dom.waitFor(() =>
 			dom.text().includes("Remit isn't sure about the rest"),
 		);
-		assert.match(dom.text(), /500 of 500 moved/);
+		assert.match(dom.text(), /500 of 1,000 moved/);
 		assert.doesNotMatch(dom.text(), /Couldn't/);
 	});
 

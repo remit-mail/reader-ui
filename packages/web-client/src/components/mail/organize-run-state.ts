@@ -6,8 +6,6 @@ interface RunReading {
 	matched: number;
 	applied: number;
 	failed: number;
-	/** How many messages past the pass may still match. */
-	remaining?: number;
 	/** Why the run never started, when sending it again cannot get past it. */
 	failureReason?: string;
 	/** What the server said when it refused a call. */
@@ -55,7 +53,6 @@ export const savedRuleRun = <T extends RunReading>(
 			job.state === "backApplyComplete" || job.failed > 0
 				? job.failed + direct.failed
 				: 0,
-		remaining: job.remaining,
 		// A refusal speaks for the ticked mail only. The job may be moving the rest.
 		unconfirmed: direct.unconfirmed || job.unconfirmed,
 	};

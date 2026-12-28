@@ -34,6 +34,12 @@ export type OrganizeScope =
 /** The `"None"` sentinel the API uses for an absent label / move action. */
 export const NO_ACTION = "None";
 
+/** As the folder to move to: the Trash folder of the account. */
+export const TO_TRASH = "\\Trash";
+
+/** As the label to put on: mark as read. */
+export const AS_READ = "\\Seen";
+
 /**
  * The predicate a preview counts and a commit acts on: the operator and the
  * literal clauses. The set it previews equals the set every commit scope acts on.
@@ -72,6 +78,9 @@ export interface OrganizeDraft {
 	expiresAt?: string;
 }
 
+/** What to do with the match. */
+export type OrganizeAction = Pick<OrganizeDraft, "moveMailboxId" | "labelId">;
+
 /**
  * Ask for a saved filter's pass over the inbox. The server reads the filter's
  * own rule and action when the job runs and ignores the predicate fields,
@@ -88,10 +97,9 @@ export const buildRunFilterInput = (
 });
 
 /**
- * Build the read-only preview / back-apply matcher input. The action fields do
- * not affect which messages match — the preview returns exactly the set a job
- * with the same predicate would apply to — so a preview can pass this before
- * the user has chosen a folder or a label.
+ * Build the read-only preview / back-apply matcher input. The preview leaves out
+ * mail that is in the folder already, as a job with the same input does. It can also
+ * be asked before the user has chosen a folder or a label.
  */
 export const buildOrganizeInput = (
 	draft: OrganizeDraft,

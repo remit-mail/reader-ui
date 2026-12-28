@@ -1,10 +1,11 @@
-import { organizeOperationsPreviewOrganizeMutation } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import { organizeOperationsPreviewOrganize } from "@remit/api-http-client/sdk.gen.ts";
+import type { RemitImapOrganizePreviewResponse } from "@remit/api-http-client/types.gen.ts";
 import { type PreviewCount, UNCOUNTABLE_PREDICATE_REASON } from "@remit/ui";
-import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { callFailureReason } from "../lib/bulk-action-copy";
 import {
 	buildOrganizeInput,
+	type OrganizeAction,
 	type OrganizeMatchPredicate,
 } from "../lib/organize/organize-model";
 import {
@@ -15,50 +16,81 @@ import {
 	predicateSignature,
 } from "../lib/organize/rule-model";
 
+/** One page of a match, as the server answers it. */
+type PreviewPage = RemitImapOrganizePreviewResponse & {
+	/** Stands for exactly the mail that is counted. */
+	startPosition?: string;
+	/** Empty on the last page. */
+	nextPosition?: string;
+};
+
+interface CountedMatch {
+	count: number;
+	/** The ids of the first page, for a sample. */
+	matchedIds: readonly string[];
+	startPosition: string | undefined;
+}
+
+/** Counts a whole match, page after page. The server has no bound on its size. */
+const countMatch = async (
+	accountId: string,
+	draft: OrganizeMatchPredicate & OrganizeAction,
+	signal: AbortSignal,
+): Promise<CountedMatch> => {
+	const read = async (startPosition?: string): Promise<PreviewPage> =>
+		(
+			await organizeOperationsPreviewOrganize({
+				path: { accountId },
+				body: { ...buildOrganizeInput(draft), startPosition },
+				signal,
+				throwOnError: true,
+			})
+		).data;
+	const first = await read();
+	let count = first.matchedCount;
+	let next = first.nextPosition;
+	while (next) {
+		const page = await read(next);
+		count += page.matchedCount;
+		next = page.nextPosition;
+	}
+	return {
+		count,
+		matchedIds: first.messageIds,
+		startPosition: first.startPosition,
+	};
+};
+
 /**
  * The live match count for the edited rule (RFC 038 D1). Every predicate change
- * schedules a debounced `POST /organize/preview` and, until it lands, reports
+ * schedules a debounced count and, until it lands, reports
  * the last count as stale so the count never blanks and the commit gate can
- * hold apply. Seeded with a count already known, so opening the editor shows a
- * settled number without an immediate re-fetch.
+ * hold apply.
  *
- * Out-of-order responses are dropped: only the reply to the most recent request
- * updates the count, so a slow early preview never overwrites a newer one. The
- * server bounds the match, so a broad predicate over a large mailbox stays a
- * single cheap request; the debounce is what keeps rapid edits from spamming it.
+ * A change ends the count of the rule before it, so a slow one never overwrites a
+ * newer one, and the server reads no page that nobody waits for.
  *
- * `seedCount` is an opening count already known; omit it (as the settings
- * editor does) to open on `loading` and preview the loaded predicate
- * immediately.
- *
- * `matchedIds` are the ids that count was counted over — the server's own
- * answer, bounded to the same cap the apply pass uses. A caller applying an
- * action the back-apply job cannot express (a delete, a read flag) acts on
- * exactly these rather than paging the list in the browser (#477 5.3).
+ * With an `action`, mail that is in its folder already is not counted.
  */
 export interface RulePreview {
 	count: PreviewCount;
+	/** The first of the counted mail. */
 	matchedIds: readonly string[];
+	/** What to start a job with, so that it covers exactly the counted mail. */
+	startPosition?: string;
 }
 
 export const useRulePreview = (
 	accountId: string | undefined,
 	predicate: OrganizeMatchPredicate,
-	seedCount?: number,
+	action?: OrganizeAction,
 ): RulePreview => {
-	const mutation = useMutation(organizeOperationsPreviewOrganizeMutation());
-	const { mutateAsync } = mutation;
-	const currentSignature = predicateSignature(predicate);
+	const currentSignature = predicateSignature(predicate, action);
 
-	const [state, setState] = useState<PreviewState>(() =>
-		seedCount === undefined
-			? {}
-			: { count: seedCount, previewedSignature: currentSignature },
-	);
+	const [state, setState] = useState<PreviewState>({});
 
-	const predicateRef = useRef(predicate);
-	predicateRef.current = predicate;
-	const latestRequested = useRef(currentSignature);
+	const draftRef = useRef({ ...predicate, ...action });
+	draftRef.current = { ...predicate, ...action };
 	// A predicate the matcher rejects outright is never sent — the request would
 	// 500, and a 500 is not a count. The editor says so instead and holds the
 	// commit for the scopes that would run this same matcher.
@@ -69,39 +101,34 @@ export const useRulePreview = (
 		if (currentSignature === state.previewedSignature) return;
 		if (currentSignature === state.errorSignature) return;
 
+		const controller = new AbortController();
+		const { signal } = controller;
 		const handle = setTimeout(() => {
-			const signature = currentSignature;
-			latestRequested.current = signature;
-			mutateAsync({
-				path: { accountId },
-				body: buildOrganizeInput({ ...predicateRef.current }),
-			})
-				.then((response) => {
-					if (latestRequested.current !== signature) return;
-					setState({
-						count: response.matchedCount,
-						matchedIds: response.messageIds,
-						previewedSignature: signature,
-					});
+			countMatch(accountId, draftRef.current, signal)
+				.then((counted) => {
+					if (signal.aborted) return;
+					setState({ ...counted, previewedSignature: currentSignature });
 				})
 				.catch((error: unknown) => {
-					if (latestRequested.current !== signature) return;
+					if (signal.aborted) return;
 					setState((previous) => ({
 						...previous,
 						error: callFailureReason(error) ?? "Couldn't count matches.",
-						errorSignature: signature,
+						errorSignature: currentSignature,
 					}));
 				});
 		}, PREVIEW_DEBOUNCE_MS);
 
-		return () => clearTimeout(handle);
+		return () => {
+			clearTimeout(handle);
+			controller.abort();
+		};
 	}, [
 		accountId,
 		countable,
 		currentSignature,
 		state.previewedSignature,
 		state.errorSignature,
-		mutateAsync,
 	]);
 
 	if (!countable) {
@@ -110,11 +137,10 @@ export const useRulePreview = (
 			matchedIds: [],
 		};
 	}
+	const isCurrent = state.previewedSignature === currentSignature;
 	return {
 		count: derivePreview(state, currentSignature),
-		matchedIds:
-			state.previewedSignature === currentSignature
-				? (state.matchedIds ?? [])
-				: [],
+		matchedIds: (isCurrent && state.matchedIds) || [],
+		startPosition: isCurrent ? state.startPosition : undefined,
 	};
 };

@@ -7,7 +7,6 @@ export interface RetryContext {
 	committedScope: OrganizeScope | undefined;
 	createFilterFailed: boolean;
 	backApplyPending: boolean;
-	widenRunsAsJob: boolean;
 	failedIds: readonly string[];
 	sent: readonly (string | BulkActionTarget)[];
 }
@@ -38,9 +37,7 @@ export const retryIntent = (context: RetryContext): RetryIntent => {
 			? { kind: "startBackApply" }
 			: { kind: "waitOnJob" };
 	}
-	if (context.committedScope === "all-like-these" && context.widenRunsAsJob) {
-		return { kind: "resend" };
-	}
+	if (context.committedScope === "all-like-these") return { kind: "resend" };
 	// A run hands back ids, and each one's account came from the batch it was
 	// sent in — so a retry re-sends the targets the run was given, filtered to
 	// what it never reached.

@@ -67,17 +67,14 @@ export function AccountFilters({
 	const { deleteFilter, deletingFilterId } = useDeleteFilter(accountId);
 	const toggle = useToggleFilter(accountId);
 	const run = useOrganizeJob(accountId);
-	const { startForFilter, resumeFrom } = run;
+	const { startForFilter } = run;
 	const [runFilterId, setRunFilterId] = useState<string | undefined>();
 	const runNow = useCallback(
 		(filterId: string) => {
 			setRunFilterId(filterId);
-			startForFilter(
-				filterId,
-				filterId === runFilterId ? resumeFrom : undefined,
-			);
+			startForFilter(filterId);
 		},
-		[startForFilter, resumeFrom, runFilterId],
+		[startForFilter],
 	);
 	const runStatus = filterRunStatus(run);
 	const [editingFilterId, setEditingFilterId] = useState<string | undefined>(

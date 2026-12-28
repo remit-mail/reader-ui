@@ -64,8 +64,6 @@ interface WizardEntry {
 	failedBeyondNamed?: number;
 	/** Messages a finished delete was refused for. */
 	leftAlone?: number;
-	/** Messages past the pass that may still match. */
-	remaining?: number;
 	bodyTextClause?: boolean;
 	sampleEmpty?: boolean;
 	sampleLoading?: boolean;
@@ -402,7 +400,6 @@ function WizardDriver({
 				refusal: entry.runRefusal,
 				unconfirmed: entry.runUnconfirmed,
 				wasInTrash: entry.runWasInTrash,
-				remaining: entry.remaining,
 				onRetry: () =>
 					setRunState(
 						runState === "commitFailed" ? "saving" : "backApplyRunning",
@@ -1372,27 +1369,6 @@ export const RunRuleSavedRefusedAndUnsure: Story = {
 };
 
 /** The mail server takes a match in passes. This one ended with more to go. */
-export const RunMoreMayMatch: Story = {
-	name: "Run — more may match",
-	play: shows([
-		"Rule saved — more mail may match",
-		/Up to 320 more may match/,
-		"Continue",
-	]),
-	render: () => (
-		<Flow
-			preselected={3}
-			openAt={{
-				verb: "organize",
-				startAt: "run",
-				scope: "standing",
-				runState: "backApplyComplete",
-				remaining: 320,
-			}}
-		/>
-	),
-};
-
 export const CrossAccountDestination: Story = {
 	name: "Folder — selection spans accounts",
 	play: shows([/A destination only works within one account/]),

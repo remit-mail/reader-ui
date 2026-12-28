@@ -30,7 +30,6 @@ const context = (over: Partial<RetryContext> = {}): RetryContext => ({
 	committedScope: "just-these",
 	createFilterFailed: false,
 	backApplyPending: false,
-	widenRunsAsJob: false,
 	failedIds: [],
 	sent: [target("m1"), target("m2")],
 	...over,
@@ -48,7 +47,7 @@ describe("retrying a run whose status could not be read", () => {
 	for (const over of [
 		{ committedScope: "standing" as const, backApplyPending: true },
 		{ committedScope: "temporary" as const, createFilterFailed: true },
-		{ committedScope: "all-like-these" as const, widenRunsAsJob: true },
+		{ committedScope: "all-like-these" as const },
 		{ committedScope: "just-these" as const },
 	]) {
 		it(`wins over ${JSON.stringify(over)}`, () => {
@@ -87,19 +86,10 @@ describe("retrying a filter that was being saved", () => {
 });
 
 describe("retrying a widened match", () => {
-	it("re-sends the commit when the widen runs as a job", () => {
-		assert.deepEqual(
-			retryIntent(
-				context({ committedScope: "all-like-these", widenRunsAsJob: true }),
-			),
-			{ kind: "resend" },
-		);
-	});
-
-	it("re-sends the resolved ids when it does not", () => {
+	it("re-sends the commit", () => {
 		assert.deepEqual(
 			retryIntent(context({ committedScope: "all-like-these" })),
-			{ kind: "rerunBulk", targets: [target("m1"), target("m2")] },
+			{ kind: "resend" },
 		);
 	});
 });

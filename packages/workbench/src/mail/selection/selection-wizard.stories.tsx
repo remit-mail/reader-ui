@@ -266,8 +266,6 @@ const ruleJobDone = http.get(`*/organize/${RULE_JOB}`, () =>
 		matchedCount: 5,
 		appliedCount: 5,
 		failedCount: 0,
-		remainingCount: 0,
-		nextPosition: "",
 	}),
 );
 

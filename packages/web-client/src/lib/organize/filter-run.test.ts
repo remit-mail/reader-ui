@@ -8,14 +8,12 @@ const reading = (over: Partial<FilterRunReading> = {}): FilterRunReading => ({
 		matchedCount: 0,
 		appliedCount: 0,
 		failedCount: 0,
-		remainingCount: 0,
 		errorMessage: "",
 	},
 	failure: undefined,
 	isStarting: false,
 	isRunning: false,
 	isDone: false,
-	isContinued: false,
 	...over,
 });
 
@@ -42,7 +40,6 @@ describe("filterRunStatus (#1354)", () => {
 					matchedCount: 0,
 					appliedCount: 0,
 					failedCount: 0,
-					remainingCount: 0,
 					errorMessage: "This filter is turned off or has expired.",
 				},
 			}),
@@ -76,7 +73,6 @@ describe("filterRunStatus (#1354)", () => {
 						matchedCount: 4,
 						appliedCount: 3,
 						failedCount: 1,
-						remainingCount: 320,
 						errorMessage: "",
 					},
 				}),
@@ -85,8 +81,6 @@ describe("filterRunStatus (#1354)", () => {
 				kind: "done",
 				matched: 4,
 				applied: 3,
-				remaining: 320,
-				isContinued: false,
 			},
 		);
 	});

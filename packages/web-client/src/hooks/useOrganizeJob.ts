@@ -3,8 +3,8 @@ import {
 	organizeOperationsCreateOrganizeJobMutation,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapOrganizeJobResponse } from "@remit/api-http-client/types.gen.ts";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { useCallback, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useState } from "react";
 import { mayHaveHappened } from "../lib/error-classifier";
 import {
 	buildOrganizeInput,
@@ -15,14 +15,17 @@ import {
 	isTerminalJobState,
 	nextPollDelayMs,
 } from "../lib/organize/organize-poll";
+import { invalidateSidebar } from "../lib/sidebar";
+import {
+	EVERY_THREAD_LISTING,
+	invalidateThreadListQueries,
+} from "../lib/thread-list-cache";
 
 export interface OrganizeJobProgress {
 	state: RemitImapOrganizeJobResponse["state"] | undefined;
 	matchedCount: number;
 	appliedCount: number;
 	failedCount: number;
-	/** How many messages past the pass may still match. The server caps a pass. */
-	remainingCount: number;
 	errorMessage: string;
 }
 
@@ -106,24 +109,28 @@ export const useOrganizeJob = (accountId: string | undefined) => {
 	});
 
 	const start = useCallback(
-		(draft: OrganizeDraft, startPosition?: string) => {
+		(
+			draft: OrganizeDraft,
+			startPosition?: string,
+			onError?: (error: unknown) => void,
+		) => {
 			if (!accountId) return;
-			createJob({
-				path: { accountId },
-				body: { ...buildOrganizeInput(draft), startPosition },
-			});
+			createJob(
+				{
+					path: { accountId },
+					body: { ...buildOrganizeInput(draft), startPosition },
+				},
+				{ onError },
+			);
 		},
 		[accountId, createJob],
 	);
 
 	/** Run a saved filter over the inbox, the same pass its create queued. */
 	const startForFilter = useCallback(
-		(filterId: string, startPosition?: string) => {
+		(filterId: string) => {
 			if (!accountId) return;
-			createJob({
-				path: { accountId },
-				body: { ...buildRunFilterInput(filterId), startPosition },
-			});
+			createJob({ path: { accountId }, body: buildRunFilterInput(filterId) });
 		},
 		[accountId, createJob],
 	);
@@ -142,19 +149,21 @@ export const useOrganizeJob = (accountId: string | undefined) => {
 	const job = createMutation.isPending ? undefined : lastPass;
 	const state = job?.state ?? createMutation.data?.state;
 	const isDone = isTerminalJobState(job?.state);
-	// A pass that did all it reached goes on where it ended. One that fell short, or
-	// that never started, runs again from where it began, so no mail is skipped.
-	const resumeFrom =
-		!createMutation.error && job?.state === "Complete" && job.failedCount === 0
-			? job.nextPosition || undefined
-			: createMutation.variables?.body.startPosition;
+
+	const queryClient = useQueryClient();
+	const applied = job?.appliedCount ?? 0;
+	// The mail that a page moved or marked shows in every list that had it.
+	useEffect(() => {
+		if (applied === 0) return;
+		invalidateThreadListQueries(queryClient, EVERY_THREAD_LISTING);
+		void invalidateSidebar(queryClient);
+	}, [applied, queryClient]);
 
 	const progress: OrganizeJobProgress = {
 		state,
 		matchedCount: job?.matchedCount ?? 0,
-		appliedCount: job?.appliedCount ?? 0,
+		appliedCount: applied,
 		failedCount: job?.failedCount ?? 0,
-		remainingCount: job?.remainingCount ?? 0,
 		errorMessage: job?.errorMessage ?? "",
 	};
 
@@ -164,10 +173,6 @@ export const useOrganizeJob = (accountId: string | undefined) => {
 		watch: setOrganizeJobId,
 		refreshStatus,
 		progress,
-		/** Where the next pass over the same match starts. */
-		resumeFrom,
-		/** The last pass went on where an earlier one ended. */
-		isContinued: createMutation.variables?.body.startPosition !== undefined,
 		isStarting: createMutation.isPending,
 		isRunning: !!organizeJobId && !isDone,
 		isDone,

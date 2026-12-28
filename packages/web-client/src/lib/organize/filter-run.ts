@@ -11,9 +11,6 @@ export type FilterRunStatus =
 			kind: "done";
 			matched: number;
 			applied: number;
-			remaining: number;
-			/** The run went on where an earlier one ended. */
-			isContinued: boolean;
 	  }
 	| { kind: "failed"; error: unknown };
 
@@ -23,7 +20,6 @@ export interface FilterRunReading {
 	isStarting: boolean;
 	isRunning: boolean;
 	isDone: boolean;
-	isContinued: boolean;
 }
 
 /**
@@ -49,8 +45,6 @@ export const filterRunStatus = (
 			kind: "done",
 			matched: reading.progress.matchedCount,
 			applied: reading.progress.appliedCount,
-			remaining: reading.progress.remainingCount,
-			isContinued: reading.isContinued,
 		};
 	}
 	if (reading.isRunning) return { kind: "running" };

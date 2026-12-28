@@ -611,28 +611,6 @@ describe("runCopy", () => {
 		assert.equal(stopped.retryLabel, "Retry 2");
 	});
 
-	it("says how many may be left past a pass, and offers to go on", () => {
-		const pass = (scope: RuleScope) =>
-			runCopy({
-				state: "backApplyComplete",
-				verb: "organize",
-				scope,
-				matched: 500,
-				applied: 500,
-				failed: 0,
-				remaining: 320,
-			});
-		// The server counts what is left before the rule reads it.
-		assert.equal(pass("standing").title, "Rule saved — more mail may match");
-		assert.equal(pass("once").title, "Organized 500");
-		assert.match(
-			pass("once").detail,
-			/^500 organized\. Up to 320 more may match\./,
-		);
-		assert.equal(pass("once").retryLabel, "Continue");
-		assert.equal(outcome("backApplyComplete", "once").retryLabel, undefined);
-	});
-
 	it("speaks of a rest only where mail was left", () => {
 		const { title, detail } = runCopy({
 			state: "backApplyComplete",
@@ -883,19 +861,6 @@ describe("runCopy", () => {
 			unconfirmed: true,
 		});
 		assert.equal(failureListLabel, "Not confirmed");
-	});
-
-	it("says that a retry also goes on with the rest", () => {
-		const { retryLabel } = runCopy({
-			state: "backApplyFailed",
-			verb: "organize",
-			scope: "standing",
-			matched: 500,
-			applied: 499,
-			failed: 1,
-			remaining: 320,
-		});
-		assert.equal(retryLabel, "Retry 1 and continue");
 	});
 
 	// #522: a commit that resolved no destination fails the same way every time

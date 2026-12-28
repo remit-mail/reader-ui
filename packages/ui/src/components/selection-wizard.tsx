@@ -830,8 +830,6 @@ export interface RunStepProps {
 	unconfirmed?: boolean;
 	/** All mail of a second try to erase was in Trash. */
 	wasInTrash?: boolean;
-	/** How many messages past this pass may still match. */
-	remaining?: number;
 	onRetry: () => void;
 	onDismiss: () => void;
 	/**
@@ -854,7 +852,6 @@ const runOutcomeOf = (props: RunStepProps): RunOutcome => ({
 	refusal: props.refusal,
 	unconfirmed: props.unconfirmed,
 	wasInTrash: props.wasInTrash,
-	remaining: props.remaining,
 });
 
 const runIcon = (tone: RunCopy["tone"]): ReactNode => {
