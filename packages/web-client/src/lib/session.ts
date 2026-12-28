@@ -174,7 +174,11 @@ async function leave(
 ): Promise<void> {
 	if (leaving) return;
 	leaving = true;
-	if (initiator) channel?.postMessage(SIGN_OUT);
+	if (initiator) {
+		// Until this page is gone the session can still be there, so the other tabs wait for that.
+		void navigator.locks?.request(SIGN_OUT, () => new Promise(() => {}));
+		channel?.postMessage(SIGN_OUT);
+	}
 	channel?.close();
 	controller.abort();
 	try {
@@ -222,6 +226,9 @@ async function leave(
 	} finally {
 		await endSession?.().catch(() => undefined);
 		if (initiator && options?.afterSignOut) options.afterSignOut();
-		else location.replace(options?.signInUrl ?? "/");
+		else {
+			if (!initiator) await navigator.locks?.request(SIGN_OUT, () => {});
+			location.replace(options?.signInUrl ?? "/");
+		}
 	}
 }

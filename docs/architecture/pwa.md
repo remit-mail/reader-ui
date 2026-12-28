@@ -198,9 +198,9 @@ unmounting React. Tabs unregister their service workers and close offline
 database connections. The initiating tab attempts every IndexedDB and Cache
 Storage deletion under the `remit-offline-storage` lock and clears local and
 session storage. Each cleanup operation settles independently. Other tabs clear
-their own session storage. Every tab then hard-navigates to
-`AuthProvider.signInUrl`. A session that the server refused is over already, so
-there the cleanup comes first.
+their own session storage, and wait until the page of the initiating tab is gone.
+Every tab then hard-navigates to `AuthProvider.signInUrl`. A session that the
+server refused is over already, so there the cleanup comes first.
 
 A host whose sign-out is a navigation, as on Access, checks in `signOut` that its
 server answers, and submits the form in `AuthProvider.afterSignOut`, which takes
