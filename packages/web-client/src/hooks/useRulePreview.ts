@@ -1,5 +1,4 @@
 import { organizeOperationsPreviewOrganize } from "@remit/api-http-client/sdk.gen.ts";
-import type { RemitImapOrganizePreviewResponse } from "@remit/api-http-client/types.gen.ts";
 import { type PreviewCount, UNCOUNTABLE_PREDICATE_REASON } from "@remit/ui";
 import { useEffect, useRef, useState } from "react";
 import { callFailureReason } from "../lib/bulk-action-copy";
@@ -16,14 +15,6 @@ import {
 	predicateSignature,
 } from "../lib/organize/rule-model";
 
-/** One page of a match, as the server answers it. */
-type PreviewPage = RemitImapOrganizePreviewResponse & {
-	/** Stands for exactly the mail that is counted. */
-	startPosition: string;
-	/** Empty on the last page. */
-	nextPosition: string;
-};
-
 interface CountedMatch {
 	count: number;
 	/** The ids of the first page, for a sample. */
@@ -37,14 +28,14 @@ const countMatch = async (
 	draft: OrganizeMatchPredicate & OrganizeAction,
 	signal: AbortSignal,
 ): Promise<CountedMatch> => {
-	const read = async (startPosition?: string): Promise<PreviewPage> => {
+	const read = async (startPosition?: string) => {
 		const { data } = await organizeOperationsPreviewOrganize({
 			path: { accountId },
 			body: { ...buildOrganizeInput(draft), startPosition },
 			signal,
 			throwOnError: true,
 		});
-		return data as PreviewPage;
+		return data;
 	};
 	const first = await read();
 	let count = first.matchedCount;

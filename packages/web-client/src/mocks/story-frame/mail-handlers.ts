@@ -598,6 +598,8 @@ export const mailHandlers = (
 			return HttpResponse.json<OrganizeOperationsPreviewOrganizeResponse>({
 				matchedCount: matched.length,
 				messageIds: matched.map((row) => row.messageId),
+				startPosition: "counted",
+				nextPosition: "",
 			});
 		}),
 		http.get(
