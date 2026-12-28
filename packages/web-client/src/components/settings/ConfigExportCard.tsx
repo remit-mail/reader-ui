@@ -25,6 +25,7 @@ import {
 	FileBraces,
 	LoaderCircle,
 } from "@remit/ui/icons";
+import { getRuntimeConfig } from "../../runtime-config";
 
 export interface ConfigExportCardProps {
 	fileName: string;
@@ -43,6 +44,7 @@ export function ConfigExportCard({
 	onImport,
 }: ConfigExportCardProps) {
 	const downloading = state === "downloading";
+	const hasRemitCommand = getRuntimeConfig().updateMode === "self";
 	return (
 		<Card>
 			<CardHeader>
@@ -63,8 +65,15 @@ export function ConfigExportCard({
 						<AlertTitle>The config file could not be written.</AlertTitle>
 						<AlertDescription className="grid gap-2">
 							<div>
-								Nothing was downloaded. Try again — if it keeps failing, use{" "}
-								<code>remit config save</code> on the host in the meantime.
+								Nothing was downloaded. Try again
+								{hasRemitCommand && (
+									<>
+										{" "}
+										— if it keeps failing, use <code>remit config save</code> on
+										the host in the meantime
+									</>
+								)}
+								.
 							</div>
 							{error && <code className="text-xs wrap-anywhere">{error}</code>}
 						</AlertDescription>
@@ -86,13 +95,15 @@ export function ConfigExportCard({
 					</Button>
 					<Badge variant="secondary">no passwords</Badge>
 				</div>
-				<p className="mt-3 text-xs text-faint">
-					On the host, the same file comes from{" "}
-					<code className="rounded-md bg-muted px-1 py-0.5">
-						remit config save ~/{fileName}
-					</code>
-					.
-				</p>
+				{hasRemitCommand && (
+					<p className="mt-3 text-xs text-faint">
+						On the host, the same file comes from{" "}
+						<code className="rounded-md bg-muted px-1 py-0.5">
+							remit config save ~/{fileName}
+						</code>
+						.
+					</p>
+				)}
 				<div className="mt-5 border-t border-border pt-4">
 					<p className="text-dense font-medium text-foreground">
 						Import a config file

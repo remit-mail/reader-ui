@@ -4,9 +4,11 @@ import {
 	getOfflineRuntime,
 	installOfflineRuntime,
 } from "../../lib/offline-runtime";
+import { installOfflineSupport } from "../../lib/offline-support";
 import { AppStory } from "../../mocks/story-frame/AppStory";
 import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
 import { mailWorld } from "../../mocks/story-frame/mail-world";
+import { withRuntimeConfig } from "../../mocks/story-frame/session";
 
 const MIB = 1048576;
 
@@ -65,6 +67,7 @@ export const BackgroundRefreshOff: Story = {
 export const OfflineOff: Story = {
 	beforeEach: () => {
 		installOfflineRuntime();
+		installOfflineSupport(Promise.resolve(true));
 		localStorage.setItem("remit:offline", "no");
 		return () => localStorage.removeItem("remit:offline");
 	},
@@ -78,5 +81,40 @@ export const OfflineOff: Story = {
 		await expect(
 			canvas.queryByRole("button", { name: "Remove downloads" }),
 		).toBeNull();
+	},
+};
+
+const refused = (): void => {
+	installOfflineRuntime();
+	installOfflineSupport(Promise.resolve(false));
+};
+
+/** The server signs its own certificate, and this browser doesn't trust it yet. */
+export const CertificateNotTrusted: Story = {
+	beforeEach: [refused, withRuntimeConfig({ tlsMode: "internal" })],
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(
+			await canvas.findByText(/first has to trust the certificate/),
+		).toBeVisible();
+		await expect(canvas.queryByRole("checkbox")).toBeNull();
+	},
+};
+
+export const PlainHttp: Story = {
+	beforeEach: () => {
+		refused();
+		Object.defineProperty(window, "isSecureContext", {
+			configurable: true,
+			value: false,
+		});
+		return () => Reflect.deleteProperty(window, "isSecureContext");
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(
+			await canvas.findByText(/this server needs https/),
+		).toBeVisible();
+		await expect(canvas.queryByRole("checkbox")).toBeNull();
 	},
 };
