@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { useMemo, useState } from "react";
 import { expect, screen, userEvent, waitFor } from "storybook/test";
 import { sanitizeAdoptedHtml } from "../lib/adopted-html.js";
+import { pictureUrl } from "../lib/picture-url.js";
 import { ComposeLanguageChip } from "./compose-language-chip.js";
 import {
 	type ComposeBodyMode,
@@ -1122,6 +1123,18 @@ export const StickyToolbar: Story = {
 	},
 };
 
+const pastePicture = (editable: HTMLElement, picture: File): void => {
+	const clipboard = new DataTransfer();
+	clipboard.items.add(picture);
+	editable.dispatchEvent(
+		new ClipboardEvent("paste", {
+			clipboardData: clipboard,
+			bubbles: true,
+			cancelable: true,
+		}),
+	);
+};
+
 const pasteScreenshot = async (editable: HTMLElement): Promise<void> => {
 	const canvas = document.createElement("canvas");
 	canvas.width = 480;
@@ -1138,23 +1151,23 @@ const pasteScreenshot = async (editable: HTMLElement): Promise<void> => {
 		canvas.toBlob(resolve, "image/png"),
 	);
 	if (!blob) throw new Error("the screenshot could not be encoded");
-	const clipboard = new DataTransfer();
-	clipboard.items.add(new File([blob], "chart.png", { type: "image/png" }));
-	editable.dispatchEvent(
-		new ClipboardEvent("paste", {
-			clipboardData: clipboard,
-			bubbles: true,
-			cancelable: true,
-		}),
-	);
+	pastePicture(editable, new File([blob], "chart.png", { type: "image/png" }));
 };
+
+const storedPictures = new Map<string, File>();
 
 const storyInlineImages: InlineImages = {
 	attach: (files, placement) => {
-		for (const file of files) placement?.stored(file, `${file.name}@remit`);
+		for (const file of files) {
+			storedPictures.set(`${file.name}@remit`, file);
+			placement?.stored(file, `${file.name}@remit`);
+		}
 	},
 	owns: (contentId) => contentId.endsWith("@remit"),
-	resolve: async () => null,
+	resolve: async (contentId) => {
+		const picture = storedPictures.get(contentId);
+		return picture ? pictureUrl(picture) : null;
+	},
 	onRemoved: () => () => {},
 };
 
@@ -1200,5 +1213,35 @@ export const PastedInlineImage: Story = {
 		await waitFor(() =>
 			expect(outgoing.textContent).toContain('src="cid:chart.png@remit"'),
 		);
+	},
+};
+
+export const PastedDrawing: Story = {
+	tags: ["!dev"],
+	name: "Pasting an SVG inline",
+	render: () => <InlineImageComposer />,
+	play: async ({ canvasElement }) => {
+		const editable = canvasElement.querySelector<HTMLElement>(
+			"[data-testid=compose-body]",
+		);
+		if (!editable) throw new Error("the editor is not mounted");
+
+		await userEvent.click(editable);
+		pastePicture(
+			editable,
+			new File(
+				[
+					'<svg xmlns="http://www.w3.org/2000/svg" width="240" height="100"><rect width="240" height="100" fill="#3780f6"/></svg>',
+				],
+				"plan.svg",
+				{ type: "image/svg+xml" },
+			),
+		);
+
+		await waitFor(() => {
+			const shown = editable.querySelector("img");
+			expect(shown?.src).toMatch(/^data:image\/svg\+xml;base64,/);
+			expect(shown?.naturalWidth).toBe(240);
+		});
 	},
 };

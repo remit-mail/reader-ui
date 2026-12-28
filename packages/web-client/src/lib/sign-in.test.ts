@@ -32,7 +32,7 @@ const calendarOnly = makeAccount({
 const password = makeAccount({ accountId: "acc-password" });
 const passwordAndCalendar = makeAccount({
 	accountId: "acc-both",
-	syncedServices: ["Mail"],
+	syncedServices: ["Mail", "Calendar"],
 	signIn,
 });
 
@@ -70,6 +70,10 @@ describe("bringsCalendars", () => {
 	it("is true while a sign-in shares calendars", () => {
 		assert.equal(bringsCalendars(calendarOnly), true);
 		assert.equal(bringsCalendars(passwordAndCalendar), true);
+		assert.equal(
+			bringsCalendars({ ...passwordAndCalendar, syncedServices: ["Mail"] }),
+			false,
+		);
 		assert.equal(bringsCalendars(password), false);
 		assert.equal(bringsCalendars(mailOnly), false);
 		assert.equal(

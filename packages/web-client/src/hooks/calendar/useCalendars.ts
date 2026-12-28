@@ -28,7 +28,7 @@ export const isReadElsewhere = (calendar: RemitImapCalendarResponse): boolean =>
  * only when it is in one of them: an open editor of any other keeps the version
  * it was opened on.
  */
-const rereadEvents = async (
+export const rereadEvents = async (
 	client: QueryClient,
 	calendarIds: readonly string[],
 ): Promise<void> => {

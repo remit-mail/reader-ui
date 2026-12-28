@@ -8,6 +8,7 @@ import type { SignInTask } from "../../lib/sign-in";
 import {
 	appPassword,
 	GOOGLE_WITH_MAIL,
+	googleSignIn,
 	mailAndCalendar,
 } from "../../mocks/story-frame/sign-in-world";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
@@ -101,8 +102,11 @@ const patches = (): HttpCall[] =>
 	(http?.calls ?? []).filter((call) => call.method === "PATCH");
 
 describe("AccountServices", () => {
-	it("renders no switches for an IMAP account", async () => {
-		const mounted = await mount(appPassword());
+	it("renders no switches for an account whose provider isn't offered", async () => {
+		const mounted = await mount({
+			...appPassword(),
+			imapHost: "imap.example.com",
+		});
 		assert.equal(mounted.queryAll('[role="switch"]').length, 0);
 	});
 
@@ -228,9 +232,49 @@ describe("AccountServices", () => {
 				{ grantedServices: ["Mail"] },
 			),
 		);
-		mounted.click(mounted.byText("button", "Add Google Calendar"));
+		mounted.click(switchFor(mounted, "calendar"));
 		assert.deepEqual(asked[0]?.services, ["Mail", "Calendar"]);
 		assert.equal(patches().length, 0);
+	});
+
+	it("switches the calendar of an app password account, and keeps the account", async () => {
+		const mounted = await mount(appPassword(googleSignIn()), () => undefined);
+		mounted.click(switchFor(mounted, "calendar"));
+		assert.doesNotMatch(mounted.text(), /Remove the sign-in/);
+		await mounted.waitFor(() => /Remove the sign-in/.test(mounted.text()));
+		mounted.click(switchFor(mounted, "calendar"));
+		await mounted.waitFor(() => patches().length === 2, "the second save");
+		assert.deepEqual(
+			patches().map(({ body }) => body),
+			[{ syncedServices: ["Mail"] }, { syncedServices: ["Mail", "Calendar"] }],
+		);
+	});
+
+	it("turns the mail of an app password account on again without a sign-in", async () => {
+		const mounted = await mount({
+			...appPassword(googleSignIn()),
+			syncedServices: ["Calendar"],
+		});
+		mounted.click(switchFor(mounted, "mail"));
+		await mounted.waitFor(() => patches().length === 1, "the save");
+		assert.equal(asked.length, 0);
+	});
+
+	it("says nothing of an ended sign-in that nothing uses", async () => {
+		const mounted = await mount({
+			...appPassword(googleSignIn({ state: "Ended" })),
+			syncedServices: ["Mail"],
+		});
+		assert.doesNotMatch(mounted.text(), /ended the sign-in/);
+	});
+
+	it("doesn't say that mail works while it is off", async () => {
+		const mounted = await mount({
+			...appPassword(googleSignIn({ state: "Ended" })),
+			syncedServices: ["Calendar"],
+		});
+		assert.match(mounted.text(), /ended the sign-in/);
+		assert.doesNotMatch(mounted.text(), /Your mail still works/);
 	});
 
 	it("switches a service off and says nothing about it", async () => {
@@ -257,5 +301,60 @@ describe("AccountServices", () => {
 
 		assert.equal(removals, 1);
 		assert.equal(patches().length, 0);
+	});
+});
+
+describe("AccountMailAge (reader#2199)", () => {
+	const limitTo = (mounted: DomHarness, months: string) => {
+		const field = mounted.query<HTMLInputElement>('input[aria-label="Months"]');
+		assert.ok(field, "expected the number of months");
+		mounted.type(field, months);
+	};
+
+	it("saves the limit alone, and shows Save only while it differs", async () => {
+		const mounted = await mount(
+			{ ...appPassword(), imapHost: "imap.example.com" },
+			() => undefined,
+		);
+		assert.doesNotMatch(mounted.text(), /Save/);
+
+		limitTo(mounted, "3");
+		mounted.click(mounted.byText("button", "Save"));
+		await mounted.waitFor(() => !/Save/.test(mounted.text()), "the save");
+		assert.deepEqual(
+			patches().map(({ body }) => body),
+			[{ syncMonths: 3 }],
+		);
+	});
+
+	it("goes back to all mail with a 0", async () => {
+		const mounted = await mount(mailAndCalendar({ syncMonths: 3 }));
+		const [all] = mounted.queryAll('[role="radio"]');
+		assert.ok(all);
+		mounted.click(all);
+		mounted.click(mounted.byText("button", "Save"));
+		await mounted.waitFor(() => patches().length === 1, "the save");
+		assert.deepEqual(patches()[0]?.body, { syncMonths: 0 });
+	});
+
+	it("keeps what was typed when the server refuses it", async () => {
+		const mounted = await mount(mailAndCalendar(), () =>
+			httpError(400, REFUSAL),
+		);
+		limitTo(mounted, "3");
+		mounted.click(mounted.byText("button", "Save"));
+		await mounted.waitFor(
+			() => mounted.text().includes(REFUSAL),
+			"the refusal to show",
+		);
+		assert.match(mounted.text(), /Couldn't save how much mail to sync/);
+		assert.match(mounted.text(), /Save/);
+	});
+
+	it("isn't there while mail is off", async () => {
+		const mounted = await mount(
+			mailAndCalendar({ syncedServices: ["Calendar"] }),
+		);
+		assert.equal(mounted.queryAll('[role="radio"]').length, 0);
 	});
 });

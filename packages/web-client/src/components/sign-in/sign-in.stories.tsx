@@ -112,25 +112,41 @@ export const BeforeGoogle: Story = {
 
 export const BeforeGooglePhone: Story = { ...BeforeGoogle, globals: phone };
 
+/** Nothing is ticked, so nobody gets past the choice without seeing it. */
 export const BeforeGoogleWithMail: Story = {
 	parameters: having({ signInProviders: [GOOGLE_WITH_MAIL] }),
 	play: async () => {
-		await toProvider();
-		await expect(page.getByRole("checkbox", { name: /^Mail/ })).toBeChecked();
-		await expect(page.getByText(/^Tick every box/)).toBeVisible();
-	},
-};
-
-export const NothingTicked: Story = {
-	parameters: having({ signInProviders: [GOOGLE_WITH_MAIL] }),
-	play: async () => {
 		const signIn = await toProvider();
-		await userEvent.click(page.getByRole("checkbox", { name: /^Mail/ }));
-		await userEvent.click(page.getByRole("checkbox", { name: /^Calendar/ }));
+		const mail = page.getByRole("checkbox", { name: "Mail" });
+		const calendar = page.getByRole("checkbox", { name: "Calendar" });
+		await expect(mail).toBeVisible();
+		await expect(mail).not.toBeChecked();
+		await expect(calendar).toBeVisible();
+		await expect(calendar).not.toBeChecked();
 		await userEvent.click(signIn);
 		await expect(await page.findByRole("alert")).toHaveTextContent(
 			"Tick Mail, Calendar or both.",
 		);
+	},
+};
+
+export const BeforeGoogleWithMailPhone: Story = {
+	...BeforeGoogleWithMail,
+	globals: phone,
+};
+
+export const CalendarPicked: Story = {
+	parameters: having({ signInProviders: [GOOGLE_WITH_MAIL] }),
+	play: async () => {
+		await toProvider();
+		await userEvent.click(page.getByText("See and change your events here."));
+		await expect(
+			page.getByRole("checkbox", { name: "Calendar" }),
+		).toBeChecked();
+		await expect(
+			page.getByRole("checkbox", { name: "Mail" }),
+		).not.toBeChecked();
+		await expect(page.getByText(/^Tick every box/)).toBeVisible();
 	},
 };
 
@@ -165,10 +181,10 @@ export const AnotherProvider: Story = {
 		).toHaveAttribute("aria-pressed", "true");
 		await userEvent.click(page.getByRole("button", { name: "Continue" }));
 		const signIn = await signInButton("Northwind");
+		await userEvent.click(page.getByRole("checkbox", { name: "Calendar" }));
 		await expect(
 			page.getByText("Type the code that Northwind sends you."),
 		).toBeVisible();
-		await userEvent.click(page.getByRole("checkbox", { name: /^Mail/ }));
 		Reflect.set(window, "setTimeout", stallAtOnce);
 		await userEvent.click(signIn);
 		await wrongIs(redirectStallMessage("Northwind"), "Northwind")();
@@ -293,7 +309,7 @@ export const AddCalendar: Story = {
 	parameters: having({ accounts: [appPassword()] }),
 	play: async () => {
 		await userEvent.click(
-			await page.findByRole("button", { name: "Add Google Calendar" }),
+			await page.findByRole("switch", { name: "Calendar" }),
 		);
 		await expect(await signInButton()).toBeEnabled();
 		await expect(page.getByText(`Choose ${ALICE}.`)).toBeVisible();

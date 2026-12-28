@@ -7,7 +7,6 @@ export {
 export { AccountMenu } from "./components/account-menu.js";
 export {
 	ACCOUNT_SERVICE_EMPTY_MESSAGE,
-	ACCOUNT_SERVICE_ROWS,
 	type AccountService,
 	AccountServiceChoice,
 } from "./components/account-service-choice.js";
@@ -220,6 +219,14 @@ export {
 	type MailAction,
 	MailActionToolbar,
 } from "./components/mail-action-toolbar.js";
+export {
+	ALL_MAIL,
+	type MailAge,
+	MailAgeField,
+	mailAgeError,
+	mailAgeOf,
+	syncMonthsOf,
+} from "./components/mail-age-field.js";
 export {
 	MailRowSwipes,
 	type MailRowSwipesProps,
@@ -440,6 +447,7 @@ export {
 	FieldError,
 	FieldGroup,
 	FieldLabel,
+	FieldTitle,
 } from "./components/ui/field.js";
 export { Input } from "./components/ui/input.js";
 export {
@@ -543,6 +551,7 @@ export {
 	overlayIsOpen,
 	useOverlayScope,
 } from "./lib/overlay-scope.js";
+export { pictureUrl } from "./lib/picture-url.js";
 export { isPlainClick } from "./lib/plain-click.js";
 export { derivePropertyClauses } from "./lib/property-prefill.js";
 export { repeatChoices } from "./lib/recurrence.js";

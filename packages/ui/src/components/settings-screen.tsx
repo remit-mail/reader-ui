@@ -227,8 +227,8 @@ export function SenderFlagRow({
 }
 
 /* ------------------------------------------------------------------ */
-/* AccountHealthCard: an account, when it was checked, and what is     */
-/* wrong with it. An account that works has no mark.                   */
+/* AccountHealthCard: an account, when it was checked, what is wrong   */
+/* with it, and what it is used for. One that works has no mark.       */
 /* ------------------------------------------------------------------ */
 
 export interface AccountHealthCardProps {
@@ -241,6 +241,8 @@ export interface AccountHealthCardProps {
 	/** What is wrong, when something is. */
 	errorDetail?: string;
 	trailing?: ReactNode;
+	/** What belongs to this account alone, such as its switches. */
+	children?: ReactNode;
 }
 
 export function AccountHealthCard({
@@ -251,17 +253,21 @@ export function AccountHealthCard({
 	muted = false,
 	errorDetail,
 	trailing,
+	children,
 }: AccountHealthCardProps) {
 	return (
-		<div
-			className={cn(
-				"rounded-md border border-border bg-card",
-				muted && "opacity-65",
-			)}
+		<section
+			aria-label={email}
+			className="rounded-md border border-border bg-card"
 		>
 			{/* A phone has no room for a long address beside two buttons, so they
 			    go under it. A lone button stays beside it. */}
-			<div className="flex flex-wrap items-center gap-3 px-3 py-3">
+			<div
+				className={cn(
+					"flex flex-wrap items-center gap-3 px-3 py-3",
+					muted && "opacity-65",
+				)}
+			>
 				<div className="flex min-w-0 flex-1 basis-60 items-center gap-3">
 					<SenderAvatar name={label} />
 					<div className="min-w-0 flex-1 text-xs text-muted-foreground">
@@ -286,6 +292,9 @@ export function AccountHealthCard({
 					</code>
 				</div>
 			)}
-		</div>
+			{children && (
+				<div className="border-t border-border px-3 py-3">{children}</div>
+			)}
+		</section>
 	);
 }

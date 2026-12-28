@@ -75,6 +75,7 @@ export const makeAccount = (
 	email: "alice@example.com",
 	authType: "password",
 	syncedServices: ["Mail"],
+	syncMonths: 0,
 	grantedScopes: [],
 	imapHost: "imap.example.com",
 	imapPort: 993,
@@ -91,7 +92,6 @@ export const makeAccount = (
 	createdAt: 0,
 	updatedAt: 0,
 	folderAppointments: [],
-	syncMonths: 0,
 	...overrides,
 });
 

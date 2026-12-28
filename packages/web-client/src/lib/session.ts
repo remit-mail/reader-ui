@@ -76,11 +76,7 @@ export const sessionFetch: typeof fetch = async (input, init) => {
 	signal?.throwIfAborted();
 	const response = await taggedFetch(input, { ...init, headers, signal });
 	signal?.throwIfAborted();
-	if (
-		response.status === 401 &&
-		(!identity || target.pathname === "/api/auth/token")
-	)
-		renew();
+	if (response.status === 401 && !identity) renew();
 	return response;
 };
 

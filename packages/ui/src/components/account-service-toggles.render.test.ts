@@ -1,8 +1,8 @@
 /**
  * The service switches on account settings (#1179). What is pinned here is the
  * contract the ADR binds: an IMAP account gets no switches at all, a service the
- * provider doesn't share yet has a button instead, and a press asks the host
- * rather than flipping anything itself.
+ * provider doesn't share yet says that it takes a sign-in, and a press asks the
+ * host rather than flipping anything itself.
  */
 import "@remit/test-dom";
 import assert from "node:assert/strict";
@@ -84,20 +84,15 @@ describe("AccountServiceToggles", () => {
 		assert.equal(render({ offered: ["Mail"], enabled: ["Mail"] }), "");
 	});
 
-	it("gives a service the provider doesn't share a button and no switch", () => {
+	it("says that a service the provider doesn't share takes a sign-in", () => {
 		const html = render({ enabled: ["Mail"], consented: ["Mail"] });
-		assert.match(html, /Add Microsoft Calendar/);
-		assert.equal(html.match(/role="switch"/g)?.length, 1);
+		assert.match(html, /you sign in with Microsoft/);
+		assert.equal(html.match(/role="switch"/g)?.length, 2);
 	});
 
-	it("keeps the switch of a service that is off but shared", () => {
+	it("says what a service that is off but shared leaves behind", () => {
 		const html = render({ enabled: ["Mail"] });
-		assert.doesNotMatch(html, /Add Microsoft/);
 		assert.match(html, /Your events are kept, but they don&#x27;t show\./);
-	});
-
-	it("keeps the switch of a service that is on, whatever is shared", () => {
-		assert.doesNotMatch(render({ consented: ["Mail"] }), /Add Microsoft/);
 	});
 
 	it("shows what a person can do with a calendar only while it is on", () => {

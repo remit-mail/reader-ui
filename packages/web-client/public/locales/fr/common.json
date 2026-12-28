@@ -43,6 +43,7 @@
     "busy": "Abonnement en cours…",
     "failed": "L’agenda n’a pas été ajouté.",
     "failedAddress": "Ce n’est pas l’adresse web d’un agenda. Copiez à nouveau l’adresse entière. Elle commence par https:// et celle de Google se termine par .ics.",
+    "failedRefused": "Cette adresse ne peut pas être utilisée. Remit n’ajoute un agenda que depuis une adresse sur l’internet public.",
     "failedRead": "Remit n’a pas pu lire d’agenda à cette adresse. Copiez-la à nouveau et vérifiez qu’il s’agit bien de l’adresse secrète : l’adresse publique de Google ne fonctionne que pour un agenda visible par tous. Si cela échoue encore, réessayez plus tard.",
     "failedNoCalendar": "Il n’y a pas d’agenda à cette adresse, ou Remit n’a pas le droit de le lire. Copiez-la à nouveau et vérifiez qu’il s’agit bien de l’adresse secrète : l’adresse publique de Google ne fonctionne que pour un agenda visible par tous.",
     "failedSiteFault": "Le site de cet agenda ne peut pas l’envoyer pour l’instant. Réessayez plus tard. Si cela échoue encore, copiez à nouveau l’adresse.",

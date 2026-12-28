@@ -162,6 +162,25 @@ describe("a provider's sign-in on the accounts page (reader#1817)", () => {
 		});
 	});
 
+	test("adding the mail after all starts from the limit the account has (reader#2199)", async () => {
+		const account = { ...calendarOnly(), syncMonths: 3 };
+		const dom = await mountAccounts(
+			`/settings/accounts?provider=google&connected=${account.accountId}&missingServices=Mail`,
+			{ accounts: [account], signInProviders: [GOOGLE_WITH_MAIL] },
+		);
+		const months = () =>
+			dom.query<HTMLInputElement>('input[aria-label="Months"]');
+		await dom.waitFor(() => months() !== null, "the choice");
+		assert.equal(months()?.value, "3");
+		const [all, limited] = dom.queryAll('[role="radio"]');
+		assert.equal(limited?.getAttribute("aria-checked"), "true");
+
+		assert.ok(all);
+		dom.click(all);
+		await pressSignIn(dom);
+		assert.equal(http?.to("/oauth/google/start")[0]?.body?.syncMonths, 0);
+	});
+
 	test("another mailbox comes back to the account that was meant", async () => {
 		const account = calendarOnly({ state: "Ended" });
 		const dom = await mountAccounts(
@@ -228,7 +247,9 @@ describe("a provider's sign-in on the accounts page (reader#1817)", () => {
 	test("a Gmail account with an app password adds its calendar, and keeps its mail", async () => {
 		const account = appPassword();
 		const dom = await mountAccounts(undefined, withGoogle(account));
-		dom.click(dom.byText("button", "Add Google Calendar"));
+		const calendar = dom.queryAll('[role="switch"]')[1];
+		assert.ok(calendar, "expected a switch for the calendar");
+		dom.click(calendar);
 		await settle(dom);
 		await pressSignIn(dom);
 		assert.deepEqual(http?.to("/oauth/google/start")[0]?.body, {
@@ -244,13 +265,16 @@ describe("a provider's sign-in on the accounts page (reader#1817)", () => {
 		assert.doesNotMatch(dom.text(), /Google/);
 	});
 
-	test("its calendar goes on its own, after a question", async () => {
-		const account = appPassword(googleSignIn());
+	test("the sign-in goes on its own, after a question, once nothing uses it", async () => {
+		const account = {
+			...appPassword(googleSignIn()),
+			syncedServices: ["Mail" as const],
+		};
 		const dom = await mountAccounts(undefined, withGoogle(account));
-		dom.click(dom.byText("button", "Stop using it"));
+		dom.click(dom.byText("button", "Remove the sign-in with Google"));
 		assert.match(dom.text(), /Your Google calendars go from Remit/);
 		assert.deepEqual(http?.to(`/accounts/${account.accountId}/sign-in`), []);
-		dom.click(dom.byText("button", "Stop using it"));
+		dom.click(dom.byText("button", "Remove the sign-in"));
 		await settle(dom);
 		assert.equal(
 			http?.to(`/accounts/${account.accountId}/sign-in`)[0]?.method,

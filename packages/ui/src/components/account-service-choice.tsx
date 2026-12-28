@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 import { FailureAlert } from "./failure-alert.js";
 import { Checkbox } from "./ui/checkbox.js";
 import {
@@ -6,6 +6,7 @@ import {
 	FieldContent,
 	FieldDescription,
 	FieldLabel,
+	FieldTitle,
 } from "./ui/field.js";
 
 /** One service an account can use. Mirrors the set the account endpoints take. */
@@ -51,6 +52,8 @@ export interface AccountServiceChoiceProps {
 	onChange: (next: AccountService[]) => void;
 	/** Refusal shown under the rows, e.g. ACCOUNT_SERVICE_EMPTY_MESSAGE. */
 	error?: string;
+	/** What a person can set for the mail while it is ticked. */
+	mailSettings?: ReactNode;
 }
 
 export function AccountServiceChoice({
@@ -58,6 +61,7 @@ export function AccountServiceChoice({
 	selected,
 	onChange,
 	error,
+	mailSettings,
 }: AccountServiceChoiceProps) {
 	const groupId = useId();
 	const rows = ACCOUNT_SERVICE_ROWS.filter((row) => offered.includes(row.id));
@@ -85,25 +89,37 @@ export function AccountServiceChoice({
 	return (
 		<fieldset>
 			<legend className="sr-only">What do you want to use in Remit?</legend>
-			<div className="divide-y divide-border">
-				{rows.map((row) => (
-					<Field key={row.id} orientation="horizontal" className="py-2.5">
-						<Checkbox
-							id={`${groupId}-${row.id}`}
-							aria-describedby={`${groupId}-${row.id}-note`}
-							checked={selected.includes(row.id)}
-							onCheckedChange={(checked) => toggle(row.id, checked)}
-						/>
-						<FieldContent>
-							<FieldLabel htmlFor={`${groupId}-${row.id}`}>
-								{row.label}
+			<div className="space-y-2">
+				{rows.map((row) => {
+					const id = `${groupId}-${row.id}`;
+					return (
+						<div key={row.id}>
+							<FieldLabel htmlFor={id} className="bg-card">
+								<Field orientation="horizontal">
+									<Checkbox
+										id={id}
+										aria-labelledby={`${id}-title`}
+										aria-describedby={`${id}-note`}
+										checked={selected.includes(row.id)}
+										onCheckedChange={(checked) => toggle(row.id, checked)}
+									/>
+									<FieldContent>
+										<FieldTitle id={`${id}-title`}>{row.label}</FieldTitle>
+										<FieldDescription id={`${id}-note`}>
+											{row.description}
+										</FieldDescription>
+									</FieldContent>
+								</Field>
 							</FieldLabel>
-							<FieldDescription id={`${groupId}-${row.id}-note`}>
-								{row.description}
-							</FieldDescription>
-						</FieldContent>
-					</Field>
-				))}
+							{/* Beside the label: a press in it would take the tick away. */}
+							{row.id === "Mail" &&
+								selected.includes("Mail") &&
+								mailSettings && (
+									<div className="py-1 pl-8.5">{mailSettings}</div>
+								)}
+						</div>
+					);
+				})}
 			</div>
 			{refusal}
 		</fieldset>
