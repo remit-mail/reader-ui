@@ -9,7 +9,7 @@ export type AccountServiceIntent = "on" | "off";
 
 /** What a service that is off leaves behind. Turning it off removes nothing. */
 const OFF: Record<AccountService, string> = {
-	Mail: "Off. Your mail stays here, and nothing new comes in.",
+	Mail: "Off. Your mail is kept, but it doesn't show, and nothing new comes in.",
 	Calendar: "Off. Your events are kept, but they don't show.",
 };
 
