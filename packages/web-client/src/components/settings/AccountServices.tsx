@@ -28,6 +28,7 @@ import {
 	sharedServicesOf,
 	signedInServicesOf,
 } from "../../lib/sign-in";
+import { AccountMailAge } from "./AccountMailAge";
 
 interface AccountServiceRefusal {
 	service: AccountService;
@@ -188,6 +189,7 @@ export function AccountServices({
 						</div>
 					)
 				}
+				mailSettings={<AccountMailAge account={account} />}
 				onRequestChange={requestChange}
 			/>
 			{refusal && (

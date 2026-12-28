@@ -220,6 +220,13 @@ export {
 	MailActionToolbar,
 } from "./components/mail-action-toolbar.js";
 export {
+	ALL_MAIL,
+	type MailAge,
+	MailAgeField,
+	mailAgeError,
+	syncMonthsOf,
+} from "./components/mail-age-field.js";
+export {
 	MailRowSwipes,
 	type MailRowSwipesProps,
 } from "./components/mail-row-swipes.js";
@@ -439,6 +446,7 @@ export {
 	FieldError,
 	FieldGroup,
 	FieldLabel,
+	FieldTitle,
 } from "./components/ui/field.js";
 export { Input } from "./components/ui/input.js";
 export {
