@@ -18,8 +18,6 @@ interface SessionOptions {
 	signOut(): void | Promise<void>;
 	signInUrl: string;
 	stop(): void | Promise<void>;
-	/** Takes over a sign-out that did not reach the server. */
-	finishSignOut?(): void;
 	sessionUrl?: string;
 }
 
@@ -210,7 +208,11 @@ async function leave(
 	} finally {
 		if (initiator && providerAction) {
 			localStorage.setItem(SIGNING_OUT, "true");
-			await endSession(providerAction).catch(() => options?.finishSignOut?.());
+			// The next start finishes it. This page has to go, or it would keep the
+			// worker alive for whoever signs in next.
+			await endSession(providerAction).catch(() =>
+				location.replace(options?.signInUrl ?? "/"),
+			);
 		} else {
 			location.replace(options?.signInUrl ?? "/");
 		}

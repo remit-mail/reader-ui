@@ -111,16 +111,12 @@ export const mountApp = ({
 	const app = <RouterProvider router={router} />;
 	const page = <AppPage>{app}</AppPage>;
 
-	const finishSignOut = (signOut: () => void | Promise<void>) =>
-		createAppRoot(rootElement).render(
-			<SigningOut end={() => endSession(signOut)} />,
-		);
-	if (authProvider.signOut && isSigningOut()) {
-		finishSignOut(authProvider.signOut);
+	const { signOut } = authProvider;
+	const root = createAppRoot(rootElement);
+	if (signOut && isSigningOut()) {
+		root.render(<SigningOut end={() => endSession(signOut)} />);
 		return;
 	}
-
-	const root = createAppRoot(rootElement);
 	let registration: Promise<boolean> | undefined;
 	installSession({
 		getToken: authProvider.getToken,
@@ -129,8 +125,6 @@ export const mountApp = ({
 			authProvider.signOut ??
 			(() => location.replace(authProvider.signInUrl ?? "/")),
 		signInUrl: authProvider.signInUrl ?? "/",
-		finishSignOut: () =>
-			authProvider.signOut && finishSignOut(authProvider.signOut),
 		sessionUrl: offline?.sessionUrl,
 		stop: async () => {
 			await queryClient.cancelQueries();
