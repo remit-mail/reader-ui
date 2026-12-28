@@ -34,6 +34,9 @@ export const mailAgeError = ({
 export const syncMonthsOf = ({ limited, months }: MailAge): number =>
 	limited ? Number(months) : 0;
 
+export const mailAgeOf = (syncMonths: number): MailAge =>
+	syncMonths > 0 ? { limited: true, months: String(syncMonths) } : ALL_MAIL;
+
 const RadioItem = ({ className, ...props }: Radio.Root.Props<string>) => (
 	<Radio.Root
 		className={cn(

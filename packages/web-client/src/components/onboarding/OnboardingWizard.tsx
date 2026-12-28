@@ -692,12 +692,7 @@ function StepSync({
 		},
 	});
 
-	// Create the account once on mount
-	// biome-ignore lint/correctness/useExhaustiveDependencies: mount-only effect guarded by hasCreatedRef; re-running on field change would trigger duplicate account creation
-	useEffect(() => {
-		if (hasCreatedRef.current) return;
-		hasCreatedRef.current = true;
-
+	const create = () => {
 		// SMTP is optional. When the user left the host blank the account is
 		// receive-only: send no SMTP host so the backend derives smtpEnabled=false.
 		// Only when a host was supplied do we autofill the remaining SMTP fields.
@@ -735,6 +730,14 @@ function StepSync({
 				smtpStartTls: effectiveSmtp?.smtpStartTls ?? false,
 			},
 		});
+	};
+
+	// Create the account once on mount
+	// biome-ignore lint/correctness/useExhaustiveDependencies: mount-only effect guarded by hasCreatedRef; re-running on field change would trigger duplicate account creation
+	useEffect(() => {
+		if (hasCreatedRef.current) return;
+		hasCreatedRef.current = true;
+		create();
 	}, []);
 
 	// Poll sync status every 2s once account is created. Stop polling once the
@@ -817,25 +820,8 @@ function StepSync({
 				actions={
 					<Button
 						onClick={() => {
-							hasCreatedRef.current = false;
 							setCreateError(null);
-							createMutation.mutate({
-								body: {
-									email,
-									displayName: displayName || undefined,
-									username: username !== email ? username : undefined,
-									password,
-									syncMonths,
-									imapHost: imapConfig.host,
-									imapPort: imapConfig.port,
-									imapTls: imapTls.tls,
-									imapStartTls: imapTls.startTls,
-									smtpHost: smtpConfig.host || undefined,
-									smtpPort: smtpConfig.port || undefined,
-									smtpTls: smtpTls.tls,
-									smtpStartTls: smtpTls.startTls,
-								},
-							});
+							create();
 						}}
 					>
 						Retry

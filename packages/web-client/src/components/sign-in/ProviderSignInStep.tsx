@@ -1,11 +1,11 @@
 import {
 	ACCOUNT_SERVICE_EMPTY_MESSAGE,
 	AccountServiceChoice,
-	ALL_MAIL,
 	Button,
 	FailureAlert,
 	MailAgeField,
 	mailAgeError,
+	mailAgeOf,
 	syncMonthsOf,
 } from "@remit/ui";
 import { LoaderCircle } from "@remit/ui/icons";
@@ -41,7 +41,7 @@ export function ProviderSignInStep({
 	const email = account?.email ?? task.email;
 	const [services, setServices] = useState(task.services);
 	const [nothingTicked, setNothingTicked] = useState(false);
-	const [mailAge, setMailAge] = useState(ALL_MAIL);
+	const [mailAge, setMailAge] = useState(mailAgeOf(account?.syncMonths ?? 0));
 	const [mailAgeWrong, setMailAgeWrong] = useState<string>();
 	const { error, redirecting, start } = useProviderSignIn({
 		provider,
@@ -90,11 +90,14 @@ export function ProviderSignInStep({
 		const ageWrong = bringsNewMail ? mailAgeError(mailAge) : undefined;
 		setMailAgeWrong(ageWrong);
 		if (ageWrong) return;
+		// A new account that takes all mail has nothing to say. One that is here
+		// can have a limit, which only a 0 takes away.
+		const syncMonths = syncMonthsOf(mailAge) || (account ? 0 : undefined);
 		start({
 			email,
 			services,
 			accountId: account?.accountId,
-			syncMonths: (bringsNewMail && syncMonthsOf(mailAge)) || undefined,
+			syncMonths: bringsNewMail ? syncMonths : undefined,
 		});
 	};
 

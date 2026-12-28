@@ -4,20 +4,17 @@ import {
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
 import {
-	ALL_MAIL,
 	Button,
 	FailureAlert,
 	formatErrorMessage,
 	type MailAge,
 	MailAgeField,
 	mailAgeError,
+	mailAgeOf,
 	syncMonthsOf,
 } from "@remit/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-
-const mailAgeOf = (syncMonths: number): MailAge =>
-	syncMonths > 0 ? { limited: true, months: String(syncMonths) } : ALL_MAIL;
 
 /** Under the mail switch of an account, or alone when it has no switch. */
 export function AccountMailAge({

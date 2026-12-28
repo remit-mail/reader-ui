@@ -224,6 +224,7 @@ export {
 	type MailAge,
 	MailAgeField,
 	mailAgeError,
+	mailAgeOf,
 	syncMonthsOf,
 } from "./components/mail-age-field.js";
 export {
