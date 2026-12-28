@@ -24,6 +24,7 @@ import {
 	configOperationsGetConfigQueryKey,
 	syncOperationsGetSyncStatusOptions,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import type { RemitImapCreateAccountInput } from "@remit/api-http-client/types.gen.ts";
 import {
 	ALL_MAIL,
 	Button,
@@ -81,6 +82,7 @@ import {
 	type SignInProvider,
 	type SignInTask,
 } from "../../lib/sign-in";
+import type { SyncFrom } from "../../lib/sync-from";
 import { ProviderSelect } from "../ProviderSelect";
 import { computeSmtpAutoFill } from "../settings/account-form-helpers.js";
 import { ProviderSignInStep } from "../sign-in/ProviderSignInStep";
@@ -713,23 +715,22 @@ function StepSync({
 				})
 			: null;
 
-		createMutation.mutate({
-			body: {
-				email,
-				displayName: displayName || undefined,
-				username: username !== email ? username : undefined,
-				password,
-				syncFrom,
-				imapHost: imapConfig.host,
-				imapPort: imapConfig.port,
-				imapTls: imapTls.tls,
-				imapStartTls: imapTls.startTls,
-				smtpHost: effectiveSmtp?.smtpHost || undefined,
-				smtpPort: effectiveSmtp?.smtpPort || undefined,
-				smtpTls: effectiveSmtp?.smtpTls ?? false,
-				smtpStartTls: effectiveSmtp?.smtpStartTls ?? false,
-			},
-		});
+		const body: RemitImapCreateAccountInput & Partial<SyncFrom> = {
+			email,
+			displayName: displayName || undefined,
+			username: username !== email ? username : undefined,
+			password,
+			syncFrom,
+			imapHost: imapConfig.host,
+			imapPort: imapConfig.port,
+			imapTls: imapTls.tls,
+			imapStartTls: imapTls.startTls,
+			smtpHost: effectiveSmtp?.smtpHost || undefined,
+			smtpPort: effectiveSmtp?.smtpPort || undefined,
+			smtpTls: effectiveSmtp?.smtpTls ?? false,
+			smtpStartTls: effectiveSmtp?.smtpStartTls ?? false,
+		};
+		createMutation.mutate({ body });
 	};
 
 	// Create the account once on mount
