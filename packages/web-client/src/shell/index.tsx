@@ -1,9 +1,10 @@
 import { onlineManager, QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { RouterProvider } from "@tanstack/react-router";
-import { Fragment, StrictMode, useEffect } from "react";
+import { Fragment, type ReactNode, StrictMode, useEffect } from "react";
 import { type AuthProvider, AuthProviderProvider } from "../auth/provider";
 import { InstallProvider } from "../components/install/InstallProvider";
+import { AppShellSkeleton } from "../components/layout/AppShellSkeleton";
 import { AppPage } from "../components/ui/ErrorBannerProvider";
 import { install as installConsoleErrorCatcher } from "../lib/console-errors";
 import { setFatalErrorTelemetry } from "../lib/fatal-error";
@@ -13,6 +14,10 @@ import {
 	installOfflineRuntime,
 	type OfflineOptions,
 } from "../lib/offline-runtime";
+import {
+	installOfflineSupport,
+	useOfflineSupport,
+} from "../lib/offline-support";
 import { installPwaUpdateCoordinator } from "../lib/pwa-update";
 import { initRum } from "../lib/rum-adapter";
 import { checkSession, installSession, sessionSignal } from "../lib/session";
@@ -93,9 +98,10 @@ export const mountApp = ({
 	const Provider = authProvider.Provider ?? Fragment;
 	const Gate = authProvider.SessionGate ?? Fragment;
 	const app = <RouterProvider router={router} />;
+	const page = <AppPage>{app}</AppPage>;
 
 	const root = createAppRoot(rootElement);
-	let registration: Promise<void> | undefined;
+	let registration: Promise<boolean> | undefined;
 	installSession({
 		getToken: authProvider.getToken,
 		renewOnce: authProvider.renewOnce,
@@ -111,6 +117,9 @@ export const mountApp = ({
 			await registration;
 		},
 	});
+	const pendingWrites = () => queryClient.isMutating() > 0;
+	const reloadWhenStale = () =>
+		installStaleBuildReload(pendingWrites, sessionSignal);
 	if (
 		import.meta.env.PROD &&
 		typeof __REMIT_PWA_ENABLED__ !== "undefined" &&
@@ -119,13 +128,17 @@ export const mountApp = ({
 	) {
 		installPwaBuildObservation();
 		registration = installPwaUpdateCoordinator(
-			() => queryClient.isMutating() > 0,
+			pendingWrites,
 			telemetry,
 			sessionSignal,
 		);
+		void registration.then((registered) => {
+			if (!registered) reloadWhenStale();
+		});
 	} else {
-		installStaleBuildReload(() => queryClient.isMutating() > 0, sessionSignal);
+		reloadWhenStale();
 	}
+	if (offline) installOfflineSupport(registration ?? Promise.resolve(false));
 	root.render(
 		<StrictMode>
 			<TelemetryContext.Provider value={telemetry}>
@@ -140,19 +153,14 @@ export const mountApp = ({
 												{app}
 											</OfflineProvider>
 										</AppPage>
-									) : offline && !offlineChoice ? (
-										<Gate>
-											<SessionCheck />
-											<OfflineChoicePrompt
-												onChoose={(choice) =>
-													void chooseOffline(choice, { first: true })
-												}
-											/>
-										</Gate>
 									) : (
 										<Gate>
-											{offline && !offlineRuntime && <SessionCheck />}
-											<AppPage>{app}</AppPage>
+											{offline && <SessionCheck />}
+											{offline && !offlineChoice ? (
+												<OfflineQuestion>{page}</OfflineQuestion>
+											) : (
+												page
+											)}
 										</Gate>
 									)}
 									{!import.meta.env.PROD &&
@@ -170,6 +178,18 @@ export const mountApp = ({
 };
 
 export type { SettingsSlot } from "../settings-slots";
+
+/** The question comes before the app, but only where the answer can be Yes. */
+const OfflineQuestion = ({ children }: { children: ReactNode }) => {
+	const supported = useOfflineSupport();
+	if (supported === undefined) return <AppShellSkeleton />;
+	if (!supported) return children;
+	return (
+		<OfflineChoicePrompt
+			onChoose={(choice) => void chooseOffline(choice, { first: true })}
+		/>
+	);
+};
 
 const SessionCheck = () => {
 	useEffect(() => {

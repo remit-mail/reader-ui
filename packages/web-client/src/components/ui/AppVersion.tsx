@@ -1,17 +1,14 @@
 import {
 	APP_BUILD_TIME,
+	APP_RELEASE,
 	APP_SHORT_SHA,
-	GITHUB_COMMIT_URL,
+	releaseUrl,
 } from "../../lib/app-info";
 
 export interface AppVersionProps {
-	/** Override SHA for testing/Storybook. Defaults to the build-time constant. */
+	/** The release, linked to its page. A build without one shows its commit. */
+	release?: string;
 	sha?: string;
-	/**
-	 * Override commit URL. Defaults to the GitHub commit link, which is undefined
-	 * for a local "dev" build with no real SHA — the version renders unlinked then.
-	 */
-	commitUrl?: string;
 	/** Override build time ISO string. Defaults to the build-time constant. */
 	buildTime?: string;
 }
@@ -31,21 +28,21 @@ function formatBuildTime(iso: string): string {
 }
 
 export function AppVersion({
+	release = APP_RELEASE,
 	sha = APP_SHORT_SHA,
-	commitUrl = GITHUB_COMMIT_URL,
 	buildTime = APP_BUILD_TIME,
 }: AppVersionProps) {
 	return (
 		<p className="text-xs text-faint">
 			Version{" "}
-			{commitUrl ? (
+			{release ? (
 				<a
-					href={commitUrl}
+					href={releaseUrl(release)}
 					target="_blank"
 					rel="noopener noreferrer"
 					className="font-mono hover:text-muted-foreground hover:underline"
 				>
-					{sha}
+					{release}
 				</a>
 			) : (
 				<span className="font-mono">{sha}</span>

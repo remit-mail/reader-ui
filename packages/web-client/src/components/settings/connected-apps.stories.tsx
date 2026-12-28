@@ -9,6 +9,7 @@ import { expect, userEvent, within } from "storybook/test";
 import { AppStory } from "../../mocks/story-frame/AppStory";
 import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
 import { mailWorld } from "../../mocks/story-frame/mail-world";
+import { withRuntimeConfig } from "../../mocks/story-frame/session";
 
 const METADATA = "/.well-known/oauth-protected-resource/mcp";
 const phone = { viewport: { value: "mobile", isRotated: false } };
@@ -147,13 +148,28 @@ export const NoApps: Story = {
 	},
 };
 
+const connectorOff = server(
+	http.get(METADATA, () => new HttpResponse(null, { status: 404 })),
+);
+
 export const NoConnector: Story = {
-	parameters: server(
-		http.get(METADATA, () => new HttpResponse(null, { status: 404 })),
-	),
+	parameters: connectorOff,
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await expect(await canvas.findByText(/^remit mcp enable/)).toBeVisible();
+		await expect(await canvas.findByText("remit mcp enable")).toBeVisible();
+	},
+};
+
+/** Nobody who uses a hosted version has the command. */
+export const NoConnectorOnAManagedHost: Story = {
+	beforeEach: withRuntimeConfig({ updateMode: "managed" }),
+	parameters: connectorOff,
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(
+			await canvas.findByText("No connector found at this address"),
+		).toBeVisible();
+		await expect(canvas.queryByText(/remit mcp/)).toBeNull();
 	},
 };
 
