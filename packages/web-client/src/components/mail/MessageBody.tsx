@@ -5,6 +5,7 @@ import {
 	type EmailRenderCategory,
 	MessageBodyView,
 	MessageListOffline,
+	pictureUrl,
 	Skeleton,
 } from "@remit/ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -205,7 +206,7 @@ export const MessageBody = ({
 				if (blob && !stopped)
 					urls.set(
 						part.contentId!.replace(/^<|>$/g, ""),
-						URL.createObjectURL(blob),
+						await pictureUrl(blob),
 					);
 			}),
 		).then(() => {

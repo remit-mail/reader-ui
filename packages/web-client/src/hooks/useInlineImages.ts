@@ -1,4 +1,5 @@
 import type { RemitImapOutboxAttachmentResponse } from "@remit/api-http-client/types.gen.ts";
+import { pictureUrl } from "@remit/ui";
 import type { InlineImagePlacement, InlineImages } from "@remit/ui/rich-text";
 import { useMemo, useRef } from "react";
 import type { PushErrorInput } from "../components/ui/error-banners";
@@ -43,7 +44,7 @@ export const useInlineImages = (
 
 		const fetchStored = (content: StoredContent): Promise<string> =>
 			fetchAttachment(content.contentUrl, content.contentType).then((blob) =>
-				URL.createObjectURL(new Blob([blob], { type: content.contentType })),
+				pictureUrl(new Blob([blob], { type: content.contentType })),
 			);
 
 		const fetchRenewed = (contentId: string): Promise<string> =>

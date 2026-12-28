@@ -154,12 +154,14 @@ describe("attachmentReportUrl", () => {
 describe("saveBlob", () => {
 	it("saves under the name it was given and cleans up the anchor", async () => {
 		const created: string[] = [];
+		const types: string[] = [];
 		const revoked: string[] = [];
 		const url = globalThis.URL as unknown as {
 			createObjectURL?: (blob: Blob) => string;
 			revokeObjectURL?: (value: string) => void;
 		};
-		url.createObjectURL = () => {
+		url.createObjectURL = (blob) => {
+			types.push(blob.type);
 			created.push("blob:test");
 			return "blob:test";
 		};
@@ -177,13 +179,14 @@ describe("saveBlob", () => {
 				: originalCreateElement(tag)) as typeof document.createElement;
 
 		try {
-			saveBlob(new Blob(["x"]), "report.pdf");
+			saveBlob(new Blob(["x"], { type: "application/pdf" }), "report.pdf");
 		} finally {
 			document.createElement = originalCreateElement;
 		}
 
 		assert.equal(clickedName, "report.pdf");
 		assert.deepEqual(created, ["blob:test"]);
+		assert.deepEqual(types, ["application/octet-stream"]);
 		assert.equal(document.body.contains(anchor), false);
 		assert.deepEqual(revoked, [], "revoking in the click's task cancels it");
 

@@ -156,10 +156,13 @@ export const attachmentReportUrl = (
  * A plain `<a href={contentUrl} download>` cannot do this job: on AWS the
  * content URL is a different origin, where the `download` attribute is ignored
  * and the browser navigates instead. The object URL is same-origin, so the
- * attribute holds and the filename we chose is the filename that lands.
+ * attribute holds. The file has no type of its own, so the browser adds no
+ * extension and the filename we chose is the filename that lands.
  */
 export const saveBlob = (blob: Blob, filename: string): void => {
-	const objectUrl = URL.createObjectURL(blob);
+	const objectUrl = URL.createObjectURL(
+		new Blob([blob], { type: "application/octet-stream" }),
+	);
 	const anchor = document.createElement("a");
 	anchor.href = objectUrl;
 	anchor.download = filename;

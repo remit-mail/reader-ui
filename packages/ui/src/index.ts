@@ -551,6 +551,7 @@ export {
 	overlayIsOpen,
 	useOverlayScope,
 } from "./lib/overlay-scope.js";
+export { pictureUrl } from "./lib/picture-url.js";
 export { isPlainClick } from "./lib/plain-click.js";
 export { derivePropertyClauses } from "./lib/property-prefill.js";
 export { repeatChoices } from "./lib/recurrence.js";
