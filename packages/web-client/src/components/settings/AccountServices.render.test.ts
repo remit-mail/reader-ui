@@ -385,6 +385,12 @@ describe("AccountMailAge (reader#2199)", () => {
 		assert.deepEqual(patches()[0]?.body, { syncFrom: "" });
 	});
 
+	it("asks nothing when the server doesn't say from when", async () => {
+		const mounted = await mount(mailAndCalendar({ syncFrom: undefined }));
+		assert.ok(switchFor(mounted, "mail"));
+		assert.equal(mounted.query('[role="radio"]'), null);
+	});
+
 	it("doesn't save without a date", async () => {
 		const mounted = await mount(mailAndCalendar());
 		const [, limited] = mounted.queryAll('[role="radio"]');

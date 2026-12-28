@@ -82,7 +82,6 @@ import {
 	type SignInProvider,
 	type SignInTask,
 } from "../../lib/sign-in";
-import type { SyncFrom } from "../../lib/sync-from";
 import { ProviderSelect } from "../ProviderSelect";
 import { computeSmtpAutoFill } from "../settings/account-form-helpers.js";
 import { ProviderSignInStep } from "../sign-in/ProviderSignInStep";
@@ -715,7 +714,7 @@ function StepSync({
 				})
 			: null;
 
-		const body: RemitImapCreateAccountInput & Partial<SyncFrom> = {
+		const body: RemitImapCreateAccountInput = {
 			email,
 			displayName: displayName || undefined,
 			username: username !== email ? username : undefined,

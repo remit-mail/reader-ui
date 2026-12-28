@@ -183,6 +183,19 @@ describe("a provider's sign-in on the accounts page (reader#1817)", () => {
 		assert.equal(http?.to("/oauth/google/start")[0]?.body?.syncFrom, "");
 	});
 
+	test("adding the mail after all asks nothing when the server doesn't say from when", async () => {
+		const account = { ...calendarOnly(), syncFrom: undefined };
+		const dom = await mountAccounts(
+			`/settings/accounts?provider=google&connected=${account.accountId}&missingServices=Mail`,
+			{ accounts: [account], signInProviders: [GOOGLE_WITH_MAIL] },
+		);
+		await pressSignIn(dom);
+		assert.equal(dom.query('[role="radio"]'), null);
+		const [start] = http?.to("/oauth/google/start") ?? [];
+		assert.ok(start?.body);
+		assert.equal("syncFrom" in start.body, false);
+	});
+
 	test("another mailbox comes back to the account that was meant", async () => {
 		const account = calendarOnly({ state: "Ended" });
 		const dom = await mountAccounts(

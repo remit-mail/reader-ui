@@ -13,7 +13,6 @@ const make = (
 ): RemitImapThreadMessageResponse => ({
 	senderTrust: "unknown",
 	status: "active",
-	syncStatus: "pending",
 	abandonedMutation: "none",
 	spamVerdict: { state: "NotChecked" },
 	spamCleared: false,

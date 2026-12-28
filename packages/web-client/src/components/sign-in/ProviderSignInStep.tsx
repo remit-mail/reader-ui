@@ -17,7 +17,6 @@ import {
 	type SignInTask,
 	servicesText,
 } from "../../lib/sign-in";
-import type { SyncFrom } from "../../lib/sync-from";
 import { type Flow, FlowStep, useStepKeys } from "../onboarding/FlowStep";
 import { useProviderSignIn } from "./useProviderSignIn";
 
@@ -43,9 +42,7 @@ export function ProviderSignInStep({
 	const email = account?.email ?? task.email;
 	const [services, setServices] = useState(task.services);
 	const [nothingTicked, setNothingTicked] = useState(false);
-	const savedMailAge = mailAgeOf(
-		(account as (typeof account & SyncFrom) | undefined)?.syncFrom ?? "",
-	);
+	const savedMailAge = mailAgeOf(account?.syncFrom ?? "");
 	const [mailAge, setMailAge] = useState(savedMailAge);
 	const [mailAgeWrong, setMailAgeWrong] = useState<string>();
 	const { error, redirecting, start } = useProviderSignIn({
@@ -73,7 +70,10 @@ export function ProviderSignInStep({
 	const choose = !account && provider.services.length > 1;
 	const bringsNewMail =
 		services.includes("Mail") && !(account && hasMail(account));
-	const mailAgeField = bringsNewMail && (
+	// An older server doesn't say it, and "all mail" would be a guess.
+	const asksMailAge =
+		bringsNewMail && (!account || account.syncFrom !== undefined);
+	const mailAgeField = asksMailAge && (
 		<MailAgeField
 			isNew
 			value={mailAge}
