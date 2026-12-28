@@ -11,16 +11,17 @@ import {
 	MailAgeField,
 	mailAgeError,
 	mailAgeOf,
-	syncMonthsOf,
+	sameMailAge,
+	syncFromOf,
 } from "@remit/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 /** Under the mail switch of an account, or alone when it has no switch. */
 export function AccountMailAge({
-	account: { accountId, syncMonths },
+	account: { accountId, syncFrom },
 }: {
-	account: Pick<RemitImapAccountResponse, "accountId" | "syncMonths">;
+	account: Pick<RemitImapAccountResponse, "accountId" | "syncFrom">;
 }) {
 	const queryClient = useQueryClient();
 	const [edited, setEdited] = useState<MailAge>();
@@ -35,11 +36,9 @@ export function AccountMailAge({
 		},
 	});
 
-	const saved = mailAgeOf(syncMonths);
+	const saved = mailAgeOf(syncFrom);
 	const value = edited ?? saved;
-	const changed =
-		value.limited !== saved.limited ||
-		(value.limited && value.months !== saved.months);
+	const changed = !sameMailAge(value, saved);
 
 	return (
 		<form
@@ -52,7 +51,7 @@ export function AccountMailAge({
 				if (wrong || !changed || save.isPending) return;
 				save.mutate({
 					path: { accountId },
-					body: { syncMonths: syncMonthsOf(value) },
+					body: { syncFrom: syncFromOf(value) },
 				});
 			}}
 		>

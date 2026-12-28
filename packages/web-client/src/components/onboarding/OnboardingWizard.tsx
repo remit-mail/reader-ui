@@ -46,7 +46,7 @@ import {
 	ServerFields,
 	securityToApi,
 	stepsAround,
-	syncMonthsOf,
+	syncFromOf,
 	type WizardStep,
 } from "@remit/ui";
 import {
@@ -672,7 +672,7 @@ function StepSync({
 	const [createError, setCreateError] = useState<string | null>(null);
 	const hasCreatedRef = useRef(false);
 
-	const syncMonths = syncMonthsOf(mailAge) || undefined;
+	const syncFrom = syncFromOf(mailAge) || undefined;
 	const imapTls = securityToApi(imapConfig.security);
 	const smtpTls = securityToApi(smtpConfig.security);
 
@@ -719,7 +719,7 @@ function StepSync({
 				displayName: displayName || undefined,
 				username: username !== email ? username : undefined,
 				password,
-				syncMonths,
+				syncFrom,
 				imapHost: imapConfig.host,
 				imapPort: imapConfig.port,
 				imapTls: imapTls.tls,

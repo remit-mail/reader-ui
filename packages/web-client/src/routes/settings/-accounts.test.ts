@@ -162,23 +162,25 @@ describe("a provider's sign-in on the accounts page (reader#1817)", () => {
 		});
 	});
 
-	test("adding the mail after all starts from the limit the account has (reader#2199)", async () => {
-		const account = { ...calendarOnly(), syncMonths: 3 };
+	test("adding the mail after all starts from the date the account has (reader#2199)", async () => {
+		const account = {
+			...calendarOnly(),
+			syncFrom: "2025-12-28T00:00:00+01:00",
+		};
 		const dom = await mountAccounts(
 			`/settings/accounts?provider=google&connected=${account.accountId}&missingServices=Mail`,
 			{ accounts: [account], signInProviders: [GOOGLE_WITH_MAIL] },
 		);
-		const months = () =>
-			dom.query<HTMLInputElement>('input[aria-label="Months"]');
-		await dom.waitFor(() => months() !== null, "the choice");
-		assert.equal(months()?.value, "3");
+		const date = () => dom.query<HTMLInputElement>('input[type="date"]');
+		await dom.waitFor(() => date() !== null, "the choice");
+		assert.equal(date()?.value, "2025-12-28");
 		const [all, limited] = dom.queryAll('[role="radio"]');
 		assert.equal(limited?.getAttribute("aria-checked"), "true");
 
 		assert.ok(all);
 		dom.click(all);
 		await pressSignIn(dom);
-		assert.equal(http?.to("/oauth/google/start")[0]?.body?.syncMonths, 0);
+		assert.equal(http?.to("/oauth/google/start")[0]?.body?.syncFrom, "");
 	});
 
 	test("another mailbox comes back to the account that was meant", async () => {

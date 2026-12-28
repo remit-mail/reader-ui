@@ -6,7 +6,8 @@ import {
 	MailAgeField,
 	mailAgeError,
 	mailAgeOf,
-	syncMonthsOf,
+	sameMailAge,
+	syncFromOf,
 } from "@remit/ui";
 import { LoaderCircle } from "@remit/ui/icons";
 import { useState } from "react";
@@ -41,7 +42,8 @@ export function ProviderSignInStep({
 	const email = account?.email ?? task.email;
 	const [services, setServices] = useState(task.services);
 	const [nothingTicked, setNothingTicked] = useState(false);
-	const [mailAge, setMailAge] = useState(mailAgeOf(account?.syncMonths ?? 0));
+	const savedMailAge = mailAgeOf(account?.syncFrom ?? "");
+	const [mailAge, setMailAge] = useState(savedMailAge);
 	const [mailAgeWrong, setMailAgeWrong] = useState<string>();
 	const { error, redirecting, start } = useProviderSignIn({
 		provider,
@@ -87,17 +89,16 @@ export function ProviderSignInStep({
 	const submit = () => {
 		setNothingTicked(services.length === 0);
 		if (services.length === 0) return;
-		const ageWrong = bringsNewMail ? mailAgeError(mailAge) : undefined;
+		// What the account already has goes on without being sent again.
+		const newMailAge = bringsNewMail && !sameMailAge(mailAge, savedMailAge);
+		const ageWrong = newMailAge ? mailAgeError(mailAge) : undefined;
 		setMailAgeWrong(ageWrong);
 		if (ageWrong) return;
-		// A new account that takes all mail has nothing to say. One that is here
-		// can have a limit, which only a 0 takes away.
-		const syncMonths = syncMonthsOf(mailAge) || (account ? 0 : undefined);
 		start({
 			email,
 			services,
 			accountId: account?.accountId,
-			syncMonths: bringsNewMail ? syncMonths : undefined,
+			syncFrom: newMailAge ? syncFromOf(mailAge) : undefined,
 		});
 	};
 

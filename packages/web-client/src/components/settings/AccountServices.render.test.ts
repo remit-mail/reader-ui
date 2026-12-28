@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { configOperationsGetConfigOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
+import { syncFromOf } from "@remit/ui";
 import { useQuery } from "@tanstack/react-query";
 import { createElement } from "react";
 import type { SignInTask } from "../../lib/sign-in";
@@ -348,43 +349,55 @@ describe("AccountServices", () => {
 });
 
 describe("AccountMailAge (reader#2199)", () => {
-	const limitTo = (mounted: DomHarness, months: string) => {
-		const field = mounted.query<HTMLInputElement>('input[aria-label="Months"]');
-		assert.ok(field, "expected the number of months");
-		mounted.type(field, months);
+	const startFrom = (mounted: DomHarness, day: string) => {
+		const field = mounted.query<HTMLInputElement>('input[type="date"]');
+		assert.ok(field, "expected the start date");
+		mounted.type(field, day);
 	};
 
-	it("saves the limit alone, and shows Save only while it differs", async () => {
+	it("saves the date alone, and shows Save only while it differs", async () => {
 		const mounted = await mount(
 			{ ...appPassword(), imapHost: "imap.example.com" },
 			() => undefined,
 		);
 		assert.doesNotMatch(mounted.text(), /Save/);
 
-		limitTo(mounted, "3");
+		startFrom(mounted, "2025-12-28");
 		mounted.click(mounted.byText("button", "Save"));
 		await mounted.waitFor(() => !/Save/.test(mounted.text()), "the save");
 		assert.deepEqual(
 			patches().map(({ body }) => body),
-			[{ syncMonths: 3 }],
+			[{ syncFrom: syncFromOf({ limited: true, day: "2025-12-28" }) }],
 		);
 	});
 
-	it("goes back to all mail with a 0", async () => {
-		const mounted = await mount(mailAndCalendar({ syncMonths: 3 }));
+	it("goes back to all mail with an empty date", async () => {
+		const mounted = await mount(
+			mailAndCalendar({ syncFrom: "2025-12-28T00:00:00+01:00" }),
+		);
 		const [all] = mounted.queryAll('[role="radio"]');
 		assert.ok(all);
 		mounted.click(all);
 		mounted.click(mounted.byText("button", "Save"));
 		await mounted.waitFor(() => patches().length === 1, "the save");
-		assert.deepEqual(patches()[0]?.body, { syncMonths: 0 });
+		assert.deepEqual(patches()[0]?.body, { syncFrom: "" });
+	});
+
+	it("doesn't save without a date", async () => {
+		const mounted = await mount(mailAndCalendar());
+		const [, limited] = mounted.queryAll('[role="radio"]');
+		assert.ok(limited);
+		mounted.click(limited);
+		mounted.click(mounted.byText("button", "Save"));
+		assert.match(mounted.text(), /Choose a date from 1970 up to today/);
+		assert.deepEqual(patches(), []);
 	});
 
 	it("keeps what was typed when the server refuses it", async () => {
 		const mounted = await mount(mailAndCalendar(), () =>
 			httpError(400, REFUSAL),
 		);
-		limitTo(mounted, "3");
+		startFrom(mounted, "2025-12-28");
 		mounted.click(mounted.byText("button", "Save"));
 		await mounted.waitFor(
 			() => mounted.text().includes(REFUSAL),
