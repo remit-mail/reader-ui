@@ -88,7 +88,12 @@ const backend = (
 ): Responder => {
 	return (call) => {
 		if (call.path.endsWith("/organize/preview")) {
-			return { matchedCount: previewCount, messageIds: [] };
+			return {
+				matchedCount: previewCount,
+				messageIds: [],
+				startPosition: "counted",
+				nextPosition: "",
+			};
 		}
 		if (call.path.endsWith("/filters/f-1") && call.method === "PATCH") {
 			const body = call.body ?? {};
@@ -240,16 +245,15 @@ describe("FilterEditor — rule change offers the re-back-apply", () => {
 			(call) => call.path.endsWith("/organize") && call.method === "POST",
 		);
 		assert.equal(applied.length, 1);
-		// Apply carries exactly the predicate the settled preview counted.
-		assert.equal(applied[0].body?.matchOperator, "And");
-		assert.deepEqual(
-			applied[0].body?.literalClauses,
-			lastPreview.body?.literalClauses,
-		);
-		assert.deepEqual(applied[0].body?.literalClauses, [
+		// Apply covers exactly the mail that the settled preview counted.
+		const { body } = applied[0];
+		assert.equal(body?.matchOperator, "And");
+		assert.equal(body?.actionMailboxId, "mbx-receipts");
+		assert.deepEqual(body?.literalClauses, [
 			{ field: "From", value: "receipts@stripe.com" },
 			{ field: "Subject", value: "invoice" },
 		]);
+		assert.deepEqual(body, { ...lastPreview.body, startPosition: "counted" });
 	});
 });
 
@@ -391,26 +395,24 @@ describe("FilterEditor — what became of the move of existing mail", () => {
 		assert.equal(passes().length, 1);
 	});
 
-	it("isn't sure about the rest when the answer to Continue is lost", async () => {
+	it("isn't sure about the rest when the answer to Try again is lost", async () => {
 		const dom = await moveExisting(({ method }) => {
 			if (method === "POST" && passes().length > 1)
 				throw new TypeError("Failed to fetch");
 			return {
 				organizeJobId: "job-1",
-				state: "Complete",
-				matchedCount: 500,
+				state: "Failed",
+				matchedCount: 1000,
 				appliedCount: 500,
 				failedCount: 0,
-				remainingCount: 320,
-				nextPosition: "p500",
 			};
 		});
-		await dom.waitFor(() => dom.text().includes("More mail may match"));
-		dom.click(primaryButton(dom, "Continue"));
+		await dom.waitFor(() => dom.text().includes("Move failed"));
+		dom.click(primaryButton(dom, "Try again"));
 		await dom.waitFor(() =>
 			dom.text().includes("Remit isn't sure about the rest"),
 		);
-		assert.match(dom.text(), /500 of 500 moved/);
+		assert.match(dom.text(), /500 of 1,000 moved/);
 		assert.doesNotMatch(dom.text(), /Couldn't/);
 	});
 

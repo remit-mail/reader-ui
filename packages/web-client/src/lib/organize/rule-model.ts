@@ -5,7 +5,11 @@ import type {
 	PreviewCount,
 } from "@remit/ui";
 import { pickedDateToExpiresAt } from "./filter-status";
-import type { OrganizeDraft, OrganizeMatchPredicate } from "./organize-model";
+import type {
+	OrganizeAction,
+	OrganizeDraft,
+	OrganizeMatchPredicate,
+} from "./organize-model";
 
 /**
  * The clause fields the Organize editor may offer (RFC 038 D2). Gated on what
@@ -91,8 +95,12 @@ export const isEvaluablePredicate = (
  * match the same messages; a change to the key is what marks the live count
  * stale and schedules the next preview.
  */
-export const predicateSignature = (predicate: OrganizeMatchPredicate): string =>
+export const predicateSignature = (
+	predicate: OrganizeMatchPredicate,
+	action?: OrganizeAction,
+): string =>
 	JSON.stringify({
+		action,
 		operator: predicate.matchOperator,
 		clauses: predicate.literalClauses.map(
 			(clause) => `${clause.field} ${clause.value}`,
@@ -122,8 +130,10 @@ export const ruleToDraft = (rule: FilterRule): OrganizeDraft => {
 export interface PreviewState {
 	/** The last count that came back, `undefined` before the first lands. */
 	count?: number;
-	/** The ids that count was counted over, as the server bounded them. */
+	/** The first ids of that count. */
 	matchedIds?: readonly string[];
+	/** What to start a job with, so that it covers exactly the mail in that count. */
+	startPosition?: string;
 	/** The signature the {@link count} was counted for. */
 	previewedSignature?: string;
 	/** The signature the last error was raised for. */

@@ -418,9 +418,8 @@ export const stepBlockedReason = (
  *
  * `backApplyFailed` and `runStopped` are two different endings and must not be
  * confused. A back-apply that failed was run by the server, which reports how
- * many messages it could not apply the rule to. A run that stopped hit an
- * infrastructure failure part-way: the batches it never reached were never
- * sent, so nothing rejected them and nothing happened to them.
+ * many messages it could not apply the rule to. A run that stopped never
+ * reached the rest, so nothing rejected that mail and nothing happened to it.
  */
 export type RunState =
 	| "saving"
@@ -468,12 +467,6 @@ export interface RunOutcome {
 	unconfirmed?: boolean;
 	/** All mail of a second try to erase was in Trash, so that is where it is gone from. */
 	wasInTrash?: boolean;
-	/**
-	 * How many messages past this pass may still match. The mail server takes a
-	 * match in passes, and counts what is left before the rule reads it, so fewer
-	 * may be left.
-	 */
-	remaining?: number;
 }
 
 export interface RunCopy {
@@ -490,9 +483,8 @@ export interface RunCopy {
 	dismissLabel: string;
 	/**
 	 * What ending the run is called, on a state where a run is in flight. Whether
-	 * this one can be ended at all is the caller's answer — a server-side pass
-	 * runs to its own end — so the control appears only alongside
-	 * `RunStepProps.onCancelRun`.
+	 * this one can be ended at all is the caller's answer, so the control appears
+	 * only alongside `RunStepProps.onCancelRun`.
 	 */
 	cancelLabel?: string;
 	/** Offers the part that did not happen again. Absent when nothing is outstanding. */
@@ -518,7 +510,6 @@ export const runCopy = ({
 	refusal,
 	unconfirmed,
 	wasInTrash,
-	remaining = 0,
 }: RunOutcome): RunCopy => {
 	const { label, present, past } = verbCopy(verb);
 	const [appliedCount, matchedCount, failedCount] = [
@@ -537,15 +528,10 @@ export const runCopy = ({
 		failed > 0
 			? `${appliedCount} of ${matchedCount} ${done} · the mail server rejected ${failedCount}`
 			: `${appliedCount} ${done} before the run stopped`;
-	const more =
-		remaining > 0 ? ` Up to ${remaining.toLocaleString()} more may match.` : "";
 	const ruleStands = standing
 		? " The rule itself is saved and keeps working on new mail."
 		: "";
-	const retryFailed =
-		failed > 0
-			? `Retry ${failedCount}${remaining > 0 ? " and continue" : ""}`
-			: "Try again";
+	const retryFailed = failed > 0 ? `Retry ${failedCount}` : "Try again";
 	const leftAlone = (): string | undefined => {
 		if (inFlight && refusal !== undefined)
 			return `Mail you ticked in other folders wasn't moved. ${refusal} You can try again here when this is done.`;
@@ -629,22 +615,20 @@ export const runCopy = ({
 		};
 	}
 	// A run that covered everything closes the wizard. This one left mail behind:
-	// mail that was not where the request expected it, mail in other folders, or
-	// what is past the end of the pass.
+	// mail that was not where the request expected it, or mail in other folders.
 	if (state === "backApplyComplete") {
 		return {
 			...shared,
 			title: standing
-				? `Rule saved — ${applied < matched || shared.leftAlone ? "some mail stayed put" : "more mail may match"}`
+				? "Rule saved — some mail stayed put"
 				: `${past} ${appliedCount}`,
 			detail: `${
 				applied < matched
 					? `${appliedCount} of ${matchedCount} ${done}. Remit left the rest alone.`
 					: `${appliedCount} ${done}.`
-			}${more} Your mail server is still catching up, so the list can lag behind.`,
+			} Your mail server is still catching up, so the list can lag behind.`,
 			tone: "warning",
 			dismissLabel: "Done",
-			retryLabel: remaining > 0 ? "Continue" : undefined,
 		};
 	}
 	if (state === "backApplyFailed") {
@@ -653,7 +637,7 @@ export const runCopy = ({
 			title: standing
 				? "Rule saved — some mail stayed put"
 				: `Not everything was ${done}`,
-			detail: `${reached}.${more}${ruleStands}`,
+			detail: `${reached}.${ruleStands}`,
 			tone: "warning",
 			dismissLabel: "Close",
 			retryLabel: retryFailed,
@@ -676,7 +660,7 @@ export const runCopy = ({
 					? "Rule saved — Remit isn't sure about the rest"
 					: "Rule saved — some mail stayed put",
 			detail: standing
-				? `${failed > 0 ? `${appliedCount} of ${matchedCount}` : appliedCount} ${done}. ${refusal === undefined ? inDoubt : refused}${more}${ruleStands}`
+				? `${failed > 0 ? `${appliedCount} of ${matchedCount}` : appliedCount} ${done}. ${refusal === undefined ? inDoubt : refused}${ruleStands}`
 				: `${appliedCount} of ${matchedCount} ${done}. ${refusal === undefined ? "The rest were not sent, apart from the ones already on their way when the run stopped — those may still have gone through." : refused}`,
 			tone: "warning",
 			dismissLabel: "Close",
@@ -691,7 +675,7 @@ export const runCopy = ({
 				: standing
 					? "Rule saved — couldn't go on with the rest"
 					: "Couldn't go on with the rest",
-			detail: `${reached}${failed > 0 && !unconfirmed ? ", which are still where they were" : ""}.${more}${ruleStands}${unconfirmed ? " The server didn't confirm the next pass." : ""} ${refusal ?? "Check your connection and try again."}`,
+			detail: `${reached}${failed > 0 && !unconfirmed ? ", which are still where they were" : ""}.${ruleStands}${unconfirmed ? " The server didn't confirm the next pass." : ""} ${refusal ?? "Check your connection and try again."}`,
 			tone: "warning",
 			dismissLabel: "Close",
 			retryLabel: retryFailed,

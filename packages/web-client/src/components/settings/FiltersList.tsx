@@ -16,17 +16,9 @@ const runStatusLine = (status: FilterRunStatus): string | undefined => {
 		case "running":
 			return "Running over the inbox…";
 		case "done":
-			return [
-				status.matched > 0
-					? `Done. Filed ${status.applied} of ${status.matched} matching messages in the inbox.`
-					: status.remaining > 0
-						? "Nothing has matched yet."
-						: `Done. Nothing ${status.isContinued ? "more" : "in the inbox"} matched.`,
-				status.remaining > 0 &&
-					`Up to ${formatNumber(status.remaining)} more may match. Run it again to go on.`,
-			]
-				.filter(Boolean)
-				.join(" ");
+			return status.matched > 0
+				? `Done. Filed ${formatNumber(status.applied)} of ${formatNumber(status.matched)} matching messages in the inbox.`
+				: "Done. Nothing in the inbox matched.";
 		case "failed":
 			return undefined;
 	}

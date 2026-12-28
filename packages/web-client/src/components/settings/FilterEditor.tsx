@@ -81,7 +81,11 @@ export function FilterEditor({
 	const [offerReapply, setOfferReapply] = useState(false);
 	const nextClauseId = useRef(0);
 
-	const { count: preview } = useRulePreview(accountId, rulePredicate(rule));
+	const { count: preview, startPosition } = useRulePreview(
+		accountId,
+		rulePredicate(rule),
+		{ moveMailboxId: rule.moveMailboxId, labelId: rule.labelId },
+	);
 	const update = useUpdateFilter(accountId, filter.filterId);
 	const organizeJob = useOrganizeJob(accountId);
 	const { createFolderIn } = useCreateMailbox(accountId);
@@ -194,7 +198,7 @@ export function FilterEditor({
 		update.updateFilter(body);
 	};
 
-	const reapply = () => organizeJob.start(ruleToDraft(rule));
+	const reapply = () => organizeJob.start(ruleToDraft(rule), startPosition);
 
 	const { progress, failure } = organizeJob;
 	// A count that failed, or that is still on its way, says nothing about the mail
@@ -205,8 +209,7 @@ export function FilterEditor({
 		(update.isSuccess && (!offerReapply || nothingToMove)) ||
 		(organizeJob.isDone &&
 			progress.state !== "Failed" &&
-			progress.failedCount === 0 &&
-			progress.remainingCount === 0);
+			progress.failedCount === 0);
 	useEffect(() => {
 		if (finished) onClose();
 	}, [finished, onClose]);
@@ -217,9 +220,7 @@ export function FilterEditor({
 				progress={progress}
 				isDone={organizeJob.isDone && !finished}
 				failure={failure}
-				onContinue={() =>
-					organizeJob.start(ruleToDraft(rule), organizeJob.resumeFrom)
-				}
+				onRetry={reapply}
 				onCheckAgain={organizeJob.refreshStatus}
 				onClose={onClose}
 			/>
@@ -370,18 +371,18 @@ function ReapplyProgress({
 	progress,
 	isDone,
 	failure,
-	onContinue,
+	onRetry,
 	onCheckAgain,
 	onClose,
 }: {
 	progress: ReturnType<typeof useOrganizeJob>["progress"];
 	isDone: boolean;
 	/**
-	 * Why the next pass could not be started, with the counts of the one before.
+	 * Why another try could not be started, with the counts of the one before.
 	 * Or why the app can't read how far this one is.
 	 */
 	failure: OrganizeJobFailure | undefined;
-	onContinue: () => void;
+	onRetry: () => void;
 	onCheckAgain: () => void;
 	onClose: () => void;
 }) {
@@ -411,13 +412,11 @@ function ReapplyProgress({
 			</Empty>
 		);
 	const failed = progress.state === "Failed";
-	const remaining = progress.remainingCount;
 	const outcome = [
 		`${formatNumber(progress.appliedCount)} of ${formatNumber(progress.matchedCount)} moved`,
 		progress.failedCount > 0 &&
 			` · ${formatNumber(progress.failedCount)} failed`,
 		".",
-		remaining > 0 && ` Up to ${formatNumber(remaining)} more may match.`,
 	]
 		.filter(Boolean)
 		.join("");
@@ -438,16 +437,13 @@ function ReapplyProgress({
 				title: "Move failed",
 				reason: progress.errorMessage || "Something went wrong.",
 			};
-		if (progress.failedCount > 0)
-			return {
-				title: "Some mail stayed put",
-				reason: progress.errorMessage,
-				isWarning: true,
-			};
-		return { title: "More mail may match", isWarning: true };
+		return {
+			title: "Some mail stayed put",
+			reason: progress.errorMessage,
+			isWarning: true,
+		};
 	};
 	const { title, reason, isWarning } = ending();
-	const isRetry = failed || progress.failedCount > 0;
 	return (
 		<div className="p-6">
 			<SeverityAlert
@@ -460,9 +456,9 @@ function ReapplyProgress({
 				<Button
 					size="sm"
 					className="min-h-11 desktop:min-h-7"
-					onClick={onContinue}
+					onClick={onRetry}
 				>
-					{isRetry ? "Try again" : "Continue"}
+					Try again
 				</Button>
 				<LeaveButton label="Done" onClick={onClose} />
 			</SeverityAlert>

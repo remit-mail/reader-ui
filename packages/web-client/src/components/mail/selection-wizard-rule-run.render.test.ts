@@ -225,11 +225,11 @@ it("keeps refused mail apart from the rest when the next pass gets no answer", a
 	const { mounted, press } = await saveRule(
 		({ method }) => {
 			if (method === "POST") throw new TypeError("Failed to fetch");
-			return { remainingCount: 320, nextPosition: "p500" };
+			return { state: "Failed" };
 		},
 		() => httpError(403, "That folder is read only."),
 	);
-	await press("Retry 1");
+	await press("Try again");
 	await mounted.waitFor(() =>
 		mounted.text().includes("Remit isn't sure about the rest"),
 	);
@@ -239,52 +239,6 @@ it("keeps refused mail apart from the rest when the next pass gets no answer", a
 	);
 	assert.match(mounted.text(), /Not organizedAlice/);
 	assert.doesNotMatch(mounted.text(), /Not confirmed/);
-});
-
-it("goes on where a pass ended, and closes once nothing is left", async () => {
-	const { mounted, requests, press, finished } = await saveRule(
-		({ method, path }) =>
-			method === "POST" || path.endsWith("/next")
-				? { organizeJobId: "next" }
-				: { remainingCount: 320, nextPosition: "p500" },
-		() => ({ successCount: 1, failureCount: 0 }),
-	);
-	await mounted.waitFor(() => mounted.text().includes("Up to 320 more"));
-	assert.equal(finished(), false);
-	await press("Continue");
-	await mounted.waitFor(finished);
-	const [pass] = requests.to("/organize").filter(isPost);
-	assert.equal(pass?.body?.filterId, "filter");
-	assert.equal(pass?.body?.startPosition, "p500");
-	assert.equal(requests.to("/messages/move").length, 1);
-});
-
-it("still offers to go on when the status of a finished pass can't be read again", async () => {
-	let offline = false;
-	const { mounted } = await saveRule(
-		() => {
-			if (offline) throw new TypeError("Failed to fetch");
-			return { remainingCount: 320, nextPosition: "p500" };
-		},
-		() => ({ successCount: 1, failureCount: 0 }),
-	);
-	await mounted.waitFor(() => mounted.text().includes("Up to 320 more"));
-	offline = true;
-	void mounted.queryClient.invalidateQueries();
-	await mounted.waitFor(() =>
-		mounted.queryClient
-			.getQueryCache()
-			.getAll()
-			.some(
-				({ state }) =>
-					state.status === "error" &&
-					(state.data as { state?: string } | undefined)?.state === "Complete",
-			),
-	);
-	await mounted.flush();
-	assert.match(mounted.text(), /Up to 320 more/);
-	assert.match(mounted.text(), /Continue/);
-	assert.doesNotMatch(mounted.text(), /no longer there|first try/);
 });
 
 it("saves a rule once when the answer to the first try is lost", async () => {

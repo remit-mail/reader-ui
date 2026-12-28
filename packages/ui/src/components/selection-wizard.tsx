@@ -830,15 +830,13 @@ export interface RunStepProps {
 	unconfirmed?: boolean;
 	/** All mail of a second try to erase was in Trash. */
 	wasInTrash?: boolean;
-	/** How many messages past this pass may still match. */
-	remaining?: number;
 	onRetry: () => void;
 	onDismiss: () => void;
 	/**
 	 * Ends the run. Leaving the screen and ending the run are two intents and
 	 * two presses: the screen says the run keeps going once it is closed, so
 	 * stopping it has to be asked for. Supplied only where there is something
-	 * to stop — a server-side pass runs to its own end.
+	 * to stop.
 	 */
 	onCancelRun?: () => void;
 }
@@ -854,7 +852,6 @@ const runOutcomeOf = (props: RunStepProps): RunOutcome => ({
 	refusal: props.refusal,
 	unconfirmed: props.unconfirmed,
 	wasInTrash: props.wasInTrash,
-	remaining: props.remaining,
 });
 
 const runIcon = (tone: RunCopy["tone"]): ReactNode => {

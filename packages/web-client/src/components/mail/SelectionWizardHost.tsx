@@ -67,10 +67,13 @@ import { NO_JUNK_FOLDER_REASON } from "../../lib/junk-destination";
 import { useMailContext } from "../../lib/mail-context";
 import { buildMoveOptions, folderDelimiter } from "../../lib/move-options";
 import {
+	AS_READ,
 	buildWizardDraft,
+	type OrganizeAction,
 	type OrganizeMatchPredicate,
 	type OrganizeScope,
 	organizeScopeFor,
+	TO_TRASH,
 } from "../../lib/organize/organize-model";
 import {
 	normalizeClauseValue,
@@ -80,9 +83,11 @@ import { searchRuleAccountId } from "../../lib/organize/search-to-rule";
 import { useSearchConversion } from "../../lib/search-conversion";
 import type { WizardSelectionMessage } from "../../lib/wizard-selection";
 import { useWizardEntryValue, useWizardStep } from "../../routing";
+import { isFolderRoleRefusal } from "../ui/folder-role-refusal";
 import { bulkRunReport, isLeftInDoubt } from "./bulk-run-state";
 import { useDeleteConfirm } from "./DeleteConfirmProvider";
 import { organizeRunState, savedRuleRun } from "./organize-run-state";
+import { useRoleAppointmentPrompt } from "./RoleAppointmentPromptProvider";
 import {
 	retryIntent,
 	runIsInFlight,
@@ -219,8 +224,6 @@ interface RunSnapshot {
 	applied: number;
 	failed: number;
 	failures: readonly WizardMessage[];
-	/** How many messages past a server-side pass may still match. */
-	remaining?: number;
 	/**
 	 * Why a commit never started, when the reason is one the same commit cannot
 	 * get past. Carried to the run screen, which states it and offers no retry
@@ -269,13 +272,19 @@ const bulkActionFor = (
 };
 
 /**
- * Whether the properties match is applied by the server's own pass rather than over
- * the ids it matched. The back-apply job carries a move and nothing else, so
- * Move, Junk and Organize hand it the whole match; Delete and Mark read have no
- * server-side pass and act on the ids the preview matched.
+ * What the server does to a match by its properties, or `undefined` when there is no
+ * folder to file it in. A delete goes to Trash, and never erases.
  */
-const widenedRunsAsJob = (verb: Verb): boolean =>
-	verb === "move" || verb === "junk" || verb === "organize";
+const matchActionFor = (
+	verb: Verb,
+	moveMailboxId: string | undefined,
+	junkMailboxId: string | undefined,
+): OrganizeAction | undefined => {
+	if (verb === "delete") return { moveMailboxId: TO_TRASH };
+	if (verb === "markRead") return { labelId: AS_READ };
+	const destination = verb === "junk" ? junkMailboxId : moveMailboxId;
+	return destination ? { moveMailboxId: destination } : undefined;
+};
 
 /**
  * The commit pressed with nowhere for the mail to go. A verb that files mail
@@ -418,13 +427,14 @@ function SelectionWizardSession({
 		}),
 		[draft.clauses, draft.matchOperator],
 	);
-	// The count and the ids both come from the server, never from paging the list
-	// in the browser (#477 5.3). The ticked list is its own count, so no request
-	// is made for it.
-	const { count: previewCount, matchedIds } = useRulePreview(
-		previewed ? accountId : undefined,
-		predicate,
-	);
+	const matchAction = matchActionFor(verb, draft.moveMailboxId, junkMailboxId);
+	// The count comes from the server, and the job covers exactly the mail in it.
+	// The ticked list is its own count, so no request is made for it.
+	const {
+		count: previewCount,
+		matchedIds,
+		startPosition,
+	} = useRulePreview(previewed ? accountId : undefined, predicate, matchAction);
 	const matchSample = useMatchSample(previewed ? matchedIds : []);
 
 	// The messages the question is about, which are the ones the commit sends.
@@ -434,6 +444,7 @@ function SelectionWizardSession({
 	const count: MatchCount = previewed
 		? previewCount
 		: { status: "ready", count: rows.length };
+	const countedMatches = count.status === "ready" ? count.count : 0;
 
 	const { folders: accountFolders } = useAccountFolders(accountId);
 	const folderAppointments = useFolderAppointments(accountId);
@@ -671,12 +682,8 @@ function SelectionWizardSession({
 		],
 	);
 
-	const {
-		start: startJob,
-		startForFilter,
-		watch: watchJob,
-		resumeFrom,
-	} = organizeJob;
+	const { start: startJob, startForFilter, watch: watchJob } = organizeJob;
+	const { requestAppointment } = useRoleAppointmentPrompt();
 	const { createFilterAsync } = createFilter;
 
 	const sendCommit = useCallback(() => {
@@ -716,15 +723,26 @@ function SelectionWizardSession({
 			});
 			return;
 		}
-		if (scope === "all-like-these" && widenedRunsAsJob(verb)) {
-			startJob(organizeDraft, resumeFrom);
-			return;
-		}
-		// A widened match is resolved by the account's own preview, so every id it
-		// returned belongs to the account the wizard is scoped to. The preview reads
-		// every folder and names none, so a widened delete never erases.
-		if (scope !== "just-these") {
-			void runBulk(matchedIds);
+		if (scope === "all-like-these") {
+			if (!matchAction) {
+				void runBulk([]);
+				return;
+			}
+			const startMatch = (): void =>
+				startJob(
+					{ ...organizeDraft, ...matchAction },
+					startPosition,
+					(error) => {
+						const refusal = isFolderRoleRefusal(error);
+						if (!refusal) return;
+						requestAppointment({
+							...refusal,
+							action: { kind: "delete", count: countedMatches },
+							onAppointed: async () => startMatch(),
+						});
+					},
+				);
+			startMatch();
 			return;
 		}
 		void runBulk(confirmedRows.current ?? rows);
@@ -732,15 +750,16 @@ function SelectionWizardSession({
 		escalated,
 		door,
 		named,
-		verb,
 		rows,
-		matchedIds,
+		matchAction,
+		countedMatches,
+		startPosition,
 		createFilterAsync,
 		watchJob,
 		startForFilter,
 		outsideInbox,
 		startJob,
-		resumeFrom,
+		requestAppointment,
 		runBulk,
 	]);
 
@@ -822,6 +841,7 @@ function SelectionWizardSession({
 				isRunning: organizeJob.isRunning,
 				isDone: organizeJob.isDone,
 				isFailed: progress.state === "Failed",
+				isStopped: progress.state === "Stopped",
 				failedCount: progress.failedCount,
 				ruleSaved,
 			});
@@ -834,30 +854,32 @@ function SelectionWizardSession({
 			}
 			return {
 				state,
-				matched: progress.matchedCount,
+				// The job finds its mail page by page, and the person was asked about all
+				// of it.
+				matched: ruleSaved
+					? progress.matchedCount
+					: Math.max(progress.matchedCount, countedMatches),
 				applied: progress.appliedCount,
 				failed:
 					state === "backApplyFailed" || state === "backApplyRestartFailed"
 						? progress.failedCount
 						: 0,
 				failures: [],
-				remaining: progress.remainingCount,
 				unconfirmed,
 				refusal,
 			};
 		},
-		[organizeJob],
+		[organizeJob, countedMatches],
 	);
 
-	// Every row the wizard has seen a description of, so a run that names what it
-	// did not reach can name it rather than listing an id.
-	const rowsById = useMemo(() => {
-		const known = new Map<string, WizardMessage>();
-		for (const message of [...rows, ...matchSample.messages]) {
-			known.set(message.id, message);
-		}
-		return known;
-	}, [rows, matchSample.messages]);
+	// So a run that names what it did not reach can name it rather than listing an id.
+	const rowsById = useMemo(
+		() =>
+			new Map<string, WizardMessage>(
+				rows.map((message) => [message.id, message]),
+			),
+		[rows],
+	);
 
 	const runProgress = escalated ? escalatedProgress : bulk.progress;
 
@@ -919,7 +941,7 @@ function SelectionWizardSession({
 				bulkRun ? bulkSnapshot() : undefined,
 			);
 		}
-		if (committedScope === "all-like-these" && widenedRunsAsJob(verb)) {
+		if (committedScope === "all-like-these" && !bulkRun) {
 			return jobSnapshot(false);
 		}
 		return bulkSnapshot();
@@ -955,15 +977,13 @@ function SelectionWizardSession({
 					unreached.has(typeof target === "string" ? target : target.id),
 				),
 			);
-			const job = jobSnapshot(true);
-			if (job.state === "backApplyComplete" && !job.remaining) return;
+			if (jobSnapshot(true).state === "backApplyComplete") return;
 		}
 		const intent = retryIntent({
 			runState: run.state,
 			committedScope,
 			createFilterFailed: createFilter.isError,
 			backApplyPending: createdFilter !== undefined,
-			widenRunsAsJob: widenedRunsAsJob(verb),
 			failedIds: bulkRun?.outcome?.failedIds ?? [],
 			sent: bulkRun?.sent ?? selection,
 		});
@@ -979,11 +999,7 @@ function SelectionWizardSession({
 				sendCommit();
 				return;
 			case "startBackApply":
-				if (createdFilter)
-					organizeJob.startForFilter(
-						createdFilter.filterId,
-						organizeJob.resumeFrom,
-					);
+				if (createdFilter) startForFilter(createdFilter.filterId);
 				return;
 			case "waitOnJob":
 				return;
@@ -1017,16 +1033,16 @@ function SelectionWizardSession({
 		current === "run" &&
 		run.state === "backApplyComplete" &&
 		run.failed === 0 &&
-		!run.remaining &&
 		run.failureReason === undefined;
 	useEffect(() => {
 		if (finished) dismiss();
 	}, [finished, dismiss]);
 
 	const { stop: stopBulk } = bulk;
-	const stopRun = useCallback(() => {
-		stopRunner(escalated, stopBulk);
-	}, [escalated, stopBulk]);
+	const stopRun = (() => {
+		if (runIsInFlight(bulkRun)) return () => stopRunner(escalated, stopBulk);
+		return committedScope === "all-like-these" ? organizeJob.stop : undefined;
+	})();
 
 	// Hardware back on the run screen leaves the wizard, the movement the header
 	// arrow and the footer already make there (`backExits`). Run is an ordinary
@@ -1147,10 +1163,9 @@ function SelectionWizardSession({
 					refusal: run.refusal,
 					unconfirmed: run.unconfirmed,
 					wasInTrash: run.wasInTrash,
-					remaining: run.remaining,
 					onRetry: retry,
 					onDismiss: dismiss,
-					onCancelRun: runIsInFlight(bulkRun) ? stopRun : undefined,
+					onCancelRun: stopRun,
 				}}
 			/>
 		</WizardOverlay>

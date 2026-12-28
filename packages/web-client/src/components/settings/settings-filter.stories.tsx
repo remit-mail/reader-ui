@@ -386,18 +386,3 @@ export const MoveProgressUnknownOnThePhone: Story = {
 	...MoveProgressUnknown,
 	globals: PHONE,
 };
-
-export const MoreMayMatch: Story = {
-	...EditStandingRule,
-	parameters: afterMove(starts, {
-		matchedCount: 500,
-		appliedCount: 500,
-		remainingCount: 320,
-		nextPosition: "p500",
-	}),
-	play: async () => {
-		const page = await moveExisting();
-		await expect(await page.findByText("More mail may match")).toBeVisible();
-		await expect(page.getByRole("button", { name: "Continue" })).toBeVisible();
-	},
-};

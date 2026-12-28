@@ -6,8 +6,6 @@ interface RunReading {
 	matched: number;
 	applied: number;
 	failed: number;
-	/** How many messages past the pass may still match. */
-	remaining?: number;
 	/** Why the run never started, when sending it again cannot get past it. */
 	failureReason?: string;
 	/** What the server said when it refused a call. */
@@ -55,7 +53,6 @@ export const savedRuleRun = <T extends RunReading>(
 			job.state === "backApplyComplete" || job.failed > 0
 				? job.failed + direct.failed
 				: 0,
-		remaining: job.remaining,
 		// A refusal speaks for the ticked mail only. The job may be moving the rest.
 		unconfirmed: direct.unconfirmed || job.unconfirmed,
 	};
@@ -69,6 +66,8 @@ export interface OrganizeJobReading {
 	isDone: boolean;
 	/** The job ended as failed, which says nothing about single messages. */
 	isFailed: boolean;
+	/** The person ended the job before its last page. */
+	isStopped: boolean;
 	failedCount: number;
 	/**
 	 * The pass belongs to a rule that already saved, so a pass that never started
@@ -93,6 +92,7 @@ export const organizeRunState = ({
 	isRunning,
 	isDone,
 	isFailed,
+	isStopped,
 	failedCount,
 	ruleSaved,
 }: OrganizeJobReading): RunState => {
@@ -100,6 +100,7 @@ export const organizeRunState = ({
 	if (failure?.kind === "startFailed") {
 		return ruleSaved ? "backApplyStartFailed" : "commitFailed";
 	}
+	if (isStopped) return "runStopped";
 	if (isDone)
 		return isFailed || failedCount > 0
 			? "backApplyFailed"
