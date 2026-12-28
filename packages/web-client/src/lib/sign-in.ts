@@ -46,8 +46,8 @@ export const sharedServicesOf = (
  * no server settings and no sender. Mail that was turned off still counts.
  */
 export const hasMail = (account: SignedInAccount): boolean =>
-	account.syncedServices.includes("Mail") ||
-	sharedServicesOf(account).includes("Mail");
+	sharedServicesOf(account).includes("Mail") ||
+	account.syncedServices.includes("Mail");
 
 /** The accounts the mail screens show. */
 export const mailAccountsOf = (

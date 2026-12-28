@@ -7,7 +7,6 @@ export {
 export { AccountMenu } from "./components/account-menu.js";
 export {
 	ACCOUNT_SERVICE_EMPTY_MESSAGE,
-	ACCOUNT_SERVICE_ROWS,
 	type AccountService,
 	AccountServiceChoice,
 } from "./components/account-service-choice.js";
