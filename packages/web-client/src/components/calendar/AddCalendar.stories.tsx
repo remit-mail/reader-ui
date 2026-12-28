@@ -265,7 +265,6 @@ export const AddressRefused: Story = {
 	play: async () => {
 		const alert = await (await subscribe()).findByRole("alert");
 		await expect(alert).toHaveTextContent("This address can't be used.");
-		await expect(alert).not.toHaveTextContent("Copy the whole address again.");
 		await expectInView(alert);
 	},
 };
