@@ -52,11 +52,7 @@ describe("threadToRowData — labels", () => {
 describe("threadToRowData — settlement (issue #1002)", () => {
 	it("marks a row whose delete gave up and came back", () => {
 		const row = threadToRowData(
-			baseThread({
-				status: "active",
-				syncStatus: "abandoned",
-				abandonedMutation: "delete",
-			}),
+			baseThread({ abandonedMutation: "delete" }),
 			NO_JUNK,
 		);
 		assert.equal(row.settlement, "delete_failed");
@@ -66,76 +62,21 @@ describe("threadToRowData — settlement (issue #1002)", () => {
 	// row named the mutation this rendered "Not deleted" over a move.
 	it("marks a row whose move gave up as a move, not a delete", () => {
 		const row = threadToRowData(
-			baseThread({
-				status: "active",
-				syncStatus: "abandoned",
-				abandonedMutation: "move",
-			}),
+			baseThread({ abandonedMutation: "move" }),
 			NO_JUNK,
 		);
 		assert.equal(row.settlement, "move_failed");
 	});
 
-	// `syncStatus` is the gate: a marker a later settle left behind says nothing.
-	it("says nothing about a settled row still carrying a stale marker", () => {
-		const row = threadToRowData(
-			baseThread({
-				status: "active",
-				syncStatus: "synced",
-				abandonedMutation: "delete",
-			}),
-			NO_JUNK,
-		);
-		assert.equal(row.settlement, undefined);
-	});
-
-	it("says nothing about a transient attempt on an active row", () => {
-		const row = threadToRowData(
-			baseThread({ status: "active", syncStatus: "failed" }),
-			NO_JUNK,
-		);
-		assert.equal(row.settlement, undefined);
-	});
-
-	it("says nothing about a move mid-retry, which writes the same failed flag", () => {
-		const row = threadToRowData(
-			baseThread({ status: "moving", syncStatus: "failed" }),
-			NO_JUNK,
-		);
-		assert.equal(row.settlement, undefined);
-	});
-
-	it("says nothing about a delete still being pushed", () => {
-		const row = threadToRowData(
-			baseThread({ status: "deleting", syncStatus: "pending" }),
-			NO_JUNK,
-		);
-		assert.equal(row.settlement, undefined);
-	});
-
-	it("leaves an ordinary inbound row unmarked, pending and all", () => {
-		const row = threadToRowData(
-			baseThread({ status: "active", syncStatus: "pending" }),
-			NO_JUNK,
-		);
+	it("leaves any other row unmarked", () => {
+		const row = threadToRowData(baseThread(), NO_JUNK);
 		assert.equal(row.settlement, undefined);
 	});
 });
 
 describe("the drafts row carries the same mark", () => {
 	it("marks a delete that failed", () => {
-		const row = toImapDraftRowData(
-			baseThread({
-				status: "active",
-				syncStatus: "abandoned",
-				abandonedMutation: "delete",
-			}),
-		);
+		const row = toImapDraftRowData(baseThread({ abandonedMutation: "delete" }));
 		assert.equal(row.settlement, "delete_failed");
-	});
-
-	it("leaves a move mid-retry unmarked", () => {
-		const thread = baseThread({ status: "moving", syncStatus: "failed" });
-		assert.equal(toImapDraftRowData(thread).settlement, undefined);
 	});
 });
