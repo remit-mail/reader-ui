@@ -20,6 +20,8 @@ export interface WebClientPresetOptions {
 	runtimeConfig?: RawRuntimeConfig & Record<string, unknown>;
 	/** The commit the bundle names; GITHUB_SHA or `git rev-parse HEAD` otherwise. */
 	commit?: string;
+	/** The reader release the host is made of, by its tag, such as `v0.59.0`. */
+	release?: string;
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -92,6 +94,7 @@ const indexHtml = (entry: string): Plugin => {
  */
 const runtimeConfigFile = (
 	commit: string,
+	release: string | undefined,
 	runtimeConfig?: RawRuntimeConfig & Record<string, unknown>,
 ): Plugin => {
 	const assign = (body: string): string =>
@@ -132,7 +135,7 @@ const runtimeConfigFile = (
 			this.emitFile({
 				type: "asset",
 				fileName: "config.js",
-				source: `${config}window.__REMIT_CONFIG__.build = ${JSON.stringify({ commit, time: BUILD_TIME, entry: base + entry.fileName })};\n`,
+				source: `${config}window.__REMIT_CONFIG__.build = ${JSON.stringify({ commit, release, time: BUILD_TIME, entry: base + entry.fileName })};\n`,
 			});
 		},
 	};
@@ -184,11 +187,12 @@ export const webClientPreset = ({
 	entry,
 	runtimeConfig,
 	commit = resolveGitSha(),
+	release,
 	pwa,
 }: WebClientPresetOptions): UserConfig => ({
 	plugins: [
 		indexHtml(entry),
-		runtimeConfigFile(commit, runtimeConfig),
+		runtimeConfigFile(commit, release, runtimeConfig),
 		routes(),
 		react(),
 		tailwindcss(),

@@ -23,6 +23,7 @@ import {
 	testOfflineChoice,
 	testOfflineReading,
 } from "./offline-consumer.ts";
+import { testOfflineOffer } from "./offline-offer-consumer.ts";
 
 declare global {
 	interface Window {
@@ -1288,6 +1289,14 @@ try {
 			serving = upgraded ? next : dist;
 		},
 	});
+	// A self-hosted server adds how it serves https to the built file.
+	signedIn = true;
+	await testOfflineOffer(server, (upgraded) => {
+		serving = upgraded ? next : dist;
+		heldConfig = `${readFileSync(join(serving, "config.js"), "utf8")}window.__REMIT_CONFIG__.tlsMode = "internal";\n`;
+	});
+	signedIn = false;
+	heldConfig = undefined;
 	await testOfflineReading(origin, {
 		signIn: (value) => {
 			signedIn = value;

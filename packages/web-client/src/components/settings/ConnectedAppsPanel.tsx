@@ -20,9 +20,11 @@ import {
 } from "../../lib/bug-report";
 import { whyItFailed } from "../../lib/error-classifier";
 import { formatDatePreset } from "../../lib/format";
+import { getRuntimeConfig } from "../../runtime-config";
 import { SettingsOffline } from "./SettingsOffline";
 
 function ConnectorMissing() {
+	const hasRemitCommand = getRuntimeConfig().updateMode === "self";
 	return (
 		<div className="space-y-3 text-dense text-muted-foreground">
 			<p className="font-medium text-foreground">
@@ -30,16 +32,19 @@ function ConnectorMissing() {
 			</p>
 			<p>
 				Apps such as Claude reach your mail through remit's connector, which is
-				off until someone turns it on. The person who runs this server does that
-				with one command on the server:
+				off here.
 			</p>
-			<code className="block rounded-md bg-muted px-2.5 py-2 text-xs text-foreground wrap-anywhere">
-				remit mcp enable https://mcp.example.com
-			</code>
-			<p>
-				Put in an address that is only for the connector and leads to the same
-				server.
-			</p>
+			{hasRemitCommand && (
+				<>
+					<p>
+						The person who runs this server turns it on with one command on the
+						server:
+					</p>
+					<code className="block rounded-md bg-muted px-2.5 py-2 text-xs text-foreground wrap-anywhere">
+						remit mcp enable
+					</code>
+				</>
+			)}
 		</div>
 	);
 }

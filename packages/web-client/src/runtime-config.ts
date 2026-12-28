@@ -26,6 +26,10 @@ export interface RumConfig {
  */
 export type TlsMode = "internal" | "acme" | "tailscale" | "off";
 
+/**
+ * "self" is a server that somebody runs with the `remit` command. "managed" is a
+ * host that updates itself, where nobody who uses the app has that command.
+ */
 export type UpdateMode = "self" | "managed";
 
 const DEFAULT_ISSUES_URL = "https://github.com/remit-mail/reader/issues/new";
@@ -61,7 +65,7 @@ export interface RemitRuntimeConfig {
 
 export interface RawRuntimeConfig {
 	/** The build that wrote this file; the vite preset adds it. */
-	build?: { commit: string; time: string; entry: string };
+	build?: { commit: string; release?: string; time: string; entry: string };
 	apiUrl?: string;
 	externalImageProxyUrl?: string;
 	appOrigin?: string;
