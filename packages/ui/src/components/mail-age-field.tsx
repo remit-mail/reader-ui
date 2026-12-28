@@ -119,7 +119,7 @@ export function MailAgeField({
 					<FieldDescription id={`${id}-note`}>
 						{isNew
 							? "Older mail isn't in Remit's lists or search. The mail server keeps everything, and you can change this later."
-							: "No older mail comes in, but older mail already in Remit stays for now. The mail server keeps everything."}
+							: "No older mail comes in, and older mail may leave Remit's lists and search. The mail server keeps everything."}
 					</FieldDescription>
 				</FieldContent>
 			</Field>
