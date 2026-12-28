@@ -1,6 +1,4 @@
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
-import { abandonedMutationOf } from "@remit/data-ports/message-settlement";
-import { MessageMutation } from "@remit/domain-enums";
 import { MessageSettlementNotice, messageSettlementCopy } from "@remit/ui";
 import { useCallback, useMemo } from "react";
 import { useCloseRemovedThread } from "../../hooks/useCloseRemovedThread";
@@ -12,6 +10,7 @@ import {
 	buildGitHubIssueUrl,
 } from "../../lib/bug-report";
 import { asOpened } from "../../lib/opened-folders";
+import { rowSettlement } from "../../lib/row-settlement";
 import { useOpenThreadPath } from "../../routing";
 import { MoveToTrigger } from "./MoveToTrigger";
 
@@ -25,8 +24,7 @@ import { MoveToTrigger } from "./MoveToTrigger";
  * `POST /messages/delete` re-drives it against the folder the server actually
  * holds it in. A move cannot retry that way — the destination the give-up
  * discarded is on no row — so its retry is the same folder picker every other
- * move goes through, which asks for one. Every other give-up gets no treatment;
- * `abandonedMutationOf` says which and why.
+ * move goes through, which asks for one.
  *
  * The picker needs an account to scope its folder list to, and the caller's
  * `accountId` is absent on every row that came from a per-mailbox endpoint and
@@ -45,13 +43,7 @@ export function MessageSettlementAlert({
 	accountId: string | undefined;
 	className?: string;
 }) {
-	const abandoned = abandonedMutationOf(threadMessage);
-	const settlement =
-		abandoned === MessageMutation.delete
-			? ("delete_failed" as const)
-			: abandoned === MessageMutation.move
-				? ("move_failed" as const)
-				: undefined;
+	const { settlement } = rowSettlement(threadMessage);
 
 	// Only a mutation that gave up, and only where the caller has no account of its
 	// own, has anything to resolve — so every other row subscribes to nothing.
@@ -103,7 +95,7 @@ export function MessageSettlementAlert({
 				? buildGitHubIssueUrl(
 						buildBugReportContext({
 							title: messageSettlementCopy[settlement].title,
-							errorMessage: `Message ${threadMessage.messageId}: status=${threadMessage.status} syncStatus=${threadMessage.syncStatus} abandonedMutation=${threadMessage.abandonedMutation}`,
+							errorMessage: `Message ${threadMessage.messageId}: status=${threadMessage.status} abandonedMutation=${threadMessage.abandonedMutation}`,
 						}),
 					)
 				: undefined,
@@ -111,7 +103,6 @@ export function MessageSettlementAlert({
 			settlement,
 			threadMessage.messageId,
 			threadMessage.status,
-			threadMessage.syncStatus,
 			threadMessage.abandonedMutation,
 		],
 	);
