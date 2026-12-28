@@ -215,7 +215,6 @@ export const threadRow = (seed: ThreadSeed): RemitImapThreadMessageResponse =>
 		hasAttachment: seed.hasAttachment ?? false,
 		star: seed.starred ? "yellow" : "none",
 		hasStars: seed.starred ?? false,
-		syncStatus: "synced",
 	});
 
 const inboxThreads: RemitImapThreadMessageResponse[] = [

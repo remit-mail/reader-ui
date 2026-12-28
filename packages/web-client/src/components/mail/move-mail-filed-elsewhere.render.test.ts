@@ -258,10 +258,7 @@ const deleteFromBar = async (mounted: DomHarness, label = "Trash") => {
 };
 
 /** What the server says of a mail whose delete was given up. */
-const GIVEN_UP_DELETE = {
-	syncStatus: "abandoned",
-	abandonedMutation: "delete",
-} as const;
+const GIVEN_UP_DELETE = { abandonedMutation: "delete" } as const;
 
 const deleteAgain = async (mounted: DomHarness) => {
 	mounted.click(mounted.byText("button", "Delete again"));
@@ -753,7 +750,7 @@ describe("mail the screen says was moved", () => {
 			await moveTo(mounted, "Move this message", "invoices");
 			assert.equal(folderOf.get(REPLY_ID), "invoices");
 			folderOf.set(REPLY_ID, "sent");
-			facts[REPLY_ID] = { syncStatus: "abandoned", abandonedMutation: "move" };
+			facts[REPLY_ID] = { abandonedMutation: "move" };
 			await readConversationAgain(mounted);
 
 			await moveTo(mounted, trigger, "projects");
@@ -767,7 +764,7 @@ describe("mail the screen says was moved", () => {
 		await deleteFromMenu(mounted);
 		assert.equal(folderOf.get(REPLY_ID), "trash");
 		folderOf.set(REPLY_ID, "sent");
-		facts[REPLY_ID] = { syncStatus: "abandoned", abandonedMutation: "delete" };
+		facts[REPLY_ID] = { abandonedMutation: "delete" };
 		await readConversationAgain(mounted);
 
 		await moveTo(mounted, "Move this message", "projects");

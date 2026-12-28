@@ -6,10 +6,7 @@ import { Badge } from "./reui/badge.js";
 import { Button } from "./ui/button.js";
 
 /**
- * What a message row can prove from the wire about a mutation that gave up: the
- * operation it gave up on, and nothing else. `abandonedMutationOf` in
- * @remit/data-ports owns which values prove it and enumerates the give-ups it
- * cannot see.
+ * Which change of a mail was not made.
  *
  * One member per operation the user can watch fail, because naming the wrong
  * one is worse than naming none: a move that handed back used to render the

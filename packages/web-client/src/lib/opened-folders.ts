@@ -1,8 +1,5 @@
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
-import {
-	hasAbandonedDelete,
-	hasAbandonedMove,
-} from "@remit/data-ports/message-settlement";
+import { rowSettlement } from "./row-settlement";
 
 /**
  * The folder each message of the open conversation was in when it came on screen.
@@ -51,7 +48,7 @@ export const keepOpenedFolders = (
 ): void => {
 	for (const message of messages) {
 		const { messageId, mailboxId } = message;
-		const isGivenUp = hasAbandonedMove(message) || hasAbandonedDelete(message);
+		const isGivenUp = rowSettlement(message).settlement !== undefined;
 		const isSaid = saysMoved(message);
 		if (isGivenUp || isSaid || !opened.has(messageId))
 			opened.set(messageId, mailboxId);
