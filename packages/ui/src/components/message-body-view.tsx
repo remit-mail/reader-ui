@@ -8,6 +8,7 @@ import {
 } from "../lib/email-render-treatment.js";
 import { createEmailSanitizer } from "../lib/email-sanitizer.js";
 import { PHONE_MEDIA_QUERY } from "../lib/layout-breakpoints.js";
+import { pictureUrl } from "../lib/picture-url.js";
 import { useMatchMedia } from "../lib/use-match-media.js";
 import { IsolatedEmailFrame } from "./isolated-email-frame.js";
 import { Button } from "./ui/button.js";
@@ -197,7 +198,7 @@ export const MessageBodyView = ({
 		void Promise.all(
 			[...plan.urls].map(async (url) => {
 				const bytes = await loadExternalImage(url).catch(() => undefined);
-				if (bytes && !stopped) urls.set(url, URL.createObjectURL(bytes));
+				if (bytes && !stopped) urls.set(url, await pictureUrl(bytes));
 			}),
 		).then(() => {
 			if (!stopped) setLoaded({ plan, urls });
