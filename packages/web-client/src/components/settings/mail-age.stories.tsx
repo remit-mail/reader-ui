@@ -57,7 +57,7 @@ const startFrom = async (canvas: Canvas, day: string) => {
 	const choice = within(await canvas.findByRole("radiogroup"));
 	const field = choice.getByLabelText("Start date");
 	await userEvent.clear(field);
-	if (day) await userEvent.type(field, day);
+	await userEvent.type(field, day);
 	await expect(
 		canvas.getByRole("radio", { name: /^Start synchronizing mail from/ }),
 	).toBeChecked();
@@ -134,9 +134,7 @@ export const WithGoogle: Story = {
 		const mail = await page.findByRole("checkbox", { name: "Mail" });
 		await userEvent.click(mail);
 		await startFrom(page, DAY);
-		await userEvent.click(
-			page.getByText(/^Remit fetches the mail from this day on/),
-		);
+		await userEvent.click(page.getByText(/you can change the date later\.$/));
 		await expect(mail).toBeChecked();
 	},
 };
@@ -148,7 +146,10 @@ export const NoDateWithGoogle: Story = {
 	play: async () => {
 		await addAccount(/^Google/);
 		await userEvent.click(await page.findByRole("checkbox", { name: "Mail" }));
-		await startFrom(page, "");
+		await userEvent.click(
+			page.getByRole("radio", { name: "Start synchronizing mail from a date" }),
+		);
+		await userEvent.tab();
 		await userEvent.keyboard("{Enter}");
 		await expect(
 			await page.findByText("Choose a date from 1970 up to today."),
