@@ -284,10 +284,9 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 	const importMutation = useMutation({
 		...configOperationsImportConfigMutation(),
 	});
-	const updateAccount = useMutation({
-		...accountDetailOperationsUpdateAccountMutation(),
-		networkMode: "always",
-	});
+	const updateAccount = useMutation(
+		accountDetailOperationsUpdateAccountMutation(),
+	);
 	const triggerSync = useMutation(syncOperationsTriggerSyncMutation());
 	const handleChoose = useCallback((picked: File) => {
 		setDragging(false);

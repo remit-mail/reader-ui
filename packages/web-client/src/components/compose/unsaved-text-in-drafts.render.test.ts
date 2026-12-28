@@ -421,34 +421,19 @@ test("sends a text that remit refuses once, says why, and saves it once it is ch
 	assert.deepEqual(isKept(), []);
 });
 
-test("saves a text again by itself after a failure that can pass, but not at once", async () => {
+test("saves a text that remit couldn't take only once a person asks", async () => {
 	keep("unsaved-draft:compose#1767225600000-0", { edits: text("Waits") });
 	refusal = httpError(503);
 	await open(DRAFTS);
-	await shows(/Waits.*Not saved yet\. To: friend@example\.com/);
-	for (const _ of [1, 2, 3]) await readListAgain();
-	assert.equal(posts().length, 1);
-
-	refusal = undefined;
-	await dom.waitFor(() => subjects().includes("Waits"), "the draft", 4000);
-	assert.equal(posts().length, 2);
-});
-
-test("stops after ten failures, and then a person can try it again", async () => {
-	const failure = { reason: "", isRefused: false, tries: 9, at: 0 };
-	keep("unsaved-draft:compose#1767225600000-0", {
-		edits: text("Waits"),
-		failure,
-	});
-	refusal = httpError(503);
-	await open(DRAFTS);
 	await shows(
-		/Not saved yet\. Something went wrong in Remit\. Open it to try again\./,
+		/Waits.*Not saved yet\. Something went wrong in Remit\. Open it to try again\./,
 	);
-	await readListAgain();
-	assert.equal(posts().length, 1);
 
 	refusal = undefined;
+	await readListAgain();
+	await dom.wait(2500);
+	assert.equal(posts().length, 1);
+
 	dom.click(row("Waits"));
 	await dom.waitFor(() => subjects().includes("Waits"), "the draft", 4000);
 });
@@ -500,24 +485,6 @@ test("keeps the row of a text while it is saved, and lets nobody open or delete 
 	assert.deepEqual(rowsSeen(), [1]);
 	assert.deepEqual(subjects(), ["Lunch", "Waits"]);
 	assert.equal(posts().length, 1);
-});
-
-test("tries a text again once the new message that was open is closed", async () => {
-	keep("unsaved-draft:compose#1767225600000-0", { edits: text("Waits") });
-	keep("unsaved-draft:compose#1767225600001-0", { edits: text("Open") });
-	const tries = () => posts().filter(({ body }) => body?.subject === "Waits");
-	refusal = httpError(503);
-	await open("/mail/inbox");
-	await dom.waitFor(() => tries().length === 1, "the first try", 5000);
-	refusal = httpError(400, "Not now.");
-	await go("/mail/inbox/compose");
-	await dom.waitFor(() => subject()?.value === "Open", "the other", 5000);
-	await dom.wait(2500);
-	assert.equal(tries().length, 1);
-
-	refusal = undefined;
-	await go("/mail/inbox");
-	await dom.waitFor(() => subjects().includes("Waits"), "the draft", 4000);
 });
 
 test("deletes a draft that can't be read when this tab has no text of it", async () => {
@@ -618,7 +585,7 @@ test("says where a text is that can't be saved when its draft is gone", async ()
 	await shows(
 		/Your text isn't saved yetOpen "Lunch on Friday" from Drafts in this tab\./,
 	);
-	assert.match(shown(), /Not saved yet\. To: friend@example\.com/);
+	assert.match(shown(), /Not saved yet\. Remit didn't answer\./);
 
 	isAway = false;
 	dom.click(row("Lunch on Friday"));

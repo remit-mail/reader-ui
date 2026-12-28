@@ -86,10 +86,8 @@ export interface NewMessagePlace {
 
 export interface SaveFailure {
 	reason: string;
-	/** The same text gets the same answer, so only a person tries it again. */
+	/** The same text gets the same answer. */
 	isRefused: boolean;
-	tries: number;
-	at: number;
 }
 
 /** Whether the address is this place, or this draft there. A slash can follow it. */
@@ -259,20 +257,8 @@ const keepFailure = (
 		reason: plainReason(error),
 		isRefused:
 			!mayHaveHappened(error) && !MAY_PASS.includes(getErrorStatus(error) ?? 0),
-		tries: (kept.failure?.tries ?? 0) + 1,
-		at: Date.now(),
 	};
 	writeKept(key, JSON.stringify({ ...kept, failure } satisfies Kept));
-};
-
-const MAX_TRIES = 10;
-
-/** When a text that couldn't be saved is saved again by itself, if ever. */
-export const nextTryAt = (failure: SaveFailure | undefined): number => {
-	if (!failure) return 0;
-	const { isRefused, tries, at } = failure;
-	if (isRefused || tries >= MAX_TRIES) return Number.POSITIVE_INFINITY;
-	return at + 1000 * 2 ** tries;
 };
 
 const keptKeys = (start: string): string[] =>
@@ -913,15 +899,12 @@ export const useSaveDraft = ({
 		[],
 	);
 
-	const createMutation = useMutation({
-		...outboxOperationsCreateOutboxMessageMutation(),
-		// Offline it fails at once and says so, where a paused save says nothing.
-		networkMode: "always",
-	});
-	const updateMutation = useMutation({
-		...outboxDetailOperationsUpdateOutboxMessageMutation(),
-		networkMode: "always",
-	});
+	const createMutation = useMutation(
+		outboxOperationsCreateOutboxMessageMutation(),
+	);
+	const updateMutation = useMutation(
+		outboxDetailOperationsUpdateOutboxMessageMutation(),
+	);
 
 	const stash = useCallback(
 		(draft: OpenDraft, data: DraftData) => {

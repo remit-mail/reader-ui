@@ -38,7 +38,7 @@ const createStoryQueryClient = (): QueryClient =>
 	new QueryClient({
 		defaultOptions: {
 			queries: { staleTime: Number.POSITIVE_INFINITY, retry: false },
-			mutations: { retry: false },
+			mutations: { networkMode: "always" },
 		},
 	});
 

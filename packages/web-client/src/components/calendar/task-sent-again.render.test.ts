@@ -130,8 +130,6 @@ const open = async (
 	};
 };
 
-const sent = ({ method, path, body }: HttpCall) => ({ method, path, body });
-
 test("a new task that is saved again after a lost answer stays one task", async (t) => {
 	let isLosing = true;
 	const app = await open(t, STORY_WEEK, (call) => {
@@ -213,21 +211,6 @@ const PRESSES: Record<
 	},
 };
 
-for (const [what, { address, act, isDone }] of Object.entries(PRESSES))
-	test(`${what} that gets a 409 is sent again, and says nothing`, async (t) => {
-		let refusals = 2;
-		const app = await open(t, address, () =>
-			refusals-- > 0 ? OVERTAKEN() : undefined,
-		);
-		await act(app);
-		await app.dom.waitFor(
-			() => app.writes().length > 2 && isDone(app),
-			"it to be saved",
-		);
-		const [first, ...again] = app.writes().map(sent);
-		assert.deepEqual(again, [first, first]);
-	});
-
 for (const [what, expected] of [
 	["a changed task", { summary: "Dinner", completed: false }],
 	["a tick", { summary: "Renamed", completed: true }],
@@ -263,11 +246,11 @@ test("what was typed stays, with the error, when the task was deleted elsewhere"
 	assert.equal(app.dom.query<HTMLInputElement>(TITLE)?.value, "Dinner");
 });
 
-test("a task that gets a 409 each time is sent four times, and then says so", async (t) => {
+test("a tick that gets a 409 is sent once, and says so", async (t) => {
 	const app = await open(t, POPUP, OVERTAKEN);
 	await app.press("Mark done");
 	await app.shows("Try again");
-	assert.equal(app.writes().length, 4);
+	assert.equal(app.writes().length, 1);
 });
 
 /** Holds back each answer until the test lets it go, and counts the ones that wait. */

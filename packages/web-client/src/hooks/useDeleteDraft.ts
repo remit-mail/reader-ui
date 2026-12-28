@@ -28,8 +28,6 @@ export const useDeleteDraft = () => {
 	const { pushError } = useErrorBanners();
 	const dropNotices = useDropNotices();
 	return useMutation({
-		// Offline it fails at once and says so, where a paused delete says nothing.
-		networkMode: "always",
 		mutationFn: async (outboxMessageId: string) => {
 			const mail = hasTextOf(outboxMessageId)
 				? await readMail(outboxMessageId).catch(whenGone)

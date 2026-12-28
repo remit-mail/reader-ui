@@ -179,8 +179,6 @@ export const AccountFormPanel = ({
 
 	const updateMutation = useMutation({
 		...accountDetailOperationsUpdateAccountMutation(),
-		// Offline it fails at once. Waiting would save it later, also after Cancel.
-		networkMode: "always",
 		onSuccess: (_saved, { path: { accountId }, body }) => {
 			if (waitsForPassword && body.password)
 				triggerSync.mutate({ path: { accountId } });

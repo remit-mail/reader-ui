@@ -31,8 +31,8 @@ test("a sign-out empties the browser only once the server has ended the session"
 		partition: { key: "a", generation: "gen-a", format: OFFLINE_FORMAT },
 	});
 
-	const providerSignOut = t.mock.fn(() =>
-		Promise.reject(new TypeError("Failed to fetch")),
+	const providerSignOut = t.mock.fn(
+		(): Promise<void> => Promise.reject(new TypeError("Failed to fetch")),
 	);
 	let account: AuthAccount | undefined;
 	const Reader = () => {

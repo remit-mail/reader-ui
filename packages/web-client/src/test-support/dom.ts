@@ -86,7 +86,7 @@ export const createDomHarness = (options: DomOptions = {}): DomHarness => {
 		new QueryClient({
 			defaultOptions: {
 				queries: { retry: false },
-				mutations: { retry: false },
+				mutations: { networkMode: "always" },
 			},
 		});
 

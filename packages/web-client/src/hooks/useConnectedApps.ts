@@ -41,7 +41,6 @@ export const useDisconnectApp = () => {
 				path: { clientId },
 				throwOnError: true,
 			}),
-		networkMode: "always",
 		onSuccess: (_, { clientId }) => {
 			const queryKey = connectedAppOperationsListConnectedAppsQueryKey();
 			queryClient.setQueryData<RemitImapConnectedAppListResponse>(

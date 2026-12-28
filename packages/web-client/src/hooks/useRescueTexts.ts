@@ -1,6 +1,6 @@
-import { onlineManager, useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
-import { newOpenDraft, watchOpenDrafts } from "../lib/open-draft";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
+import { newOpenDraft } from "../lib/open-draft";
 import { remitHasMail } from "../lib/outbox-status";
 import { checkSession } from "../lib/session";
 import { useDropNotices } from "./useDropNotices";
@@ -14,7 +14,6 @@ import {
 	isAddressAt,
 	keptMayBeSent,
 	NEW_MESSAGE,
-	nextTryAt,
 	takeUnsavedEdits,
 	useSaveDraft,
 	type WaitingText,
@@ -26,23 +25,20 @@ const isLeftToSave = ({
 	isOpen,
 	isSaving,
 	mayBeSent,
+	failure,
 	place,
 }: WaitingText): boolean =>
-	!isOpen && !isSaving && !mayBeSent && !isAddressAt({ name: place });
-
-const firstRetryAt = (): number =>
-	Math.min(
-		...waitingTexts().flatMap((text) =>
-			text.failure && isLeftToSave(text) ? [nextTryAt(text.failure)] : [],
-		),
-	);
+	!isOpen &&
+	!isSaving &&
+	!mayBeSent &&
+	!failure &&
+	!isAddressAt({ name: place });
 
 /**
  * Text that only this tab has ends up in Drafts, also when nobody has its message
  * open. A draft can be sent or deleted on another device, and the list of drafts is
- * where this tab sees that. An answer also says that remit can be reached, so a
- * text that couldn't be saved before is saved then. One that fails is tried again
- * less and less often, and one that remit refuses waits for a person.
+ * where this tab sees that. A text is saved once: when that fails, it stays here and
+ * waits for a person.
  */
 export const useRescueTexts = (): void => {
 	const dropNotices = useDropNotices();
@@ -59,7 +55,7 @@ export const useRescueTexts = (): void => {
 		enabled: false,
 	});
 
-	const rescue = async (now: number) => {
+	const rescue = async () => {
 		if (!hasKeptTexts()) return;
 		const partitionKey = await checkSession().then(
 			(session) => session?.partitionKey,
@@ -84,7 +80,6 @@ export const useRescueTexts = (): void => {
 			// Somebody can have opened or deleted it during the save before.
 			const text = waitingTexts().find((text) => text.key === key);
 			if (!text || !isLeftToSave(text)) continue;
-			if (nextTryAt(text.failure) > now) continue;
 			const draft = newOpenDraft(undefined);
 			draft.isLeft = true;
 			draft.keptUnder = key;
@@ -95,20 +90,8 @@ export const useRescueTexts = (): void => {
 	const rescueRef = useRef(rescue);
 	rescueRef.current = rescue;
 	const lastRef = useRef<Promise<void>>(Promise.resolve());
-	const runNext = useCallback((now: number) => {
-		lastRef.current = lastRef.current.then(() => rescueRef.current(now));
-	}, []);
 	useEffect(() => {
-		if (dataUpdatedAt > 0) runNext(Date.now());
-	}, [dataUpdatedAt, runNext]);
-	const retryAt = useSyncExternalStore(watchOpenDrafts, firstRetryAt);
-	const isOnline = useSyncExternalStore(onlineManager.subscribe, () =>
-		onlineManager.isOnline(),
-	);
-	useEffect(() => {
-		if (!isOnline || retryAt === Number.POSITIVE_INFINITY) return;
-		// It can go off before the clock gets there, and nothing would set it again.
-		const timer = setTimeout(() => runNext(retryAt), retryAt - Date.now());
-		return () => clearTimeout(timer);
-	}, [isOnline, retryAt, runNext]);
+		if (dataUpdatedAt > 0)
+			lastRef.current = lastRef.current.then(() => rescueRef.current());
+	}, [dataUpdatedAt]);
 };

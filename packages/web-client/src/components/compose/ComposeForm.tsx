@@ -1655,10 +1655,9 @@ export const ComposeForm = ({
 		filesToBring,
 	]);
 
-	const sendMutation = useMutation({
-		...outboxDetailOperationsSendOutboxMessageMutation(),
-		networkMode: "always",
-	});
+	const sendMutation = useMutation(
+		outboxDetailOperationsSendOutboxMessageMutation(),
+	);
 
 	const deleteMutation = useMutation({
 		...outboxDetailOperationsDeleteOutboxMessageMutation(),
