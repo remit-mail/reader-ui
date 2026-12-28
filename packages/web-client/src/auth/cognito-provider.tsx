@@ -1,5 +1,6 @@
+import { signOut } from "aws-amplify/auth";
 import { configureAmplify } from "./amplify-config";
-import { CognitoAccount, signOutCognito } from "./cognito/CognitoAccount";
+import { CognitoAccount } from "./cognito/CognitoAccount";
 import { CognitoProvider, CognitoSessionGate } from "./cognito/CognitoShell";
 import { getCognitoToken } from "./cognito/cognito-token";
 import type { AuthProvider } from "./provider";
@@ -11,7 +12,7 @@ import type { AuthProvider } from "./provider";
  * bundle.
  */
 export const cognitoAuthProvider: AuthProvider = {
-	signOut: signOutCognito,
+	signOut,
 	configure: configureAmplify,
 	getToken: getCognitoToken,
 	Provider: CognitoProvider,

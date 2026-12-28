@@ -2,16 +2,7 @@ import { useAuthenticator } from "@aws-amplify/ui-react";
 import { signOut } from "aws-amplify/auth";
 import { isCognitoConfigured } from "../amplify-config";
 import type { AuthAccountProps } from "../provider";
-import { navigateToSignIn } from "../provider";
 import { isSignOutVisible } from "../sign-out-visibility";
-
-export const signOutCognito = async (): Promise<void> => {
-	try {
-		await signOut();
-	} finally {
-		navigateToSignIn();
-	}
-};
 
 const cognitoUserEmail = (
 	user: { signInDetails?: { loginId?: string }; username?: string } | undefined,
@@ -33,9 +24,7 @@ const CognitoAccountInner = ({
 		return <>{fallback}</>;
 	}
 
-	return (
-		<>{children({ email: cognitoUserEmail(user), signOut: signOutCognito })}</>
-	);
+	return <>{children({ email: cognitoUserEmail(user), signOut })}</>;
 };
 
 /**

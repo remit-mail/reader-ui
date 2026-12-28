@@ -6,7 +6,8 @@ import {
 	useMemo,
 } from "react";
 
-import { signOut } from "../lib/session";
+import { useErrorBanners } from "../components/ui/error-banner-context";
+import { SIGN_OUT_FAILED, signOut } from "../lib/session";
 
 /**
  * The auth-integration seam. A deployment composes the web client against
@@ -26,20 +27,20 @@ export interface AuthAccountProps {
 	fallback?: ReactNode;
 }
 
-/** Reload through the sign-in gate at this address without deleting the session. */
-export const navigateToSignIn = (): void => {
-	window.location.reload();
-};
-
 export interface AuthProvider {
 	/** Access renewal leaves once through the login session. */
 	renewOnce?: () => boolean;
 	/**
-	 * Ends the session on the server and leaves the page. A promise confirms it,
-	 * or rejects, and then the next start of the app tries again. A sign-out that
-	 * is a navigation returns nothing, and is asked for once.
+	 * Ends the session on the server, before the app empties the browser. It
+	 * rejects when it can't, and the person then stays signed in.
 	 */
 	signOut?: () => void | Promise<void>;
+	/**
+	 * Leaves the page once the browser is empty, in place of opening `signInUrl`.
+	 * A sign-out that is a navigation goes here, and `signOut` then checks that
+	 * the server answers.
+	 */
+	afterSignOut?: () => void;
 	signInUrl?: string;
 	/** Called once at boot, before render, to initialize the identity SDK. */
 	configure(): void;
@@ -87,16 +88,22 @@ export const AuthProviderProvider = ({
 	const provider = useMemo<AuthProvider>(
 		() => ({
 			...value,
-			Account: ({ children, ...props }) => (
-				<value.Account {...props}>
-					{(account) =>
-						children({
-							...account,
-							signOut: () => signOut(value.signOut ?? account.signOut),
-						})
-					}
-				</value.Account>
-			),
+			Account: ({ children, ...props }) => {
+				const { pushError } = useErrorBanners();
+				return (
+					<value.Account {...props}>
+						{(account) =>
+							children({
+								...account,
+								signOut: () =>
+									signOut(value.signOut ?? account.signOut).catch((error) => {
+										pushError({ title: SIGN_OUT_FAILED, error });
+									}),
+							})
+						}
+					</value.Account>
+				);
+			},
 		}),
 		[value],
 	);

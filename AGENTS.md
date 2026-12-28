@@ -14,6 +14,7 @@ The remit reader user interface: `@remit/ui` (components), `@remit/web-client` (
 - A product UI change builds against a design Matthijs approved. See [Design first](docs/architecture/storybook.md#design-first).
 - `docs/architecture/url-state.md` states where a fact may live in a URL.
 - Never import a reader package by a relative path or a `file:` dependency. Reader code arrives from npm.
+- Fail fast: a failed action ends with one message, and nothing is kept to try it later.
 - Never build out-of-band administrative features, and never guess around a feature with the admin page as the escape hatch.
 
 ## What the code does not tell you

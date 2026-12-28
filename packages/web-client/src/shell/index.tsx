@@ -3,12 +3,12 @@ import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { RouterProvider } from "@tanstack/react-router";
 import { Fragment, type ReactNode, StrictMode, useEffect } from "react";
 import { type AuthProvider, AuthProviderProvider } from "../auth/provider";
-import { SigningOut } from "../auth/SigningOut";
 import { InstallProvider } from "../components/install/InstallProvider";
 import { AppShellSkeleton } from "../components/layout/AppShellSkeleton";
 import { AppPage } from "../components/ui/ErrorBannerProvider";
+import { FatalErrorScreen } from "../components/ui/FatalErrorOverlay";
 import { install as installConsoleErrorCatcher } from "../lib/console-errors";
-import { setFatalErrorTelemetry } from "../lib/fatal-error";
+import { reportFatalError, setFatalErrorTelemetry } from "../lib/fatal-error";
 import { OfflineChoicePrompt, OfflineProvider } from "../lib/OfflineProvider";
 import {
 	chooseOffline,
@@ -27,10 +27,12 @@ import { installPwaUpdateCoordinator } from "../lib/pwa-update";
 import { initRum } from "../lib/rum-adapter";
 import {
 	checkSession,
-	finishSignOut,
+	forgetEarlierSignOut,
+	hasEarlierSignOut,
 	installSession,
-	isSigningOut,
+	SIGN_OUT_FAILED,
 	sessionSignal,
+	signOut,
 } from "../lib/session";
 import { installStaleBuildReload } from "../lib/stale-build";
 import { TelemetryContext } from "../lib/telemetry-context";
@@ -111,19 +113,13 @@ export const mountApp = ({
 	const app = <RouterProvider router={router} />;
 	const page = <AppPage>{app}</AppPage>;
 
-	const { signOut } = authProvider;
 	const root = createAppRoot(rootElement);
-	if (signOut && isSigningOut()) {
-		root.render(<SigningOut end={() => finishSignOut(signOut)} />);
-		return;
-	}
 	let registration: Promise<boolean> | undefined;
 	installSession({
 		getToken: authProvider.getToken,
 		renewOnce: authProvider.renewOnce,
-		signOut:
-			authProvider.signOut ??
-			(() => location.replace(authProvider.signInUrl ?? "/")),
+		signOut: authProvider.signOut,
+		afterSignOut: authProvider.afterSignOut,
 		signInUrl: authProvider.signInUrl ?? "/",
 		sessionUrl: offline?.sessionUrl,
 		stop: async () => {
@@ -133,6 +129,16 @@ export const mountApp = ({
 			await registration;
 		},
 	});
+	if (hasEarlierSignOut()) {
+		root.render(<AppShellSkeleton />);
+		void signOut()
+			.catch((cause) => {
+				const fatal = reportFatalError(new Error(SIGN_OUT_FAILED, { cause }));
+				root.render(<FatalErrorScreen fatal={fatal} />);
+			})
+			.finally(forgetEarlierSignOut);
+		return;
+	}
 	const pendingWrites = () => queryClient.isMutating() > 0;
 	const reloadWhenStale = () =>
 		installStaleBuildReload(pendingWrites, sessionSignal);

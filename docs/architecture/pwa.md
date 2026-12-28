@@ -189,27 +189,29 @@ page reached by the round trip is the sign-in screen. Draft edits survive
 renewal in tab storage under the draft id and the partition returned by
 `checkSession()`.
 
-Sign-out stops the facade, broadcasts `remit:sign-out`, aborts the document
-and cancels and clears the query cache before unmounting React. Tabs unregister
-their service workers and close offline database connections. The initiating
-tab attempts every IndexedDB and Cache Storage deletion under the
-`remit-offline-storage` lock and clears local and session storage. Each cleanup
-operation settles independently before the provider signs out. Other tabs
-clear their own session storage and hard-navigate to `AuthProvider.signInUrl`.
-The initiating tab invokes `AuthProvider.signOut` in the cleanup's final step.
-On Access this is a GET of `/signout` and then a form POST to it. Host code can
-import the facade from `@remit/web-client/session`.
+A sign-out asks the server first, through `AuthProvider.signOut`. When that
+rejects, one message says that the person is still signed in, and nothing else
+happens: the browser keeps its downloads, and nothing tries again. Only after the
+server has ended the session does the app stop the facade, broadcast
+`remit:sign-out`, abort the document and cancel and clear the query cache before
+unmounting React. Tabs unregister their service workers and close offline
+database connections. The initiating tab attempts every IndexedDB and Cache
+Storage deletion under the `remit-offline-storage` lock and clears local and
+session storage. Each cleanup operation settles independently. Other tabs clear
+their own session storage. Every tab then hard-navigates to
+`AuthProvider.signInUrl`. A session that the server refused is over already, so
+there the cleanup comes first.
 
-Signing out also works without a connection, with a provider whose `signOut`
-returns a promise. The cookie `remit-signing-out` stays until that promise
-resolves, and while it is there every page that loads asks again in place of
-opening the app. It shows `SigningOut` when that fails. The server must treat a
-request that carries this cookie as signed out, and must still answer the
-sign-out itself: only that answer removes the cookie. On Access the GET shows
-that the Worker can be reached: it refuses it with 403. After any other answer,
-or none, the form is not posted and the cookie stays. The page can't read the
-answer to the form, so there `signOut` never resolves and the answer removes the
-cookie itself. Without that answer the next start signs out again.
+A host whose sign-out is a navigation, as on Access, checks in `signOut` that its
+server answers, and submits the form in `AuthProvider.afterSignOut`, which takes
+the place of opening `signInUrl`. Host code can import the facade from
+`@remit/web-client/session`.
+
+Releases up to `ui-v0.2.124` kept an unconfirmed sign-out in the cookie
+`remit-signing-out`, and a server of that time refuses every request that carries
+it except the sign-out. A page that loads with this cookie signs out once, before
+it shows the app, and then removes the cookie whatever the answer was. When that
+fails, the page says that the person is still signed in.
 
 When the app starts and `/sw.js` answers 404, the host went back to a release
 from before the service worker. The browser then removes its downloads and its
