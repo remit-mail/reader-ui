@@ -200,6 +200,18 @@ The initiating tab invokes `AuthProvider.signOut` in the cleanup's final step.
 On Access this is the form POST to `/signout`. Host code can import the facade
 from `@remit/web-client/session`.
 
+Signing out also works without a connection, with a provider whose `signOut`
+returns a promise. The cookie `remit-signing-out` stays until that promise
+resolves, and while it is there every page that loads asks again in place of
+opening the app. It shows `SigningOut` when that fails. The server must treat a
+request that carries this cookie as signed out, and must still answer the
+sign-out itself: only that answer removes the cookie. A form POST can't confirm
+anything, so on Access nothing is kept and nothing is asked again.
+
+When the app starts and `/sw.js` answers 404, the host went back to a release
+from before the service worker. The browser then removes its downloads and its
+worker, and reloads into the app of that release.
+
 # Durable reading (U2)
 
 The offline boundary renders the app immediately and starts the runtime in an

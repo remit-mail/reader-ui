@@ -30,9 +30,7 @@ export const authClient = createAuthClient({
 });
 
 export const signOutBetterAuth = async (): Promise<void> => {
-	try {
-		await authClient.signOut();
-	} finally {
-		location.replace("/");
-	}
+	const { error } = await authClient.signOut();
+	if (error) throw new Error(error.message ?? error.statusText);
+	location.replace("/");
 };

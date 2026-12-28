@@ -3,13 +3,18 @@ import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { RouterProvider } from "@tanstack/react-router";
 import { Fragment, type ReactNode, StrictMode, useEffect } from "react";
 import { type AuthProvider, AuthProviderProvider } from "../auth/provider";
+import { SigningOut } from "../auth/SigningOut";
 import { InstallProvider } from "../components/install/InstallProvider";
 import { AppShellSkeleton } from "../components/layout/AppShellSkeleton";
 import { AppPage } from "../components/ui/ErrorBannerProvider";
 import { install as installConsoleErrorCatcher } from "../lib/console-errors";
 import { setFatalErrorTelemetry } from "../lib/fatal-error";
 import { OfflineChoicePrompt, OfflineProvider } from "../lib/OfflineProvider";
-import { chooseOffline, readOfflineChoice } from "../lib/offline-choice";
+import {
+	chooseOffline,
+	leaveWhenHostHasNoWorker,
+	readOfflineChoice,
+} from "../lib/offline-choice";
 import {
 	installOfflineRuntime,
 	type OfflineOptions,
@@ -20,7 +25,13 @@ import {
 } from "../lib/offline-support";
 import { installPwaUpdateCoordinator } from "../lib/pwa-update";
 import { initRum } from "../lib/rum-adapter";
-import { checkSession, installSession, sessionSignal } from "../lib/session";
+import {
+	checkSession,
+	finishSignOut,
+	installSession,
+	isSigningOut,
+	sessionSignal,
+} from "../lib/session";
 import { installStaleBuildReload } from "../lib/stale-build";
 import { TelemetryContext } from "../lib/telemetry-context";
 import { installThemeSync } from "../lib/theme";
@@ -100,7 +111,12 @@ export const mountApp = ({
 	const app = <RouterProvider router={router} />;
 	const page = <AppPage>{app}</AppPage>;
 
+	const { signOut } = authProvider;
 	const root = createAppRoot(rootElement);
+	if (signOut && isSigningOut()) {
+		root.render(<SigningOut end={() => finishSignOut(signOut)} />);
+		return;
+	}
 	let registration: Promise<boolean> | undefined;
 	installSession({
 		getToken: authProvider.getToken,
@@ -133,7 +149,8 @@ export const mountApp = ({
 			sessionSignal,
 		);
 		void registration.then((registered) => {
-			if (!registered) reloadWhenStale();
+			if (registered) void leaveWhenHostHasNoWorker();
+			else reloadWhenStale();
 		});
 	} else {
 		reloadWhenStale();

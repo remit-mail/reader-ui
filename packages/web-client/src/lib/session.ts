@@ -22,6 +22,13 @@ interface SessionOptions {
 }
 
 const SIGN_OUT = "remit:sign-out";
+/**
+ * Kept from a sign-out until the provider confirms it. It is a cookie, so that
+ * the server sees it too, and goes along wherever the session cookie does.
+ */
+const SIGNING_OUT = "remit-signing-out=true";
+/** The longest that a browser keeps a cookie. */
+const SIGNING_OUT_SECONDS = 400 * 24 * 60 * 60;
 const THREE_DAYS = 3 * 24 * 60 * 60 * 1000;
 const controller = new AbortController();
 export const sessionSignal = controller.signal;
@@ -132,6 +139,35 @@ export const checkSession = (
 	return checking;
 };
 
+export const isSigningOut = (): boolean =>
+	document.cookie.split("; ").includes(SIGNING_OUT);
+
+const keepSigningOut = (seconds: number): void => {
+	// biome-ignore lint/suspicious/noDocumentCookie: the Cookie Store API is missing without HTTPS, and answers later
+	document.cookie = `${SIGNING_OUT}; Path=/; SameSite=Lax; Max-Age=${seconds}`;
+};
+
+/** Rejects while the server has not ended the session. */
+const endSession = async (
+	providerAction: () => void | Promise<void>,
+): Promise<void> => {
+	providerSignOut = true;
+	const answer = providerAction();
+	if (!answer) return;
+	keepSigningOut(SIGNING_OUT_SECONDS);
+	await answer;
+	keepSigningOut(0);
+};
+
+/** Repeats the sign-out that an earlier page could not finish. */
+export const finishSignOut = async (
+	providerAction: () => void | Promise<void>,
+): Promise<void> => {
+	// Another tab was first, and somebody may have signed in again since.
+	if (!isSigningOut()) return location.replace("/");
+	await endSession(providerAction);
+};
+
 export const signOut = (
 	providerAction?: () => void | Promise<void>,
 ): Promise<void> => leave(true, providerAction);
@@ -189,9 +225,11 @@ async function leave(
 		else await cleanup();
 	} finally {
 		if (initiator && providerAction) {
-			providerSignOut = true;
-			await providerAction();
-			providerSignOut = false;
+			// The next start finishes it. This page has to go, or it would keep the
+			// worker alive for whoever signs in next.
+			await endSession(providerAction).catch(() =>
+				location.replace(options?.signInUrl ?? "/"),
+			);
 		} else {
 			location.replace(options?.signInUrl ?? "/");
 		}
