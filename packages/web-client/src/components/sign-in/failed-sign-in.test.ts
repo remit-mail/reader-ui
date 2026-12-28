@@ -50,16 +50,25 @@ describe("failedSignInTask", () => {
 		assert.deepEqual(task.services, ["Calendar"]);
 	});
 
-	it("starts a new account again with everything the provider has", () => {
+	it("asks again what a new account is for", () => {
 		const task = failedSignInTask(GOOGLE, { oauthError: "access_denied" }, [
 			alice,
 		]);
 		assert.equal(task.account, undefined);
-		assert.deepEqual(task.services, ["Mail", "Calendar"]);
+		assert.deepEqual(task.services, []);
 		assert.equal(
 			task.wrong,
 			"You stopped at Google. Nothing changed in Remit.",
 		);
+	});
+
+	it("keeps what was picked for a new account when the provider says it", () => {
+		const task = failedSignInTask(
+			GOOGLE,
+			{ oauthError: "scope_not_granted", missingServices: "Calendar" },
+			[],
+		);
+		assert.deepEqual(task.services, ["Calendar"]);
 	});
 
 	it("sends a person to the admin, and gives any other code to report", () => {

@@ -1,22 +1,20 @@
 import { type ReactNode, useId } from "react";
-import { CalendarPlus, Plus } from "../icons.js";
 import {
 	ACCOUNT_SERVICE_ROWS,
 	type AccountService,
 } from "./account-service-choice.js";
-import { Button } from "./ui/button.js";
 import { Switch } from "./ui/switch.js";
 
 export type AccountServiceIntent = "on" | "off";
 
 /** What a service that is off leaves behind. Turning it off removes nothing. */
 const OFF: Record<AccountService, string> = {
-	Mail: "Off. Your mail stays here, and nothing new comes in.",
+	Mail: "Off. Your mail is kept, but it doesn't show, and nothing new comes in.",
 	Calendar: "Off. Your events are kept, but they don't show.",
 };
 
 export interface AccountServiceTogglesProps {
-	/** Goes on the button that adds a service, e.g. "Google". */
+	/** Where a service that isn't shared yet signs in, e.g. "Google". */
 	providerName: string;
 	/** Services this account can have. Under two, nothing renders. */
 	offered: AccountService[];
@@ -37,8 +35,8 @@ export interface AccountServiceTogglesProps {
 
 /**
  * What an account is used for, on the account settings screen (#1179), mail
- * first. A service the provider shares has a switch. One that it doesn't share
- * yet has a button, because adding it leaves for the provider's page.
+ * first. A service that the provider doesn't share yet is off, and says that
+ * turning it on goes by a sign-in.
  *
  * An account with one service gets no switch at all rather than one it can
  * never move.
@@ -63,46 +61,30 @@ export function AccountServiceToggles({
 			{rows.map((row) => {
 				const on = enabled.includes(row.id);
 				const id = `${groupId}-${row.id}`;
-				const shared = on || consented.includes(row.id);
+				const off = consented.includes(row.id)
+					? OFF[row.id]
+					: `Off. To turn it on, you sign in with ${providerName}.`;
 				return (
 					<div key={row.id} className="py-3 first-of-type:pt-0 last:pb-0">
 						<div className="flex items-center gap-3">
 							<div className="min-w-0 flex-1 text-sm">
-								{/* The label is the switch's; without a switch it is text. */}
-								{shared ? (
-									<label htmlFor={id} className="block font-medium">
-										{row.label}
-									</label>
-								) : (
-									<p className="font-medium">{row.label}</p>
-								)}
+								<label htmlFor={id} className="block font-medium">
+									{row.label}
+								</label>
 								<p id={`${id}-note`} className="text-muted-foreground">
-									{on || !shared ? row.description : OFF[row.id]}
+									{on ? row.description : off}
 								</p>
 							</div>
-							{shared && (
-								<Switch
-									id={id}
-									checked={on}
-									aria-describedby={`${id}-note`}
-									disabled={disabled}
-									onCheckedChange={() =>
-										onRequestChange(row.id, on ? "off" : "on")
-									}
-								/>
-							)}
-						</div>
-						{!shared && (
-							<Button
-								variant="secondary"
-								className="mt-2 h-11 desktop:h-8"
+							<Switch
+								id={id}
+								checked={on}
+								aria-describedby={`${id}-note`}
 								disabled={disabled}
-								onClick={() => onRequestChange(row.id, "on")}
-							>
-								{row.id === "Calendar" ? <CalendarPlus /> : <Plus />}
-								{`Add ${providerName} ${row.label}`}
-							</Button>
-						)}
+								onCheckedChange={() =>
+									onRequestChange(row.id, on ? "off" : "on")
+								}
+							/>
+						</div>
 						{on && row.id === "Calendar" && calendarActions}
 					</div>
 				);

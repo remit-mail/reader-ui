@@ -78,7 +78,7 @@ export function ProviderSignInStep({
 			title={`Sign in with ${provider.name}`}
 			subtitle={
 				choose
-					? "Choose what you want to use in Remit."
+					? "What do you want to use in Remit: mail, calendar or both?"
 					: services.includes("Mail")
 						? `Use your ${provider.name} ${servicesText(services)} in Remit.`
 						: `See and change your ${provider.name} events in Remit.`

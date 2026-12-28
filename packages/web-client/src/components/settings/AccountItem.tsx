@@ -22,10 +22,11 @@ import {
 	SERVICES,
 	type SignInProvider,
 	type SignInTask,
+	sharedServicesOf,
+	signedInServicesOf,
 	signInTask,
 } from "../../lib/sign-in";
-import { AccountCalendar } from "./AccountCalendar";
-import { AccountServices } from "./AccountServices";
+import { AccountServices, ChooseCalendars } from "./AccountServices";
 import { SpecialFolderPrompt } from "./SpecialFolderPrompt";
 
 /**
@@ -91,16 +92,23 @@ export function AccountItem({
 	onRemove,
 }: AccountItemProps) {
 	const mailSignIn = mailSignInOf(account);
-	const provider = providerOf(account, providers);
+	// Without a sign-in yet, its mail server says where a person can sign in.
+	const provider = account.signIn
+		? providerOf(account, providers)
+		: providers.find(({ imapHosts }) => imapHosts.includes(account.imapHost));
+	const signInName = (provider ?? account.signIn)?.name;
 	const offered = SERVICES.filter((service) =>
-		[provider?.services, mailSignIn?.grantedServices].some((services) =>
+		[provider?.services, sharedServicesOf(account)].some((services) =>
 			services?.includes(service),
 		),
 	);
 	const signInFor = (added: AccountService[] = []) => {
 		if (provider) onSignIn(signInTask(provider, account, added));
 	};
-	const ended = account.signIn?.state === "Ended" ? account.signIn : undefined;
+	const ended =
+		account.signIn?.state === "Ended" && signedInServicesOf(account).length > 0
+			? account.signIn
+			: undefined;
 	// An import leaves it like this. It has an error only after a password failed.
 	const waitsForPassword = account.connectionState === "credentials_missing";
 	const action: RowAction =
@@ -130,13 +138,31 @@ export function AccountItem({
 						}}
 					/>
 				}
-			/>
+			>
+				{signInName && offered.length > 1 ? (
+					<AccountServices
+						account={account}
+						providerName={signInName}
+						offered={offered}
+						onAddService={(service) => signInFor([service])}
+						// Only a provider whose calendars arrive here has any to choose.
+						onChooseCalendars={
+							calendars.length > 0 ? onChooseCalendars : undefined
+						}
+						onRemoveAccount={onRemove}
+					/>
+				) : (
+					!hasMail(account) && <ChooseCalendars onClick={onChooseCalendars} />
+				)}
+			</AccountHealthCard>
 			{ended && (
 				<FailureAlert
 					title={`${ended.name} ended the sign-in.`}
 					error={[
 						provider ? "Sign in again to go on." : notOfferedText(ended.name),
-						!mailSignIn && "Your mail still works.",
+						!mailSignIn &&
+							account.syncedServices.includes("Mail") &&
+							"Your mail still works.",
 					]
 						.filter(Boolean)
 						.join(" ")}
@@ -161,26 +187,6 @@ export function AccountItem({
 				</SeverityAlert>
 			)}
 			<SpecialFolderPrompt account={account} />
-			{mailSignIn && offered.length > 1 ? (
-				<AccountServices
-					account={account}
-					signIn={mailSignIn}
-					offered={offered}
-					onAddService={(service) => signInFor([service])}
-					// Only a provider whose calendars arrive here has any to choose.
-					onChooseCalendars={
-						calendars.length > 0 ? onChooseCalendars : undefined
-					}
-					onRemoveAccount={onRemove}
-				/>
-			) : (
-				<AccountCalendar
-					account={account}
-					providers={providers}
-					onChooseCalendars={onChooseCalendars}
-					onSignIn={onSignIn}
-				/>
-			)}
 		</div>
 	);
 }

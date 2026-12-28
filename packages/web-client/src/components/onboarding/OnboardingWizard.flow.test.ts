@@ -515,12 +515,10 @@ describe("OnboardingWizard — the server's provider list (reader#1817)", () => 
 		assert.deepEqual(call?.body, { services: ["Calendar"] });
 	});
 
-	it("lets a person choose between services, and refuses none", async () => {
+	it("asks which services to use, and goes nowhere without an answer", async () => {
 		const dom = await openPicker([NORTHWIND]);
 		clickText(dom, "Continue");
-		const { mail, calendar } = serviceBoxes(dom);
-		dom.click(mail);
-		dom.click(calendar);
+		const { calendar } = serviceBoxes(dom);
 		pressSignIn(dom, "Northwind");
 		assert.match(dom.text(), /Tick Mail, Calendar or both/);
 		assert.deepEqual(http.to("/oauth/northwind/start"), []);

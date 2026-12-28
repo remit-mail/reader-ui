@@ -1,7 +1,6 @@
 /**
- * The onboarding service choice (#1178). Both services on is the caller's
- * default, so what is asserted here is the choice's own contract: a provider
- * with one service renders no choice at all, and the empty set is refused rather
+ * The onboarding service choice (#1178), and its own contract: a provider with
+ * one service renders no choice at all, and the empty set is refused rather
  * than submitted.
  */
 import "@remit/test-dom";
