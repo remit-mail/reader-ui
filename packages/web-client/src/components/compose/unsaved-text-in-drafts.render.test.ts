@@ -1,6 +1,6 @@
 /**
  * Text that only this tab has is where a person looks for it: in Drafts. It is
- * saved there as soon as it can be, and until then it has a row of its own.
+ * saved there once, and when that fails it has a row of its own.
  */
 
 import assert from "node:assert/strict";

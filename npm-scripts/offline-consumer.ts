@@ -1376,7 +1376,6 @@ export async function testOfflineChoice(
 		await page.evaluate(() => {
 			// biome-ignore lint/suspicious/noDocumentCookie: how that release wrote it
 			document.cookie = "remit-signing-out=true; Path=/";
-			localStorage.setItem("pwa-offline-test", "yes");
 		});
 		await page.goto(origin);
 		await signedOut(page);
