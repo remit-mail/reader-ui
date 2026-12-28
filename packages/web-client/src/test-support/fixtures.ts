@@ -91,6 +91,7 @@ export const makeAccount = (
 	createdAt: 0,
 	updatedAt: 0,
 	folderAppointments: [],
+	syncMonths: 0,
 	...overrides,
 });
 
