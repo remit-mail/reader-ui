@@ -11,6 +11,7 @@ import {
 	WORK,
 } from "../../mocks/story-frame/mail-world";
 import { notSent } from "../../mocks/story-frame/outbox-mails";
+import { scrollerOf } from "../../mocks/story-frame/scroller";
 
 const world = mailWorld();
 const fullWorld = mailWorld({
