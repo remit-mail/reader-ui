@@ -113,20 +113,20 @@ export const UnifiedInbox: Story = {
 	play: pulls("Q3 planning", PERSONAL, WORK),
 };
 
-/** Starred lists the mail of muted accounts too, so a pull syncs every account. */
+/** Starred leaves out the mail of muted accounts, so a pull doesn't sync them. */
 export const Starred: Story = {
 	args: { url: "/mail/flagged" },
 	parameters: {
 		msw: { handlers: [...syncRound("complete"), ...mailHandlers(mutedWorld)] },
 	},
-	play: pulls("Q3 planning", PERSONAL, WORK),
+	play: pulls("Signed lease attached", PERSONAL),
 };
 
 /** So does a label. */
 export const Label: Story = {
 	args: { url: `/mail/label/${travel.labelId}` },
 	parameters: Starred.parameters,
-	play: pulls("Signed lease attached", PERSONAL, WORK),
+	play: pulls("Signed lease attached", PERSONAL),
 };
 
 const saysItFailed: Story["play"] = async (context) => {

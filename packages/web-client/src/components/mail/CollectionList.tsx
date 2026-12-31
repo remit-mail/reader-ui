@@ -237,8 +237,8 @@ export function CollectionList({
 		[isUnifiedInbox, accounts],
 	);
 	const feedingIds = useMemo(
-		() => feeding.map((account) => account.accountId),
-		[feeding],
+		() => unmutedAccounts(accounts).map((account) => account.accountId),
+		[accounts],
 	);
 	const accountBadges = useMemo(
 		() =>
@@ -257,20 +257,12 @@ export function CollectionList({
 		[feeding],
 	);
 
-	// Starred and a label list the mail of every account, muted ones as well.
-	const refreshIds = useMemo(
-		() =>
-			isUnifiedInbox
-				? feedingIds
-				: accounts.map((account) => account.accountId),
-		[isUnifiedInbox, feedingIds, accounts],
-	);
 	const { hasNewMail } = useMailFreshness();
 	const {
 		state: refreshState,
 		errorMessage: refreshError,
 		refresh,
-	} = useRefreshControl(refreshIds, { reload: refetch });
+	} = useRefreshControl(feedingIds, { reload: refetch });
 	// Memoized: a fresh element would re-render every consumer of the header's
 	// chrome, the rows among them.
 	const pullsToRefresh = tier === "phone";
