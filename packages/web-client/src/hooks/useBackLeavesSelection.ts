@@ -1,6 +1,6 @@
 import { useBlocker } from "@tanstack/react-router";
 import { shouldExitSelectionOnNavigate } from "../lib/selection-mode";
-import { useWizardStepValue } from "../routing";
+import { isPanelInFront, useWizardStepValue } from "../routing";
 
 /**
  * The back gesture (Android's back button, the browser's back) leaves selection
@@ -15,6 +15,7 @@ export const useBackLeavesSelection = (
 	const wizardStep = useWizardStepValue();
 	useBlocker({
 		shouldBlockFn: ({ action }) => {
+			if (isPanelInFront()) return false;
 			if (!shouldExitSelectionOnNavigate(action, isSelecting, wizardStep))
 				return false;
 			exitSelection();

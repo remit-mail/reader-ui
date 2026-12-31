@@ -1,3 +1,4 @@
+import { PanelBack } from "@remit/ui";
 import { createRootRouteWithContext, Outlet } from "@tanstack/react-router";
 import { type ReactNode, Suspense } from "react";
 import { useTranslation } from "react-i18next";
@@ -14,6 +15,7 @@ import { FatalErrorOverlay } from "../components/ui/FatalErrorOverlay";
 import { RootErrorComponent } from "../components/ui/RootError";
 import { SelfUpdateProvider } from "../hooks/use-system-update";
 import type { RouterContext } from "../router";
+import { BackClosesPanel } from "../routing";
 import { getRuntimeConfig } from "../runtime-config";
 
 export const Route = createRootRouteWithContext<RouterContext>()({
@@ -48,7 +50,7 @@ const SelfUpdates = ({ children }: { children: ReactNode }) => {
 
 function RootLayout() {
 	return (
-		<>
+		<PanelBack value={BackClosesPanel}>
 			<RoleAppointmentPromptProvider>
 				{/* A bulk run outlives the route that started it, so its owner sits
 			    above the router rather than inside the list (#112). */}
@@ -75,6 +77,6 @@ function RootLayout() {
 				</BulkRunProvider>
 			</RoleAppointmentPromptProvider>
 			<FatalErrorOverlay />
-		</>
+		</PanelBack>
 	);
 }

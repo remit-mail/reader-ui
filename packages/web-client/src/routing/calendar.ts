@@ -6,7 +6,7 @@ import {
 	useRouter,
 	useSearch,
 } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import {
 	type CalendarSearch,
 	canonicalCalendarParams,
@@ -372,33 +372,4 @@ export function useBackCloses(active: boolean, onBack: () => boolean): void {
 		enableBeforeUnload: false,
 		disabled: !active,
 	});
-}
-
-/**
- * Back answered by a panel that fills a phone's screen like a page. The browser
- * has already stepped back when it asks, so the panel leaves the address only
- * once the browser has returned to it.
- *
- * On the first page of a tab the browser would leave the app without asking. So
- * there the page goes into the history below its panel, and Back goes to it.
- */
-export function useBackClosesPanel(active: boolean, onClose: () => void): void {
-	const { history } = useRouter();
-	const isAbovePage = useRef(false);
-	useBackCloses(active, () => {
-		if (isAbovePage.current) return false;
-		window.addEventListener("popstate", onClose, { once: true });
-		return true;
-	});
-	useEffect(() => {
-		if (!active || history.canGoBack()) return;
-		const { pathname, search, href, state } = history.location;
-		history.replace(`${pathname}${search}`, state, { ignoreBlocker: true });
-		history.flush();
-		history.push(href, state, { ignoreBlocker: true });
-		isAbovePage.current = true;
-		return () => {
-			isAbovePage.current = false;
-		};
-	}, [active, history]);
 }
