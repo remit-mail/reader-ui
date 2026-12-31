@@ -202,14 +202,6 @@ const folders = () => page().findByRole("dialog", { name: "Folders" });
 const foldersGone = () =>
 	waitFor(() => expect(page().queryByRole("dialog")).toBeNull());
 
-const scrollerOf = (row: HTMLElement): HTMLElement => {
-	let scroller: HTMLElement | null = row;
-	while (scroller && getComputedStyle(scroller).overflowY !== "auto")
-		scroller = scroller.parentElement;
-	if (!scroller) throw new Error("the row is not inside a scroller");
-	return scroller;
-};
-
 /** The last row clears the bar that floats over the list. */
 export const Phone: Story = {
 	args: { url: inbox },

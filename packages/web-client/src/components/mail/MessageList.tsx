@@ -924,21 +924,7 @@ export const MessageList = ({
 		scroller: parentRef,
 		search: searchQuery ?? "",
 		returnTo,
-		virtual: {
-			boxes: () => {
-				// Reading the size counts in the rows that were measured just now.
-				virtualizer.getTotalSize();
-				return threads.map(({ messageId }, index) => {
-					const { start, size } = virtualizer.measurementsCache[index];
-					return { id: messageId, start, size };
-				});
-			},
-			center: (id) => {
-				const index = threads.findIndex((t) => t.messageId === id);
-				if (index >= 0) virtualizer.scrollToIndex(index, { align: "center" });
-			},
-			sizes: () => virtualizer.takeSnapshot(),
-		},
+		virtual: { virtualizer, ids: threads.map(({ messageId }) => messageId) },
 	});
 
 	// Scroll the roving focus cursor into view as it moves (j/k). Falls back to

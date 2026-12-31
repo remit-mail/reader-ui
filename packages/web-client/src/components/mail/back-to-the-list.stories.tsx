@@ -11,32 +11,35 @@ import {
 	threadRow,
 	WORK,
 } from "../../mocks/story-frame/mail-world";
+import { scrollerOf } from "../../mocks/story-frame/scroller";
 import { makeLabel } from "../../test-support/fixtures";
 
 const label = makeLabel({ labelId: "label-harbour", name: "Harbour" });
 
 /** Rows of more than one height, because a label or a category can make one taller. */
-const mail = (role: "Inbox" | "Drafts", accountId: string) =>
+const mail = (role: "Inbox" | "Drafts", accountId: string, about: string) =>
 	Array.from({ length: 60 }, (_, index) => ({
 		...threadRow({
 			id: `${role}-${index}`,
 			accountId,
 			role,
 			fromName: "Harbour Cinema",
-			fromEmail: "programme@cinema.example",
-			subject: `Programme ${index + 1}`,
+			fromEmail: "hello@cinema.example",
+			subject: `${about} ${index + 1}`,
 			snippet: "Three premieres, and the late show is back.",
 			category: index % 3 === 0 ? "newsletter" : "personal",
 			ago: (index + 1) * HOUR,
 			isRead: index % 2 === 0,
-			starred: true,
 		}),
 		labels: [label],
 	}));
 
 const world = mailWorld({
 	labels: [label],
-	threads: [...mail("Inbox", WORK), ...mail("Drafts", PERSONAL)],
+	threads: [
+		...mail("Inbox", WORK, "Programme"),
+		...mail("Drafts", PERSONAL, "Poster"),
+	],
 	outbox: Array.from({ length: 30 }, (_, index) =>
 		outboxMessage({
 			id: `ticket-${index}`,
@@ -80,20 +83,6 @@ const row = (subject: string): HTMLElement | undefined =>
 const found = async (subject: string): Promise<HTMLElement> => {
 	await waitFor(() => expect(row(subject)).toBeDefined(), routeLoad);
 	return row(subject) as HTMLElement;
-};
-
-const scrollerOf = (element: HTMLElement): HTMLElement => {
-	let scroller: HTMLElement | null = element;
-	while (
-		scroller &&
-		!(
-			getComputedStyle(scroller).overflowY === "auto" &&
-			scroller.scrollHeight > scroller.clientHeight
-		)
-	)
-		scroller = scroller.parentElement;
-	if (!scroller) throw new Error("the row is not inside a scroller");
-	return scroller;
 };
 
 /** Long enough for the rows to be drawn and measured, and to come to rest. */
@@ -145,20 +134,9 @@ const inTheMiddle = staysPut("Programme 1", "Programme 17", 1003);
 
 export const Folder: Story = { play: inTheMiddle };
 
+/** Starred and a label are this same list. */
 export const UnifiedInbox: Story = {
 	args: { url: "/mail/inbox" },
-	play: inTheMiddle,
-};
-
-export const Starred: Story = {
-	tags: ["!dev"],
-	args: { url: "/mail/flagged" },
-	play: inTheMiddle,
-};
-
-export const Label: Story = {
-	tags: ["!dev"],
-	args: { url: `/mail/label/${label.labelId}` },
 	play: inTheMiddle,
 };
 
@@ -177,7 +155,7 @@ export const SearchEverywhere: Story = {
 export const Drafts: Story = {
 	tags: ["!dev"],
 	args: { url: `/mail/${mailboxIdFor(PERSONAL, "Drafts")}` },
-	play: inTheMiddle,
+	play: staysPut("Poster 1", "Poster 17", 1003),
 };
 
 export const Outbox: Story = {

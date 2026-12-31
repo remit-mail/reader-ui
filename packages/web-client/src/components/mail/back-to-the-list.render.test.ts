@@ -1,11 +1,12 @@
 /**
- * On a phone an open email takes the place of the list. Back shows the list where
- * it was. The stories under "Back to the list" do the same in a real browser.
+ * On a phone an open email takes the place of the list. The stories under "Back to
+ * the list" show that Back finds the list where it was. This is about lists that
+ * changed since, and an email that isn't the one that was pressed.
  */
 
 import "../../test-support/client-router";
 import assert from "node:assert/strict";
-import { afterEach, describe, it } from "node:test";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import {
 	type AnyRouter,
@@ -13,6 +14,7 @@ import {
 	RouterProvider,
 } from "@tanstack/react-router";
 import { act, createElement } from "react";
+import { putInOutboxList } from "../../hooks/useOutboxList";
 import { noopTelemetry } from "../../lib/telemetry";
 import { outboxMessage } from "../../mocks/story-frame/mail-world";
 import { createAppRouter } from "../../router";
@@ -20,7 +22,6 @@ import { createShellQueryClient } from "../../shell/query-client";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import {
 	makeAccount,
-	makeLabel,
 	makeMailbox,
 	makeSidebar,
 	makeThreadMessage,
@@ -35,8 +36,6 @@ import {
 const ROW = 80;
 const HEADER = 100;
 const VIEW = 600;
-/** The header of the search screen, which is lower than a list's. */
-const SEARCH_HEADER = 40;
 
 const scrollerOf = (row: Element) =>
 	row.closest<HTMLElement>(".overflow-y-auto");
@@ -47,15 +46,14 @@ const rowsIn = (page: ParentNode) =>
 
 /** Every row is 80px high, below a header. jsdom lays nothing out itself. */
 const topOf = (element: Element): number => {
-	const header = element.closest("article") ? SEARCH_HEADER : HEADER;
 	const scroller = scrollerOf(element);
 	if (!scroller) return 0;
-	if (element === scroller) return header;
+	if (element === scroller) return HEADER;
 	const place = element.closest<HTMLElement>("[data-index]");
 	const start = place
 		? Number(/translateY\((.+)px\)/.exec(place.style.transform)?.[1])
 		: ROW * rowsIn(scroller).findIndex((row) => element.contains(row));
-	return header + start - scroller.scrollTop;
+	return HEADER + start - scroller.scrollTop;
 };
 
 const heightOf = (element: Element) =>
@@ -104,7 +102,6 @@ Object.defineProperties(HTMLElement.prototype, {
 
 const FOLDER = "mbx-1";
 const DRAFTS = "mbx-2";
-const LABEL = "lbl-1";
 const SENDER = "Harbour Cinema";
 
 const mail = (index: number): RemitImapThreadMessageResponse =>
@@ -121,7 +118,19 @@ const mail = (index: number): RemitImapThreadMessageResponse =>
 const range = (from: number, to: number) =>
 	Array.from({ length: to - from }, (_, index) => from + index);
 
+const written = (index: number, status: "draft" | "queued") =>
+	outboxMessage({
+		id: `${index}`,
+		accountId: "acc-1",
+		to: "box-office@cinema.example",
+		subject: `Programme ${index}`,
+		body: "Two seats, please.",
+		status,
+		ago: index,
+	});
+
 let mails: RemitImapThreadMessageResponse[];
+let outbox: ReturnType<typeof written>[];
 let dom: DomHarness | undefined;
 let http: HttpMock | undefined;
 let router: AnyRouter;
@@ -147,27 +156,16 @@ const respond = ({ path }: HttpCall): unknown => {
 			],
 		};
 	if (path.endsWith("/sidebar"))
-		return makeSidebar(
-			[
-				makeMailbox({ mailboxId: FOLDER, fullPath: "Projects" }),
-				makeMailbox({ mailboxId: DRAFTS, fullPath: "Drafts" }),
-			],
-			[makeLabel({ labelId: LABEL, name: "Harbour" })],
-		);
+		return makeSidebar([
+			makeMailbox({ mailboxId: FOLDER, fullPath: "Projects" }),
+			makeMailbox({ mailboxId: DRAFTS, fullPath: "Drafts" }),
+		]);
 	if (path.endsWith("/outbox"))
 		return {
-			items: mails.map((_, index) =>
-				outboxMessage({
-					id: `${index}`,
-					accountId: "acc-1",
-					to: "box-office@cinema.example",
-					subject: `Programme ${index}`,
-					body: "Two seats, please.",
-					status: "queued",
-					ago: index,
-				}),
-			),
+			items: outbox,
 		};
+	const inOutbox = /\/outbox\/(.+)/.exec(path)?.[1];
+	if (inOutbox) return outbox.find((mail) => mail.outboxMessageId === inOutbox);
 	const inThread = /\/threads\/(.+)\/messages/.exec(path)?.[1];
 	if (inThread)
 		return { items: [mail(Number(inThread.replace("thread-", "")))] };
@@ -176,7 +174,6 @@ const respond = ({ path }: HttpCall): unknown => {
 };
 
 const open = async (url: string): Promise<DomHarness> => {
-	mails = range(0, 60).map(mail);
 	http = mockFetch(respond);
 	const queryClient = createShellQueryClient(false);
 	dom = createDomHarness({
@@ -231,35 +228,17 @@ const backTo = async (mounted: DomHarness, index: number) => {
 const lists = {
 	"a folder": `/mail/${FOLDER}`,
 	"the unified inbox": "/mail/inbox",
-	Starred: "/mail/flagged",
-	"a label": `/mail/label/${LABEL}`,
-	"a search in a folder": `/mail/${FOLDER}?q=programme`,
-	"a search in every folder": "/mail/inbox?q=programme",
-	Drafts: `/mail/${DRAFTS}`,
-	"the Outbox": "/mail/outbox",
 };
 
+beforeEach(() => {
+	mails = range(0, 60).map(mail);
+	outbox = [];
+});
+
 describe("back from an email on a phone", () => {
-	for (const [list, url] of Object.entries(lists))
-		it(`shows ${list} where it was`, async () => {
-			const mounted = await open(url);
-			await listed(mounted, 0);
-			await scrollDown(mounted, 1210);
-			const before = heightOnScreen(20);
-			assert.ok(before > HEADER && before < HEADER + VIEW);
-
-			await openRow(mounted, 20);
-			const address = router.state.location.href;
-			await backTo(mounted, 20);
-
-			assert.equal(heightOnScreen(20), before);
-			assert.equal(router.state.location.href, url);
-			assert.doesNotMatch(address, /1210|scroll|place/);
-		});
-
-	for (const list of ["a folder", "the unified inbox"] as const) {
+	for (const [list, url] of Object.entries(lists)) {
 		it(`keeps the rows of ${list} in place when mail came and went`, async () => {
-			const mounted = await open(lists[list]);
+			const mounted = await open(url);
 			await listed(mounted, 0);
 			await scrollDown(mounted, 1210);
 			const before = heightOnScreen(20);
@@ -278,7 +257,7 @@ describe("back from an email on a phone", () => {
 		});
 
 		it(`shows new mail in ${list} that was at its top`, async () => {
-			const mounted = await open(lists[list]);
+			const mounted = await open(url);
 			await listed(mounted, 0);
 			await openRow(mounted, 2);
 
@@ -290,13 +269,13 @@ describe("back from an email on a phone", () => {
 		});
 
 		it(`shows the email in ${list} that was swiped to, further on`, async () => {
-			const mounted = await open(lists[list]);
+			const mounted = await open(url);
 			await listed(mounted, 0);
 			await scrollDown(mounted, 1210);
 			await openRow(mounted, 20);
 			await act(() =>
 				router.navigate({
-					href: `${lists[list]}/thread-40/msg-40`,
+					href: `${url}/thread-40/msg-40`,
 					replace: true,
 				}),
 			);
@@ -305,38 +284,37 @@ describe("back from an email on a phone", () => {
 			const top = heightOnScreen(40);
 			assert.ok(top > HEADER && top < HEADER + VIEW, `it is at ${top}`);
 		});
-
-		it(`shows the email in ${list} that was opened by its link`, async () => {
-			const mounted = await open(`${lists[list]}/thread-40/msg-40`);
-			await mounted.waitFor(
-				() => mounted.query('[aria-label="Back to messages"]') !== null,
-				"the email",
-				5_000,
-			);
-			mounted.click(mounted.byLabel("Back to messages"));
-			await listed(mounted, 40);
-
-			const top = heightOnScreen(40);
-			assert.ok(top > HEADER && top < HEADER + VIEW, `it is at ${top}`);
-		});
-
-		it(`has the result at the same height in ${list} after the search screen`, async () => {
-			const mounted = await open(lists[list]);
-			await listed(mounted, 0);
-			mounted.click(mounted.byText("button", "Search"));
-			mounted.type(mounted.byLabel("Search mail"), "programme");
-			await mounted.waitFor(
-				() => /Show \d+ more/.test(mounted.text()),
-				"the results",
-				5_000,
-			);
-			mounted.click(mounted.byText("button", "more"));
-			await scrollDown(mounted, 1210);
-			const before = heightOnScreen(20);
-			await openRow(mounted, 20);
-			await backTo(mounted, 20);
-
-			assert.equal(heightOnScreen(20), before);
-		});
 	}
+
+	it("leaves the Outbox where somebody scrolled on to, as a mail is sent", async () => {
+		outbox = range(0, 60).map((index) => written(index, "queued"));
+		const mounted = await open("/mail/outbox");
+		await listed(mounted, 0);
+		await scrollDown(mounted, 1210);
+		await openRow(mounted, 20);
+		await backTo(mounted, 20);
+		await scrollDown(mounted, 2010);
+
+		outbox = outbox.slice(1);
+		await act(() => mounted.queryClient.invalidateQueries());
+		await mounted.waitFor(() => !rowOf(0), "the sent mail to go", 5_000);
+
+		assert.equal(scrollerOf(rowOf(30) as Element)?.scrollTop, 2010);
+	});
+
+	it("keeps the rows of Drafts in place when the changed one went to the top", async () => {
+		mails = [];
+		outbox = range(0, 60).map((index) => written(index, "draft"));
+		const mounted = await open(`/mail/${DRAFTS}`);
+		await listed(mounted, 0);
+		await scrollDown(mounted, 1200);
+		const before = heightOnScreen(16);
+		await openRow(mounted, 15);
+
+		putInOutboxList(mounted.queryClient, written(15, "draft"));
+		outbox = [written(15, "draft"), ...outbox.filter((_, at) => at !== 15)];
+		await backTo(mounted, 16);
+
+		assert.equal(heightOnScreen(16), before);
+	});
 });

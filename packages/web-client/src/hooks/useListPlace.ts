@@ -1,4 +1,4 @@
-import type { VirtualItem } from "@tanstack/react-virtual";
+import type { VirtualItem, Virtualizer } from "@tanstack/react-virtual";
 import {
 	createContext,
 	type RefObject,
@@ -40,12 +40,21 @@ export const ListPlaceContext = createContext<
 	RefObject<ListPlace | undefined> | undefined
 >(undefined);
 
-/** How a virtual list answers for the rows it has not drawn. */
+/** A virtual list, which also answers for the rows it has not drawn. */
 interface VirtualRows {
-	boxes: () => RowBox[];
-	center: (id: string) => void;
-	sizes: () => VirtualItem[];
+	/** Its keys are the ids. */
+	virtualizer: Virtualizer<HTMLDivElement, Element>;
+	ids: string[];
 }
+
+const virtualRows = ({ virtualizer, ids }: VirtualRows): RowBox[] => {
+	// Reading the size counts in the rows that were measured just now.
+	virtualizer.getTotalSize();
+	return ids.map((id, index) => {
+		const { start, size } = virtualizer.measurementsCache[index];
+		return { id, start, size };
+	});
+};
 
 interface ListPlaceOptions {
 	/** The element that scrolls. Its rows carry `data-message-id`. */
@@ -77,9 +86,10 @@ const drawnRows = (list: HTMLElement): RowBox[] => {
 };
 
 /**
- * Where to scroll to, so that the first row that is still there stands where it
- * stood. Mail can come and go while an email is open. At its top a list stays at
- * its top, where new mail shows.
+ * Where to scroll to, so that the rows that are still there stand where they
+ * stood. Mail can come and go while an email is open, and that moves them all. A
+ * draft that was changed goes to the top alone, so the row that moved the least
+ * counts. At its top a list stays at its top, where new mail shows.
  */
 const scrollTopFor = (
 	{ scrollTop, rows, onSearchScreen }: ListPlace,
@@ -88,9 +98,13 @@ const scrollTopFor = (
 ): number => {
 	if (scrollTop === 0 && !onSearchScreen) return 0;
 	const starts = new Map(now.map(({ id, start }) => [id, start]));
-	const row = rows.find(({ id }) => starts.has(id));
-	if (!row) return scrollTop;
-	const moved = (starts.get(row.id) ?? 0) - row.start;
+	const moves = rows
+		.filter(({ id }) => starts.has(id))
+		.map(({ id, start }) => (starts.get(id) ?? 0) - start);
+	const moved = moves.reduce(
+		(least, move) => (Math.abs(move) < Math.abs(least) ? move : least),
+		moves[0] ?? 0,
+	);
 	const above = onSearchScreen ? list.getBoundingClientRect().top : 0;
 	return scrollTop + moved + above;
 };
@@ -104,7 +118,8 @@ export function useListPlace({
 }: ListPlaceOptions): void {
 	const place = useContext(ListPlaceContext);
 	const of = useListName(search);
-	const boxes = (list: HTMLElement) => virtual?.boxes() ?? drawnRows(list);
+	const boxes = (list: HTMLElement) =>
+		virtual ? virtualRows(virtual) : drawnRows(list);
 
 	// The bar at the foot goes before the list does. A list at its end then scrolls
 	// up, so this is read before that change reaches the screen.
@@ -127,7 +142,7 @@ export function useListPlace({
 			rows: boxes(list).filter(
 				({ start, size }) => start + size > scrollTop && start < end,
 			),
-			sizes: virtual?.sizes(),
+			sizes: virtual?.virtualizer.takeSnapshot(),
 		};
 	};
 	const keepNow = useRef(keep);
@@ -144,21 +159,39 @@ export function useListPlace({
 		[],
 	);
 
-	// A virtual list measures its rows once they are drawn, and then this looks again.
+	const settle = (isSettled: boolean) => {
+		isRestored.current = isSettled;
+		// Until then the list goes to its place from here only. On an iPhone the
+		// virtualizer's own step for a measured row comes later, on top of this.
+		if (virtual)
+			virtual.virtualizer.shouldAdjustScrollPositionOnItemSizeChange = isSettled
+				? undefined
+				: () => false;
+	};
+
+	// Once, because from then on the list is where its reader scrolls it. Only a
+	// virtual list looks again, until the rows that were in view are measured.
 	useLayoutEffect(() => {
 		if (isRestored.current) return;
 		const kept = place?.current;
 		if (kept?.of !== of) {
-			isRestored.current = true;
+			settle(true);
 			return;
 		}
 		const list = scroller.current;
 		if (!list) return;
 		const target = scrollTopFor(kept, list, boxes(list));
-		if (target === restoredTo.current) {
-			isRestored.current = true;
-			return;
-		}
+		const isThere = target === restoredTo.current;
+		settle(
+			!virtual ||
+				(isThere &&
+					kept.rows.every(
+						({ id }) =>
+							virtual.virtualizer.itemSizeCache.has(id) ||
+							!virtual.ids.includes(id),
+					)),
+		);
+		if (isThere) return;
 		restoredTo.current = target;
 		list.scrollTop = target;
 	});
@@ -180,9 +213,11 @@ export function useListPlace({
 			if (row && row.start + row.size > list.scrollTop && row.start < end)
 				return;
 		}
-		isRestored.current = true;
+		settle(true);
 		if (virtual) {
-			virtual.center(id);
+			const index = virtual.ids.indexOf(id);
+			if (index >= 0)
+				virtual.virtualizer.scrollToIndex(index, { align: "center" });
 			return;
 		}
 		list
