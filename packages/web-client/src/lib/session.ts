@@ -181,10 +181,16 @@ const askSession = async (url: string) => {
 	});
 	if (onServer && response.status >= 500)
 		throw new NetworkError(new Error(`Remit answered ${response.status}`));
-	const body = await response.text().catch((error) => {
-		throw new NetworkError(error);
-	});
-	return { response, body };
+	const isJson =
+		response.headers.get("content-type")?.split(";")[0].trim() ===
+		"application/json";
+	const session: Session | undefined =
+		response.ok && isJson
+			? await response.json().catch((error) => {
+					throw error instanceof SyntaxError ? error : new NetworkError(error);
+				})
+			: undefined;
+	return { status: response.status, session };
 };
 
 export const renew = (signOutOnFailure = true): void => {
@@ -203,20 +209,14 @@ export const checkSession = (
 			noteServer(false);
 			return undefined;
 		});
-		if (!answer) return null;
-		const { response, body } = answer;
-		if (response.status === 401) return null;
-		if (response.status === 403) {
+		if (!answer || answer.status === 401) return null;
+		if (answer.status === 403) {
 			renew();
 			return null;
 		}
-		if (
-			!response.ok ||
-			response.headers.get("content-type")?.split(";")[0].trim() !==
-				"application/json"
-		)
-			throw new Error(`Session check failed: ${response.status}`);
-		const { partitionKey, expiresAt }: Session = JSON.parse(body);
+		if (!answer.session)
+			throw new Error(`Session check failed: ${answer.status}`);
+		const { partitionKey, expiresAt } = answer.session;
 		if (typeof partitionKey !== "string" || !partitionKey)
 			throw new Error("Session partition key is empty");
 		const session = { partitionKey, expiresAt: expiresAt ?? null };
