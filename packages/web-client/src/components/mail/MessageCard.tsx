@@ -85,8 +85,9 @@ const StarButton = ({
 				? "text-warning"
 				: cn(
 						"text-faint",
+						// Unseen, it lets a finger through to the row, which opens the email.
 						hoverReveal &&
-							"opacity-0 group-hover:opacity-100 focus:opacity-100",
+							"pointer-events-none opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:pointer-events-auto",
 					),
 		)}
 	>

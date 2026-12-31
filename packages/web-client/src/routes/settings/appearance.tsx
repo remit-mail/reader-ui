@@ -68,7 +68,10 @@ function AppearanceSettings() {
 				<div className="space-y-2">
 					<p className="text-dense font-medium text-foreground">Theme</p>
 					<Tabs value={theme} onValueChange={handleTheme}>
-						<TabsList aria-label="Theme">
+						<TabsList
+							aria-label="Theme"
+							className="group-data-horizontal/tabs:h-13 desktop:group-data-horizontal/tabs:h-8"
+						>
 							<TabsTrigger value="system">System</TabsTrigger>
 							<TabsTrigger value="light">Light</TabsTrigger>
 							<TabsTrigger value="dark">Dark</TabsTrigger>

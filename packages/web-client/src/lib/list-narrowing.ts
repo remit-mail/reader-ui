@@ -158,28 +158,37 @@ export interface ListNarrowing {
 	tokens: readonly SearchToken[];
 	/** How much of the collection the request reached, read off the request. */
 	reach: FilterReach;
+	/** The words of the search, without its tokens. */
+	searchText: string;
 	onClearFilters: () => void;
+	onSearchChange: (query: string) => void;
 	onLeaveSearch: () => void;
 }
 
 /**
  * The filter a narrowed list hands its empty state, or `undefined` when it is
  * not narrowed at all. The way out drops the chips and keeps the search, so the
- * reader gets the same search without the filter. With no chip on, only the
- * query is left to drop.
+ * reader gets the same search without the filter. With no chip on it drops the
+ * tokens and keeps the words, or leaves a search that has none.
  */
 export const listNarrowing = ({
 	chips,
 	tokens,
 	reach,
+	searchText,
 	onClearFilters,
+	onSearchChange,
 	onLeaveSearch,
 }: ListNarrowing): MessageListFilter | undefined => {
 	const label = narrowingLabel(chips, tokens);
 	if (!label) return undefined;
+	const clearTokens = searchText
+		? () => onSearchChange(searchText)
+		: onLeaveSearch;
 	return {
 		label,
 		reach,
-		onClear: hasInboxFilter(chips) ? onClearFilters : onLeaveSearch,
+		searching: tokens.length > 0 || searchText !== "",
+		onClear: hasInboxFilter(chips) ? onClearFilters : clearTokens,
 	};
 };

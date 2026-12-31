@@ -56,9 +56,11 @@ export const Phone: Story = {
 	globals: { viewport: { value: "mobile", isRotated: false } },
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await expect(
-			await canvas.findByRole("tablist", { name: "Theme" }),
-		).toBeVisible();
+		const theme = await canvas.findByRole("tablist", { name: "Theme" });
+		for (const choice of within(theme).getAllByRole("tab"))
+			await expect(
+				choice.getBoundingClientRect().height,
+			).toBeGreaterThanOrEqual(44);
 		await expect(canvas.queryByRole("tablist", { name: "Density" })).toBeNull();
 	},
 };

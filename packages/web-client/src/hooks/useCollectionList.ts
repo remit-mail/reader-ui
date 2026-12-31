@@ -78,7 +78,7 @@ export interface CollectionListData {
 export function useCollectionList(
 	collection: ThreadCollection,
 ): CollectionListData {
-	const { resultFolderIndex, onLeaveSearch } = useMailContext();
+	const { resultFolderIndex, onSearchChange, onLeaveSearch } = useMailContext();
 	const { mailboxesByName, accountsByName } = useSearchTokenContext();
 
 	const [selectedCategory, selectCategory] = useState("all");
@@ -246,13 +246,17 @@ export function useCollectionList(
 				: queryTokens,
 		[collection, queryTokens],
 	);
-	// The search that holds Spam back is the one that reaches past the inboxes.
-	const wholeReach = holdsSpamOut ? "whole-search" : "whole-folder";
+	// The search that holds Spam back reaches past the inboxes, and one that says
+	// `in:` reads that folder alone.
+	const wholeReach =
+		holdsSpamOut || textCriteria.mailboxId ? "whole-search" : "whole-list";
 	const listFilter = listNarrowing({
 		chips: { category: selectedCategory, attributes: activeFilters },
 		tokens: narrowingTokens,
 		reach: residualTokens.length > 0 ? "loaded-pages" : wholeReach,
+		searchText,
 		onClearFilters: clearFilters,
+		onSearchChange,
 		onLeaveSearch,
 	});
 

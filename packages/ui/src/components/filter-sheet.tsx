@@ -1,9 +1,11 @@
 import {
 	createContext,
 	type ReactNode,
+	type RefObject,
 	useCallback,
 	useContext,
 	useMemo,
+	useRef,
 	useState,
 } from "react";
 import { Funnel } from "../icons.js";
@@ -116,6 +118,8 @@ interface FilterPanelState {
 	/** The filter of the sheet that is mounted, if one is. */
 	filter: FilterConfig | undefined;
 	searching: boolean;
+	/** The phone's filter button in the header, which takes the focus after Clear. */
+	toggleRef: RefObject<HTMLButtonElement | null>;
 }
 
 const FilterPanelCtx = createContext<FilterPanelState | null>(null);
@@ -154,6 +158,7 @@ export function FilterPanelProvider({
 	onOpenChange?: (open: boolean) => void;
 }) {
 	const [internalOpen, setInternalOpen] = useState(false);
+	const toggleRef = useRef<HTMLButtonElement>(null);
 	const open = openProp ?? internalOpen;
 	const setOpen = useCallback(
 		(next: boolean) => {
@@ -163,7 +168,7 @@ export function FilterPanelProvider({
 		[openProp, onOpenChange],
 	);
 	const value = useMemo(
-		() => ({ open, setOpen, filter, searching }),
+		() => ({ open, setOpen, filter, searching, toggleRef }),
 		[open, setOpen, filter, searching],
 	);
 	return (
@@ -200,6 +205,7 @@ export function FilterToggle() {
 	if (phone)
 		return (
 			<Button
+				ref={panel.toggleRef}
 				variant="ghost"
 				size="icon"
 				aria-label={active ? "Filter, on" : "Filter"}
@@ -238,10 +244,6 @@ export function FilterToggle() {
 	);
 }
 
-/**
- * One group of choices: chips under a legend in a phone's drawer, and a row
- * above the list on a wider screen.
- */
 function FilterChoices<Choice extends FilterSheetFilter>({
 	label,
 	choices,
@@ -250,7 +252,7 @@ function FilterChoices<Choice extends FilterSheetFilter>({
 	drawer,
 	rowClass,
 	chipClass,
-	chip,
+	chip = ({ label }) => label,
 	children,
 }: {
 	label: string;
@@ -258,11 +260,9 @@ function FilterChoices<Choice extends FilterSheetFilter>({
 	isOn: (id: string) => boolean;
 	onPick: (id: string) => void;
 	drawer: boolean;
-	/** How the row and its chips look outside the drawer. */
 	rowClass: string;
 	chipClass: (on: boolean) => string;
-	chip: (choice: Choice) => ReactNode;
-	/** Stands at the end of the row, outside the drawer. */
+	chip?: (choice: Choice) => ReactNode;
 	children?: ReactNode;
 }) {
 	return (
@@ -288,7 +288,11 @@ function FilterChoices<Choice extends FilterSheetFilter>({
 						className={
 							drawer
 								? // A bold label is wider, and could push the next one to a new line.
-									cn(drawerChipClass(on), "border-0 font-normal")
+									cn(
+										drawerChipClass(on),
+										"border font-normal",
+										on ? "border-link" : "border-transparent",
+									)
 								: cn("rounded-full", chipClass(on))
 						}
 					>
@@ -328,14 +332,19 @@ function ActiveChips({ filter }: { filter: FilterConfig }) {
 function PhoneFilterRow({
 	filter,
 	onOpen,
+	toggleRef,
 }: {
 	filter: FilterConfig;
 	onOpen: () => void;
+	/** Takes the focus after Clear, when this row goes away with the filter. */
+	toggleRef?: RefObject<HTMLButtonElement | null>;
 }) {
 	const on = isNarrowing(filter);
+	const openRef = useRef<HTMLButtonElement>(null);
 	return (
 		<div className="flex shrink-0 items-center px-2">
 			<Button
+				ref={openRef}
 				variant="ghost"
 				aria-haspopup="dialog"
 				onClick={onOpen}
@@ -360,7 +369,10 @@ function PhoneFilterRow({
 				<Button
 					variant="ghost"
 					aria-label="Clear filters"
-					onClick={filter.onClear}
+					onClick={() => {
+						filter.onClear();
+						(toggleRef ?? openRef).current?.focus();
+					}}
 					className="h-11"
 				>
 					Clear
@@ -384,6 +396,7 @@ export function FilterSummary() {
 			<PhoneFilterRow
 				filter={panel.filter}
 				onOpen={() => panel.setOpen(true)}
+				toggleRef={panel.toggleRef}
 			/>
 		);
 	if (!panel.searching) return null;
@@ -398,6 +411,7 @@ export function FilterSummary() {
 				size="sm"
 				aria-label="Clear filters"
 				onClick={panel.filter.onClear}
+				className="min-h-11 desktop:min-h-7"
 			>
 				Clear
 			</Button>
@@ -489,7 +503,6 @@ export function FilterSheet({
 							: "border-border font-normal text-muted-foreground hover:border-input",
 					)
 				}
-				chip={({ label }) => label}
 			>
 				{hasActive && (
 					<Button
