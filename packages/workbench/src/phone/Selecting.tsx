@@ -120,7 +120,7 @@ export function Selecting({
 		move: {
 			title: `Move ${emails(count)}`,
 			children: spansAccounts ? (
-				<p className="px-3 py-3 text-sm text-muted-foreground">
+				<p className="px-2 py-3 text-sm text-muted-foreground">
 					These emails are in two accounts, and each account has its own
 					folders. Tick emails of one account to move them. Trash and Archive
 					work for both.

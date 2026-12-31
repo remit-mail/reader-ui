@@ -8,19 +8,30 @@ import {
 import { X } from "@remit/ui/icons";
 import { useState } from "react";
 import { MainBar } from "./MainBar";
-import { MAILS } from "./made-up";
 import { nothing, PhoneScreen } from "./PhoneScreen";
 
 const FILTERS = ["from:garden", "is:unread", "has:attachment"];
 
-const RESULTS = MAILS.slice(0, 5).map((mail) => ({
-	id: mail.id,
-	sender: mail.fromName,
-	subject: mail.subject,
-	snippet: mail.snippet,
-	date: mail.timeLabel,
-	unread: !mail.isRead,
-}));
+const RESULTS = [
+	{
+		id: "swap",
+		subject: "Seed swap on Saturday",
+		snippet: "Bring what you have left. The list of seeds is attached.",
+		date: "13:05",
+	},
+	{
+		id: "rota",
+		subject: "Who waters on Saturday?",
+		snippet: "The new rota is attached. Swap with a neighbour if you must.",
+		date: "Sun",
+	},
+	{
+		id: "compost",
+		subject: "Compost comes on Saturday",
+		snippet: "The map shows where the heap goes this time.",
+		date: "28 May",
+	},
+].map((mail) => ({ ...mail, sender: "Garden club", unread: true }));
 
 /** A search on a phone, with chips as they are today or chips that fit a thumb. */
 export function SearchChips({ size }: { size: "today" | "thumb" }) {
