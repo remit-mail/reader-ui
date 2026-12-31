@@ -36,6 +36,8 @@ const meta = {
 
 The PR that ships a screen replaces its proposed design with a route story under the same title, so a link to the design keeps its story id where the story keeps its export name. The same PR drops the `proposed` tag from the ui parts it now uses.
 
+An MCP page is the exception: it ships from `packages/ui`, so its design under `MCP` becomes a story under `Design System/MCP`, with a new story id.
+
 ## The check
 
 A story fails when its title sits outside its package's roots or when its meta has no literal `title`. The design-system roots are for `packages/ui` only, and the Designs roots for web-client and workbench only.

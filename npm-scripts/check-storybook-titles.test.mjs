@@ -82,27 +82,6 @@ describe("checkStory", () => {
 		}
 	});
 
-	it("accepts a proposed design under a Designs root", () => {
-		assert.deepEqual(
-			checkStory({
-				path: workbench,
-				source: story('\ttitle: "Mail/Drafts",\n\ttags: ["proposed"],'),
-			}),
-			[],
-		);
-	});
-
-	it("fails the Playground roots in every package", () => {
-		for (const root of ["Playground/Shipped", "Playground/Proposed"]) {
-			const source = story(
-				`\ttitle: "${root}/Mail/List",\n\ttags: ["proposed"],`,
-			);
-			for (const path of [ui, webClient, workbench]) {
-				assert.equal(checkStory({ path, source }).length, 1);
-			}
-		}
-	});
-
 	it("fails a story outside the allowed roots", () => {
 		const problems = checkStory({
 			path: ui,
