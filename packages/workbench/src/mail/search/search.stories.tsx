@@ -489,7 +489,17 @@ export const PhoneOpensAnEmailFromTheEmptiedField: Story = {
 	},
 };
 
-/** Without a match the way out is at the top, above a phone's keyboard, and keeps the words. */
+/** Without a match the way out is at the top, above a phone's keyboard. */
+const clearFilterAtTheTop = async () => {
+	const clear = await page().findByRole("button", { name: "Clear filter" });
+	await expect(clear.getBoundingClientRect().bottom).toBeLessThan(
+		window.innerHeight / 2,
+	);
+	await expect(page().queryByText(/was checked/)).not.toBeVisible();
+	return clear;
+};
+
+/** The words that were typed stay. */
 export const PhoneClearsAFilterThatWasTyped: Story = {
 	globals: phone,
 	play: async () => {
@@ -497,12 +507,7 @@ export const PhoneClearsAFilterThatWasTyped: Story = {
 		const field = page().getByLabelText("Search mail");
 		await expect(getComputedStyle(field).fontSize).toBe("16px");
 		await userEvent.type(field, " from:nobody");
-		const clear = await page().findByRole("button", { name: "Clear filter" });
-		await expect(clear.getBoundingClientRect().bottom).toBeLessThan(
-			window.innerHeight / 2,
-		);
-		await expect(page().queryByText(/this search covers/)).not.toBeVisible();
-		await userEvent.click(clear);
+		await userEvent.click(await clearFilterAtTheTop());
 		await expect(await shown("Invoice #1042")).toBeVisible();
 		await expect(page().getByLabelText("Search mail")).toHaveValue("invoice");
 	},
@@ -513,9 +518,7 @@ export const PhoneLeavesASearchWithoutMatches: Story = {
 	args: { url: "/mail/inbox?q=from:nobody" },
 	globals: phone,
 	play: async () => {
-		await userEvent.click(
-			await page().findByRole("button", { name: "Clear filter" }),
-		);
+		await userEvent.click(await clearFilterAtTheTop());
 		await expect(await page().findByText("Q3 planning")).toBeVisible();
 		await expect(page().queryByLabelText("Search mail")).toBeNull();
 	},

@@ -43,8 +43,9 @@ export function MessageListLoading() {
  * `whole-list` is the same for a list that is not a folder: the unified inbox,
  * Starred or a label.
  *
- * `whole-search` is a search that reaches past one folder. Trash and muted
- * accounts stay out of it, so it claims the search and never every folder.
+ * `whole-search` is a search whose reach is not the list's own: past the inboxes,
+ * or into the one folder it names. Trash and muted accounts stay out of it, so it
+ * claims the search and never every folder.
  *
  * A value rather than a `complete` flag, so another reach is a case to add and
  * not a boolean to reinterpret.
@@ -70,6 +71,8 @@ export interface MessageListFilter {
 	 */
 	label: string;
 	reach: FilterReach;
+	/** A search is on, also one of tokens alone, whose words are none. */
+	searching?: boolean;
 	onClear: () => void;
 }
 
@@ -101,13 +104,14 @@ export function MessageListEmpty({
 	searchQuery,
 }: MessageListEmptyProps) {
 	const query = searchQuery?.trim();
+	const searching = Boolean(query) || filter?.searching;
 
 	return (
 		<Empty
 			className={cn(
 				"h-full",
 				// At the top, where a phone's keyboard doesn't cover it.
-				query && "max-md:h-auto max-md:flex-none",
+				searching && "max-md:h-auto max-md:flex-none",
 			)}
 		>
 			<EmptyHeader>
@@ -122,7 +126,7 @@ export function MessageListEmpty({
 				{filter && (
 					<EmptyDescription
 						className={cn(
-							query && filter.reach !== "loaded-pages" && "max-md:hidden",
+							searching && filter.reach !== "loaded-pages" && "max-md:hidden",
 						)}
 					>
 						{COMPLETENESS_COPY[filter.reach]}

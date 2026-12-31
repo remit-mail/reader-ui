@@ -188,6 +188,7 @@ export const listNarrowing = ({
 	return {
 		label,
 		reach,
+		searching: tokens.length > 0 || searchText !== "",
 		onClear: hasInboxFilter(chips) ? onClearFilters : clearTokens,
 	};
 };
