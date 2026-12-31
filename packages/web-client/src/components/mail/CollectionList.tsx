@@ -237,8 +237,8 @@ export function CollectionList({
 		[isUnifiedInbox, accounts],
 	);
 	const feedingIds = useMemo(
-		() => feeding.map((account) => account.accountId),
-		[feeding],
+		() => unmutedAccounts(accounts).map((account) => account.accountId),
+		[accounts],
 	);
 	const accountBadges = useMemo(
 		() =>
@@ -265,7 +265,7 @@ export function CollectionList({
 	} = useRefreshControl(feedingIds, { reload: refetch });
 	// Memoized: a fresh element would re-render every consumer of the header's
 	// chrome, the rows among them.
-	const pullsToRefresh = isUnifiedInbox && tier === "phone";
+	const pullsToRefresh = tier === "phone";
 	const refreshControl = useMemo(
 		() =>
 			isUnifiedInbox && !pullsToRefresh ? (

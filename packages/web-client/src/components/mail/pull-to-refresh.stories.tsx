@@ -15,8 +15,24 @@ import {
 	WORK,
 } from "../../mocks/story-frame/mail-world";
 import { pullDown } from "../../mocks/story-frame/touch";
+import { makeLabel } from "../../test-support/fixtures";
 
 const world = mailWorld();
+const travel = makeLabel({ labelId: "lbl-travel", name: "Travel" });
+/** The work account is muted, and "Signed lease attached" has a label. */
+const mutedWorld = mailWorld({
+	accounts: world.accounts.map((account) =>
+		account.accountId === WORK
+			? { ...account, muted: { value: true, setAt: 0 } }
+			: account,
+	),
+	labels: [travel],
+	threads: world.threads.map((row) =>
+		row.subject === "Signed lease attached"
+			? { ...row, labels: [travel] }
+			: row,
+	),
+});
 const synced: string[] = [];
 
 /** The server takes the request, and its round ends as `syncPhase`. */
@@ -95,6 +111,22 @@ export const UnifiedInbox: Story = {
 	name: "Unified inbox",
 	args: { url: "/mail/inbox" },
 	play: pulls("Q3 planning", PERSONAL, WORK),
+};
+
+/** Starred leaves out the mail of muted accounts, so a pull doesn't sync them. */
+export const Starred: Story = {
+	args: { url: "/mail/flagged" },
+	parameters: {
+		msw: { handlers: [...syncRound("complete"), ...mailHandlers(mutedWorld)] },
+	},
+	play: pulls("Signed lease attached", PERSONAL),
+};
+
+/** So does a label. */
+export const Label: Story = {
+	args: { url: `/mail/label/${travel.labelId}` },
+	parameters: Starred.parameters,
+	play: pulls("Signed lease attached", PERSONAL),
 };
 
 const saysItFailed: Story["play"] = async (context) => {
