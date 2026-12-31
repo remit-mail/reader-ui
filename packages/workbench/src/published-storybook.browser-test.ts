@@ -615,11 +615,9 @@ describe("the Storybook build published under a path prefix", () => {
 			await gone();
 			const unscrolled = await rowAt();
 			const thumb = { x: viewport.width / 2, y: 500 };
-			await (
-				await (
-					await fingerOn(page)
-				)(line(thumb, { x: thumb.x, y: 300 }))
-			)();
+			const swipe = await fingerOn(page);
+			const liftFinger = await swipe(line(thumb, { x: thumb.x, y: 300 }));
+			await liftFinger();
 			const place = await rowAt();
 			assert.ok(unscrolled - place > 150, "the list did not scroll");
 			const closings: Record<string, () => Promise<void>> = {
@@ -1256,6 +1254,41 @@ describe("the Storybook build published under a path prefix", () => {
 			await touch("touchEnd");
 			await page.touchscreen.tap(spot.x, spot.y);
 		};
+
+		it(`opens a closed email by a tap on its unseen star, at ${size.width}px`, async () => {
+			const { page } = await openEmail(
+				"conversation",
+				"The newest email, line 1.",
+			);
+			const unseen = '[aria-expanded="false"] [aria-label="Add star"]';
+			const closed = await page.locator(unseen).count();
+			assert.ok(closed > 0, "no closed email has a star");
+			const row = page
+				.locator('[aria-expanded="false"]:has([aria-label="Add star"])')
+				.last();
+			const position = await row.evaluate((element) => {
+				const star = element.querySelector('[aria-label="Add star"]');
+				if (!star) throw new Error("the row has no star");
+				const from = element.getBoundingClientRect();
+				const spot = star.getBoundingClientRect();
+				return {
+					x: spot.x + spot.width / 2 - from.x,
+					y: spot.y + spot.height / 2 - from.y,
+				};
+			});
+			// It waits until the email above has its full height and the row is still.
+			await row.tap({ position });
+			await page.waitForFunction(
+				([selector, left]) =>
+					document.querySelectorAll(selector).length === left,
+				[unseen, closed - 1] as const,
+			);
+			assert.equal(
+				await page.getByRole("button", { name: "Remove star" }).count(),
+				0,
+			);
+			await page.context().close();
+		});
 
 		it(`acts on the next email with the first tap after a swipe, at ${size.width}px`, async () => {
 			const outcomes: Record<string, (page: Page) => Promise<void>> = {

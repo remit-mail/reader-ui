@@ -20,7 +20,7 @@ export function KeptResults({
 			aria-busy={stale || undefined}
 			className={cn(
 				className,
-				stale && "opacity-60 transition-opacity delay-300 duration-200",
+				stale && "opacity-70 transition-opacity delay-300 duration-200",
 			)}
 		>
 			{children}

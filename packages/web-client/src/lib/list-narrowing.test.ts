@@ -20,8 +20,10 @@ describe("listNarrowing", () => {
 		listNarrowing({
 			chips: chips(category),
 			tokens: tokensOf(query),
+			searchText: parseSearchTokens(query).freeText,
 			reach: "whole-folder",
 			onClearFilters: () => called.push("filters"),
+			onSearchChange: (text) => called.push(`search for ${text}`),
 			onLeaveSearch: () => called.push("search"),
 		})?.onClear();
 		return called;
@@ -29,6 +31,10 @@ describe("listNarrowing", () => {
 
 	it("keeps the search when a chip limits it", () => {
 		assert.deepEqual(wayOut("personal", "invoice is:unread"), ["filters"]);
+	});
+
+	it("keeps the words when a token limits them", () => {
+		assert.deepEqual(wayOut("all", "Dinner is:unread"), ["search for Dinner"]);
 	});
 
 	it("drops the search when only the search narrows the list", () => {
