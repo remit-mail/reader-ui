@@ -24,7 +24,7 @@ function story(meta) {
 
 const ui = "packages/ui/src/components/button.stories.tsx";
 const webClient = "packages/web-client/src/components/mail/list.stories.tsx";
-const workbench = "packages/workbench/src/flows/drafts.stories.tsx";
+const designs = "packages/designs/src/flows/drafts.stories.tsx";
 
 describe("readMeta", () => {
 	it("reads the default-exported meta's own title and tags", () => {
@@ -61,11 +61,11 @@ describe("checkStory", () => {
 			const source = story(`\ttitle: "${root}/Example",`);
 			assert.deepEqual(checkStory({ path: ui, source, mounted: true }), []);
 			assert.equal(checkStory({ path: webClient, source }).length, 1);
-			assert.equal(checkStory({ path: workbench, source }).length, 1);
+			assert.equal(checkStory({ path: designs, source }).length, 1);
 		}
 	});
 
-	it("accepts a Designs root only in web-client and workbench", () => {
+	it("accepts a Designs root only in web-client and designs", () => {
 		for (const root of [
 			"App",
 			"Sign in",
@@ -77,7 +77,7 @@ describe("checkStory", () => {
 		]) {
 			const source = story(`\ttitle: "${root}/Example",`);
 			assert.deepEqual(checkStory({ path: webClient, source }), []);
-			assert.deepEqual(checkStory({ path: workbench, source }), []);
+			assert.deepEqual(checkStory({ path: designs, source }), []);
 			assert.equal(checkStory({ path: ui, source, mounted: true }).length, 1);
 		}
 	});

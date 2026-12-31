@@ -1,15 +1,6 @@
 import type { Preview } from "@storybook/react-vite";
-import { initialize, mswLoader } from "msw-storybook-addon";
 import { configure } from "storybook/test";
-import { handlers } from "../src/mocks/handlers.js";
 import { withTheme } from "./theme.tsx";
-import "./tailwind.css";
-
-initialize({
-	onUnhandledRequest: "bypass",
-	quiet: true,
-	serviceWorker: { url: "./mockServiceWorker.js" },
-});
 
 // A lazy route or editor arrives from the dev server one module at a time, and
 // the CI runner's pages share its CPUs, so a healthy story can wait longer than
@@ -73,31 +64,12 @@ const appViewports = {
 	},
 } as const;
 
-const preview: Preview = {
+/** What the Design System and the Designs Storybook share. */
+export const basePreview = {
 	parameters: {
 		layout: "fullscreen",
 		controls: { expanded: true },
 		viewport: { options: appViewports },
-		msw: { handlers },
-		options: {
-			storySort: {
-				order: [
-					"Primitives",
-					"Overlays",
-					"Feedback",
-					"Layout",
-					"Text editing",
-					"Design System",
-					"App",
-					"Sign in",
-					"Onboarding",
-					"Mail",
-					"Calendar",
-					"Settings",
-					"MCP",
-				],
-			},
-		},
 	},
 	globalTypes: {
 		theme: {
@@ -116,10 +88,4 @@ const preview: Preview = {
 	},
 	initialGlobals: { theme: "light" },
 	decorators: [withTheme],
-	loaders: [mswLoader],
-	// Stories share a browser, and the folder drawer opens on the account whose
-	// folder a story before this one opened last.
-	beforeEach: () => localStorage.removeItem("remit:last-account"),
-};
-
-export default preview;
+} satisfies Preview;

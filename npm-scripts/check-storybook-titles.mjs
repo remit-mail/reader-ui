@@ -27,7 +27,7 @@ const DESIGNS_ROOTS = [
 export const PACKAGE_ROOTS = {
 	"packages/ui/src": DESIGN_SYSTEM_ROOTS,
 	"packages/web-client/src": DESIGNS_ROOTS,
-	"packages/workbench/src": DESIGNS_ROOTS,
+	"packages/designs/src": DESIGNS_ROOTS,
 };
 
 const ESCAPES = new Map([

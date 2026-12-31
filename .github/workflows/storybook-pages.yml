@@ -22,12 +22,13 @@ jobs:
           cache: npm
       - name: Install
         run: npm ci --no-audit --no-fund --loglevel=error
-      - name: Build Storybook
+      - name: Build both Storybooks and the page that links them
         run: npm run build-storybook
       - uses: actions/upload-artifact@v4
         with:
           name: storybook-main
-          path: packages/workbench/storybook-static
+          path: storybook-static
+          if-no-files-found: error
           retention-days: 1
 
   # Its own job so this is the only place that pushes to gh-pages carry the
@@ -52,9 +53,9 @@ jobs:
         with:
           name: storybook-main
           path: storybook-main-download
-      # The Storybook owns the branch root; `pr/` holds the pull request
+      # The site owns the branch root; `pr/` holds the pull request
       # previews, which this publish leaves in place.
-      - name: Publish Storybook to the gh-pages branch
+      - name: Publish the site to the gh-pages branch
         run: >-
           node npm-scripts/gh-pages-publish.mjs publish
           --source storybook-main-download

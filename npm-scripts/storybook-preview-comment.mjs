@@ -27,7 +27,7 @@ Options:
   --state <state>     idle | building | deployed | failed | refused | removed.
   --actor <login>     Login that asked for the deploy (resolve).
   --sha <sha>         Commit the preview was built from.
-  --url <url>         Published preview URL.
+  --url <url>         Published preview URL, ending in a slash.
   --run-url <url>     Workflow run to link from the comment.
   --reason <text>     Why a deploy failed or was refused.
   --at <text>         Deploy timestamp (defaults to now, UTC).
@@ -51,7 +51,7 @@ function statusLines(view) {
 	}
 	if (view.state === "deployed") {
 		return [
-			`**[Open the preview](${view.url})** — built from \`${shortSha(view.sha)}\` at ${view.at}.`,
+			`**[Designs](${view.url}designs/)** · **[Design System](${view.url}design-system/)** — built from \`${shortSha(view.sha)}\` at ${view.at}.`,
 			"",
 			"Tick the box again to publish a newer commit. The preview is deleted when this pull request closes.",
 		];

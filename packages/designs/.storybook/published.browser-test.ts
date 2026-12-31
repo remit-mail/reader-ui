@@ -1,27 +1,17 @@
 /**
- * The published Storybook, exercised where it is actually published: under a
- * path prefix. GitHub Pages serves this build from `/reader-ui/` and its pull
- * request previews from deeper still, and a URL the preview writes from the
- * document root resolves off that prefix and 404s. MSW is the one that bites —
- * its service worker fails to register, the loader rejects, and every story in
- * the index renders Storybook's error box instead of a component.
- *
- * The story suite next door serves Storybook at the root, so it agrees with a
- * root-absolute URL and cannot see this. Hence a second lane that builds the
- * static output the deploy builds and serves it behind a prefix.
+ * The Designs Storybook as Pages serves it. MSW is what bites under a path
+ * prefix: when its service worker fails to register, the loader rejects, and
+ * every story renders Storybook's error box instead of a component.
  *
  * The same build carries what needs a real finger: a story's play function
  * dispatches events straight at an element, so it cannot tell that a list is
  * painted behind the surface it opened from, or where a press puts the caret.
  */
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { readFile } from "node:fs/promises";
-import { createServer, type Server } from "node:http";
+import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { extname, join, relative, resolve, sep } from "node:path";
+import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
-import { fileURLToPath } from "node:url";
 import {
 	type Browser,
 	type BrowserContextOptions,
@@ -30,40 +20,22 @@ import {
 	type Locator,
 	type Page,
 } from "playwright";
+import {
+	back,
+	buildStorybook,
+	centre,
+	centreOf,
+	drag,
+	expectStory,
+	mainPrefix,
+	openOnPhone as openStoryOnPhone,
+	publishedStories,
+	pullRequestPrefix,
+	servePublished,
+} from "../../ui/.storybook/published-storybook.ts";
 
-const workbench = fileURLToPath(new URL("..", import.meta.url));
-const output = join(workbench, "storybook-static");
-
-// Deep enough to catch a URL that is right only one segment up, which is the
-// shape a pull request preview is published under.
-const prefix = "/reader-ui/pr/1234";
-
-const mimeTypes: Record<string, string> = {
-	".css": "text/css",
-	".html": "text/html",
-	".js": "text/javascript",
-	".json": "application/json",
-	".map": "application/json",
-	".mjs": "text/javascript",
-	".png": "image/png",
-	".svg": "image/svg+xml",
-	".wasm": "application/wasm",
-	".woff2": "font/woff2",
-};
-
-const buildStorybook = (): Promise<void> =>
-	new Promise((settle, fail) => {
-		const build = spawn("npm", ["run", "build-storybook"], {
-			cwd: workbench,
-			stdio: "inherit",
-		});
-		build.on("error", fail);
-		build.on("exit", (code) =>
-			code === 0
-				? settle()
-				: fail(new Error(`build-storybook exited with ${code}`)),
-		);
-	});
+const output = join(import.meta.dirname, "../storybook-static");
+const prefix = pullRequestPrefix("designs");
 
 /**
  * The script with the rules for a quote, which the composer asks for when there
@@ -71,107 +43,6 @@ const buildStorybook = (): Promise<void> =>
  */
 const quoteScript = /\/assets\/quoted-message-[^/]+\.js$/;
 let answerQuoteScript = async (): Promise<boolean> => true;
-
-/**
- * Pages, near enough: the build under a prefix, and nothing outside it.
- */
-const servePrefixed = (): Promise<Server> => {
-	const server = createServer(async (request, response) => {
-		const path = new URL(request.url ?? "/", "http://127.0.0.1").pathname;
-		if (quoteScript.test(path) && !(await answerQuoteScript())) {
-			response.writeHead(503).end("not now");
-			return;
-		}
-		if (path !== prefix && !path.startsWith(`${prefix}/`)) {
-			response.writeHead(404).end("outside the deploy prefix");
-			return;
-		}
-
-		const within = path.slice(prefix.length) || "/";
-		const file = resolve(
-			output,
-			`.${within.endsWith("/") ? `${within}index.html` : within}`,
-		);
-		const escapes = relative(output, file).startsWith(`..${sep}`);
-		if (escapes) {
-			response.writeHead(403).end("outside the build");
-			return;
-		}
-
-		readFile(file).then(
-			(body) => {
-				response.writeHead(200, {
-					"content-type":
-						mimeTypes[extname(file)] ?? "application/octet-stream",
-				});
-				response.end(body);
-			},
-			() => response.writeHead(404).end("not in the build"),
-		);
-	});
-	return new Promise((settle) =>
-		server.listen(0, "127.0.0.1", () => settle(server)),
-	);
-};
-
-type StoryIndex = {
-	entries: Record<string, { id: string; importPath: string; type: string }>;
-};
-
-const storiesToLoad = async (): Promise<readonly string[]> => {
-	const index = JSON.parse(
-		await readFile(join(output, "index.json"), "utf8"),
-	) as StoryIndex;
-	const stories = Object.values(index.entries).filter(
-		(entry) => entry.type === "story",
-	);
-	const first = stories[0];
-	const calendar = stories.find(
-		(entry) => entry.importPath === "./src/calendar/screen/screen.stories.tsx",
-	);
-	assert.ok(first, "the built index holds no stories");
-	assert.ok(calendar, "the built index holds no calendar route stories");
-	return [first.id, calendar.id];
-};
-
-/**
- * A finger, through the browser's own input: Base UI follows touch events. They
- * carry their own clock, so a slow machine doesn't turn a flick into a slow
- * drag. `rest` lifts the finger only after it has stopped, so the distance alone
- * decides.
- */
-const drag = async (
-	page: Page,
-	from: { x: number; y: number },
-	dy: number,
-	{ moves = 10, rest = false } = {},
-): Promise<void> => {
-	const cdp = await page.context().newCDPSession(page);
-	let timestamp = Date.now() / 1000;
-	const send = (type: "touchStart" | "touchMove" | "touchEnd", y?: number) =>
-		cdp.send("Input.dispatchTouchEvent", {
-			type,
-			touchPoints: y === undefined ? [] : [{ x: from.x, y }],
-			timestamp,
-		});
-	await send("touchStart", from.y);
-	for (let move = 1; move <= moves; move++) {
-		timestamp += 0.008;
-		await send("touchMove", from.y + (dy * move) / moves);
-	}
-	if (rest) timestamp += 0.15;
-	await send("touchEnd");
-	await cdp.detach();
-};
-
-const centreOf = async (element: Locator) => {
-	const box = await element.boundingBox();
-	assert.ok(box, `no ${element} on the page`);
-	return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-};
-
-const centre = (page: Page, role: "button" | "heading", name: string) =>
-	centreOf(page.getByRole(role, { name, exact: true }));
 
 interface Point {
 	x: number;
@@ -241,14 +112,18 @@ const expectInView = async (row: Locator, inView: boolean): Promise<void> => {
 	assert.equal(seen, inView);
 };
 
-describe("the Storybook build published under a path prefix", () => {
+describe("the published Designs Storybook", () => {
 	let server: Server;
 	let browser: Browser;
 	let origin: string;
 
 	before(async () => {
-		await buildStorybook();
-		server = await servePrefixed();
+		await buildStorybook("designs");
+		server = await servePublished(
+			"designs",
+			output,
+			async (path) => !quoteScript.test(path) || (await answerQuoteScript()),
+		);
 		origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 		// Android calls a touch a scroll after 8px, and desktop Chromium after 15px.
 		browser = await chromium.launch({ args: ["--touch-slop-distance=8"] });
@@ -259,56 +134,42 @@ describe("the Storybook build published under a path prefix", () => {
 		await new Promise((settle) => server?.close(settle) ?? settle(undefined));
 	});
 
-	it("registers MSW's worker and renders its stories", async () => {
-		for (const id of await storiesToLoad()) {
-			// Its own context per story: a service worker registered by one page
-			// would otherwise stay active and answer for the next.
-			const context = await browser.newContext();
-			const page = await context.newPage();
-			const missed: string[] = [];
-			page.on("response", (response) => {
-				if (response.status() >= 400)
-					missed.push(`${response.status()} ${response.url()}`);
-			});
+	const openOnPhone = (
+		id: string,
+		viewport?: { width: number; height: number },
+	) => openStoryOnPhone(browser, `${origin}${prefix}`, id, viewport);
 
-			await page.goto(`${origin}${prefix}/iframe.html?id=${id}&viewMode=story`);
-			await page.waitForFunction(
-				() =>
-					document.body.classList.contains("sb-show-errordisplay") ||
-					(document.querySelector("#storybook-root")?.childElementCount ?? 0) >
-						0,
-				undefined,
-				{ timeout: 60_000 },
+	for (const at of [mainPrefix("designs"), prefix])
+		it(`registers MSW's worker and renders its stories under ${at}`, async () => {
+			const stories = await publishedStories(output);
+			const calendar = stories.find(
+				(entry) =>
+					entry.importPath === "./src/calendar/screen/screen.stories.tsx",
 			);
+			assert.ok(calendar, "the built index holds no calendar route stories");
+			for (const { id } of [stories[0], calendar]) {
+				// Its own context per story: a service worker registered by one page
+				// would otherwise stay active and answer for the next.
+				const context = await browser.newContext();
+				const page = await context.newPage();
+				await expectStory(page, `${origin}${at}`, id);
 
-			const failure = await page.evaluate(() =>
-				document.body.classList.contains("sb-show-errordisplay")
-					? `${document.querySelector("#error-message")?.textContent ?? ""} ${document.querySelector("#error-stack")?.textContent ?? ""}`.trim()
-					: "",
-			);
-			assert.equal(
-				failure,
-				"",
-				`${id} failed to render under ${prefix}\n${failure}\nrequests that missed:\n${missed.join("\n")}`,
-			);
-
-			const worker = await page.evaluate(async () => {
-				const registration = await navigator.serviceWorker.getRegistration();
-				return (
-					registration?.active?.scriptURL ??
-					registration?.installing?.scriptURL ??
-					""
+				const worker = await page.evaluate(async () => {
+					const registration = await navigator.serviceWorker.getRegistration();
+					return (
+						registration?.active?.scriptURL ??
+						registration?.installing?.scriptURL ??
+						""
+					);
+				});
+				assert.equal(
+					worker,
+					`${origin}${at}/mockServiceWorker.js`,
+					`${id} registered no MSW worker under ${at}`,
 				);
-			});
-			assert.equal(
-				worker,
-				`${origin}${prefix}/mockServiceWorker.js`,
-				`${id} registered no MSW worker under ${prefix}; requests that missed:\n${missed.join("\n")}`,
-			);
-
-			await context.close();
-		}
-	});
+				await context.close();
+			}
+		});
 
 	describe("a reply or a forward whose quote script is late or missing", () => {
 		const written = "Please read this one first.";
@@ -437,89 +298,6 @@ describe("the Storybook build published under a path prefix", () => {
 		await page.keyboard.press("Escape");
 		await to.waitFor({ state: "detached" });
 		await context.close();
-	});
-
-	/**
-	 * Android's Back reaches a page as a close request for its newest watcher, and
-	 * so does Escape on a desktop. No key handler sees the key here, so only that
-	 * request can close anything.
-	 */
-	const back = async (page: Page) => {
-		await page.evaluate(() =>
-			window.addEventListener(
-				"keydown",
-				(event) => event.stopImmediatePropagation(),
-				{ capture: true, once: true },
-			),
-		);
-		await page.keyboard.press("Escape");
-	};
-
-	const openOnPhone = async (
-		id: string,
-		viewport = { width: 390, height: 844 },
-	) => {
-		const context = await browser.newContext({
-			...devices["Pixel 7"],
-			viewport,
-		});
-		const page = await context.newPage();
-		await page.goto(
-			`${origin}${prefix}/iframe.html?id=${id}&viewMode=story&globals=viewport:mobile`,
-		);
-		return page;
-	};
-
-	it("pulls the drawer up from the phone bar, and closes it again", async () => {
-		const page = await openOnPhone("layout-phone-bar--drawer-open");
-		const drawer = page.getByRole("dialog", { name: "Folders" });
-		const gone = () => drawer.waitFor({ state: "detached" });
-		await drawer.waitFor();
-		await page.getByRole("button", { name: "Close", exact: true }).tap();
-		await gone();
-
-		// A quick thumb sends few touch moves, far apart.
-		for (const button of ["Folders", "Calendar", "Search", "New message"]) {
-			await drag(page, await centre(page, "button", button), -120, {
-				moves: 2,
-			});
-			await drawer.waitFor();
-			await page.waitForTimeout(400);
-			await drag(page, await centre(page, "heading", "Folders"), 250);
-			await gone();
-		}
-
-		const folders = await centre(page, "button", "Folders");
-		await drag(page, folders, -80, { rest: true });
-		await gone();
-
-		await page.getByRole("button", { name: "Folders", exact: true }).tap();
-		await drawer.waitFor();
-		const { height } = (await drawer.boundingBox()) ?? { height: 0 };
-		assert.ok(height > 0 && height <= 844 * 0.65 + 1, `${height}px tall`);
-
-		// A second tap on a row while the drawer slides out does nothing. The slide is
-		// slow here, so that the finger finds the row.
-		await page.waitForTimeout(400);
-		await page.addStyleTag({
-			content: "[role=dialog] { transition-duration: 2s !important }",
-		});
-		await page.evaluate(`window.taps = 0;
-			addEventListener("click", (event) => {
-				if (event.target.textContent === "Folder 2") window.taps++;
-			}, true)`);
-		for (const _ of ["first", "second"]) {
-			const row = await centre(page, "button", "Folder 2");
-			await page.touchscreen.tap(row.x, row.y);
-		}
-		assert.equal(await page.evaluate("taps"), 1);
-		await gone();
-
-		await page.getByRole("button", { name: "Folders", exact: true }).tap();
-		await drawer.waitFor();
-		await back(page);
-		await gone();
-		await page.context().close();
 	});
 
 	for (const viewport of [
@@ -711,67 +489,6 @@ describe("the Storybook build published under a path prefix", () => {
 				assert.ok(((await row.boundingBox())?.y ?? 0) > home);
 			}
 			await close();
-		}
-	});
-
-	it("closes a question on top of a panel by touch, and leaves the panel", async () => {
-		const page = await openOnPhone("overlays-side-panel--phone");
-		const question = page.getByRole("dialog", {
-			name: "Discard your changes?",
-		});
-		const discard = page.getByRole("button", { name: "Discard", exact: true });
-		const gone = () => question.waitFor({ state: "detached" });
-
-		await discard.tap();
-		await page.getByRole("button", { name: "Cancel" }).tap();
-		await gone();
-
-		await discard.tap();
-		await question.waitFor();
-		await page.waitForTimeout(400);
-		await drag(
-			page,
-			await centre(page, "heading", "Discard your changes?"),
-			150,
-		);
-		await gone();
-
-		await discard.tap();
-		await question.waitFor();
-		await back(page);
-		await gone();
-		await page.getByRole("dialog", { name: "Edit calendar" }).waitFor();
-		await page.context().close();
-	});
-
-	it("finds a typed city after a click or a tap on the time zone", async () => {
-		for (const press of ["click", "tap"] as const) {
-			const context = await browser.newContext({ hasTouch: press === "tap" });
-			const page = await context.newPage();
-			await page.goto(
-				`${origin}${prefix}/iframe.html?id=primitives-comboboxes--time-zone-chosen&viewMode=story`,
-			);
-			const zone = page.getByLabel("Time zone");
-			// After a tap the list opens a moment later, and typing waits for it.
-			const zones = page.getByRole("option");
-			const london = page.getByRole("option", { name: "Europe/London" });
-
-			await zone[press]();
-			await zones.first().waitFor();
-			await page.keyboard.type("lond");
-			await london.waitFor();
-			await page.keyboard.press("Tab");
-			await london.waitFor({ state: "hidden" });
-			assert.equal(await zone.inputValue(), "Europe/Amsterdam");
-
-			await zone[press]();
-			await zone[press]();
-			await zones.first().waitFor();
-			await page.keyboard.type("lond");
-			await london[press]();
-			await london.waitFor({ state: "hidden" });
-			assert.equal(await zone.inputValue(), "Europe/London");
-			await context.close();
 		}
 	});
 

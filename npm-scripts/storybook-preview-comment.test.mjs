@@ -70,13 +70,15 @@ describe("renderBody", () => {
 		assert.ok(body.includes("deleted"));
 	});
 
-	it("links the preview and names the commit when deployed", () => {
+	it("links both Storybooks and names the commit when deployed", () => {
 		const body = renderBody(view("deployed"));
-		assert.ok(
-			body.includes(
-				"https://remit-mail.github.io/reader/pr/42/0123456789abcdef/",
-			),
-		);
+		for (const storybook of ["design-system", "designs"]) {
+			assert.ok(
+				body.includes(
+					`(https://remit-mail.github.io/reader/pr/42/0123456789abcdef/${storybook}/)`,
+				),
+			);
+		}
 		assert.ok(body.includes("`0123456`"));
 		assert.ok(body.includes("2026-08-03 12:00 UTC"));
 	});
