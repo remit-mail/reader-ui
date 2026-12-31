@@ -1,5 +1,6 @@
 import { cn, ThreeColumn } from "@remit/ui";
-import { createContext, type ReactNode, useContext } from "react";
+import { createContext, type ReactNode, useContext, useRef } from "react";
+import { type ListPlace, ListPlaceContext } from "../../hooks/useListPlace";
 import { useIsComposing, useOpensDetail } from "../../routing";
 import { FullCompose } from "../compose/FullCompose";
 import { ListRowsSkeleton } from "./AppShellSkeleton";
@@ -55,6 +56,7 @@ export function MailShell({
 	const chrome = useContext(MailShellCtx);
 	const isComposing = useIsComposing();
 	const opensDetail = useOpensDetail();
+	const listPlace = useRef<ListPlace>(undefined);
 	if (!chrome) return <ListRowsSkeleton />;
 
 	if (chrome.isSinglePane)
@@ -70,7 +72,9 @@ export function MailShell({
 					<ListRowsSkeleton />
 				) : (
 					<>
-						{isComposing ? <FullCompose /> : phone}
+						<ListPlaceContext value={listPlace}>
+							{isComposing ? <FullCompose /> : phone}
+						</ListPlaceContext>
 						{intelligence}
 					</>
 				)}

@@ -105,7 +105,7 @@ function ControlledShell({
 			{underAHeader ? (
 				<FilterPanelProvider filter={filter} searching={searching}>
 					<header>
-						<div className="flex h-10 items-center gap-1 px-3">
+						<div className="flex h-12 items-center gap-1 px-3 md:h-10">
 							<h1 className="min-w-0 flex-1 truncate px-1 text-sm font-label">
 								Inbox
 							</h1>
@@ -200,4 +200,28 @@ export const PhoneFilterOn: Story = {
 			initialFilters={new Set(["unread", "attachment", "flagged"])}
 		/>
 	),
+};
+
+/** The row goes with the filter, so the focus goes to the filter's button. */
+export const PhoneFilterCleared: Story = {
+	...PhoneFilterOn,
+	tags: ["!dev"],
+	play: async () => {
+		await userEvent.click(
+			screen.getByRole("button", { name: "Clear filters" }),
+		);
+		await expect(screen.queryByText("Transactional")).toBeNull();
+		await expect(screen.getByRole("button", { name: "Filter" })).toHaveFocus();
+	},
+};
+
+/** A finger clears the filter that limits a search. */
+export const TabletSearchingWithAFilterOn: Story = {
+	...SearchingWithAFilterOn,
+	tags: ["!dev"],
+	globals: { viewport: { value: "tablet" } },
+	play: async () => {
+		const clear = screen.getByRole("button", { name: "Clear filters" });
+		await expect(clear.offsetHeight).toBeGreaterThanOrEqual(44);
+	},
 };

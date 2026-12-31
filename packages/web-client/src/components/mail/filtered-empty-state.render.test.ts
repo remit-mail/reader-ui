@@ -57,6 +57,8 @@ interface PaneUnderTest {
 	segment: string;
 	/** What the empty state calls the collection. */
 	scopeLabel: string;
+	/** What the empty state calls the place it read. */
+	place: string;
 	List: ComponentType;
 	mount: (children: ReactNode) => ReactNode;
 }
@@ -66,6 +68,7 @@ const panes: PaneUnderTest[] = [
 		name: "Starred",
 		segment: "flagged",
 		scopeLabel: "Starred",
+		place: "list",
 		List: CollectionPane.List,
 		mount: (children) =>
 			createElement(CollectionPane, {
@@ -80,6 +83,7 @@ const panes: PaneUnderTest[] = [
 		name: "the mailbox",
 		segment: MAILBOX_ID,
 		scopeLabel: "Inbox",
+		place: "folder",
 		List: MailboxPane.List,
 		mount: (children) =>
 			createElement(MailboxPane, {
@@ -238,7 +242,10 @@ describe("an empty list narrowed by a chip or a token (#1126)", () => {
 			await pressUnread(mounted);
 
 			const shown = mounted.text();
-			assert.match(shown, /Every message in this folder was checked\./);
+			assert.match(
+				shown,
+				new RegExp(`Every message in this ${pane.place} was checked\\.`),
+			);
 			assert.ok(
 				[...mounted.queryAll("button")].some(
 					(button) => button.textContent === "Clear filter",

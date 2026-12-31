@@ -62,6 +62,7 @@ import {
 	useState,
 } from "react";
 import { isSinglePaneTier, useLayoutTier } from "../../hooks/useLayoutTier";
+import { useKeepResultPlace } from "../../hooks/useListPlace";
 import { useSearchScope } from "../../hooks/useSearchScope";
 import { useSearchSuggestions } from "../../hooks/useSearchSuggestions";
 import { useSearchTokenContext } from "../../hooks/useSearchTokenContext";
@@ -265,6 +266,7 @@ export function MailListHeader({
 	const tier = useLayoutTier();
 	const [recentSearches, setRecentSearches] = useState(loadRecentSearches);
 	const openWizard = useOpenWizard();
+	const keepResultPlace = useKeepResultPlace(shownSearch.query);
 
 	// What the box offers for the term being typed. The field says where the
 	// caret is; the caret decides whether the offer is a token name or one
@@ -579,7 +581,8 @@ export function MailListHeader({
 	) {
 		const handleSelectResult = (result: SearchResult) => {
 			setRecentSearches(saveRecentSearch(searchInput));
-			onCloseSearch();
+			// The open email puts this screen away.
+			keepResultPlace(result.id);
 			onSelectSearchResult?.(result);
 		};
 		return (

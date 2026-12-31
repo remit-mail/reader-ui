@@ -239,7 +239,7 @@ export function SelectionTopBar({
 		>
 			<div
 				data-selection-bar-row="actions"
-				className="flex h-10 items-center gap-1 px-3 md:px-4"
+				className="flex h-12 items-center gap-1 px-3 md:h-10 md:px-4"
 			>
 				{selecting && (
 					<Button

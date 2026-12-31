@@ -98,6 +98,15 @@ describe("MessageListEmpty under a filter", () => {
 		);
 	});
 
+	it("calls a list that is not a folder a list", () => {
+		const html = empty({
+			filter: { ...personal, reach: "whole-list" },
+			scopeLabel: "Starred",
+		});
+		assert.match(html, /Every message in this list was checked\./);
+		assert.doesNotMatch(html, /this folder/);
+	});
+
 	it("leads with the query when searching inside a filter", () => {
 		const html = empty({
 			filter: personal,
