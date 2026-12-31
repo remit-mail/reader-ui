@@ -26,6 +26,7 @@ import {
 } from "node:test";
 import { syncOperationsGetSyncStatusQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapSyncPhase } from "@remit/api-http-client/types.gen.ts";
+import { onlineManager } from "@tanstack/react-query";
 import { act, createElement } from "react";
 import { ErrorBannerContext } from "../components/ui/error-banner-context";
 import type { PushErrorInput } from "../components/ui/error-banners";
@@ -64,6 +65,12 @@ let http: HttpMock | undefined;
 
 const accounts = [makeAccount({ accountId: ACCOUNT_ID, lastSyncAt: T0 })];
 const staleAccounts = [makeAccount({ accountId: ACCOUNT_ID, lastSyncAt: 0 })];
+
+const reconnect = () =>
+	act(() => {
+		onlineManager.setOnline(false);
+		onlineManager.setOnline(true);
+	});
 
 /**
  * jsdom reports "prerender" unless it is pretending to be visual, and the
@@ -298,7 +305,7 @@ test("a round that ends after the next one was asked for still counts", async (t
 		triggered: true,
 		requestedAt: requestedAt++,
 	}));
-	dom.dispatch(window, new Event("online"));
+	reconnect();
 	await dom.waitFor(() => fetch.to("/sync").length === 2);
 	await dom.flush();
 
@@ -397,7 +404,7 @@ test("the opening syncs and a poll share one limit", async (t) => {
 
 	// The connection returning polls every account. The one that finished is due
 	// again, and waits for a place.
-	dom.dispatch(window, new Event("online"));
+	reconnect();
 	await settle(dom);
 	assert.equal(open.length, POLL_CONCURRENCY, "syncs open at once");
 
@@ -408,18 +415,13 @@ test("the opening syncs and a poll share one limit", async (t) => {
 });
 
 test("a screen opened offline asks for its opening sync once the connection returns", async (t) => {
-	let onLine = false;
-	Object.defineProperty(navigator, "onLine", {
-		configurable: true,
-		get: () => onLine,
-	});
+	onlineManager.setOnline(false);
 	const fetch = mockFetch(() => ({ triggered: true, requestedAt: T0 }));
 	const dom = createDomHarness();
 	t.after(() => {
 		dom.close();
 		fetch.restore();
 		__resetStaleAccountSyncGuard();
-		Reflect.deleteProperty(navigator, "onLine");
 	});
 	function Screen() {
 		useOpeningSync(accounts);
@@ -429,10 +431,9 @@ test("a screen opened offline asks for its opening sync once the connection retu
 	await settle(dom);
 	assert.equal(fetch.to("/sync").length, 0);
 
-	onLine = true;
-	dom.dispatch(window, new Event("online"));
+	reconnect();
 	await settle(dom);
-	dom.dispatch(window, new Event("online"));
+	reconnect();
 	await settle(dom);
 	assert.equal(fetch.to("/sync").length, 1);
 });

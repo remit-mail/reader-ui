@@ -158,6 +158,31 @@ test("an aborted request keeps its rejection over a saved reading", async () => 
 	mock.restoreAll();
 });
 
+test("a request for saved mail alone never asks the server, and the answer says what it is", async () => {
+	await bind(tenantA);
+	mock.method(globalThis, "fetch", async () => json("a"));
+	const own = await respond(tenantA);
+	await own.saved;
+	assert.equal(own.response.headers.get("x-remit-saved"), null);
+
+	const network = mock.method(globalThis, "fetch", () => assert.fail("asked"));
+	const ask = (at: string) => {
+		const request = bound(JSON.stringify(tenantA), at);
+		request.headers.set("x-remit-saved", "only");
+		const ignore = async () => {};
+		return respondReading(request, origin, ignore, ignore);
+	};
+	const stored = await ask(url);
+	assert.equal(await stored?.text(), '{"tenant":"a"}');
+	assert.equal(stored?.headers.get("x-remit-saved"), "only");
+	await assert.rejects(
+		ask(`${origin}/api/messages/never-opened`) ?? assert.fail(),
+	);
+	assert.equal(network.mock.callCount(), 0);
+	await wipeDownloads();
+	mock.restoreAll();
+});
+
 test("the page skips its storage check only on a response the worker marked", async () => {
 	await bind(tenantA);
 	await wipeDownloads();

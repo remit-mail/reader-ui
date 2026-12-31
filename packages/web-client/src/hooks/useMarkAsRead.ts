@@ -6,7 +6,11 @@ import type {
 	MessageBulkOperationsUpdateFlagsData,
 	RemitImapThreadMessageResponse,
 } from "@remit/api-http-client/types.gen.ts";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+	onlineManager,
+	useMutation,
+	useQueryClient,
+} from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { formatErrorDetail } from "../components/ui/error-banners";
@@ -254,7 +258,7 @@ export const useMarkAsRead = ({
 	useEffect(
 		() =>
 			scheduleMarkRead(eligibleIds, MARK_READ_DELAY_MS, (ids) => {
-				if (navigator.onLine) markMessagesRead(ids);
+				if (onlineManager.isOnline()) markMessagesRead(ids);
 			}),
 		[eligibleIds, markMessagesRead],
 	);

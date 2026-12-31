@@ -190,6 +190,7 @@ let refreshMessages = ["old-mail"];
 const contentRequests: string[] = [];
 const renewals: string[] = [];
 let lapsed = false;
+let down: "silent" | 502 | undefined;
 const imageProxyRequests: string[] = [];
 let imageSlowReady!: () => void;
 const slowImageRequested = new Promise<void>((resolve) => {
@@ -232,7 +233,10 @@ const server = createServer(async (request, response) => {
 	const path = new URL(request.url ?? "/", "http://localhost").pathname;
 	const file = join(serving, path === "/" ? "index.html" : path);
 	response.setHeader("Cache-Control", "no-cache");
-	if (lapsed && /^\/(?:api|content)\//.test(path)) {
+	if (down && /^\/(?:api|content)\//.test(path)) {
+		// "silent" takes the request and never answers it.
+		if (down !== "silent") response.writeHead(down).end("Bad gateway");
+	} else if (lapsed && /^\/(?:api|content)\//.test(path)) {
 		// Access answers for the app while its edge session has lapsed.
 		response.writeHead(302, { Location: "https://login.invalid/sign-in" });
 		response.end();
@@ -1311,6 +1315,9 @@ try {
 		contentRequests,
 		imageProxyRequests,
 		renewals,
+		setDown: (how) => {
+			down = how;
+		},
 		setLapsed: (on) => {
 			lapsed = on;
 		},

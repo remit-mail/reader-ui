@@ -1,3 +1,4 @@
+import { onlineManager } from "@tanstack/react-query";
 import { syncBackgroundRefresh } from "./background-refresh";
 import { externalImageBytes, requestExternalImage } from "./external-image";
 import { readOfflineChoice, wipeDownloads } from "./offline-choice";
@@ -15,7 +16,16 @@ import {
 	writeOfflineRecords,
 } from "./offline-store";
 import { holdUpdates, isUpdatePrepared } from "./pwa-update";
-import { checkSession, sessionSignal } from "./session";
+import {
+	checkSession,
+	serverAnswers,
+	sessionSignal,
+	watchServer,
+} from "./session";
+
+/** While the server gives no answer, an open page asks again. Each wait is twice the one before. */
+const FIRST_WAIT = 5_000;
+const MAX_ASKS = 10;
 
 export interface OfflineOptions {
 	sessionUrl: string;
@@ -42,8 +52,21 @@ export class OfflineRuntime {
 	private listeners = new Set<() => void>();
 	private partitionRead?: Promise<Partition | undefined>;
 	private persistenceRequested = false;
+	private asking?: ReturnType<typeof setTimeout>;
 
 	constructor(readonly options: OfflineOptions) {
+		watchServer(this.followServer);
+		// A device that is back online can still be without the server.
+		onlineManager.setEventListener((setOnline) => {
+			const isBack = () => setOnline(serverAnswers());
+			const isGone = () => setOnline(false);
+			window.addEventListener("online", isBack);
+			window.addEventListener("offline", isGone);
+			return () => {
+				window.removeEventListener("online", isBack);
+				window.removeEventListener("offline", isGone);
+			};
+		});
 		navigator.serviceWorker?.addEventListener(
 			"message",
 			(event) => {
@@ -60,6 +83,25 @@ export class OfflineRuntime {
 
 	dispose(): void {
 		this.disposal.abort();
+		clearTimeout(this.asking);
+		watchServer(undefined);
+	}
+
+	private followServer = (answers: boolean): void => {
+		this.askAgain();
+		onlineManager.setOnline(answers && navigator.onLine);
+	};
+
+	private askAgain(asks = 0): void {
+		clearTimeout(this.asking);
+		if (serverAnswers() || asks === MAX_ASKS) return;
+		this.asking = setTimeout(
+			() => {
+				if (document.visibilityState === "visible") void this.bindSession();
+				this.askAgain(asks + 1);
+			},
+			FIRST_WAIT * 2 ** asks,
+		);
 	}
 
 	/** Errors from before the page has a banner wait for it. */
@@ -114,6 +156,7 @@ export class OfflineRuntime {
 	private refreshSession = (): void => {
 		if (document.visibilityState !== "visible") return;
 		void this.bindSession();
+		this.askAgain();
 	};
 
 	private async bindSession(): Promise<void> {

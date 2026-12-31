@@ -1,3 +1,4 @@
+import { onlineManager } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef } from "react";
 import { renew } from "../lib/session";
 import { BetterAuthShell } from "./BetterAuthShell";
@@ -14,12 +15,21 @@ import { classifySessionQuery } from "./session-state";
  * 401 does.
  */
 const BetterAuthProvider = ({ children }: { children: ReactNode }) => {
-	const { kind } = classifySessionQuery(authClient.useSession());
+	const { refetch, ...session } = authClient.useSession();
+	const { kind } = classifySessionQuery(session);
 	const held = useRef(false);
 	useEffect(() => {
 		if (kind === "active") held.current = true;
 		else if (held.current) renew();
 	}, [kind]);
+	// better-auth hears when the device is back online, not when the server answers again.
+	useEffect(
+		() =>
+			onlineManager.subscribe((online) => {
+				if (online) void refetch();
+			}),
+		[refetch],
+	);
 	return <>{children}</>;
 };
 

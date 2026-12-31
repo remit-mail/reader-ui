@@ -31,6 +31,7 @@ interface Controls {
 	contentRequests: string[];
 	imageProxyRequests: string[];
 	renewals: string[];
+	setDown(how?: "silent" | 502): void;
 	setLapsed(on: boolean): void;
 	draftText(): string;
 	slowImageRequested: Promise<void>;
@@ -842,6 +843,19 @@ export async function testOfflineReading(
 		await imagesReady(page);
 		assert.equal(await page.locator("[data-online-gate]").count(), 0);
 		await context.setOffline(false);
+		// The browser is online and the server is down: the saved mail opens too, and
+		// the page hears by itself that the server is back.
+		for (const how of ["silent", 502] as const) {
+			controls.setDown(how);
+			await page.goto(`${origin}/downloads/old-mail`);
+			await page.getByRole("heading", { name: "Old retained mail" }).waitFor();
+			assert.doesNotMatch(await page.locator("body").innerText(), /Couldn't/);
+			const answered = page.waitForResponse(
+				(response) => response.url().endsWith("/api/session") && response.ok(),
+			);
+			controls.setDown();
+			await answered;
+		}
 		// Access lapses while composing: one renewal, no
 		// notice, and the typed text is back in the composer and on the server.
 		await page.evaluate(() => localStorage.setItem("pwa-renew", "yes"));

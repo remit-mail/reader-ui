@@ -1,6 +1,7 @@
 import { configOperationsGetConfigQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import { configOperationsGetConfig } from "@remit/api-http-client/sdk.gen.ts";
-import { queryOptions } from "@tanstack/react-query";
+import { onlineManager, queryOptions } from "@tanstack/react-query";
+import { NetworkError } from "./network-error";
 
 /**
  * The settings read the mail and calendar layouts open on, in their loaders and
@@ -19,4 +20,11 @@ export const configOptions = () =>
 			return data;
 		},
 		staleTime: Infinity,
+		// The connection went during the read: it waits for the next one, as a read
+		// that starts without a connection does.
+		retry: (failures, error) =>
+			failures < 10 &&
+			error instanceof NetworkError &&
+			!onlineManager.isOnline(),
+		retryDelay: 0,
 	});
