@@ -9,7 +9,6 @@ export {
 	type CalendarNavigation,
 	type OpenCalendarEvent,
 	useBackCloses,
-	useBackClosesPanel,
 	useCalendarAddress,
 	useCalendarNavigation,
 	useChangeSuggestionOnCalendar,
@@ -56,6 +55,7 @@ export {
 	useOpenOutboxDraft,
 	useOutboxDraftId,
 } from "./outbox-draft";
+export { BackClosesPanel, isPanelInFront } from "./panel-back";
 export {
 	type ReplyAddress,
 	type ReplyMode,

@@ -82,7 +82,11 @@ import {
 import { searchRuleAccountId } from "../../lib/organize/search-to-rule";
 import { useSearchConversion } from "../../lib/search-conversion";
 import type { WizardSelectionMessage } from "../../lib/wizard-selection";
-import { useWizardEntryValue, useWizardStep } from "../../routing";
+import {
+	isPanelInFront,
+	useWizardEntryValue,
+	useWizardStep,
+} from "../../routing";
 import { isFolderRoleRefusal } from "../ui/folder-role-refusal";
 import { bulkRunReport, isLeftInDoubt } from "./bulk-run-state";
 import { useDeleteConfirm } from "./DeleteConfirmProvider";
@@ -1056,7 +1060,7 @@ function SelectionWizardSession({
 	// screen, which is what pins that classification.
 	useBlocker({
 		shouldBlockFn: ({ action }) => {
-			if (action !== "BACK") return false;
+			if (action !== "BACK" || isPanelInFront()) return false;
 			dismiss();
 			return true;
 		},

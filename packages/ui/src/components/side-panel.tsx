@@ -1,5 +1,13 @@
 import { Dialog } from "@base-ui/react/dialog";
-import { type ReactNode, type RefObject, useRef, useState } from "react";
+import {
+	type ComponentType,
+	createContext,
+	type ReactNode,
+	type RefObject,
+	useContext,
+	useRef,
+	useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { cn } from "../lib/cn.js";
 import { DESKTOP_MEDIA_QUERY } from "../lib/layout-breakpoints.js";
@@ -26,6 +34,14 @@ function firstControl(container: HTMLElement): HTMLElement | undefined {
 	);
 }
 
+/**
+ * What the app mounts in a panel that fills a phone's screen like a page, so
+ * the browser's Back closes it. The router is the app's, so the answer is too.
+ */
+export const PanelBack = createContext<
+	ComponentType<{ onClose: () => void }> | undefined
+>(undefined);
+
 export interface SidePanelProps {
 	open: boolean;
 	onClose: () => void;
@@ -34,6 +50,8 @@ export interface SidePanelProps {
 	width?: "third" | "two-thirds";
 	/** A phone shows a full page, or a sheet for something brief. */
 	phone?: "page" | "sheet";
+	/** The panel has an address of its own, so Back leaves it already. */
+	isPlace?: boolean;
 	/** The content scrolls itself and reaches the panel's edges. */
 	fill?: boolean;
 	/**
@@ -56,14 +74,26 @@ export interface SidePanelProps {
  * the page waits for. It holds the focus and the keyboard while it is open, so
  * it does not collapse, and only one can be in front.
  */
-export function SidePanel({ open, phone, ...panel }: SidePanelProps) {
+export function SidePanel({
+	open,
+	phone,
+	isPlace = false,
+	...panel
+}: SidePanelProps) {
 	const desktop = useMatchMedia(DESKTOP_MEDIA_QUERY);
+	const Back = useContext(PanelBack);
 	if (phone === "sheet" && !desktop)
 		return <PhoneSheet open={open} {...panel} />;
-	return open ? <OpenPanel {...panel} /> : null;
+	if (!open) return null;
+	return (
+		<>
+			{Back && !desktop && !isPlace && <Back onClose={panel.onClose} />}
+			<OpenPanel {...panel} />
+		</>
+	);
 }
 
-type PhoneSheetProps = Omit<SidePanelProps, "phone">;
+type PhoneSheetProps = Omit<SidePanelProps, "phone" | "isPlace">;
 
 /**
  * A sheet is in the page from its opening until it has slid out. Each opening
@@ -127,7 +157,7 @@ function OpenPanel({
 	answers,
 	footer,
 	children,
-}: Omit<SidePanelProps, "open" | "phone">) {
+}: Omit<PhoneSheetProps, "open">) {
 	const contentRef = useRef<HTMLDivElement>(null);
 	const panelRef = useRef<HTMLDivElement>(null);
 	useOverlayScope({
