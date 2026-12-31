@@ -45,6 +45,7 @@ import {
 	useState,
 } from "react";
 import { useDeleteDraft } from "../../hooks/useDeleteDraft";
+import { useListPlace } from "../../hooks/useListPlace";
 import { useOutboxList } from "../../hooks/useOutboxList";
 import { useSearchTokenContext } from "../../hooks/useSearchTokenContext";
 import { useSendAgain } from "../../hooks/useSendAgain";
@@ -353,6 +354,8 @@ function OutboxList() {
 	} = useOutboxPane();
 	const listRef = useRef<HTMLDivElement>(null);
 	useRovingFocus({ containerRef: listRef, itemSelector: LIST_ROW_SELECTOR });
+	const { searchInput } = useMailContext();
+	useListPlace({ scroller: listRef, search: searchInput });
 
 	if (isLoading) {
 		return (
@@ -398,16 +401,20 @@ function OutboxList() {
 				className="flex-1 overflow-y-auto pb-[var(--app-tab-bar,0px)] scroll-pb-[var(--app-tab-bar,0px)]"
 			>
 				{messages.map((message) => (
-					<OutboxRow
+					<div
 						key={message.outboxMessageId}
-						recipients={recipientsOf(message)}
-						subject={message.subject || "No subject"}
-						time={formatDate(message.updatedAt)}
-						word={outboxWord(message)}
-						reason={message.lastError}
-						selected={selectedMessageId === message.outboxMessageId}
-						onSelect={() => onOpenMessage(message.outboxMessageId)}
-					/>
+						data-message-id={message.outboxMessageId}
+					>
+						<OutboxRow
+							recipients={recipientsOf(message)}
+							subject={message.subject || "No subject"}
+							time={formatDate(message.updatedAt)}
+							word={outboxWord(message)}
+							reason={message.lastError}
+							selected={selectedMessageId === message.outboxMessageId}
+							onSelect={() => onOpenMessage(message.outboxMessageId)}
+						/>
+					</div>
 				))}
 			</div>
 		</div>
