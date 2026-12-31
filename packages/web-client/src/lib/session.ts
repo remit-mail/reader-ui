@@ -1,9 +1,10 @@
-import { taggedFetch } from "./network-error";
+import { NetworkError, taggedFetch } from "./network-error";
 import {
 	closeOfflineConnections,
 	deleteDatabase,
 	offlineRecord,
 	type Partition,
+	SAVED_HEADER,
 	storageLock,
 } from "./offline-store";
 
@@ -24,6 +25,11 @@ interface SessionOptions {
 
 const SIGN_OUT = "remit:sign-out";
 const THREE_DAYS = 3 * 24 * 60 * 60 * 1000;
+/**
+ * How long the session check waits. A phone sends a lost first packet again after
+ * one second and after three, so an answer to either still counts.
+ */
+const ANSWER_LIMIT = 4_000;
 const controller = new AbortController();
 export const sessionSignal = controller.signal;
 let options: SessionOptions | undefined;
@@ -32,6 +38,8 @@ let leaving = false;
 let firstCheck = true;
 let checking: Promise<Session | null> | undefined;
 let providerSignOut = false;
+let onServer: ((answers: boolean) => void) | undefined;
+let silence = new AbortController();
 
 export const installSession = (configuration: SessionOptions): void => {
 	options = configuration;
@@ -41,19 +49,42 @@ export const installSession = (configuration: SessionOptions): void => {
 	};
 };
 
+/**
+ * A page that keeps mail treats a server that gives no answer as no connection.
+ * The session check decides which it is, and `listener` hears each change.
+ */
+export const watchServer = (listener: typeof onServer): void => {
+	onServer = listener;
+	silence = new AbortController();
+};
+
+export const serverAnswers = (): boolean => !silence.signal.aborted;
+
+const noteServer = (answers: boolean): void => {
+	if (leaving || answers === serverAnswers()) return;
+	if (answers) silence = new AbortController();
+	else silence.abort(new NetworkError(new Error("Remit didn't answer.")));
+	onServer?.(answers);
+};
+
 export const stopWorkerSession = (): void => {
 	leaving = true;
 	controller.abort();
 	closeOfflineConnections();
 };
 
-export const sessionFetch: typeof fetch = async (input, init) => {
-	const request = input instanceof Request ? input : undefined;
+const targetOf = (input: RequestInfo | URL) => {
 	const target = new URL(
-		request?.url ?? String(input),
+		input instanceof Request ? input.url : String(input),
 		globalThis.location?.href ?? "http://localhost",
 	);
 	const sameOrigin = !globalThis.location || target.origin === location.origin;
+	return { target, sameOrigin };
+};
+
+const send: typeof fetch = async (input, init) => {
+	const request = input instanceof Request ? input : undefined;
+	const { target, sameOrigin } = targetOf(input);
 	const identity = sameOrigin && target.pathname.startsWith("/api/auth/");
 	const locale = sameOrigin && target.pathname.startsWith("/locales/");
 	// A session that the server refused still ends there, after the wipe.
@@ -81,6 +112,71 @@ export const sessionFetch: typeof fetch = async (input, init) => {
 	return response;
 };
 
+/**
+ * While a watched server gives no answer, a request fails at once. One that finds
+ * out waits for the session check, so its caller sees no answer before the app
+ * knows what to make of it: no connection, a session that ended, or a failure of
+ * this request alone. Saved mail waits for the same check.
+ */
+export const sessionFetch: typeof fetch = async (input, init) => {
+	const request = input instanceof Request ? input : undefined;
+	const { target, sameOrigin } = targetOf(input);
+	if (
+		!onServer ||
+		leaving ||
+		!sameOrigin ||
+		target.pathname.startsWith("/locales/") ||
+		request?.headers.has(SAVED_HEADER)
+	)
+		return send(input, init);
+	const silent = silence.signal;
+	silent.throwIfAborted();
+	const waiting = new AbortController();
+	const stopWaiting = () => waiting.abort(silent.reason);
+	// An upload can fill the line, and the check then gets no answer either.
+	if ((init?.method ?? request?.method) !== "PUT")
+		silent.addEventListener("abort", stopWaiting);
+	const callerSignal = init?.signal ?? request?.signal;
+	const signal = callerSignal
+		? AbortSignal.any([callerSignal, waiting.signal])
+		: waiting.signal;
+	const response = await send(input, { ...init, signal })
+		.catch(async (error) => {
+			waiting.signal.throwIfAborted();
+			if (error instanceof NetworkError) await settleServer();
+			throw error;
+		})
+		.finally(() => silent.removeEventListener("abort", stopWaiting));
+	if (response.status >= 500 || response.headers.has(SAVED_HEADER))
+		await settleServer();
+	if (response.status >= 500) silent.throwIfAborted();
+	return response;
+};
+
+const settleServer = async (): Promise<void> => {
+	await checkSession().catch(() => undefined);
+	if (leaving) throw new DOMException("Session ended", "AbortError");
+};
+
+/** A 5xx here comes from a proxy, or from a server that can't look up who is signed in. */
+const askSession = async (url: string) => {
+	const limit = onServer && AbortSignal.timeout(ANSWER_LIMIT);
+	const response = await send(url, {
+		cache: "no-store",
+		credentials: "same-origin",
+		headers: { "X-Requested-With": "XMLHttpRequest" },
+		signal: limit,
+	}).catch((error) => {
+		throw limit?.aborted ? new NetworkError(error) : error;
+	});
+	if (onServer && response.status >= 500)
+		throw new NetworkError(new Error(`Remit answered ${response.status}`));
+	const body = await response.text().catch((error) => {
+		throw new NetworkError(error);
+	});
+	return { response, body };
+};
+
 export const renew = (signOutOnFailure = true): void => {
 	if (!options || leaving || !navigator.onLine) return;
 	if (options.renewOnce?.()) leaving = true;
@@ -92,11 +188,13 @@ export const checkSession = (
 ): Promise<Session | null> => {
 	if (!url || !navigator.onLine) return Promise.resolve(null);
 	checking ??= (async () => {
-		const response = await sessionFetch(url, {
-			cache: "no-store",
-			credentials: "same-origin",
-			headers: { "X-Requested-With": "XMLHttpRequest" },
+		const answer = await askSession(url).catch((error) => {
+			if (!onServer || !(error instanceof NetworkError)) throw error;
+			noteServer(false);
+			return undefined;
 		});
+		if (!answer) return null;
+		const { response, body } = answer;
 		if (response.status === 401) return null;
 		if (response.status === 403) {
 			renew();
@@ -108,7 +206,7 @@ export const checkSession = (
 				"application/json"
 		)
 			throw new Error(`Session check failed: ${response.status}`);
-		const { partitionKey, expiresAt }: Session = await response.json();
+		const { partitionKey, expiresAt }: Session = JSON.parse(body);
 		if (typeof partitionKey !== "string" || !partitionKey)
 			throw new Error("Session partition key is empty");
 		const session = { partitionKey, expiresAt: expiresAt ?? null };
@@ -126,6 +224,7 @@ export const checkSession = (
 			)
 				renew(false);
 		}
+		noteServer(true);
 		return session;
 	})().finally(() => {
 		checking = undefined;

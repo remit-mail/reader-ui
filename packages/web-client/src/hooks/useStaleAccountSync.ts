@@ -1,5 +1,6 @@
 import { syncOperationsTriggerSync } from "@remit/api-http-client/sdk.gen.ts";
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
+import { onlineManager } from "@tanstack/react-query";
 import pLimit from "p-limit";
 import { useEffect, useRef } from "react";
 import { isAbortError, isNetworkError } from "../lib/error-classifier";
@@ -143,7 +144,7 @@ const requestSyncs = (
 	onFailure: (accountId: string, error: unknown) => void,
 	onRequested?: (accountId: string, requestedAt: number) => void,
 ): void => {
-	if (!navigator.onLine) return;
+	if (!onlineManager.isOnline()) return;
 	for (const accountId of selectPollableAccountIds(accountIds, inFlight)) {
 		inFlight.add(accountId);
 		polledAccountIds.add(accountId);
@@ -179,8 +180,9 @@ export const useOpeningSync = (
 		const open = () =>
 			requestSyncs(unpolledAccountIds(accounts), handleBackgroundSyncFailure);
 		open();
-		window.addEventListener("online", open);
-		return () => window.removeEventListener("online", open);
+		return onlineManager.subscribe((online) => {
+			if (online) open();
+		});
 	}, [accounts]);
 };
 
@@ -273,13 +275,15 @@ export const useStaleAccountSync = (
 
 		timeoutId = setTimeout(tick, currentPollIntervalMs());
 		document.addEventListener("visibilitychange", resumeVisible);
-		window.addEventListener("online", poll);
+		const unsubscribeOnline = onlineManager.subscribe((online) => {
+			if (online) poll();
+		});
 		const unsubscribeHotWindow = subscribeHotSyncWindow(handleHotWindow);
 
 		return () => {
 			if (timeoutId !== undefined) clearTimeout(timeoutId);
 			document.removeEventListener("visibilitychange", resumeVisible);
-			window.removeEventListener("online", poll);
+			unsubscribeOnline();
 			unsubscribeHotWindow();
 		};
 	}, [stableKey, tracker]);

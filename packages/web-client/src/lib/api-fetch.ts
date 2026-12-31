@@ -1,6 +1,11 @@
 import { getOfflineRuntime } from "./offline-runtime";
-import { acceptBound, BINDING_HEADER, isReadingRequest } from "./offline-store";
-import { sessionFetch } from "./session";
+import {
+	acceptBound,
+	BINDING_HEADER,
+	isReadingRequest,
+	SAVED_HEADER,
+} from "./offline-store";
+import { serverAnswers, sessionFetch } from "./session";
 
 export const apiFetch: typeof fetch = async (input, init) => {
 	const runtime = getOfflineRuntime();
@@ -17,10 +22,17 @@ export const apiFetch: typeof fetch = async (input, init) => {
 	if (!partition) return sessionFetch(input, init);
 	const { key, generation } = partition;
 	const binding = { key, generation };
-	const request = new Request(input, init);
-	if (navigator.serviceWorker?.controller)
-		request.headers.set(BINDING_HEADER, JSON.stringify(binding));
-	const response = await sessionFetch(request);
+	const hasWorker = !!navigator.serviceWorker?.controller;
+	const ask = (savedOnly: boolean) => {
+		const request = new Request(input, init);
+		if (hasWorker) request.headers.set(BINDING_HEADER, JSON.stringify(binding));
+		if (savedOnly) request.headers.set(SAVED_HEADER, "only");
+		return sessionFetch(request);
+	};
+	const response = await ask(false).catch((error) => {
+		if (serverAnswers() || !hasWorker) throw error;
+		return ask(true);
+	});
 	await acceptBound(response, binding);
 	return response;
 };

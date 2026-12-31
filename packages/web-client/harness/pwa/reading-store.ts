@@ -15,6 +15,7 @@ import {
 	offlineRecord,
 	PARTITION_HEADER,
 	type Partition,
+	SAVED_HEADER,
 	samePartition,
 	storageLock,
 	writeOfflineRecords,
@@ -28,12 +29,14 @@ const readingKey = (binding: Binding, url: string): string => {
 };
 const stale = (): Response =>
 	new Response(null, { status: 409, headers: { [BINDING_HEADER]: "stale" } });
+/** An answer from the saved mail. */
 const checked = (binding: Binding, body: BodyInit, type: string): Response =>
 	new Response(body, {
 		headers: {
 			"content-type": type,
 			[PARTITION_HEADER]: binding.key,
 			[BINDING_HEADER]: "checked",
+			[SAVED_HEADER]: "only",
 		},
 	});
 
@@ -172,6 +175,8 @@ async function respondBound(
 		return listDownloads(binding);
 	let response: Response;
 	try {
+		if (request.headers.has(SAVED_HEADER))
+			throw new TypeError("Remit didn't answer.");
 		response = await sessionFetch(request);
 	} catch (error) {
 		const stored = await readReading(binding, request.url);

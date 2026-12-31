@@ -5,6 +5,8 @@ import { sessionSignal } from "./session";
 export const OFFLINE_FORMAT = 3;
 export const PARTITION_HEADER = "x-remit-partition";
 export const BINDING_HEADER = "x-remit-binding";
+/** On a request it asks the worker for saved mail alone. On an answer it says that it is saved mail. */
+export const SAVED_HEADER = "x-remit-saved";
 export const DOWNLOADS_PATH = "/api/offline/downloads";
 export const SAVE_FAILED = "remit:offline-save-failed";
 

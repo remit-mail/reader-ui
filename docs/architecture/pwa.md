@@ -220,6 +220,21 @@ and synchronization continue in the background.
 The page banner sits above the boundary, so a session check that fails at
 startup shows there while downloaded mail stays readable.
 
+A browser that keeps mail treats a server that gives no answer as no connection,
+also when it says that it is online. The session check decides: a request that
+fails, one that takes longer than four seconds, and an answer of 500 or more all
+count as no answer. A 5xx comes from a proxy in front of a server that is down, or
+from a server that can't look up who is signed in. The page then tells React
+Query that it is offline, ends the requests that wait, asks the worker for saved
+mail alone (`X-Remit-Saved`), and refuses every other request at once, so nothing
+goes out later. An open page asks for the session again every five seconds, and an
+answer for the same partition ends this state. A 401 is an answer and signs out.
+An upload that is under way goes on, because it can fill the line by itself.
+
+Another request that fails waits for that check before its caller hears of it.
+Saved mail that the worker returns waits for it too, so a person whose session
+ended sees none.
+
 Successful protected API and `/content/*` responses must carry the
 server-derived `X-Remit-Partition` value. The worker returns cached reading
 responses when the network fails. It stores successful reads under the captured

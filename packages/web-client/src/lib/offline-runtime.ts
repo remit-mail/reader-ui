@@ -1,3 +1,4 @@
+import { onlineManager } from "@tanstack/react-query";
 import { syncBackgroundRefresh } from "./background-refresh";
 import { externalImageBytes, requestExternalImage } from "./external-image";
 import { readOfflineChoice, wipeDownloads } from "./offline-choice";
@@ -15,7 +16,15 @@ import {
 	writeOfflineRecords,
 } from "./offline-store";
 import { holdUpdates, isUpdatePrepared } from "./pwa-update";
-import { checkSession, sessionSignal } from "./session";
+import {
+	checkSession,
+	serverAnswers,
+	sessionSignal,
+	watchServer,
+} from "./session";
+
+/** While the server gives no answer, an open page asks again this often. */
+const ASK_AGAIN = 5_000;
 
 export interface OfflineOptions {
 	sessionUrl: string;
@@ -42,8 +51,21 @@ export class OfflineRuntime {
 	private listeners = new Set<() => void>();
 	private partitionRead?: Promise<Partition | undefined>;
 	private persistenceRequested = false;
+	private asking?: ReturnType<typeof setInterval>;
 
 	constructor(readonly options: OfflineOptions) {
+		watchServer(this.followServer);
+		// A device that is back online can still be without the server.
+		onlineManager.setEventListener((setOnline) => {
+			const isBack = () => setOnline(serverAnswers());
+			const isGone = () => setOnline(false);
+			window.addEventListener("online", isBack);
+			window.addEventListener("offline", isGone);
+			return () => {
+				window.removeEventListener("online", isBack);
+				window.removeEventListener("offline", isGone);
+			};
+		});
 		navigator.serviceWorker?.addEventListener(
 			"message",
 			(event) => {
@@ -60,7 +82,15 @@ export class OfflineRuntime {
 
 	dispose(): void {
 		this.disposal.abort();
+		clearInterval(this.asking);
+		watchServer(undefined);
 	}
+
+	private followServer = (answers: boolean): void => {
+		clearInterval(this.asking);
+		if (!answers) this.asking = setInterval(this.refreshSession, ASK_AGAIN);
+		onlineManager.setOnline(answers && navigator.onLine);
+	};
 
 	/** Errors from before the page has a banner wait for it. */
 	report = (error: unknown): void => {
