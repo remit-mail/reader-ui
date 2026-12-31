@@ -87,6 +87,7 @@ export function SearchResultRow({
 	return (
 		<button
 			type="button"
+			data-result-id={result.id}
 			onClick={onClick}
 			className={cn("group", comfortableRowClass({}), "border-b border-border")}
 		>

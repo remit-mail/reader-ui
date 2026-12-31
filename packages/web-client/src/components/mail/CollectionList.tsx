@@ -31,7 +31,6 @@ import {
 	type ComponentProps,
 	type RefObject,
 	useCallback,
-	useEffect,
 	useMemo,
 	useRef,
 } from "react";
@@ -43,6 +42,7 @@ import {
 	useInitialSyncProgress,
 } from "../../hooks/useInitialSyncProgress";
 import { useLayoutTier } from "../../hooks/useLayoutTier";
+import { useListPlace } from "../../hooks/useListPlace";
 import type { useMoveMessages } from "../../hooks/useMoveMessages";
 import { useRefreshControl } from "../../hooks/useRefreshControl";
 import { useRowSwipes } from "../../hooks/useRowSwipes";
@@ -333,14 +333,8 @@ export function CollectionList({
 		[hasNextPage, fetchNextPage, isFetchingNextPage, isFetchNextPageError],
 	);
 
-	const rowsRef = useRef<HTMLDivElement>(null);
-	useEffect(() => {
-		if (!returnTo?.current) return;
-		rowsRef.current
-			?.querySelector(`[data-message-id="${returnTo.current}"]`)
-			?.scrollIntoView({ block: "center" });
-		returnTo.current = undefined;
-	}, [returnTo]);
+	const scroller = useRef<HTMLDivElement>(null);
+	useListPlace({ scroller, search: shownSearch.query, returnTo });
 
 	const listBody = (
 		<div className="flex h-full min-h-0 flex-col">
@@ -355,6 +349,7 @@ export function CollectionList({
 			<div
 				// The answer to another search starts at its top.
 				key={shownSearch.query}
+				ref={scroller}
 				className="flex-1 overflow-y-auto pb-[var(--app-tab-bar,0px)] scroll-pb-[var(--app-tab-bar,0px)]"
 			>
 				{isEmpty && (
@@ -364,7 +359,7 @@ export function CollectionList({
 						searchQuery={searchText || undefined}
 					/>
 				)}
-				<div ref={rowsRef} className="grid gap-0.5 px-2">
+				<div className="grid gap-0.5 px-2">
 					{rows.map((thread) => (
 						<MessageRow
 							key={thread.id}

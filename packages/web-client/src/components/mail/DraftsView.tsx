@@ -46,11 +46,12 @@ import {
 	useLongPress,
 } from "@remit/ui";
 import { FileText, Inbox, Trash } from "@remit/ui/icons";
-import { useMemo, useSyncExternalStore } from "react";
+import { useMemo, useRef, useSyncExternalStore } from "react";
 
 import { useDeleteDraft } from "../../hooks/useDeleteDraft";
 import { useDropNotices } from "../../hooks/useDropNotices";
 import { useLayoutTier } from "../../hooks/useLayoutTier";
+import { useListPlace } from "../../hooks/useListPlace";
 import { useOutboxList } from "../../hooks/useOutboxList";
 import {
 	dropWaitingText,
@@ -133,6 +134,7 @@ const RemitDraftRow = ({
 	<button
 		type="button"
 		{...useIgnoredLongPress(isPhone)}
+		data-message-id={row.id}
 		onClick={() => onOpen(row.id)}
 		className={cn(
 			"group",
@@ -194,6 +196,7 @@ const ImapDraftRow = ({
 		<button
 			type="button"
 			{...useIgnoredLongPress(isPhone)}
+			data-message-id={row.id}
 			onClick={() => onOpen(row.id)}
 			className={cn(
 				"group",
@@ -315,6 +318,9 @@ export function DraftsView({
 		openThread({ threadId, messageId });
 	};
 
+	const scroller = useRef<HTMLDivElement>(null);
+	useListPlace({ scroller, search: shownSearch.query });
+
 	const isEmpty = sections.length === 0;
 	const stale = shownSearch.answer === "kept";
 	const { searchField } = useListHeaderChrome();
@@ -346,6 +352,7 @@ export function DraftsView({
 			<div
 				// The answer to another search starts at its top.
 				key={shownSearch.query}
+				ref={scroller}
 				className={cn(
 					"flex-1 overflow-y-auto",
 					// Nothing to scroll past the bar, so the message sits as high as in the

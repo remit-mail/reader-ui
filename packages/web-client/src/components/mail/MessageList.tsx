@@ -19,6 +19,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import type { RefObject } from "react";
 import {
 	useCallback,
+	useContext,
 	useEffect,
 	useLayoutEffect,
 	useMemo,
@@ -35,6 +36,7 @@ import {
 } from "../../hooks/useEscalatedActions";
 import { useFollowFocusOpen } from "../../hooks/useFollowFocusOpen";
 import { useJunkMailboxIds } from "../../hooks/useJunkMailboxIds";
+import { ListPlaceContext, useListPlace } from "../../hooks/useListPlace";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
 import type { useMoveMessages } from "../../hooks/useMoveMessages";
 import { useRowSwipes } from "../../hooks/useRowSwipes";
@@ -444,8 +446,10 @@ export const MessageList = ({
 	// press. The dialog is on the overlay stack, which suspends every layer.
 	const commandsAvailable = !isLoading && threads.length > 0;
 
+	const measuredBefore = useContext(ListPlaceContext)?.current?.sizes;
 	const virtualizer = useVirtualizer({
 		count: threads.length,
+		initialMeasurementsCache: measuredBefore,
 		getScrollElement: () => parentRef.current,
 		estimateSize: () =>
 			density === "compact" ? COMPACT_ITEM_HEIGHT : COMFORTABLE_ITEM_HEIGHT,
@@ -916,6 +920,27 @@ export const MessageList = ({
 		if (parentRef.current) parentRef.current.scrollTop = 0;
 	}, [searchQuery]);
 
+	useListPlace({
+		scroller: parentRef,
+		search: searchQuery ?? "",
+		returnTo,
+		virtual: {
+			boxes: () => {
+				// Reading the size counts in the rows that were measured just now.
+				virtualizer.getTotalSize();
+				return threads.map(({ messageId }, index) => {
+					const { start, size } = virtualizer.measurementsCache[index];
+					return { id: messageId, start, size };
+				});
+			},
+			center: (id) => {
+				const index = threads.findIndex((t) => t.messageId === id);
+				if (index >= 0) virtualizer.scrollToIndex(index, { align: "center" });
+			},
+			sizes: () => virtualizer.takeSnapshot(),
+		},
+	});
+
 	// Scroll the roving focus cursor into view as it moves (j/k). Falls back to
 	// the open thread when nothing is focused yet.
 	useEffect(() => {
@@ -935,13 +960,6 @@ export const MessageList = ({
 			virtualizer.scrollToIndex(target, { align: "auto" });
 		}
 	}, [focusIndex, currentIndex, virtualizer, isDesktop, selectedMessageId]);
-
-	useEffect(() => {
-		if (!returnTo?.current) return;
-		const index = threads.findIndex((t) => t.messageId === returnTo.current);
-		returnTo.current = undefined;
-		if (index >= 0) virtualizer.scrollToIndex(index, { align: "center" });
-	}, [returnTo, threads, virtualizer]);
 
 	// Opening a thread (click or Enter, anywhere) seeds the focus cursor onto it
 	// so subsequent j/k continue from the open row — focus and open stay in

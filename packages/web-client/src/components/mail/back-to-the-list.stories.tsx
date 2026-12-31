@@ -102,7 +102,10 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 300));
 const topOf = (subject: string) => row(subject)?.getBoundingClientRect().top;
 
 /** Scrolls down in steps, as a finger does, so each row is drawn on the way. */
-const scrollDownTo = async (first: string, distance: number) => {
+const scrollDownTo = async (first: string, distance: number, sees: string) => {
+	await found(first);
+	// The rows can be drawn anew while the rest of the page loads.
+	await settled();
 	const list = scrollerOf(await found(first));
 	for (let at = 0; at < Math.min(distance, list.scrollHeight); at += 400) {
 		list.scrollTop = at;
@@ -110,6 +113,12 @@ const scrollDownTo = async (first: string, distance: number) => {
 	}
 	list.scrollTop = distance;
 	await settled();
+	const view = list.getBoundingClientRect();
+	const top = topOf(sees) ?? 0;
+	await expect(list.isConnected).toBe(true);
+	await expect(list.scrollTop).toBeGreaterThan(0);
+	await expect(top).toBeGreaterThan(view.top);
+	await expect(top).toBeLessThan(view.bottom);
 	return list;
 };
 
@@ -125,7 +134,7 @@ const openAndGoBack = async (subject: string) => {
 const staysPut =
 	(first: string, opened: string, distance: number): Story["play"] =>
 	async () => {
-		const list = await scrollDownTo(first, distance);
+		const list = await scrollDownTo(first, distance, opened);
 		const [scrollTop, top] = [list.scrollTop, topOf(opened)];
 		await openAndGoBack(opened);
 		await expect(topOf(opened)).toBe(top);
@@ -197,7 +206,7 @@ const fromTheSearchScreen: Story["play"] = async () => {
 	await userEvent.click(
 		await page().findByRole("button", { name: /^Show \d+ more/ }, routeLoad),
 	);
-	await scrollDownTo("Programme 1", 1003);
+	await scrollDownTo("Programme 1", 1003, "Programme 17");
 	const top = topOf("Programme 17");
 	await openAndGoBack("Programme 17");
 	await expect(page().getByLabelText("Search mail")).toHaveValue("programme");
