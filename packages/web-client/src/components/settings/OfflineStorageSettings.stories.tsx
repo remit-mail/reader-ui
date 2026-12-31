@@ -13,7 +13,7 @@ import { withRuntimeConfig } from "../../mocks/story-frame/session";
 const MIB = 1048576;
 
 const meta = {
-	title: "Playground/Shipped/Settings/Advanced/Downloads",
+	title: "Settings/Advanced/Downloads",
 	component: AppStory,
 	args: { url: "/settings/advanced" },
 	parameters: {

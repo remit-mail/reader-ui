@@ -527,10 +527,7 @@ describe("the Storybook build published under a path prefix", () => {
 		{ width: 360, height: 800 },
 	])
 		it(`goes to a folder by touch at ${viewport.width}x${viewport.height}`, async () => {
-			const page = await openOnPhone(
-				"playground-shipped-mail-shell--phone-folders",
-				viewport,
-			);
+			const page = await openOnPhone("app-shell--phone-folders", viewport);
 			const drawer = page.getByRole("dialog", { name: "Folders" });
 			const gone = () => drawer.waitFor({ state: "detached" });
 			const opened = async () => {
@@ -591,7 +588,7 @@ describe("the Storybook build published under a path prefix", () => {
 	])
 		it(`filters a list in a drawer by touch at ${viewport.width}x${viewport.height}`, async () => {
 			const page = await openOnPhone(
-				"playground-shipped-mail-unified-inbox--phone-filter",
+				"mail-unified-inbox--phone-filter",
 				viewport,
 			);
 			const drawer = page.getByRole("dialog", { name: "Filter" });
@@ -782,7 +779,7 @@ describe("the Storybook build published under a path prefix", () => {
 		const context = await browser.newContext(phone);
 		const page = await context.newPage();
 		await page.goto(
-			`${origin}${prefix}/iframe.html?id=playground-shipped-mail-unified-inbox--phone-swipes-between-mails&viewMode=story`,
+			`${origin}${prefix}/iframe.html?id=mail-unified-inbox--phone-swipes-between-mails&viewMode=story`,
 		);
 		const hold = await fingerOn(page);
 		const drag = async (from: Point, to: Point) =>

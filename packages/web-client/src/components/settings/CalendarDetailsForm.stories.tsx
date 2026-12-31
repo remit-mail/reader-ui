@@ -8,7 +8,7 @@ import { CalendarDetailsForm } from "./CalendarDetailsForm";
  * default calendar.
  */
 const meta: Meta<typeof CalendarDetailsForm> = {
-	title: "Playground/Shipped/Settings/Calendars/Calendar details",
+	title: "Settings/Calendars/Calendar details",
 	component: CalendarDetailsForm,
 	parameters: { layout: "padded" },
 	args: {

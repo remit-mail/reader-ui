@@ -1072,13 +1072,13 @@ const SpellcheckWorkbench = () => {
 	);
 };
 
-export const SpellcheckPlayground: Story = {
-	name: "Spellcheck playground",
+export const SpellcheckHandsOn: Story = {
+	name: "Spellcheck hands on",
 	render: () => <SpellcheckWorkbench />,
 };
 
-export const SpellcheckPlaygroundOnTouch: Story = {
-	name: "Spellcheck playground on a phone",
+export const SpellcheckHandsOnOnTouch: Story = {
+	name: "Spellcheck hands on on a phone",
 	globals: { viewport: { value: "mobile" } },
 	render: () => <SpellcheckWorkbench />,
 	decorators: [

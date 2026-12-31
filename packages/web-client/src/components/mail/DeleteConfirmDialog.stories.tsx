@@ -9,7 +9,7 @@ import { makeConfig } from "../../test-support/fixtures";
 const world = composeWorld();
 let reachable = false;
 const meta = {
-	title: "Playground/Shipped/Mail/Folder settings read failed",
+	title: "Mail/Folder settings read failed",
 	component: AppStory,
 	args: { url: `/mail/${INBOX}` },
 	beforeEach: () => {

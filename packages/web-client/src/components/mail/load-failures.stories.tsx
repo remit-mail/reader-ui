@@ -26,7 +26,7 @@ const lostUntilReachable = (path: string) =>
  * beside it. The rest of the screen stays usable.
  */
 const meta = {
-	title: "Playground/Shipped/Mail/Load failures",
+	title: "Mail/Load failures",
 	component: AppStory,
 	beforeEach: () => {
 		reachable = false;

@@ -11,7 +11,7 @@ import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
 let reachable = false;
 const world = composeWorld();
 const meta = {
-	title: "Playground/Shipped/Mail/Message body failure",
+	title: "Mail/Message body failure",
 	component: AppStory,
 	args: { url: messageUrl("q3-planning") },
 	beforeEach: () => {

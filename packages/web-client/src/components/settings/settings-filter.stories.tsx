@@ -99,7 +99,7 @@ function Surface({ filter }: { filter: RemitImapFilterResponse }) {
 }
 
 const meta: Meta = {
-	title: "Playground/Shipped/Settings/Filters",
+	title: "Settings/Filters",
 	parameters: { layout: "fullscreen" },
 };
 export default meta;

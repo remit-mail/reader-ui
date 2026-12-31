@@ -75,7 +75,7 @@ const world = mailWorld({
 });
 
 const meta = {
-	title: "Playground/Shipped/Settings/Senders",
+	title: "Settings/Senders",
 	component: AppStory,
 	args: { url: "/settings/senders" },
 	parameters: {

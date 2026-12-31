@@ -15,7 +15,7 @@ const world = mailWorld();
 const routeLoad = { timeout: 5000 };
 
 const meta = {
-	title: "Playground/Shipped/Mail/Mail pickers",
+	title: "Mail/Mail pickers",
 	component: AppStory,
 	args: { url: openMessage },
 	parameters: {

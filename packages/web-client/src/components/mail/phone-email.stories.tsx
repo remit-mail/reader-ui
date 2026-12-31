@@ -55,7 +55,7 @@ const url = (thread: string, message: string) =>
 	`/mail/${mailboxIdFor(PERSONAL, "Inbox")}/thread-${thread}/msg-${message}`;
 
 const meta = {
-	title: "Playground/Shipped/Mail/Reading/Email on a phone",
+	title: "Mail/Reading/Email on a phone",
 	component: AppStory,
 	args: { url: url("programme", "programme") },
 	parameters: {

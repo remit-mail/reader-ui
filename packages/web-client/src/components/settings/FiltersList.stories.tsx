@@ -7,7 +7,7 @@ import { FiltersList } from "./FiltersList";
 const NOW = Date.parse("2026-09-25T12:00:00Z");
 
 const meta: Meta<typeof FiltersList> = {
-	title: "Playground/Shipped/Settings/Filters/FiltersList",
+	title: "Settings/Filters/FiltersList",
 	component: FiltersList,
 	parameters: { layout: "padded" },
 	decorators: [

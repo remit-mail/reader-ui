@@ -4,7 +4,7 @@ import { McpDevicePage } from "./mcp-device-page.js";
 import { mcpErrorFixture, mcpPermissionsFixture } from "./mcp-fixtures.js";
 
 const meta: Meta<typeof McpDevicePage> = {
-	title: "Playground/Shipped/MCP/McpDevicePage",
+	title: "Design System/MCP/McpDevicePage",
 	component: McpDevicePage,
 	parameters: { layout: "fullscreen" },
 	args: { appUrl: "https://mail.example.com" },

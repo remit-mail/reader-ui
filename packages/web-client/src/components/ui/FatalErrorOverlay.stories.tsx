@@ -4,7 +4,7 @@ import type { FatalError } from "../../lib/fatal-error";
 import { FatalErrorScreen } from "./FatalErrorOverlay";
 
 const meta: Meta<typeof FatalErrorScreen> = {
-	title: "Playground/Shipped/App/FatalErrorOverlay",
+	title: "App/Errors/FatalErrorOverlay",
 	component: FatalErrorScreen,
 	parameters: { layout: "fullscreen" },
 };

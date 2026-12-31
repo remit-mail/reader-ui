@@ -20,7 +20,7 @@ const base: IntelligenceData = {
 };
 
 const meta: Meta<typeof IntelligencePanel> = {
-	title: "Playground/Shipped/Mail/IntelligencePanel",
+	title: "Design System/Mail/IntelligencePanel",
 	component: IntelligencePanel,
 	parameters: { layout: "centered" },
 };

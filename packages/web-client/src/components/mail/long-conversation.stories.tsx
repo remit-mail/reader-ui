@@ -48,7 +48,7 @@ const answering = (...first: HttpHandler[]) => ({
  * on its newest mail, and the older ones follow below it.
  */
 const meta = {
-	title: "Playground/Shipped/Mail/Long conversation",
+	title: "Mail/Long conversation",
 	component: AppStory,
 	args: {
 		url: `/mail/${mailboxIdFor(WORK, "Inbox")}/thread-rota/msg-turn-${LENGTH}`,

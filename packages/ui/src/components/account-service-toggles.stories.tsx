@@ -12,7 +12,7 @@ import { Button } from "./ui/button.js";
  * the host confirms and commits.
  */
 const meta: Meta<typeof AccountServiceToggles> = {
-	title: "Playground/Shipped/Settings/Accounts/AccountServiceToggles",
+	title: "Design System/Settings/AccountServiceToggles",
 	component: AccountServiceToggles,
 	parameters: { layout: "padded" },
 	decorators: [

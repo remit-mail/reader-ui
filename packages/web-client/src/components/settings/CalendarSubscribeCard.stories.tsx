@@ -10,7 +10,7 @@ import { CalendarSubscribeCard } from "./CalendarSubscribeCard";
  * refusal means nothing was added.
  */
 const meta: Meta<typeof CalendarSubscribeCard> = {
-	title: "Playground/Shipped/Settings/Calendars/Subscribe to a calendar",
+	title: "Settings/Calendars/Subscribe to a calendar",
 	component: CalendarSubscribeCard,
 	parameters: { layout: "padded" },
 	args: {

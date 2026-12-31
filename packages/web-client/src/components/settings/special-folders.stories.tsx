@@ -11,7 +11,7 @@ import {
 } from "../../test-support/special-folders";
 
 const meta = {
-	title: "Playground/Shipped/Settings/Special folders",
+	title: "Settings/Accounts/Special folders",
 	component: AppStory,
 	args: { url: "/settings/accounts" },
 	parameters: { layout: "fullscreen" },

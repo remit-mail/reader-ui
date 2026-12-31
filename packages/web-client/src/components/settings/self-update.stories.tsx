@@ -64,7 +64,7 @@ const answering = (systemUpdate: RemitImapSystemUpdateResponse) => ({
 });
 
 const meta = {
-	title: "Playground/Shipped/Settings/Advanced/Self-update",
+	title: "Settings/Advanced/Self-update",
 	component: AppStory,
 	args: { url: "/settings/advanced" },
 	parameters: { layout: "fullscreen", ...answering(update({})) },

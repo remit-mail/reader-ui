@@ -66,7 +66,7 @@ const server = (...handlers: HttpHandler[]) => ({
 });
 
 const meta = {
-	title: "Playground/Shipped/Settings/Connected apps",
+	title: "Settings/Connected apps",
 	component: AppStory,
 	args: { url: "/settings/connected-apps" },
 	parameters: { layout: "fullscreen" },

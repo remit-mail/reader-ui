@@ -3,7 +3,7 @@ import { McpErrorPage } from "./mcp-error-page.js";
 import { mcpErrorFixture } from "./mcp-fixtures.js";
 
 const meta: Meta<typeof McpErrorPage> = {
-	title: "Playground/Shipped/MCP/McpErrorPage",
+	title: "Design System/MCP/McpErrorPage",
 	component: McpErrorPage,
 	parameters: { layout: "fullscreen" },
 };

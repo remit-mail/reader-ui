@@ -31,7 +31,7 @@ const having = (world: Partial<MailWorld>) => ({
 });
 
 const meta = {
-	title: "Playground/Shipped/Settings/Accounts/With a provider",
+	title: "Settings/Accounts/With a provider",
 	component: AppStory,
 	args: { url: "/settings/accounts" },
 	parameters: { layout: "fullscreen" },

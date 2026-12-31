@@ -7,7 +7,7 @@ import { mailWorld } from "../../mocks/story-frame/mail-world";
 import { spamWorld } from "../../mocks/story-frame/spam-world";
 
 const meta = {
-	title: "Playground/Shipped/Settings/Spam",
+	title: "Settings/Spam",
 	component: AppStory,
 	args: { url: "/settings/spam" },
 	parameters: {

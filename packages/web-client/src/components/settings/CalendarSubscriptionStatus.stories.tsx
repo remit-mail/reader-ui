@@ -10,7 +10,7 @@ import { CalendarSubscriptionStatus } from "./CalendarSubscriptionStatus";
  * is enough to recognise it.
  */
 const meta: Meta<typeof CalendarSubscriptionStatus> = {
-	title: "Playground/Shipped/Settings/Calendars/Subscribed calendar",
+	title: "Settings/Calendars/Subscribed calendar",
 	component: CalendarSubscriptionStatus,
 	parameters: { layout: "padded" },
 	decorators: [

@@ -3,13 +3,10 @@ import { readdir, readFile } from "node:fs/promises";
 import { dirname, join, posix, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-export const DESIGN_SYSTEM = "Design System/";
-export const SHIPPED = "Playground/Shipped/";
-export const PROPOSED = "Playground/Proposed/";
 export const PROPOSED_TAG = "proposed";
 
 const DESIGN_SYSTEM_ROOTS = [
-	DESIGN_SYSTEM,
+	"Design System/",
 	"Primitives/",
 	"Overlays/",
 	"Feedback/",
@@ -28,14 +25,9 @@ const DESIGNS_ROOTS = [
 ];
 
 export const PACKAGE_ROOTS = {
-	"packages/ui/src": [
-		...DESIGN_SYSTEM_ROOTS,
-		SHIPPED,
-		PROPOSED,
-		...DESIGNS_ROOTS,
-	],
-	"packages/web-client/src": [SHIPPED, ...DESIGNS_ROOTS],
-	"packages/workbench/src": [PROPOSED, ...DESIGNS_ROOTS],
+	"packages/ui/src": DESIGN_SYSTEM_ROOTS,
+	"packages/web-client/src": DESIGNS_ROOTS,
+	"packages/workbench/src": DESIGNS_ROOTS,
 };
 
 const ESCAPES = new Map([
@@ -209,9 +201,6 @@ export function checkStory({ path, source, mounted }) {
 		problems.push(
 			`${path}: title "${meta.title}" must sit under ${allowed.map((prefix) => `"${prefix}<name>"`).join(" or ")}`,
 		);
-	}
-	if (meta.title.startsWith(PROPOSED) && !meta.tags.includes(PROPOSED_TAG)) {
-		problems.push(`${path}: "${meta.title}" needs the "${PROPOSED_TAG}" tag`);
 	}
 	if (mounted === undefined) return problems;
 	const tagged = meta.tags.includes(PROPOSED_TAG);

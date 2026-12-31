@@ -31,7 +31,7 @@ const world = mailWorld({
 });
 
 const meta = {
-	title: "Playground/Shipped/Settings/Mail age",
+	title: "Settings/Accounts/Mail age",
 	component: AppStory,
 	args: { url: "/settings/accounts" },
 	parameters: { layout: "fullscreen", msw: { handlers: mailHandlers(world) } },

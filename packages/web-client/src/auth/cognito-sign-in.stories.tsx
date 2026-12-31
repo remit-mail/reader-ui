@@ -15,7 +15,7 @@ const userPool = withRuntimeConfig({
 });
 
 const meta = {
-	title: "Playground/Shipped/Sign in/Cognito",
+	title: "Sign in/Cognito",
 	component: AppStory,
 	args: { url: "/mail/inbox", authProvider: cognitoAuthProvider },
 	parameters: {

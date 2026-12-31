@@ -4,7 +4,7 @@ import "./i18n";
 import { OfflineChoicePrompt } from "./OfflineProvider";
 
 const meta = {
-	title: "Playground/Shipped/Downloads/Offline choice",
+	title: "App/Offline & downloads/Offline choice",
 	component: OfflineChoicePrompt,
 	args: { onChoose: fn() },
 } satisfies Meta<typeof OfflineChoicePrompt>;

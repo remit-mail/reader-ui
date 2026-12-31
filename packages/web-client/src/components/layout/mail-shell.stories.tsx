@@ -30,7 +30,7 @@ const desktop = { viewport: { value: "desktop", isRotated: false } };
 const phone = { viewport: { value: "mobile", isRotated: false } };
 
 const meta = {
-	title: "Playground/Shipped/Mail/Shell",
+	title: "App/Shell",
 	component: AppStory,
 	args: { url: "/mail/inbox/thread-q3-planning/msg-q3-planning" },
 	parameters: {

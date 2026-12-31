@@ -32,7 +32,7 @@ const heldSearch = ({ request }: { request: Request }) =>
  * it has, faded, under "Searching…". Another word clears them.
  */
 const meta = {
-	title: "Playground/Shipped/Mail/Search while typing",
+	title: "Mail/Search while typing",
 	component: AppStory,
 	args: { url: "/mail/inbox" },
 	beforeEach: () => {
