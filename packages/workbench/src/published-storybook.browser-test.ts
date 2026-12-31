@@ -615,11 +615,9 @@ describe("the Storybook build published under a path prefix", () => {
 			await gone();
 			const unscrolled = await rowAt();
 			const thumb = { x: viewport.width / 2, y: 500 };
-			await (
-				await (
-					await fingerOn(page)
-				)(line(thumb, { x: thumb.x, y: 300 }))
-			)();
+			const swipe = await fingerOn(page);
+			const liftFinger = await swipe(line(thumb, { x: thumb.x, y: 300 }));
+			await liftFinger();
 			const place = await rowAt();
 			assert.ok(unscrolled - place > 150, "the list did not scroll");
 			const closings: Record<string, () => Promise<void>> = {
@@ -1256,6 +1254,31 @@ describe("the Storybook build published under a path prefix", () => {
 			await touch("touchEnd");
 			await page.touchscreen.tap(spot.x, spot.y);
 		};
+
+		it(`opens a closed email by a tap on its unseen star, at ${size.width}px`, async () => {
+			const { page } = await openEmail(
+				"conversation",
+				"The newest email, line 1.",
+			);
+			const stars = page.getByRole("button", { name: "Add star" });
+			const closed = await stars.count();
+			assert.ok(closed > 0, "no closed email has a star");
+			await stars
+				.last()
+				.evaluate((star) => star.scrollIntoView({ block: "center" }));
+			const spot = await centreOf(stars.last());
+			await page.touchscreen.tap(spot.x, spot.y);
+			await page.waitForFunction(
+				(left) =>
+					document.querySelectorAll('[aria-label="Add star"]').length === left,
+				closed - 1,
+			);
+			assert.equal(
+				await page.getByRole("button", { name: "Remove star" }).count(),
+				0,
+			);
+			await page.context().close();
+		});
 
 		it(`acts on the next email with the first tap after a swipe, at ${size.width}px`, async () => {
 			const outcomes: Record<string, (page: Page) => Promise<void>> = {

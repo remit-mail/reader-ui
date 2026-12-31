@@ -489,12 +489,30 @@ export const PhoneOpensAnEmailFromTheEmptiedField: Story = {
 	},
 };
 
-export const PhoneLeavesASearchWithoutMatches: Story = {
-	tags: ["!dev"],
+/** Without a match the way out is at the top, above a phone's keyboard, and keeps the words. */
+export const PhoneClearsAFilterThatWasTyped: Story = {
 	globals: phone,
 	play: async () => {
 		await shown("Invoice #1042");
-		await userEvent.type(page().getByLabelText("Search mail"), " from:nobody");
+		const field = page().getByLabelText("Search mail");
+		await expect(getComputedStyle(field).fontSize).toBe("16px");
+		await userEvent.type(field, " from:nobody");
+		const clear = await page().findByRole("button", { name: "Clear filter" });
+		await expect(clear.getBoundingClientRect().bottom).toBeLessThan(
+			window.innerHeight / 2,
+		);
+		await expect(page().queryByText(/this search covers/)).not.toBeVisible();
+		await userEvent.click(clear);
+		await expect(await shown("Invoice #1042")).toBeVisible();
+		await expect(page().getByLabelText("Search mail")).toHaveValue("invoice");
+	},
+};
+
+export const PhoneLeavesASearchWithoutMatches: Story = {
+	tags: ["!dev"],
+	args: { url: "/mail/inbox?q=from:nobody" },
+	globals: phone,
+	play: async () => {
 		await userEvent.click(
 			await page().findByRole("button", { name: "Clear filter" }),
 		);

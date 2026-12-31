@@ -361,7 +361,8 @@ export const SearchChipInput = ({
 			ref={fieldRef}
 			htmlFor={inputId}
 			className={cn(
-				"flex w-full items-center gap-1.5 text-dense",
+				// An iPhone zooms in on a field whose text is below 16px.
+				"flex w-full items-center gap-1.5 text-base md:text-dense",
 				"bg-muted/50 border border-transparent",
 				"focus-within:bg-background focus-within:border-border focus-within:ring-2 focus-within:ring-ring",
 				"rounded-md px-2.5 py-1 transition-colors",

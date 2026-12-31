@@ -323,6 +323,7 @@ function MailboxPaneProvider({
 		searchQuery,
 		onToggleIntelligence,
 		onOpenIntelligence,
+		onSearchChange,
 		onLeaveSearch,
 	} = useMailContext();
 	const tokenContext = useSearchTokenContext();
@@ -464,7 +465,9 @@ function MailboxPaneProvider({
 			residualTokens.length > 0
 				? "loaded-pages"
 				: filterReach(searchThreadsQuery),
+		searchText: typedFreeText,
 		onClearFilters,
+		onSearchChange,
 		onLeaveSearch,
 	});
 

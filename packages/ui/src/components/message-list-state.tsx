@@ -1,4 +1,5 @@
 import { CloudOff, Inbox, LoaderCircle } from "../icons.js";
+import { cn } from "../lib/cn.js";
 import { FailureAlert } from "./failure-alert.js";
 import { Button } from "./ui/button.js";
 import {
@@ -39,13 +40,20 @@ export function MessageListLoading() {
  * (`senderTrust`, `dkimMismatch`) that page with a continuation token: an empty
  * result there means nothing matched yet, not that nothing matches.
  *
+ * `whole-list` is the same for a list that is not a folder: the unified inbox,
+ * Starred or a label.
+ *
  * `whole-search` is a search that reaches past one folder. Trash and muted
  * accounts stay out of it, so it claims the search and never every folder.
  *
  * A value rather than a `complete` flag, so another reach is a case to add and
  * not a boolean to reinterpret.
  */
-export type FilterReach = "whole-folder" | "whole-search" | "loaded-pages";
+export type FilterReach =
+	| "whole-folder"
+	| "whole-list"
+	| "whole-search"
+	| "loaded-pages";
 
 /**
  * What narrows the list, the way out of it, and how far it reached. All three
@@ -95,7 +103,13 @@ export function MessageListEmpty({
 	const query = searchQuery?.trim();
 
 	return (
-		<Empty className="h-full">
+		<Empty
+			className={cn(
+				"h-full",
+				// At the top, where a phone's keyboard doesn't cover it.
+				query && "max-md:h-auto max-md:flex-none",
+			)}
+		>
 			<EmptyHeader>
 				<EmptyMedia variant="icon">
 					<Inbox />
@@ -106,7 +120,13 @@ export function MessageListEmpty({
 						: unfilteredCopy(query, scopeLabel)}
 				</EmptyTitle>
 				{filter && (
-					<EmptyDescription>{COMPLETENESS_COPY[filter.reach]}</EmptyDescription>
+					<EmptyDescription
+						className={cn(
+							query && filter.reach !== "loaded-pages" && "max-md:hidden",
+						)}
+					>
+						{COMPLETENESS_COPY[filter.reach]}
+					</EmptyDescription>
 				)}
 			</EmptyHeader>
 			{filter && (
@@ -131,6 +151,7 @@ export function MessageListEmpty({
  */
 const COMPLETENESS_COPY: Record<FilterReach, string> = {
 	"whole-folder": "Every message in this folder was checked.",
+	"whole-list": "Every message in this list was checked.",
 	"whole-search": "Every message this search covers was checked.",
 	"loaded-pages": "Only the messages loaded so far were checked.",
 };

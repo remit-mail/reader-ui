@@ -83,7 +83,7 @@ export const FilteredEmpty: Story = {
 		await canvas.findByText("Q3 planning");
 		await filterToCategory(canvasElement, "Newsletter");
 		await expect(
-			await canvas.findByText("Every message in this folder was checked."),
+			await canvas.findByText("Every message in this list was checked."),
 		).toBeVisible();
 		await expect(canvas.queryByText("No messages in Starred")).toBeNull();
 	},
@@ -95,7 +95,7 @@ export const FilteredSearchEmpty: Story = {
 		const canvas = within(canvasElement);
 		await canvas.findByText("Q3 planning");
 		await filterToCategory(canvasElement, "Newsletter");
-		await canvas.findByText("Every message in this folder was checked.");
+		await canvas.findByText("Every message in this list was checked.");
 		await userEvent.type(
 			canvas.getByLabelText("Search mail"),
 			"planning{Enter}",
@@ -104,7 +104,7 @@ export const FilteredSearchEmpty: Story = {
 			await canvas.findByText("No results for “planning” in Newsletter mail"),
 		).toBeVisible();
 		await expect(
-			canvas.getByText("Every message in this folder was checked."),
+			canvas.getByText("Every message in this list was checked."),
 		).toBeVisible();
 	},
 };

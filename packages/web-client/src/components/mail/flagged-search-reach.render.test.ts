@@ -309,7 +309,7 @@ describe("a Starred search reaches the whole collection (#1128, #1135)", () => {
 			() => mounted.text().includes("No "),
 			"the empty search to settle",
 		);
-		assert.match(mounted.text(), /Every message in this folder was checked\./);
+		assert.match(mounted.text(), /Every message in this list was checked\./);
 	});
 });
 
