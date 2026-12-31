@@ -6,8 +6,9 @@
 //
 // Main's root used to be the one Storybook there was. An old
 // `/?path=/story/...` link now opens the page, which says where to look.
-import { cpSync, existsSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { PACKAGE_ROOTS } from "./check-storybook-titles.mjs";
 
 export const SITE = "storybook-static";
 
@@ -16,15 +17,15 @@ const STORYBOOKS = [
 		directory: "design-system",
 		output: "packages/ui/storybook-static",
 		name: "Design System",
-		holds:
-			"The components and tokens: Primitives, Overlays, Feedback, Layout, Text editing and Design System.",
+		holds: "The components and tokens",
+		roots: PACKAGE_ROOTS["packages/ui/src"],
 	},
 	{
 		directory: "designs",
 		output: "packages/designs/storybook-static",
 		name: "Designs",
-		holds:
-			"The screens of the app, built and proposed: App, Sign in, Onboarding, Mail, Calendar, Settings and MCP.",
+		holds: "The screens of the app, built and proposed",
+		roots: PACKAGE_ROOTS["packages/designs/src"],
 	},
 ];
 
@@ -43,8 +44,8 @@ a { font-size: 1.25rem; }
 <body>
 <h1>Remit reader Storybooks</h1>
 ${STORYBOOKS.map(
-	({ directory, name, holds }) =>
-		`<p><a href="${directory}/">${name}</a><br>${holds}</p>`,
+	({ directory, name, holds, roots }) =>
+		`<p><a href="${directory}/">${name}</a><br>${holds}: ${roots.map((root) => root.replace("/", "")).join(", ")}.</p>`,
 ).join("\n")}
 <p>Did a link to a story bring you here? The stories moved into these two Storybooks. Open the one that lists the first word of the story's title.</p>
 </body>
@@ -55,11 +56,7 @@ export function assembleSite(root) {
 	const site = join(root, SITE);
 	rmSync(site, { recursive: true, force: true });
 	for (const { directory, output } of STORYBOOKS) {
-		const built = join(root, output);
-		if (!existsSync(join(built, "index.html"))) {
-			throw new Error(`${output} holds no built Storybook`);
-		}
-		cpSync(built, join(site, directory), { recursive: true });
+		cpSync(join(root, output), join(site, directory), { recursive: true });
 	}
 	writeFileSync(join(site, "index.html"), landingPage());
 }

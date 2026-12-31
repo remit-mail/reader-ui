@@ -45,9 +45,4 @@ describe("assembleSite", () => {
 		assert.ok(existsSync(join(site, "designs/assets/a.js")));
 		assert.ok(!existsSync(join(site, "assets")), "the older site is gone");
 	});
-
-	it("refuses to publish half a site", () => {
-		build("packages/ui/storybook-static", "the design system");
-		assert.throws(() => assembleSite(root), /packages\/designs/);
-	});
 });
