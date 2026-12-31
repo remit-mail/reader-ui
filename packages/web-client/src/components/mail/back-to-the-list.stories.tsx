@@ -58,7 +58,7 @@ const folder = `/mail/${mailboxIdFor(WORK, "Inbox")}`;
 
 /** Back from an email shows the list where it was, on a phone. */
 const meta = {
-	title: "Playground/Shipped/Mail/Back to the list",
+	title: "Mail/Back to the list",
 	component: AppStory,
 	args: { url: folder },
 	parameters: {

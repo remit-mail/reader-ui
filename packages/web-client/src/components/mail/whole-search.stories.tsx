@@ -46,7 +46,7 @@ const answering = (...first: HttpHandler[]) => ({
  * loads 50 at a time, and the search finds 230.
  */
 const meta = {
-	title: "Playground/Shipped/Mail/Whole search",
+	title: "Mail/Whole search",
 	component: AppStory,
 	args: { url: `/mail/${INBOX}?q=invoice` },
 	parameters: { layout: "fullscreen", ...answering() },

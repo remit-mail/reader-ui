@@ -21,7 +21,7 @@ const rereadSession = async (): Promise<void> => {
 };
 
 const meta = {
-	title: "Playground/Shipped/Sign in/Self-host",
+	title: "Sign in/Self-host",
 	component: AppStory,
 	args: { url: "/mail/inbox", authProvider: betterAuthProvider },
 	parameters: {

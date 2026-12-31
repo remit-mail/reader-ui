@@ -47,7 +47,7 @@ import {
 } from "./steps";
 
 const meta: Meta = {
-	title: "Playground/Shipped/Import/Config import",
+	title: "Onboarding/Config import",
 	parameters: { layout: "fullscreen" },
 	decorators: [
 		(Story) => (

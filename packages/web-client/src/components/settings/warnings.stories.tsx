@@ -76,7 +76,7 @@ const bodyGaveUp = failing(3, "Inbox", "Body", 3);
 const headerRetrying = failing(5, "Archive", "Header", 6);
 
 const meta = {
-	title: "Playground/Shipped/Settings/Warnings",
+	title: "Settings/Warnings",
 	component: AppStory,
 	args: { url: "/settings/warnings" },
 	parameters: {

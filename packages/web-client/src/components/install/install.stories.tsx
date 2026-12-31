@@ -38,7 +38,7 @@ function browser(userAgent: string, touchPoints = 0, dismissed = false) {
 const mac =
 	"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15";
 const meta = {
-	title: "Playground/Shipped/Mail/Install",
+	title: "App/Install & updates",
 	component: AppStory,
 	args: { url: "/mail/inbox", pwaEnabled: true },
 	parameters: {

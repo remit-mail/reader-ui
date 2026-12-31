@@ -26,7 +26,7 @@ const handlers = (
 });
 
 const meta = {
-	title: "Playground/Shipped/Onboarding/Wizard",
+	title: "Onboarding/Wizard",
 	component: AppStory,
 	args: { url: "/onboarding" },
 	parameters: { layout: "fullscreen", ...handlers() },

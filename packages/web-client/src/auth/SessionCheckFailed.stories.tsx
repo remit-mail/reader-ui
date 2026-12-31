@@ -10,7 +10,7 @@ import { betterAuthProvider } from "./better-auth-provider";
 
 let reachable = false;
 const meta = {
-	title: "Playground/Shipped/Sign in/Session check failed",
+	title: "Sign in/Session check failed",
 	component: AppStory,
 	args: { url: "/mail/inbox", authProvider: betterAuthProvider },
 	parameters: {

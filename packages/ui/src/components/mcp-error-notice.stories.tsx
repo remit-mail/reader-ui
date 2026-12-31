@@ -4,7 +4,7 @@ import { McpErrorNotice } from "./mcp-error-notice.js";
 import { mcpErrorFixture } from "./mcp-fixtures.js";
 
 const meta: Meta<typeof McpErrorNotice> = {
-	title: "Playground/Shipped/MCP/McpErrorNotice",
+	title: "Design System/MCP/McpErrorNotice",
 	component: McpErrorNotice,
 	parameters: { layout: "padded" },
 	decorators: [

@@ -49,33 +49,23 @@ describe("readMeta", () => {
 });
 
 describe("checkStory", () => {
-	it("accepts each package under its own root", () => {
-		assert.deepEqual(
-			checkStory({
-				path: ui,
-				source: story('\ttitle: "Design System/Button",'),
-			}),
-			[],
-		);
-		assert.deepEqual(
-			checkStory({
-				path: webClient,
-				source: story('\ttitle: "Playground/Shipped/Mail/List",'),
-			}),
-			[],
-		);
-		assert.deepEqual(
-			checkStory({
-				path: workbench,
-				source: story(
-					'\ttitle: "Playground/Proposed/Drafts",\n\ttags: ["proposed"],',
-				),
-			}),
-			[],
-		);
+	it("accepts a design-system root only in ui", () => {
+		for (const root of [
+			"Design System",
+			"Primitives",
+			"Overlays",
+			"Feedback",
+			"Layout",
+			"Text editing",
+		]) {
+			const source = story(`\ttitle: "${root}/Example",`);
+			assert.deepEqual(checkStory({ path: ui, source, mounted: true }), []);
+			assert.equal(checkStory({ path: webClient, source }).length, 1);
+			assert.equal(checkStory({ path: workbench, source }).length, 1);
+		}
 	});
 
-	it("accepts every Designs root in each storybook package", () => {
+	it("accepts a Designs root only in web-client and workbench", () => {
 		for (const root of [
 			"App",
 			"Sign in",
@@ -85,34 +75,31 @@ describe("checkStory", () => {
 			"Settings",
 			"MCP",
 		]) {
-			const title = `\ttitle: "${root}/Example",`;
-			assert.deepEqual(
-				checkStory({ path: ui, source: story(title), mounted: true }),
-				[],
-			);
-			assert.deepEqual(
-				checkStory({ path: webClient, source: story(title) }),
-				[],
-			);
-			assert.deepEqual(
-				checkStory({ path: workbench, source: story(title) }),
-				[],
-			);
+			const source = story(`\ttitle: "${root}/Example",`);
+			assert.deepEqual(checkStory({ path: webClient, source }), []);
+			assert.deepEqual(checkStory({ path: workbench, source }), []);
+			assert.equal(checkStory({ path: ui, source, mounted: true }).length, 1);
 		}
 	});
 
-	it("accepts the new design-system roots only in ui", () => {
-		for (const root of [
-			"Primitives",
-			"Overlays",
-			"Feedback",
-			"Layout",
-			"Text editing",
-		]) {
-			const source = story(`\ttitle: "${root}/Example",`);
-			assert.deepEqual(checkStory({ path: ui, source }), []);
-			assert.equal(checkStory({ path: webClient, source }).length, 1);
-			assert.equal(checkStory({ path: workbench, source }).length, 1);
+	it("accepts a proposed design under a Designs root", () => {
+		assert.deepEqual(
+			checkStory({
+				path: workbench,
+				source: story('\ttitle: "Mail/Drafts",\n\ttags: ["proposed"],'),
+			}),
+			[],
+		);
+	});
+
+	it("fails the Playground roots in every package", () => {
+		for (const root of ["Playground/Shipped", "Playground/Proposed"]) {
+			const source = story(
+				`\ttitle: "${root}/Mail/List",\n\ttags: ["proposed"],`,
+			);
+			for (const path of [ui, webClient, workbench]) {
+				assert.equal(checkStory({ path, source }).length, 1);
+			}
 		}
 	});
 
@@ -131,36 +118,6 @@ describe("checkStory", () => {
 				.length,
 			1,
 		);
-	});
-
-	it("fails a package outside its own roots", () => {
-		assert.equal(
-			checkStory({
-				path: webClient,
-				source: story('\ttitle: "Design System/List",'),
-			}).length,
-			1,
-		);
-		assert.equal(
-			checkStory({
-				path: workbench,
-				source: story(
-					'\ttitle: "Playground/Shipped/Drafts",\n\ttags: ["proposed"],',
-				),
-			}).length,
-			1,
-		);
-	});
-
-	it("fails a workbench story missing the proposed tag", () => {
-		const problems = checkStory({
-			path: workbench,
-			source: story(
-				'\ttitle: "Playground/Proposed/Drafts",\n\ttags: ["autodocs"],',
-			),
-		});
-		assert.equal(problems.length, 1);
-		assert.match(problems[0], /"proposed" tag/);
 	});
 
 	it("fails a story file outside the storybook packages", () => {

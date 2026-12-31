@@ -23,7 +23,7 @@ import { EmptyTrashBar } from "./EmptyTrashBar";
  * the button and stays there until the user repairs it.
  */
 const meta: Meta<typeof EmptyTrashBar> = {
-	title: "Playground/Shipped/Mail/Empty trash",
+	title: "Mail/Empty trash",
 	component: EmptyTrashBar,
 	parameters: { layout: "fullscreen" },
 };

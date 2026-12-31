@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { AppVersion } from "./AppVersion";
 
 const meta: Meta<typeof AppVersion> = {
-	title: "Playground/Shipped/Settings/Advanced/AppVersion",
+	title: "Settings/Advanced/AppVersion",
 	component: AppVersion,
 	parameters: { layout: "padded" },
 	args: {

@@ -35,7 +35,7 @@ const accounts = [
 const world = mailWorld({ accounts });
 
 const meta = {
-	title: "Playground/Shipped/Settings/Accounts",
+	title: "Settings/Accounts",
 	component: AppStory,
 	args: { url: "/settings/accounts" },
 	parameters: {

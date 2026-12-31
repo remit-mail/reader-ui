@@ -3,7 +3,7 @@ import { ApiError } from "../../lib/api";
 import { FilterActionError } from "./FilterActionError";
 
 const meta: Meta<typeof FilterActionError> = {
-	title: "Playground/Shipped/Settings/Filters/FilterActionError",
+	title: "Settings/Filters/FilterActionError",
 	component: FilterActionError,
 	parameters: { layout: "padded" },
 	decorators: [

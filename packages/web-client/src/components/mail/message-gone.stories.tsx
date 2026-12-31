@@ -23,7 +23,7 @@ const goneFromServer = http.get("/api/messages/msg-q3-planning", () =>
 );
 
 const meta = {
-	title: "Playground/Shipped/Mail/Message gone from server",
+	title: "Mail/Message gone from server",
 	component: AppStory,
 	args: { url: messageUrl("q3-planning") },
 	parameters: {

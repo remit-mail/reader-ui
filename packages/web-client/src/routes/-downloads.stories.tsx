@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { AppStory } from "../mocks/story-frame/AppStory";
 
 const meta = {
-	title: "Playground/Shipped/Downloads/Mail",
+	title: "App/Offline & downloads/Mail",
 	component: AppStory,
 	args: { url: "/downloads" },
 	parameters: { layout: "fullscreen" },

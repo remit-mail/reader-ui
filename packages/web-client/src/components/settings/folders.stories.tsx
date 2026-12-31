@@ -37,7 +37,7 @@ const world = mailWorld({
 });
 
 const meta = {
-	title: "Playground/Shipped/Settings/Folder roles",
+	title: "Settings/Folder roles",
 	component: AppStory,
 	args: { url: "/settings/folders" },
 	parameters: {

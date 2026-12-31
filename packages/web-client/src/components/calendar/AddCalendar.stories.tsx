@@ -37,7 +37,7 @@ const api = (world: typeof none, options?: MailHandlerOptions) => ({
  * in the form, and the calendar appears with its events.
  */
 const meta = {
-	title: "Playground/Shipped/Calendar/Add calendar",
+	title: "Calendar/Add calendar",
 	component: AppStory,
 	args: { url: STORY_WEEK },
 	parameters: { layout: "fullscreen", ...api(some) },

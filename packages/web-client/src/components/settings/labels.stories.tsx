@@ -6,7 +6,7 @@ import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
 import { mailWorld } from "../../mocks/story-frame/mail-world";
 
 const meta = {
-	title: "Playground/Shipped/Settings/Labels/Create",
+	title: "Settings/Labels/Create",
 	component: AppStory,
 	args: { url: "/settings/labels" },
 	parameters: {

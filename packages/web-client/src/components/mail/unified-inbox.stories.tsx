@@ -16,7 +16,7 @@ const phone = { viewport: { value: "mobile", isRotated: false } };
 const routeLoad = { timeout: 5000 };
 
 const meta = {
-	title: "Playground/Shipped/Mail/Unified inbox",
+	title: "Mail/Unified inbox",
 	component: AppStory,
 	args: { url: "/mail/inbox" },
 	parameters: {

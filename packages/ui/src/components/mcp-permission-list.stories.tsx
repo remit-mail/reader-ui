@@ -3,7 +3,7 @@ import { mcpPermissionsFixture } from "./mcp-fixtures.js";
 import { McpPermissionList } from "./mcp-permission-list.js";
 
 const meta: Meta<typeof McpPermissionList> = {
-	title: "Playground/Shipped/MCP/McpPermissionList",
+	title: "Design System/MCP/McpPermissionList",
 	component: McpPermissionList,
 	parameters: { layout: "padded" },
 };

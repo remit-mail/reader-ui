@@ -1,6 +1,6 @@
 # Storybook structure
 
-One Storybook, `packages/workbench/.storybook`, holds the Design System and Playground roots. It also holds the Designs roots during the migration. `npm-scripts/check-storybook-titles.mjs` enforces the roots from `test:scripts`.
+One Storybook, `packages/workbench/.storybook`, holds every story. The root of a story's title says what it shows: a part of the design system, or a screen of the app. `npm-scripts/check-storybook-titles.mjs` enforces the roots from `test:scripts`.
 
 ## Design first
 
@@ -10,30 +10,37 @@ Until main publishes the Designs Storybook, the builder's PR links the approved 
 
 Use one page per component or screen with 3–6 visible variants. Tag test-only states `!dev`.
 
-## Design System
+## Design-system roots
 
-`Design System/<group>/<component>` holds `packages/ui` stories only: one component per file. It sorts first. A component no web-client source mounts carries the `proposed` tag, so the tag marks what is not live yet.
+`packages/ui` stories sit here, and only they do: one component per file.
 
-## Playground
+- `Primitives`, `Overlays`, `Feedback`, `Layout` and `Text editing` hold the general components.
+- `Design System/<group>/<component>` holds the parts of one area of the app, such as `Design System/Mail/Message row`. The MCP pages are here too, because their stories sit beside them in `packages/ui`.
 
-`Playground/Shipped/<route>` holds what the app ships: `packages/web-client` stories, and `packages/ui` compositions a web-client route mounts.
+A component no web-client source mounts carries the `proposed` tag, so the tag marks what is not live yet.
 
-`Playground/Proposed/<feature>` holds screens nobody has built yet: `packages/workbench` prototypes, and `packages/ui` compositions no route mounts. Every story here carries the `proposed` tag in its meta:
+## Designs roots
+
+`App`, `Sign in`, `Onboarding`, `Mail`, `Calendar`, `Settings` and `MCP` hold the screens: `packages/web-client` and `packages/workbench` stories. The title is `<area>/<screen>`, and a screen with several pages adds a level, such as `Settings/Accounts/Mail age`.
+
+A design of a screen nobody has built yet is a `packages/workbench` story. It sits where the built screen will sit, and carries the `proposed` tag in its meta:
 
 ```ts
 const meta = {
-	title: "Playground/Proposed/Drafts",
+	title: "Mail/Snoozed",
 	tags: ["proposed"],
 } satisfies Meta;
 ```
 
 ## Graduation
 
-The PR that ships a route moves its story to `Playground/Shipped/<route>` in web-client. The same PR deletes the workbench prototype and drops the `proposed` tag from the ui parts it now uses.
+The PR that ships a screen replaces its proposed design with a route story under the same title, so a link to the design keeps its story id where the story keeps its export name. The same PR drops the `proposed` tag from the ui parts it now uses.
 
 ## The check
 
-A story fails when its title sits outside its package's roots, when its meta has no literal `title`, or when a `Playground/Proposed` story lacks the `proposed` tag. The allowed roots are `Playground/Shipped` for web-client, `Playground/Proposed` for workbench, all roots for ui, and, during the Designs migration, the Designs roots `App`, `Sign in`, `Onboarding`, `Mail`, `Calendar`, `Settings` and `MCP` in every package.
+A story fails when its title sits outside its package's roots or when its meta has no literal `title`. The design-system roots are for `packages/ui` only, and the Designs roots for web-client and workbench only.
+
+The check can't tell a proposed design from a workbench story of a built screen, so nothing fails when a design there lacks the `proposed` tag.
 
 A `packages/ui` story also fails when its `proposed` tag disagrees with web-client. The check follows every value import of `@remit/ui` in web-client source, less stories, tests, fixtures and `test-support`, through the package exports to a ui module, then through that module's own imports. A story whose component is reached must not carry the tag; one whose component is not reached must. The component is the story's sibling module, or every ui module the story imports when it has none. Comments, strings and type-only imports do not count.
 
@@ -41,11 +48,11 @@ The graph sees imports, not props: a state behind a prop web-client never passes
 
 ## The web-client story frame
 
-A `Playground/Shipped` route story mounts the real app, not a copy of its shell. `AppStory` in `packages/web-client/src/mocks/story-frame` builds the app router on a memory history at the story's `url`, with its own query client. The route's loaders and queries run against MSW: `mailHandlers(mailWorld())` answers the API from fixture accounts, folders, threads, message bodies and outbox messages, and an `/api/*` request without a handler fails with a 501 that names it. Requests outside `/api` pass through untouched.
+A route story mounts the real app, not a copy of its shell. `AppStory` in `packages/web-client/src/mocks/story-frame` builds the app router on a memory history at the story's `url`, with its own query client. The route's loaders and queries run against MSW: `mailHandlers(mailWorld())` answers the API from fixture accounts, folders, threads, message bodies and outbox messages, and an `/api/*` request without a handler fails with a 501 that names it. Requests outside `/api` pass through untouched.
 
 ```tsx
 const meta = {
-	title: "Playground/Shipped/Mail/Outbox",
+	title: "Mail/Outbox",
 	component: AppStory,
 	args: { url: "/mail/outbox" },
 	parameters: { msw: { handlers: mailHandlers(mailWorld()) } },

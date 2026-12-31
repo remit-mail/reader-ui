@@ -16,7 +16,7 @@ const sampleSlot: SettingsSlot = {
 };
 
 const meta = {
-	title: "Playground/Shipped/Settings/Host section",
+	title: "Settings/Host section",
 	component: AppStory,
 	args: { url: "/settings/advanced", settingsSlots: [sampleSlot] },
 	parameters: {

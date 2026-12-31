@@ -4,7 +4,7 @@ import { ApiError } from "../../lib/api";
 import { RootErrorComponent } from "./RootError";
 
 const meta = {
-	title: "Playground/Shipped/App/RootError",
+	title: "App/Errors/RootError",
 	component: RootErrorComponent,
 	parameters: { layout: "fullscreen" },
 	args: {

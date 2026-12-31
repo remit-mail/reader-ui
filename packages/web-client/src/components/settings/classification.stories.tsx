@@ -277,7 +277,7 @@ const settingsHandlers = (
 };
 
 const meta = {
-	title: "Playground/Shipped/Settings/Mail classification",
+	title: "Settings/Mail classification",
 	component: AppStory,
 	args: { url: "/settings/classification" },
 	parameters: {

@@ -4,7 +4,7 @@ import "./i18n";
 import { OfflineStartupFailure } from "./OfflineProvider";
 
 const meta = {
-	title: "Playground/Shipped/Downloads/Startup failure",
+	title: "App/Offline & downloads/Startup failure",
 	component: OfflineStartupFailure,
 	args: {
 		error: new Error(

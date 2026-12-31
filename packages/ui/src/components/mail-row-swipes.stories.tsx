@@ -4,7 +4,7 @@ import { MailRowSwipes } from "./mail-row-swipes.js";
 import { ComfortableRowBody, comfortableRowClass } from "./message-row.js";
 
 const meta: Meta<typeof MailRowSwipes> = {
-	title: "Mail/Row swipes",
+	title: "Design System/Mail/Row swipes",
 	component: MailRowSwipes,
 	globals: { viewport: { value: "mobile" } },
 	args: {

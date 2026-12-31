@@ -74,7 +74,7 @@ const handlers = (...people: HttpHandler[]): HttpHandler[] => [
 ];
 
 const meta = {
-	title: "Playground/Shipped/Settings/People",
+	title: "Settings/People",
 	component: AppStory,
 	args: { url: "/settings/people" },
 	parameters: {

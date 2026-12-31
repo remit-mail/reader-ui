@@ -8,7 +8,7 @@ const redeemed = http.post("/api/auth/reset-password", () =>
 );
 
 const meta = {
-	title: "Playground/Shipped/Sign in/Reset link",
+	title: "Sign in/Reset link",
 	component: ResetPasswordPage,
 	args: { token: "q8Zr2w1kVb0x", onDone: fn() },
 	parameters: {

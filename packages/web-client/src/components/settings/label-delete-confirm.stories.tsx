@@ -10,7 +10,7 @@ import { deleteLabelConfirmCopy } from "../../lib/organize/label-delete-copy";
  * approved surface, not a placeholder for one.
  */
 const meta: Meta<typeof ConfirmPrompt> = {
-	title: "Playground/Shipped/Settings/Labels/Delete confirmation",
+	title: "Settings/Labels/Delete confirmation",
 	component: ConfirmPrompt,
 	parameters: { layout: "fullscreen" },
 };

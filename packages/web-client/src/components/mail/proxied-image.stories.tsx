@@ -19,7 +19,7 @@ let destinationRequests = 0;
 const rejectedImageSet =
 	"<div style='background-image:image-set(/**/\"https://tracker.example/pixel\" 1x)'></div>";
 const meta = {
-	title: "Playground/Shipped/Mail/Reading/Proxied image",
+	title: "Mail/Reading/Proxied image",
 	component: AppStory,
 	args: { url: messageUrl("lunch") },
 	beforeEach: () => {

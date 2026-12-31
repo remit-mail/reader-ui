@@ -7,7 +7,7 @@ const gmail = getPresetById("gmail");
 if (!gmail) throw new Error("the gmail preset is missing");
 
 const meta: Meta<typeof StepServers> = {
-	title: "Playground/Shipped/Onboarding/Servers",
+	title: "Onboarding/Servers",
 	component: StepServers,
 	parameters: { layout: "fullscreen" },
 	decorators: [

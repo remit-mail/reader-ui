@@ -6,7 +6,7 @@ import { mailWorld } from "../../mocks/story-frame/mail-world";
 import { withRuntimeConfig } from "../../mocks/story-frame/session";
 
 const meta = {
-	title: "Playground/Shipped/Settings/Advanced/Overview",
+	title: "Settings/Advanced/Overview",
 	component: AppStory,
 	args: { url: "/settings/advanced" },
 	parameters: {

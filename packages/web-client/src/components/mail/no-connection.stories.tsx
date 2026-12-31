@@ -16,7 +16,7 @@ const page = () => within(document.body);
 
 /** The app opened without a connection, with no mail kept on the phone. */
 const meta = {
-	title: "Playground/Shipped/Mail/No connection",
+	title: "Mail/No connection",
 	component: AppStory,
 	beforeEach: () => {
 		onlineManager.setOnline(false);
