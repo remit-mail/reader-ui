@@ -23,15 +23,11 @@ const before = "/settings/appearance";
 
 /**
  * The calendar on a phone, on the browser's own history. `calendars` answers the
- * listing. `isFirstPage`: nothing of the app is before it in the tab.
+ * listing.
  */
 const openCalendar = async (
 	t: TestContext,
-	{
-		panel = "",
-		isFirstPage = false,
-		calendars = (): unknown => ({ items: [] }),
-	} = {},
+	{ panel = "", calendars = (): unknown => ({ items: [] }) } = {},
 ) => {
 	const http = mockFetch(({ path }) => {
 		if (path === "/calendars") return calendars();
@@ -42,7 +38,7 @@ const openCalendar = async (
 		return { items: [] };
 	});
 	const opened = `${calendar}${panel}`;
-	window.history.replaceState(null, "", isFirstPage ? opened : before);
+	window.history.replaceState(null, "", before);
 	const history = createBrowserHistory();
 	const dom = createDomHarness({ viewportWidth: 390, pointer: "coarse" });
 	t.after(() => {
@@ -53,7 +49,7 @@ const openCalendar = async (
 	const router = createAppRouter(dom.queryClient, noopTelemetry, history);
 	await router.load();
 	dom.renderApp(createElement(RouterProvider, { router }));
-	if (!isFirstPage) await act(() => router.navigate({ href: opened }));
+	await act(() => router.navigate({ href: opened }));
 
 	const form = () => document.querySelector('[role="dialog"] input[type=url]');
 	const button = (name: string) =>
@@ -79,20 +75,6 @@ const openCalendar = async (
 	};
 };
 
-test("Back closes the form, and a second Back leaves the calendar", async (t) => {
-	const { dom, formOpens, backClosesForm } = await openCalendar(t, {
-		panel: "#add-calendar",
-	});
-	await formOpens();
-	await backClosesForm();
-
-	act(() => window.history.back());
-	await dom.waitFor(
-		() => window.location.pathname === before,
-		"the page before the calendar",
-	);
-});
-
 for (const [where, page] of [
 	["the sheet", calendar],
 	["the full form", `${calendar}/new`],
@@ -111,21 +93,6 @@ for (const [where, page] of [
 
 		assert.equal(title()?.value, "Night train");
 		assert.ok(!dom.text().includes("Discard"));
-	});
-
-for (const [how, panel] of [
-	["opened there", ""],
-	["in the address already", "#add-calendar"],
-])
-	test(`Back closes the form on the first page of a tab, ${how}`, async (t) => {
-		const { press, formOpens, backClosesForm } = await openCalendar(t, {
-			panel,
-			isFirstPage: true,
-		});
-		if (panel === "") await press("Add calendar");
-		await formOpens();
-		await backClosesForm();
-		assert.equal(window.history.state.__TSR_index, 0);
 	});
 
 test("Back closes the event while the form still waits for the calendars", async (t) => {

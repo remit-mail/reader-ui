@@ -15,7 +15,6 @@ import {
 import { useAddCalendarAttempt } from "../../hooks/calendar/useAddCalendarAttempt";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
 import {
-	useBackClosesPanel,
 	useCalendarAddress,
 	useCalendarNavigation,
 	useOpenPanel,
@@ -136,7 +135,6 @@ export function AddCalendarPanel({
 	const close = () => {
 		if (!isUnread()) setOpenPanel(undefined);
 	};
-	useBackClosesPanel(isOpen && !isDesktop, close);
 
 	// One notice at a time, and the app's banner goes first.
 	const { errors } = useErrorBanners();

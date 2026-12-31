@@ -380,7 +380,7 @@ export {
 } from "./components/shell/TabBar.js";
 export { ThreeColumn } from "./components/shell/ThreeColumn.js";
 export { Wizard, type WizardStep } from "./components/shell/Wizard.js";
-export { SidePanel } from "./components/side-panel.js";
+export { PanelBack, SidePanel } from "./components/side-panel.js";
 export {
 	CHECK_AGAIN_FAILURE_SENTENCES,
 	formatSpamScore,

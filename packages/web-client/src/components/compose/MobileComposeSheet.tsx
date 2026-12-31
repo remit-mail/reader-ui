@@ -64,6 +64,7 @@ export const MobileComposeSheet = () => {
 				onClose={() => void requestClose()}
 				title={composeSurfaceTitle(outboxMessageId)}
 				width="two-thirds"
+				isPlace
 				fill
 				// The fields of a draft that is loading take no focus, and the control
 				// after them is Send.
