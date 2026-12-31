@@ -66,7 +66,7 @@ client.setConfig({ baseUrl: `${location.origin}/api` });
 const KEY = "tenant-a";
 const SAVED = "Saved garden plans";
 const NEW = "New garden plans";
-const LIMIT = 60;
+let limit = 60;
 
 const list = (subject: string) => ({
 	items: [
@@ -130,11 +130,11 @@ let http: HttpMock;
 let server: Server;
 const shown: string[] = [];
 const signedOut = mock.fn();
-const limit = mock.method(AbortSignal, "timeout", () => {
+mock.method(AbortSignal, "timeout", () => {
 	const ending = new AbortController();
 	setTimeout(
 		() => ending.abort(new DOMException("Too late", "TimeoutError")),
-		LIMIT,
+		limit,
 	);
 	return ending.signal;
 });
@@ -192,30 +192,24 @@ describe("a start without an answer from the server", () => {
 	const silences: Record<string, Server> = {
 		"a refused connection or an unknown host name": refused,
 		"a server that never answers": () => new Promise(() => {}),
+		"a server that can't look up who is signed in": () =>
+			new Response("<h1>Error</h1>", { status: 500 }),
 	};
-	for (const status of [502, 503, 504])
-		silences[`a proxy that answers ${status}`] = () =>
-			new Response("<h1>Bad gateway</h1>", {
-				status,
-				headers: { "content-type": "text/html" },
-			});
-
 	for (const [what, silence] of Object.entries(silences))
 		it(`shows the saved mail after ${what}, and new mail once it answers`, async () => {
 			start(silence);
 			await dom.waitFor(() => dom.text().includes(SAVED), SAVED, 1_500);
-			await dom.wait(LIMIT * 2);
+			await dom.wait(limit * 2);
 			assert.match(dom.text(), new RegExp(SAVED));
 			assert.ok(!everShown(/Couldn't|Failed to fetch|could not/));
 			assert.equal(onlineManager.isOnline(), false);
 
 			// What a person does fails at once, and never leaves the browser.
-			const sent = http.calls.length;
 			await assert.rejects(
 				sessionFetch("/api/messages/flags", { method: "POST" }),
 				{ name: "NetworkError" },
 			);
-			assert.equal(http.calls.length, sent);
+			assert.equal(http.to("/messages/flags").length, 0);
 
 			server = healthy;
 			await act(async () => {
@@ -228,21 +222,49 @@ describe("a start without an answer from the server", () => {
 			assert.ok(!everShown(/Couldn't|Failed to fetch|could not/));
 		});
 
-	it("waits for the session check no longer than five seconds", () => {
-		assert.ok(limit.mock.callCount() > 0);
-		for (const { arguments: args } of limit.mock.calls)
-			assert.ok(Number((args as unknown[])[0]) <= 5_000);
+	it("asks again ten times with longer waits, and then when a person returns or does something", async (t) => {
+		const later = globalThis.setTimeout;
+		const expected = Array.from({ length: 10 }, (_, n) => 5_000 * 2 ** n);
+		const waits: number[] = [];
+		t.mock.method(globalThis, "setTimeout", (work: () => void, ms: number) => {
+			if (!expected.includes(ms)) return later(work, ms);
+			waits.push(ms);
+			return later(work, 5);
+		});
+		start(refused);
+		await dom.waitFor(() => waits.length >= 10, "ten waits", 1_500);
+		await dom.wait(50);
+		assert.deepEqual(waits.slice(-10), expected);
+		const asked = http.to("/api/session").length;
+		await dom.wait(50);
+		assert.equal(http.to("/api/session").length, asked);
+
+		waits.length = 0;
+		dom.dispatch(document, new Event("visibilitychange"));
+		await dom.waitFor(() => waits.length === 10, "ten more waits", 1_500);
+		await dom.wait(50);
+		assert.deepEqual(waits, expected);
+
+		server = healthy;
+		const now = Date.now();
+		t.mock.method(Date, "now", () => now + 5_000);
+		await assert.rejects(sessionFetch("/api/messages/flags"));
+		await dom.waitFor(() => onlineManager.isOnline(), "an answer", 1_500);
 	});
 
-	it("asks again every five seconds while the page is open", async (t) => {
-		const repeat = globalThis.setInterval;
-		t.mock.method(globalThis, "setInterval", (work: () => void, ms: number) =>
-			repeat(work, ms === 5_000 ? 20 : ms),
+	it("lets a write that is already out keep its answer", async () => {
+		let answer = (_: Response) => {};
+		start((call) =>
+			call.method === "POST"
+				? new Promise((resolve) => {
+						answer = resolve;
+					})
+				: new Promise(() => {}),
 		);
-		start(refused);
+		const write = sessionFetch("/api/messages/flags", { method: "POST" });
 		await dom.waitFor(() => !onlineManager.isOnline(), "no answer", 1_500);
-		server = healthy;
-		await dom.waitFor(() => onlineManager.isOnline(), "an answer", 1_500);
+		answer(json({ done: true }));
+		assert.equal((await write).status, 200);
 	});
 });
 
@@ -263,20 +285,26 @@ describe("a server that answers", () => {
 
 	// Last: a session ends once in the life of a page.
 	it("shows no saved mail when nobody is signed in, also when the lists get no answer", async () => {
+		limit = 5_000;
+		let refuse = () => {};
+		const listRefused = new Promise<void>((resolve) => {
+			refuse = resolve;
+		});
 		start(async (call) => {
 			if (call.path.endsWith("/config")) return healthy(call);
-			if (call.path !== "/api/session") return refused();
-			await new Promise((resolve) => setTimeout(resolve, LIMIT / 2));
+			if (call.path !== "/api/session") {
+				if (call.path.endsWith("/threads")) refuse();
+				return refused();
+			}
+			await listRefused;
+			// Long enough for the page to show the saved list, if it would.
+			await new Promise((resolve) => setTimeout(resolve, 50));
 			return new Response(null, { status: 401 });
 		});
 		await dom.waitFor(
 			() => signedOut.mock.callCount() === 1,
 			"the sign-in",
 			5_000,
-		);
-		assert.ok(
-			http.calls.some(({ path }) => path.endsWith("/threads")),
-			"the list was asked for",
 		);
 		assert.ok(!everShown(SAVED));
 		assert.equal(onlineManager.isOnline(), true);

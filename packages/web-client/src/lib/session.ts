@@ -30,6 +30,8 @@ const THREE_DAYS = 3 * 24 * 60 * 60 * 1000;
  * one second and after three, so an answer to either still counts.
  */
 const ANSWER_LIMIT = 4_000;
+/** Refused requests ask for the session no more often than this. */
+const ASK_SPACING = 5_000;
 const controller = new AbortController();
 export const sessionSignal = controller.signal;
 let options: SessionOptions | undefined;
@@ -40,6 +42,7 @@ let checking: Promise<Session | null> | undefined;
 let providerSignOut = false;
 let onServer: ((answers: boolean) => void) | undefined;
 let silence = new AbortController();
+let askedAt = 0;
 
 export const installSession = (configuration: SessionOptions): void => {
 	options = configuration;
@@ -113,10 +116,12 @@ const send: typeof fetch = async (input, init) => {
 };
 
 /**
- * While a watched server gives no answer, a request fails at once. One that finds
- * out waits for the session check, so its caller sees no answer before the app
- * knows what to make of it: no connection, a session that ended, or a failure of
- * this request alone. Saved mail waits for the same check.
+ * While a watched server gives no answer, a request fails at once. It also asks for
+ * the session, so a person who does something hears soon that the server is back.
+ *
+ * A request that finds out waits for the session check, so its caller sees no
+ * answer before the app knows what to make of it: no connection, a session that
+ * ended, or a failure of this request alone. Saved mail waits for the same check.
  */
 export const sessionFetch: typeof fetch = async (input, init) => {
 	const request = input instanceof Request ? input : undefined;
@@ -130,11 +135,15 @@ export const sessionFetch: typeof fetch = async (input, init) => {
 	)
 		return send(input, init);
 	const silent = silence.signal;
-	silent.throwIfAborted();
+	if (silent.aborted) {
+		if (Date.now() - askedAt >= ASK_SPACING)
+			void checkSession().catch(() => undefined);
+		throw silent.reason;
+	}
 	const waiting = new AbortController();
 	const stopWaiting = () => waiting.abort(silent.reason);
-	// An upload can fill the line, and the check then gets no answer either.
-	if ((init?.method ?? request?.method) !== "PUT")
+	// A write that is out can still get its answer, on a line too slow for the check.
+	if ((init?.method ?? request?.method ?? "GET") === "GET")
 		silent.addEventListener("abort", stopWaiting);
 	const callerSignal = init?.signal ?? request?.signal;
 	const signal = callerSignal
@@ -160,6 +169,7 @@ const settleServer = async (): Promise<void> => {
 
 /** A 5xx here comes from a proxy, or from a server that can't look up who is signed in. */
 const askSession = async (url: string) => {
+	askedAt = Date.now();
 	const limit = onServer && AbortSignal.timeout(ANSWER_LIMIT);
 	const response = await send(url, {
 		cache: "no-store",

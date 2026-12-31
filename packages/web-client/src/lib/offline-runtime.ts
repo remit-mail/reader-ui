@@ -23,8 +23,9 @@ import {
 	watchServer,
 } from "./session";
 
-/** While the server gives no answer, an open page asks again this often. */
-const ASK_AGAIN = 5_000;
+/** While the server gives no answer, an open page asks again. Each wait is twice the one before. */
+const FIRST_WAIT = 5_000;
+const MAX_ASKS = 10;
 
 export interface OfflineOptions {
 	sessionUrl: string;
@@ -51,7 +52,7 @@ export class OfflineRuntime {
 	private listeners = new Set<() => void>();
 	private partitionRead?: Promise<Partition | undefined>;
 	private persistenceRequested = false;
-	private asking?: ReturnType<typeof setInterval>;
+	private asking?: ReturnType<typeof setTimeout>;
 
 	constructor(readonly options: OfflineOptions) {
 		watchServer(this.followServer);
@@ -82,15 +83,26 @@ export class OfflineRuntime {
 
 	dispose(): void {
 		this.disposal.abort();
-		clearInterval(this.asking);
+		clearTimeout(this.asking);
 		watchServer(undefined);
 	}
 
 	private followServer = (answers: boolean): void => {
-		clearInterval(this.asking);
-		if (!answers) this.asking = setInterval(this.refreshSession, ASK_AGAIN);
+		this.askAgain();
 		onlineManager.setOnline(answers && navigator.onLine);
 	};
+
+	private askAgain(asks = 0): void {
+		clearTimeout(this.asking);
+		if (serverAnswers() || asks === MAX_ASKS) return;
+		this.asking = setTimeout(
+			() => {
+				if (document.visibilityState === "visible") void this.bindSession();
+				this.askAgain(asks + 1);
+			},
+			FIRST_WAIT * 2 ** asks,
+		);
+	}
 
 	/** Errors from before the page has a banner wait for it. */
 	report = (error: unknown): void => {
@@ -144,6 +156,7 @@ export class OfflineRuntime {
 	private refreshSession = (): void => {
 		if (document.visibilityState !== "visible") return;
 		void this.bindSession();
+		this.askAgain();
 	};
 
 	private async bindSession(): Promise<void> {

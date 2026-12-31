@@ -22,7 +22,9 @@ export const configOptions = () =>
 		staleTime: Infinity,
 		// The connection went during the read: it waits for the next one, as a read
 		// that starts without a connection does.
-		retry: (_failures, error) =>
-			error instanceof NetworkError && !onlineManager.isOnline(),
+		retry: (failures, error) =>
+			failures < 10 &&
+			error instanceof NetworkError &&
+			!onlineManager.isOnline(),
 		retryDelay: 0,
 	});
