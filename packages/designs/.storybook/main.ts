@@ -1,8 +1,21 @@
 import { fileURLToPath, URL } from "node:url";
 import type { StorybookConfig } from "@storybook/react-vite";
+import type { Plugin } from "vite";
 
 const from = (path: string): string =>
 	fileURLToPath(new URL(path, import.meta.url));
+
+// The app fetches its locales from the root of its host. A published build sits
+// under a path on Pages, so there it fetches them from beside the page.
+const localesBesideThePage: Plugin = {
+	name: "locales-beside-the-page",
+	apply: "build",
+	enforce: "pre",
+	transform: (code, id) =>
+		id.endsWith("/web-client/src/lib/i18n.ts")
+			? code.replace('"/locales/', '"./locales/')
+			: undefined,
+};
 
 const config: StorybookConfig = {
 	stories: [
@@ -24,7 +37,12 @@ const config: StorybookConfig = {
 			...config,
 			// The spellcheck stories drive the real worker, which fetches the engine
 			// and the dictionaries the same way the app does.
-			plugins: [...(config.plugins ?? []), tailwindcss(), spellcheckPlugin()],
+			plugins: [
+				...(config.plugins ?? []),
+				tailwindcss(),
+				spellcheckPlugin(),
+				localesBesideThePage,
+			],
 			resolve: {
 				...config.resolve,
 				// In a git worktree the shared node_modules symlinks resolve @remit/*
