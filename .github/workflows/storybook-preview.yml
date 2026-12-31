@@ -134,9 +134,8 @@ jobs:
         working-directory: pr-source
         run: npm ci --no-audit --no-fund --loglevel=error
 
-      # Storybook renders the ui, web-client and workbench packages and
-      # nothing else in the workspace, and only its own output is published.
-      - name: Build Storybook
+      # Only the two Storybooks and the page that links them are published.
+      - name: Build both Storybooks and the page that links them
         if: steps.guard.outputs.eligible == 'true'
         working-directory: pr-source
         run: npm run build-storybook
@@ -146,7 +145,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: storybook-preview-${{ env.PR_NUMBER }}
-          path: pr-source/packages/workbench/storybook-static
+          path: pr-source/storybook-static
+          if-no-files-found: error
           retention-days: 1
 
       - name: Say that the deploy failed

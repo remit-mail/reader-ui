@@ -118,10 +118,7 @@
 			}
 		},
 		{
-			"includes": [
-				"packages/workbench/src/*.ts",
-				"packages/workbench/src/*.tsx"
-			],
+			"includes": ["packages/designs/src/*.ts", "packages/designs/src/*.tsx"],
 			"linter": {
 				"rules": {
 					"style": {
@@ -137,7 +134,7 @@
 											"!@remit/test-dom",
 											"!@remit/test-dom/**"
 										],
-										"message": "A workbench prototype builds from @remit/ui parts only. Move what it needs into packages/ui, or story the shipped screen in web-client."
+										"message": "A design builds from @remit/ui parts only. Move what it needs into packages/ui, or story the shipped screen in web-client."
 									},
 									{
 										"group": [
@@ -145,11 +142,11 @@
 											"!@/mocks/story-frame",
 											"!@/mocks/story-frame/**"
 										],
-										"message": "Of the web-client, a workbench prototype reaches the story frame only (@/mocks/story-frame)."
+										"message": "Of the web-client, a design reaches the story frame only (@/mocks/story-frame)."
 									},
 									{
 										"group": ["../../**"],
-										"message": "A workbench prototype imports nothing from outside its package by a relative path. Reach a ui part through @remit/ui."
+										"message": "A design imports nothing from outside its package by a relative path. Reach a ui part through @remit/ui."
 									}
 								],
 								"paths": {
@@ -164,8 +161,8 @@
 		},
 		{
 			"includes": [
-				"packages/workbench/src/*/*.ts",
-				"packages/workbench/src/*/*.tsx"
+				"packages/designs/src/*/*.ts",
+				"packages/designs/src/*/*.tsx"
 			],
 			"linter": {
 				"rules": {
@@ -182,7 +179,7 @@
 											"!@remit/test-dom",
 											"!@remit/test-dom/**"
 										],
-										"message": "A workbench prototype builds from @remit/ui parts only. Move what it needs into packages/ui, or story the shipped screen in web-client."
+										"message": "A design builds from @remit/ui parts only. Move what it needs into packages/ui, or story the shipped screen in web-client."
 									},
 									{
 										"group": [
@@ -190,11 +187,11 @@
 											"!@/mocks/story-frame",
 											"!@/mocks/story-frame/**"
 										],
-										"message": "Of the web-client, a workbench prototype reaches the story frame only (@/mocks/story-frame)."
+										"message": "Of the web-client, a design reaches the story frame only (@/mocks/story-frame)."
 									},
 									{
 										"group": ["../../../**"],
-										"message": "A workbench prototype imports nothing from outside its package by a relative path. Reach a ui part through @remit/ui."
+										"message": "A design imports nothing from outside its package by a relative path. Reach a ui part through @remit/ui."
 									}
 								],
 								"paths": {
@@ -209,8 +206,8 @@
 		},
 		{
 			"includes": [
-				"packages/workbench/src/*/*/*.ts",
-				"packages/workbench/src/*/*/*.tsx"
+				"packages/designs/src/*/*/*.ts",
+				"packages/designs/src/*/*/*.tsx"
 			],
 			"linter": {
 				"rules": {
@@ -227,7 +224,7 @@
 											"!@remit/test-dom",
 											"!@remit/test-dom/**"
 										],
-										"message": "A workbench prototype builds from @remit/ui parts only. Move what it needs into packages/ui, or story the shipped screen in web-client."
+										"message": "A design builds from @remit/ui parts only. Move what it needs into packages/ui, or story the shipped screen in web-client."
 									},
 									{
 										"group": [
@@ -235,11 +232,11 @@
 											"!@/mocks/story-frame",
 											"!@/mocks/story-frame/**"
 										],
-										"message": "Of the web-client, a workbench prototype reaches the story frame only (@/mocks/story-frame)."
+										"message": "Of the web-client, a design reaches the story frame only (@/mocks/story-frame)."
 									},
 									{
 										"group": ["../../../../**"],
-										"message": "A workbench prototype imports nothing from outside its package by a relative path. Reach a ui part through @remit/ui."
+										"message": "A design imports nothing from outside its package by a relative path. Reach a ui part through @remit/ui."
 									}
 								],
 								"paths": {
@@ -254,8 +251,8 @@
 		},
 		{
 			"includes": [
-				"packages/workbench/src/*/*/*/**/*.ts",
-				"packages/workbench/src/*/*/*/**/*.tsx"
+				"packages/designs/src/*/*/*/**/*.ts",
+				"packages/designs/src/*/*/*/**/*.tsx"
 			],
 			"linter": {
 				"rules": {
@@ -272,7 +269,7 @@
 											"!@remit/test-dom",
 											"!@remit/test-dom/**"
 										],
-										"message": "A workbench prototype builds from @remit/ui parts only. Move what it needs into packages/ui, or story the shipped screen in web-client."
+										"message": "A design builds from @remit/ui parts only. Move what it needs into packages/ui, or story the shipped screen in web-client."
 									},
 									{
 										"group": [
@@ -280,11 +277,11 @@
 											"!@/mocks/story-frame",
 											"!@/mocks/story-frame/**"
 										],
-										"message": "Of the web-client, a workbench prototype reaches the story frame only (@/mocks/story-frame)."
+										"message": "Of the web-client, a design reaches the story frame only (@/mocks/story-frame)."
 									},
 									{
 										"group": ["../../../../../**"],
-										"message": "A workbench prototype imports nothing from outside its package by a relative path. Reach a ui part through @remit/ui."
+										"message": "A design imports nothing from outside its package by a relative path. Reach a ui part through @remit/ui."
 									}
 								],
 								"paths": {
@@ -298,7 +295,7 @@
 			}
 		},
 		{
-			"includes": ["packages/workbench/src/**/*.tsx"],
+			"includes": ["packages/designs/src/**/*.tsx"],
 			"plugins": ["./plugins/no-raw-landmarks.grit"]
 		},
 		{

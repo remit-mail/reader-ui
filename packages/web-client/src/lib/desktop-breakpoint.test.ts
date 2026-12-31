@@ -10,7 +10,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 
 const entryStylesheets = {
 	app: resolve(here, "../index.css"),
-	workbench: resolve(here, "../../../workbench/.storybook/tailwind.css"),
+	designs: resolve(here, "../../../designs/.storybook/tailwind.css"),
 };
 
 /**

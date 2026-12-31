@@ -6,7 +6,6 @@ const from = (path: string): string =>
 
 const config: StorybookConfig = {
 	stories: [
-		"../../ui/src/**/*.stories.@(ts|tsx)",
 		"../../web-client/src/**/*.stories.@(ts|tsx)",
 		"../src/**/*.stories.@(ts|tsx)",
 	],
@@ -44,7 +43,7 @@ const config: StorybookConfig = {
 						"../../ui/src/components/rich-text-spellcheck-worker-provider.ts",
 					),
 					"@remit/ui": from("../../ui/src/index.ts"),
-					// Workbench prototypes reach the web client's story frame as "@/".
+					// Designs reach the web client's story frame as "@/".
 					"@": from("../../web-client/src"),
 				},
 			},
