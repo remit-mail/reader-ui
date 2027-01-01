@@ -26,8 +26,12 @@ type Story = StoryObj<typeof CalendarSubscribeCard>;
 
 /** Empty: the browser itself points at the field that is missing. */
 export const Empty: Story = {
+	globals: { viewport: { value: "desktop", isRotated: false } },
 	play: async ({ canvasElement, args }) => {
 		const canvas = within(canvasElement);
+		await expect(
+			canvas.getByRole("link", { name: "Google Calendar" }),
+		).toHaveAttribute("href", "https://calendar.google.com/");
 		await userEvent.click(canvas.getByRole("button", { name: "Subscribe" }));
 		await expect(canvas.getByLabelText("Calendar address")).toHaveFocus();
 		await expect(args.onSubscribe).not.toHaveBeenCalled();

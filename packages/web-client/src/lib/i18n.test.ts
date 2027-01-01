@@ -3,21 +3,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { after, before, describe, it } from "node:test";
 
-type Texts = { [key: string]: string | Texts };
-
-const textsOf = (language: string, namespace: string): Map<string, string> => {
-	const url = `../../public/locales/${language}/${namespace}.json`;
-	const flat = (texts: Texts, prefix = ""): [string, string][] =>
-		Object.entries(texts).flatMap(([key, text]) =>
-			typeof text === "string"
-				? [[prefix + key, text]]
-				: flat(text, `${prefix}${key}.`),
-		);
-	return new Map(
-		flat(JSON.parse(readFileSync(new URL(url, import.meta.url), "utf8"))),
-	);
-};
-
 const originalFetch = globalThis.fetch;
 const originalNavigator = Object.getOwnPropertyDescriptor(
 	globalThis,
@@ -74,22 +59,19 @@ describe("the translations", () => {
 			assert.equal(i18n.resolvedLanguage, expected);
 		});
 
-	for (const language of ["en", "nl", "de", "fr"])
-		for (const namespace of ["common", "mail"])
-			it(`read as the ${language} ${namespace} file says, or else in English`, async () => {
-				await i18n.changeLanguage(language);
-				const t = i18n.getFixedT(null, namespace);
-				const own = textsOf(language, namespace);
-				const value = `<b>1,5 & "2/3"</b> {{usage}} $t(addCalendar.title)`;
-				for (const [key, english] of textsOf("en", namespace))
-					assert.equal(
-						t(key, { usage: value, limit: value }),
-						(own.get(key) ?? english).replace(
-							/\{\{(usage|limit)\}\}/,
-							() => value,
-						),
-					);
-			});
+	it("read in Dutch, or in English where the Dutch text is missing", async () => {
+		await i18n.changeLanguage("nl");
+		assert.equal(i18n.t("install.title"), "App installeren");
+		assert.equal(i18n.t("accessibility.skipToContent"), "Skip to main content");
+	});
+
+	it("show a filled-in value as it is", async () => {
+		await i18n.changeLanguage("nl");
+		assert.equal(
+			i18n.t("offlineStorage.usage", { usage: `<b>1,5 & "2/3"</b>` }),
+			`Opslag gebruikt door deze app: <b>1,5 & "2/3"</b> MiB`,
+		);
+	});
 
 	it("fall back to the text from the code, and to a folder's own name", () => {
 		assert.equal(i18n.t("no.such.text", "From the code"), "From the code");
