@@ -195,8 +195,9 @@ const openInbox = async (
 			archive: reveals(150, "Archive"),
 			trash: reveals(-150, "Trash"),
 		}),
-		swipeToTrash: () => {
+		swipeToTrash: async (meanwhile?: () => Promise<void>) => {
 			drag(-150);
+			await meanwhile?.();
 			touch("pointerup", 50);
 		},
 		/** Lets the app ask how the sync stands, and waits for the answer. */
@@ -218,12 +219,13 @@ const openInbox = async (
 };
 
 const NONE = { archive: false, trash: false };
+const TRASH = { archive: false, trash: true };
 const BOTH = { archive: true, trash: true };
 
-test("a new account gets its swipes as its folders are found", async (t) => {
+test("a new account's mail can go to Trash at once, and to Archive as its folders are found", async (t) => {
 	const { dom, server, count, poll, idle, swipes, swipeToTrash } =
 		await openInbox(t, { settingsSaw: [], folders: [] });
-	assert.deepEqual(swipes(), NONE);
+	assert.deepEqual(swipes(), TRASH);
 	assert.equal(count("/config"), 1);
 
 	// The server stores the folders a few at a time.
@@ -236,11 +238,27 @@ test("a new account gets its swipes as its folders are found", async (t) => {
 	assert.deepEqual(swipes(), NONE);
 	server.folders = ROLES;
 	await poll();
-	await dom.waitFor(() => swipes().trash, "the swipes");
+	await dom.waitFor(() => swipes().archive, "the swipes");
 	assert.deepEqual(swipes(), BOTH);
 	assert.equal(count("/config"), 3);
 
-	swipeToTrash();
+	await swipeToTrash();
+	await dom.waitFor(() => count("/messages/delete") === 1, "the delete");
+});
+
+test("a swipe to Trash goes on when the new settings come under it", async (t) => {
+	const { dom, server, count, poll, idle, swipeToTrash } = await openInbox(t, {
+		settingsSaw: [],
+		folders: [],
+	});
+	await swipeToTrash(async () => {
+		server.folders = ROLES;
+		await poll();
+		await dom.waitFor(
+			() => count("/config") === 2 && idle(),
+			"the settings with every folder",
+		);
+	});
 	await dom.waitFor(() => count("/messages/delete") === 1, "the delete");
 });
 
@@ -249,7 +267,7 @@ test("settings that knew only the inbox are read again when the first status ans
 		settingsSaw: ["Inbox"],
 		folders: ROLES,
 	});
-	await dom.waitFor(() => swipes().trash, "the swipes");
+	await dom.waitFor(() => swipes().archive, "the swipes");
 	assert.deepEqual(swipes(), BOTH);
 	assert.equal(count("/config"), 2);
 });
@@ -332,7 +350,7 @@ test("a failed read of the new settings keeps the mail on screen and can be trie
 
 	server.settingsFail = false;
 	dom.click(dom.byText("button", "Try again"));
-	await dom.waitFor(() => swipes().trash, "the swipes");
+	await dom.waitFor(() => swipes().archive, "the swipes");
 	assert.doesNotMatch(dom.text(), /Couldn't load your account/);
 });
 
