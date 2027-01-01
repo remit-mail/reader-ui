@@ -1118,11 +1118,32 @@ export class ComposeAttachmentController {
 	 */
 	load = (attachments: readonly RemitImapOutboxAttachmentResponse[]): void => {
 		this.loaded = true;
+		const owner = this.open;
 		const removing = new Set(
-			[...this.open.removing.values()].map(({ serverId }) => serverId),
+			[...owner.removing.values()].map(({ serverId }) => serverId),
 		);
+		const isUnknown = ({
+			outboxAttachmentId: id,
+			state,
+		}: RemitImapOutboxAttachmentResponse) =>
+			state === "Pending" &&
+			!owner.takenOff.has(id) &&
+			!owner.entries.some(({ serverId }) => serverId === id);
+		// An upload from here has no id until its reservation is answered. Until then
+		// an unfinished file on the server can be one that has its row already.
+		const unclear =
+			owner.reservationsInFlight.size > 0 ? attachments.filter(isUnknown) : [];
+		if (unclear.length > 0)
+			void Promise.all(owner.reservationsInFlight).then(() =>
+				this.set(owner, [
+					...owner.entries,
+					...unclear.filter(isUnknown).map(fromServer),
+				]),
+			);
 		const kept = attachments.filter(
-			(attachment) => !removing.has(attachment.outboxAttachmentId),
+			(attachment) =>
+				!removing.has(attachment.outboxAttachmentId) &&
+				!unclear.includes(attachment),
 		);
 		const listed = new Set(
 			kept.map((attachment) => attachment.outboxAttachmentId),
