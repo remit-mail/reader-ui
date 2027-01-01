@@ -1,6 +1,7 @@
 import { configOperationsGetConfigOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type {
 	RemitImapAccountResponse,
+	RemitImapClassificationConfigured,
 	RemitImapClassificationPreset,
 	RemitImapClassificationSettings,
 	RemitImapClassificationUnrunnable,
@@ -24,7 +25,8 @@ import {
 	useClassificationSettings,
 	useSaveClassification,
 } from "../../../hooks/useClassificationSettings";
-import { isCapped, resetTime, usageCost } from "../../../lib/classification";
+import { isCapped, resetTime } from "../../../lib/classification";
+import { AccountUsage } from "./AccountUsage";
 import { ClassificationFailureAlert } from "./ClassificationFailureAlert";
 import { DailyLimitCard } from "./DailyLimitCard";
 import { ProviderCard } from "./ProviderCard";
@@ -80,11 +82,6 @@ const namesOf =
 		return account?.displayName?.trim() || account?.email || accountId;
 	};
 
-/** The mail of some sign-ins goes nowhere until their person says yes. */
-const isHeldBack = (account: RemitImapAccountResponse): boolean =>
-	account.signIn?.outsideClassification === "NotAsked" ||
-	account.signIn?.outsideClassification === "Refused";
-
 function StatusBadge({ on, capped }: { on: boolean; capped: boolean }) {
 	if (!on) {
 		return <Badge variant="secondary">off</Badge>;
@@ -96,47 +93,28 @@ function StatusBadge({ on, capped }: { on: boolean; capped: boolean }) {
 }
 
 function UsageRows({
-	usage: rows,
+	settings,
 	preset,
 	accounts,
 }: {
-	usage: RemitImapClassificationUsage[];
+	settings: RemitImapClassificationConfigured;
 	preset: RemitImapClassificationPreset | undefined;
 	accounts: RemitImapAccountResponse[];
 }) {
 	const nameOf = namesOf(accounts);
-	const heldBack = accounts.filter(isHeldBack);
-	const signInNameOf = (accountId: string) =>
-		heldBack.find((account) => account.accountId === accountId)?.signIn?.name;
 	return (
 		<dl className="space-y-2">
-			{rows.map((usage) => (
-				<div
+			{settings.usage.map((usage) => (
+				<AccountUsage
 					key={usage.accountId}
-					className="flex flex-wrap items-baseline justify-between gap-x-3"
-				>
-					<dt className="min-w-0 truncate text-dense text-foreground">
-						{nameOf(usage.accountId)}
-					</dt>
-					{preset && signInNameOf(usage.accountId) ? (
-						<dd className="text-xs text-muted-foreground">
-							Not sent to {preset.label}. {signInNameOf(usage.accountId)} mail
-							needs your yes first.
-						</dd>
-					) : (
-						<dd className="text-right text-dense text-muted-foreground">
-							<span className="text-foreground">
-								{usage.calls} / {usage.dailyLimit} calls
-							</span>{" "}
-							<span className="text-xs">
-								{usageCost(usage, preset)}
-								{isCapped(usage) && (
-									<span className="text-warning"> · limit reached</span>
-								)}
-							</span>
-						</dd>
+					name={nameOf(usage.accountId)}
+					account={accounts.find(
+						({ accountId }) => accountId === usage.accountId,
 					)}
-				</div>
+					usage={usage}
+					settings={settings}
+					preset={preset}
+				/>
 			))}
 		</dl>
 	);
@@ -253,7 +231,7 @@ function StatusCard({
 			)}
 			{configured && (
 				<UsageRows
-					usage={settings.usage}
+					settings={settings}
 					preset={presets.find(
 						(preset) => preset.presetId === settings.presetId,
 					)}

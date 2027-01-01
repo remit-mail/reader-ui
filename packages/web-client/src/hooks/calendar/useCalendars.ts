@@ -11,6 +11,7 @@ import {
 	useQuery,
 } from "@tanstack/react-query";
 import { useMemo } from "react";
+import { configOptions } from "../../lib/config-options";
 import { toCalendarDescriptor } from "./instance";
 
 /** The server keeps it up to date from somewhere else. */
@@ -109,14 +110,17 @@ export interface CalendarsResult {
 
 export function useCalendars(): CalendarsResult {
 	const { data, isLoading, error, refetch } = useQuery(calendarListOptions());
+	// The layouts load the accounts. This only reads them, and asks for nothing.
+	const accounts = useQuery({ ...configOptions(), enabled: false }).data
+		?.accounts;
 
 	return useMemo(() => {
 		const all = data?.items ?? [];
 		const items = all.filter((item) => item.componentSet !== "VtodoOnly");
-		const calendars = items.map(toCalendarDescriptor);
+		const calendars = items.map((item) => toCalendarDescriptor(item, accounts));
 		const taskLists = all
 			.filter((item) => item.componentSet === "VtodoOnly")
-			.map(toCalendarDescriptor);
+			.map((item) => toCalendarDescriptor(item));
 		return {
 			calendars,
 			taskLists,
@@ -137,5 +141,5 @@ export function useCalendars(): CalendarsResult {
 				void refetch();
 			},
 		};
-	}, [data, isLoading, error, refetch]);
+	}, [data, accounts, isLoading, error, refetch]);
 }

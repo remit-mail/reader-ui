@@ -24,10 +24,12 @@ const meta: Meta<typeof CalendarSubscriptionStatus> = {
 	],
 	args: {
 		calendarName: "Harbour rota",
-		subscriptionUrl:
-			"https://calendar.google.com/calendar/ical/harbour%40example.com/private-5f1c0ffee/basic.ics",
+		origin: {
+			kind: "Address",
+			url: "https://calendar.google.com/calendar/ical/harbour%40example.com/private-5f1c0ffee/basic.ics",
+		},
 		enabled: true,
-		fetchedAt: Date.parse("2026-09-25T08:15:00Z"),
+		readAt: Date.parse("2026-09-25T08:15:00Z"),
 		error: "",
 		isBusy: false,
 		actionError: undefined,
@@ -74,5 +76,29 @@ export const PausedDark: Story = {
 
 /** Never fetched successfully yet. */
 export const NeverFetched: Story = {
-	args: { fetchedAt: 0 },
+	args: { readAt: 0 },
+};
+
+const connected = {
+	kind: "Account",
+	email: "alice@northwind.example",
+	readOnly: false,
+	isAccountOff: false,
+} as const;
+
+/** A calendar of a connected account has the same switch. Off hides its events. */
+export const Connected: Story = { args: { origin: connected } };
+
+export const ConnectedOff: Story = {
+	args: { origin: connected, enabled: false },
+};
+
+/** The provider lets this person look and not change. */
+export const ConnectedReadOnly: Story = {
+	args: { origin: { ...connected, readOnly: true } },
+};
+
+/** The whole calendar of the account is off, so there is nothing to turn on here. */
+export const ConnectedAccountOff: Story = {
+	args: { origin: { ...connected, isAccountOff: true } },
 };

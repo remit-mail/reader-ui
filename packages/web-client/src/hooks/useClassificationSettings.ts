@@ -1,4 +1,5 @@
 import {
+	accountDetailOperationsUpdateAccountMutation,
 	configOperationsGetConfigQueryKey,
 	userSettingsOperationsClearClassificationProviderMutation,
 	userSettingsOperationsConnectOpenRouterMutation,
@@ -47,6 +48,24 @@ export const useSaveClassification = () => {
 					: storeProvider;
 			store(queryClient)(settings);
 		},
+	});
+};
+
+/**
+ * Whether mail of an account may go to the service. The server refuses an answer
+ * about a service that isn't set any more, so both are read again either way.
+ */
+export const useAnswerAboutService = () => {
+	const queryClient = useQueryClient();
+	return useMutation({
+		...accountDetailOperationsUpdateAccountMutation(),
+		onSettled: () =>
+			Promise.all(
+				[
+					configOperationsGetConfigQueryKey(),
+					userSettingsOperationsGetUserSettingsOptions().queryKey,
+				].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+			),
 	});
 };
 

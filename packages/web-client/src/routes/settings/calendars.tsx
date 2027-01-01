@@ -1,4 +1,9 @@
+import type {
+	RemitImapAccountResponse,
+	RemitImapCalendarResponse,
+} from "@remit/api-http-client/types.gen.ts";
 import { Skeleton } from "@remit/ui";
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useState } from "react";
 import { CalendarLoadFailed } from "../../components/calendar/CalendarLoadFailed";
@@ -6,12 +11,17 @@ import { CalendarCreateCard } from "../../components/settings/CalendarCreateCard
 import { CalendarDefaultSenderCard } from "../../components/settings/CalendarDefaultSenderCard";
 import { CalendarSettingsPanel } from "../../components/settings/CalendarSettingsPanel";
 import { CalendarSubscribeCard } from "../../components/settings/CalendarSubscribeCard";
-import { CalendarSubscriptionStatus } from "../../components/settings/CalendarSubscriptionStatus";
+import {
+	type CalendarOrigin,
+	CalendarSubscriptionStatus,
+} from "../../components/settings/CalendarSubscriptionStatus";
 import { SettingsPage } from "../../components/settings/SettingsPage";
+import { isAccountOff } from "../../hooks/calendar/instance";
 import { useAddCalendarAttempt } from "../../hooks/calendar/useAddCalendarAttempt";
 import { useCalendarCollectionWrites } from "../../hooks/calendar/useCalendarCollectionWrites";
 import { useCalendarSubscriptions } from "../../hooks/calendar/useCalendarSubscriptions";
 import { useCalendars } from "../../hooks/calendar/useCalendars";
+import { configOptions } from "../../lib/config-options";
 
 export const Route = createFileRoute("/settings/calendars")({
 	component: CalendarsSettings,
@@ -25,6 +35,10 @@ const calendarsHelp = (
 			calendar is added; the name and zone can change. Deleting a calendar
 			deletes every event in it. The default calendar is where accepted
 			invitations land, so it cannot be deleted.
+		</p>
+		<p>
+			A calendar of a connected account gets its time zone from its provider,
+			and goes when the account goes. Turn it off to hide its events.
 		</p>
 		<p>
 			A subscription address lets Apple Calendar, Google Calendar, Outlook and
@@ -47,7 +61,25 @@ const calendarsHelp = (
 	</div>
 );
 
+/** Absent for a calendar that is Remit's own. */
+const originOf = (
+	calendar: RemitImapCalendarResponse,
+	accounts?: readonly RemitImapAccountResponse[],
+): CalendarOrigin | undefined => {
+	if (calendar.source === "Subscribed")
+		return { kind: "Address", url: calendar.subscriptionUrl };
+	if (calendar.source !== "Connected") return undefined;
+	return {
+		kind: "Account",
+		email: accounts?.find(({ accountId }) => accountId === calendar.accountId)
+			?.email,
+		readOnly: calendar.readOnly,
+		isAccountOff: isAccountOff(calendar, accounts),
+	};
+};
+
 function CalendarsSettings() {
+	const accounts = useQuery(configOptions()).data?.accounts;
 	const {
 		calendars,
 		collections,
@@ -95,19 +127,25 @@ function CalendarsSettings() {
 						const collection = collections.find(
 							(candidate) => candidate.calendarId === calendar.id,
 						);
+						const origin = collection && originOf(collection, accounts);
 						return (
 							<CalendarSettingsPanel
 								key={calendar.id}
 								calendarId={calendar.id}
 								calendarName={calendar.name}
 								timezone={timeZoneByCalendarId[calendar.id] ?? ""}
-								subscription={
-									collection?.source === "Subscribed" && (
+								isConnected={origin?.kind === "Account"}
+								origin={
+									origin && (
 										<CalendarSubscriptionStatus
 											calendarName={collection.displayName}
-											subscriptionUrl={collection.subscriptionUrl}
+											origin={origin}
 											enabled={collection.subscriptionEnabled}
-											fetchedAt={collection.subscriptionFetchedAt}
+											readAt={
+												origin.kind === "Account"
+													? collection.subscriptionCheckedAt
+													: collection.subscriptionFetchedAt
+											}
 											error={collection.subscriptionError}
 											isBusy={subscriptions.togglingCalendarId === calendar.id}
 											actionError={
