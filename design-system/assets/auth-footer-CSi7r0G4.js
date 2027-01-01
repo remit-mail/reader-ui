@@ -1,0 +1,1 @@
+import{j as e}from"./iframe-wrmODriB.js";function s(t){const o=t?.note??"Secure sign-in";return e.jsx("div",{className:"text-center pt-5",children:e.jsx("p",{className:"text-xs text-muted-foreground",children:o})})}s.__docgenInfo={description:"",methods:[],displayName:"AuthFooter",props:{note:{required:!1,tsType:{name:"string"},description:""}}};export{s as A};

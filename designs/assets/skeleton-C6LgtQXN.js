@@ -1,0 +1,1 @@
+import{j as t}from"./iframe-AD56Mv96.js";import{c as s}from"./cn-9uPUWyqs.js";function n({className:e,...o}){return t.jsx("div",{"data-slot":"skeleton",className:s("animate-pulse rounded-md bg-muted",e),...o})}n.__docgenInfo={description:"",methods:[],displayName:"Skeleton"};export{n as S};

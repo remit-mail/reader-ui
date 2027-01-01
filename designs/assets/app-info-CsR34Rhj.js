@@ -1,0 +1,1 @@
+const o=()=>globalThis.document?.querySelector('script[type="module"][src]')?.getAttribute("src")??void 0,e=globalThis.__REMIT_CONFIG__?.build,t=e?.entry===o()?e:void 0,c=t?.commit??"dev",r=t?.time??"unknown",i=c.slice(0,7),n=t?.release,a=s=>`https://github.com/remit-mail/reader/releases/tag/${s}`;export{n as A,i as a,r as b,c,a as r};

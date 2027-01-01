@@ -1,0 +1,57 @@
+{
+  "install": {
+    "title": "App installieren",
+    "share": "Tippe in Safari auf Teilen.",
+    "file": "Öffne in Safari das Menü Ablage.",
+    "homeScreen": "Wähle Zum Home-Bildschirm.",
+    "dock": "Wähle Zum Dock hinzufügen.",
+    "close": "Verstanden",
+    "dismiss": "Installationsoption ausblenden",
+    "hidden": "Die Installationsoption ist auf diesem Gerät ausgeblendet.",
+    "restore": "Installationsoption wieder anzeigen"
+  },
+  "offlineStorage": {
+    "usage": "Von dieser App belegter Speicher: {{usage}} MiB",
+    "remove": "Downloads entfernen",
+    "startupFailed": "Heruntergeladene E-Mails konnten nicht geöffnet werden. Entfernen Sie die Downloads auf diesem Gerät, um die App erneut zu öffnen.",
+    "removeAndReload": "Downloads entfernen und neu laden",
+    "failed": "Downloads konnten nicht aktualisiert werden",
+    "removeFailed": "Downloads konnten nicht entfernt werden. Versuchen Sie es erneut."
+  },
+  "addCalendar": {
+    "title": "Kalender hinzufügen",
+    "busy": "Wird hinzugefügt…"
+  },
+  "subscribeCalendar": {
+    "title": "Kalender abonnieren",
+    "intro": "Fügen Sie die Privatadresse eines Google-Kalenders ein oder die iCal-Adresse eines anderen Kalenders. Er erscheint hier schreibgeschützt.",
+    "refreshes": "Änderungen sehen Sie, wenn Sie Ihren Kalender öffnen und solange er geöffnet ist.",
+    "readOnly": "Die Termine lassen sich hier nicht bearbeiten.",
+    "stepsTitle": "So finden Sie die Adresse in Google",
+    "stepOpen": "Öffnen Sie <a>Google Kalender</a> auf einem Computer.",
+    "stepSettings": "Klicken Sie rechts oben auf das Zahnrad und dann auf „Einstellungen“.",
+    "stepCalendar": "Klicken Sie links unter „Einstellungen für meine Kalender“ auf Ihren Kalender.",
+    "stepIntegrate": "Klicken Sie auf „Kalender integrieren“.",
+    "stepCopy": "Kopieren Sie den Link unter „Privatadresse im iCal-Format“.",
+    "onPhone": "Sie können Remit auch auf diesem Computer öffnen und die Adresse dort einfügen. Der Kalender erscheint dann auch auf diesem Gerät.",
+    "notThere": "Keine Privatadresse zu sehen? Vielleicht hat Ihre Firma oder Schule das Freigeben abgeschaltet. Fragen Sie dort den Administrator.",
+    "address": "Kalenderadresse",
+    "addressHint": "Diese Adresse ist das Passwort zum Kalender. Geben Sie sie nicht weiter. Remit zeigt sie nie wieder vollständig an.",
+    "name": "Name des Kalenders",
+    "nameExample": "Dienstplan",
+    "submit": "Abonnieren",
+    "busy": "Wird abonniert…",
+    "failed": "Der Kalender wurde nicht hinzugefügt.",
+    "failedAddress": "Das ist nicht die Webadresse eines Kalenders. Kopieren Sie die ganze Adresse noch einmal. Sie beginnt mit https:// und endet bei Google mit .ics.",
+    "failedRefused": "Diese Adresse kann nicht verwendet werden. Remit fügt nur Kalender von einer Adresse im öffentlichen Internet hinzu.",
+    "failedRead": "Remit konnte unter dieser Adresse keinen Kalender lesen. Kopieren Sie sie noch einmal und prüfen Sie, ob es die Privatadresse ist: Die öffentliche Adresse von Google funktioniert nur bei einem Kalender, den alle sehen dürfen. Klappt es noch nicht, versuchen Sie es später erneut.",
+    "failedNoCalendar": "Unter dieser Adresse gibt es keinen Kalender, oder Remit darf ihn nicht lesen. Kopieren Sie sie noch einmal und prüfen Sie, ob es die Privatadresse ist: Die öffentliche Adresse von Google funktioniert nur bei einem Kalender, den alle sehen dürfen.",
+    "failedSiteFault": "Die Website dieses Kalenders kann ihn gerade nicht senden. Versuchen Sie es später erneut. Klappt es noch nicht, kopieren Sie die Adresse noch einmal.",
+    "failedNoConnection": "Remit konnte keine Verbindung zur Website dieses Kalenders herstellen. Kopieren Sie die ganze Adresse noch einmal. Wenn sie stimmt, versuchen Sie es später erneut.",
+    "failedTimeout": "Es hat zu lange gedauert, bis dieser Kalender da war. Versuchen Sie es später erneut.",
+    "failedNotACalendar": "Remit konnte unter dieser Adresse keinen Kalender lesen. Prüfen Sie, ob es die Adresse des Kalenders selbst ist: Bei Google endet sie mit .ics. Wenn sie stimmt, versuchen Sie es später erneut.",
+    "failedSeveral": "Unter dieser Adresse gibt es mehr als einen Kalender, und Remit fügt immer nur einen hinzu. Kopieren Sie die Adresse eines einzelnen Kalenders.",
+    "failedTooLarge": "Dieser Kalender ist zu groß für Remit: Ein Kalender darf höchstens {{limit}} MB groß sein. Fügen Sie einen kleineren hinzu: In Google können Sie einen neuen Kalender anlegen, nur die benötigten Termine dorthin kopieren und diesen Kalender hinzufügen.",
+    "failedOther": "Das ging gerade nicht. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut."
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "install": {
+    "title": "Installer l’application",
+    "share": "Touchez Partager dans Safari.",
+    "file": "Ouvrez le menu Fichier dans Safari.",
+    "homeScreen": "Choisissez Sur l’écran d’accueil.",
+    "dock": "Choisissez Ajouter au Dock.",
+    "close": "Compris",
+    "dismiss": "Masquer l’option d’installation",
+    "hidden": "L’option d’installation est masquée sur cet appareil.",
+    "restore": "Afficher à nouveau l’option d’installation"
+  },
+  "offlineStorage": {
+    "usage": "Stockage utilisé par cette application : {{usage}} Mio",
+    "remove": "Supprimer les téléchargements",
+    "startupFailed": "Le courrier téléchargé n’a pas pu être ouvert. Supprimez les téléchargements sur cet appareil pour rouvrir l’application.",
+    "removeAndReload": "Supprimer les téléchargements et recharger",
+    "failed": "Les téléchargements n’ont pas pu être mis à jour",
+    "removeFailed": "Les téléchargements n’ont pas pu être supprimés. Réessayez."
+  },
+  "addCalendar": {
+    "title": "Ajouter un agenda",
+    "busy": "Ajout en cours…"
+  },
+  "subscribeCalendar": {
+    "title": "S’abonner à un agenda",
+    "intro": "Collez l’adresse secrète d’un agenda Google, ou l’adresse iCal d’un autre agenda. Il s’affiche ici en lecture seule.",
+    "refreshes": "Les modifications s’affichent quand vous ouvrez votre agenda, et tant qu’il reste ouvert.",
+    "readOnly": "Ses événements ne peuvent pas être modifiés ici.",
+    "stepsTitle": "Trouver l’adresse dans Google",
+    "stepOpen": "Sur un ordinateur, ouvrez <a>Google Agenda</a>.",
+    "stepSettings": "En haut à droite, cliquez sur la roue dentée, puis sur « Paramètres ».",
+    "stepCalendar": "À gauche, sous « Paramètres de mes agendas », cliquez sur votre agenda.",
+    "stepIntegrate": "Cliquez sur « Intégrer l’agenda ».",
+    "stepCopy": "Copiez le lien sous « Adresse secrète au format iCal ».",
+    "onPhone": "Vous pouvez aussi ouvrir Remit sur cet ordinateur et y coller l’adresse. L’agenda s’affiche alors aussi sur cet appareil.",
+    "notThere": "Pas d’adresse secrète ? Votre entreprise ou votre école a peut-être désactivé le partage. Demandez à l’administrateur.",
+    "address": "Adresse de l’agenda",
+    "addressHint": "Cette adresse est le mot de passe de l’agenda : ne la partagez pas. Remit ne l’affichera plus jamais en entier.",
+    "name": "Nom de l’agenda",
+    "nameExample": "Planning de l’équipe",
+    "submit": "S’abonner",
+    "busy": "Abonnement en cours…",
+    "failed": "L’agenda n’a pas été ajouté.",
+    "failedAddress": "Ce n’est pas l’adresse web d’un agenda. Copiez à nouveau l’adresse entière. Elle commence par https:// et celle de Google se termine par .ics.",
+    "failedRefused": "Cette adresse ne peut pas être utilisée. Remit n’ajoute un agenda que depuis une adresse sur l’internet public.",
+    "failedRead": "Remit n’a pas pu lire d’agenda à cette adresse. Copiez-la à nouveau et vérifiez qu’il s’agit bien de l’adresse secrète : l’adresse publique de Google ne fonctionne que pour un agenda visible par tous. Si cela échoue encore, réessayez plus tard.",
+    "failedNoCalendar": "Il n’y a pas d’agenda à cette adresse, ou Remit n’a pas le droit de le lire. Copiez-la à nouveau et vérifiez qu’il s’agit bien de l’adresse secrète : l’adresse publique de Google ne fonctionne que pour un agenda visible par tous.",
+    "failedSiteFault": "Le site de cet agenda ne peut pas l’envoyer pour l’instant. Réessayez plus tard. Si cela échoue encore, copiez à nouveau l’adresse.",
+    "failedNoConnection": "Remit n’a pas pu se connecter au site de cet agenda. Copiez à nouveau l’adresse entière. Si c’est la bonne, réessayez plus tard.",
+    "failedTimeout": "Cet agenda a mis trop de temps à arriver. Réessayez plus tard.",
+    "failedNotACalendar": "Remit n’a pas pu lire d’agenda à cette adresse. Vérifiez qu’il s’agit bien de l’adresse de l’agenda lui-même : celle de Google se termine par .ics. Si c’est la bonne, réessayez plus tard.",
+    "failedSeveral": "Il y a plus d’un agenda à cette adresse, et Remit en ajoute un à la fois. Copiez l’adresse d’un seul de ces agendas.",
+    "failedTooLarge": "Cet agenda est trop volumineux pour Remit : un agenda peut faire au maximum {{limit}} Mo. Ajoutez-en un plus petit : dans Google, vous pouvez créer un nouvel agenda, y copier seulement les événements dont vous avez besoin, puis ajouter celui-là.",
+    "failedOther": "Remit n’a pas pu le faire pour l’instant. Vérifiez votre connexion et réessayez."
+  }
+}

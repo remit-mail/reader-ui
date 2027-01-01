@@ -1,0 +1,1 @@
+const t=r=>{let e=r;for(;e&&!(getComputedStyle(e).overflowY==="auto"&&e.scrollHeight>e.clientHeight);)e=e.parentElement;if(!e)throw new Error("the row is not inside a scroller");return e};export{t as s};

@@ -1,0 +1,14 @@
+import{j as e}from"./iframe-wrmODriB.js";import{M as p,a as i}from"./message-list-state-BfZZFyjH.js";import{E as m,a as l,b as h,c as g,d as f}from"./empty-DISn1LlA.js";import{K as n}from"./kbd-EhW6bJI2.js";import{M as u}from"./mail-open-DxJRKuqu.js";import"./preload-helper-PPVm8Dsz.js";import"./failure-alert-CNfo3E6S.js";import"./cn-9uPUWyqs.js";import"./button-link-DiBkZBzz.js";import"./button-C3pL_-zL.js";import"./index-BFE4cMjq.js";import"./useButton-4f5BQkbv.js";import"./useRenderElement-j4MJjc1F.js";import"./formatErrorMessage-ChoxhDD1.js";import"./alert-B-HMsB2R.js";import"./triangle-alert-_kawEMNS.js";import"./createLucideIcon-r-G-k1tZ.js";import"./circle-alert-BJYr61ie.js";import"./x-ceSAjDBL.js";import"./skeleton-BaOaU7_N.js";import"./cloud-off-X50Nc-GB.js";function d(){return e.jsx(m,{className:"h-full",children:e.jsxs(l,{children:[e.jsx(h,{variant:"icon",children:e.jsx(u,{})}),e.jsx(g,{children:"Select a thread to read"}),e.jsxs(f,{children:[e.jsx(n,{children:"j"})," / ",e.jsx(n,{children:"k"})," to move, ",e.jsx(n,{children:"Enter"})," to open"]})]})})}d.__docgenInfo={description:"The reading pane of a list with nothing open, and the keys that open a row.",methods:[],displayName:"NoThreadSelected"};const R={title:"Design System/Feedback/Empty and loading",parameters:{layout:"fullscreen",docs:{description:{component:"What a pane shows before it has anything: loading, and nothing chosen."}}},decorators:[c=>e.jsx("div",{className:"h-dvh bg-background",children:e.jsx(c,{})})]},o={render:()=>e.jsx(d,{})},s={render:()=>e.jsx(p,{})},t={...s,parameters:{theme:"dark"}},a={render:()=>e.jsx(i,{})},r={render:()=>e.jsx(i,{description:"These settings load when you're online."})};o.parameters={...o.parameters,docs:{...o.parameters?.docs,source:{originalSource:`{
+  render: () => <NoThreadSelected />
+}`,...o.parameters?.docs?.source}}};s.parameters={...s.parameters,docs:{...s.parameters?.docs,source:{originalSource:`{
+  render: () => <MessageListLoading />
+}`,...s.parameters?.docs?.source}}};t.parameters={...t.parameters,docs:{...t.parameters?.docs,source:{originalSource:`{
+  ...ListLoading,
+  parameters: {
+    theme: "dark"
+  }
+}`,...t.parameters?.docs?.source}}};a.parameters={...a.parameters,docs:{...a.parameters?.docs,source:{originalSource:`{
+  render: () => <MessageListOffline />
+}`,...a.parameters?.docs?.source}}};r.parameters={...r.parameters,docs:{...r.parameters?.docs,source:{originalSource:`{
+  render: () => <MessageListOffline description="These settings load when you're online." />
+}`,...r.parameters?.docs?.source},description:{story:"Where no mail loads, the sentence says what does.",...r.parameters?.docs?.description}}};const q=["NothingOpen","ListLoading","ListLoadingDark","ListOffline","SettingsOffline"];export{s as ListLoading,t as ListLoadingDark,a as ListOffline,o as NothingOpen,r as SettingsOffline,q as __namedExportsOrder,R as default};

@@ -1,0 +1,1 @@
+import{j as o}from"./iframe-AD56Mv96.js";import{n as t}from"./AppStory-Bel5eAgC.js";const r=s=>({...t,Account:({children:n})=>o.jsx(o.Fragment,{children:n({email:s,signOut:async()=>{}})})}),e=s=>()=>{const n=globalThis.__REMIT_CONFIG__;return globalThis.__REMIT_CONFIG__=s,()=>{globalThis.__REMIT_CONFIG__=n}};export{r as s,e as w};

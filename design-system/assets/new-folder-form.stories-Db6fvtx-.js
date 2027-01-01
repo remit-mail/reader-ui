@@ -1,0 +1,13 @@
+import{j as e,r as u}from"./iframe-wrmODriB.js";import{N as i}from"./new-folder-form-ClFlmwaQ.js";import"./preload-helper-PPVm8Dsz.js";import"./button-C3pL_-zL.js";import"./index-BFE4cMjq.js";import"./cn-9uPUWyqs.js";import"./useButton-4f5BQkbv.js";import"./useRenderElement-j4MJjc1F.js";import"./formatErrorMessage-ChoxhDD1.js";import"./field-DB9wt-GR.js";import"./input-Dl-F1azk.js";import"./useTimeout-CCzm40A2.js";import"./useOnMount-Cq9AWpC8.js";import"./useLabelableId-DZG7i3L4.js";import"./reason-parts-_Kal8T7D.js";import"./useValueChanged-BhDj7db-.js";const I={title:"Design System/Folders/NewFolderForm",component:i,parameters:{layout:"centered"}};function h({children:s}){return e.jsx("div",{className:"w-[320px] overflow-hidden rounded-lg border border-border bg-card font-sans text-foreground",children:s})}function n({parentLabel:s="Travel",initialName:m="",pending:d,error:p}){const[c,l]=u.useState(m);return e.jsx(h,{children:e.jsx(i,{parentLabel:s,name:c,onNameChange:l,onSubmit:()=>{},onCancel:()=>{},pending:d,error:p})})}const o={name:"Opened, waiting for a name",render:()=>e.jsx(n,{})},t={name:"At the top level",render:()=>e.jsx(n,{parentLabel:"Top level",initialName:"Insurance"})},r={name:"Waiting for the server",render:()=>e.jsx(n,{initialName:"Car hire",pending:!0})},a={name:"Failed (retry in place)",render:()=>e.jsx(n,{initialName:"Car hire",error:"The mail server refused the folder name. Try another one."})};o.parameters={...o.parameters,docs:{...o.parameters?.docs,source:{originalSource:`{
+  name: "Opened, waiting for a name",
+  render: () => <Form />
+}`,...o.parameters?.docs?.source}}};t.parameters={...t.parameters,docs:{...t.parameters?.docs,source:{originalSource:`{
+  name: "At the top level",
+  render: () => <Form parentLabel="Top level" initialName="Insurance" />
+}`,...t.parameters?.docs?.source}}};r.parameters={...r.parameters,docs:{...r.parameters?.docs,source:{originalSource:`{
+  name: "Waiting for the server",
+  render: () => <Form initialName="Car hire" pending />
+}`,...r.parameters?.docs?.source},description:{story:"Creating a folder is an IMAP mutation: the form holds until the server confirms.",...r.parameters?.docs?.description}}};a.parameters={...a.parameters,docs:{...a.parameters?.docs,source:{originalSource:`{
+  name: "Failed (retry in place)",
+  render: () => <Form initialName="Car hire" error="The mail server refused the folder name. Try another one." />
+}`,...a.parameters?.docs?.source},description:{story:"The failure is stated where it happened; the form stays open to retry.",...a.parameters?.docs?.description}}};const O=["Empty","TopLevel","Pending","Failed"];export{o as Empty,a as Failed,r as Pending,t as TopLevel,O as __namedExportsOrder,I as default};
