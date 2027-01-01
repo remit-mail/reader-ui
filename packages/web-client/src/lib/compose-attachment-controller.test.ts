@@ -862,6 +862,20 @@ describe("ComposeAttachmentController", () => {
 		]);
 	});
 
+	it("keeps a file off that is removed before its reservation is answered, also when the draft was read with it", async () => {
+		const { server, controller } = setup();
+		const attaching = controller.attach([file("report.pdf")]);
+		await settle();
+		controller.load([{ ...stored("report"), state: "Pending" }]);
+
+		const removing = controller.remove(controller.getSnapshot()[0].key);
+		server.answerMint("report.pdf", "report");
+		await Promise.all([attaching, removing]);
+
+		assert.deepEqual(controller.getSnapshot(), []);
+		assert.deepEqual([...server.onDraft], []);
+	});
+
 	it("keeps a file attached after the draft was opened again while a removal waits", async () => {
 		const server = createServer();
 		const first = newOpenDraft(DRAFT);
