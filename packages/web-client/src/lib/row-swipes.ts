@@ -53,15 +53,23 @@ export const rowSwipeVerdict = ({
 	...trash
 }: RowSwipeInput): RowSwipeVerdict => {
 	const { accountId, mailboxId } = row;
-	const appointments =
-		accounts.find((account) => account.accountId === accountId)
-			?.folderAppointments ?? [];
+	const account = accounts.find((one) => one.accountId === accountId);
+	const appointments = account?.folderAppointments ?? [];
 	if (!mailboxId) return { trashes: false, archiveMailboxId: undefined };
 
 	const roles = appointments
 		.filter((appointment) => appointment.mailboxId === mailboxId)
 		.map(({ role }) => role);
 	const trashId = accountId && trash.trashByAccount.get(accountId)?.mailboxId;
+	const outcome = deleteOutcomeFor({
+		targets: [{ accountId, mailboxId }],
+		...trash,
+	});
+	// Settings without `lastSyncAt` were read before the first look for folders was
+	// done, and the mail can be on screen before the next ones. The server knows the
+	// Trash by then, and a swipe asks it to move mail there, never to erase it.
+	const isTrashYetToCome =
+		outcome === "noTrash" && account?.lastSyncAt === undefined;
 	return {
 		trashes:
 			leavesOut(
@@ -69,8 +77,7 @@ export const rowSwipeVerdict = ({
 				folders.find((folder) => folder.mailboxId === trashId),
 			) &&
 			!roles.includes("Drafts") &&
-			deleteOutcomeFor({ targets: [{ accountId, mailboxId }], ...trash }) ===
-				"trash",
+			(outcome === "trash" || isTrashYetToCome),
 		archiveMailboxId:
 			reach === "folder" && roles.every((role) => role === "Inbox")
 				? appointments.find(({ role }) => role === "Archive")?.mailboxId

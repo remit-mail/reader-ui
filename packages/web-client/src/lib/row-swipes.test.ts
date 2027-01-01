@@ -32,7 +32,9 @@ const verdict = (
 ) =>
 	rowSwipeVerdict({
 		row: { accountId: "acc-1", mailboxId },
-		accounts: [makeAccount({ accountId: "acc-1", folderAppointments })],
+		accounts: [
+			makeAccount({ accountId: "acc-1", folderAppointments, lastSyncAt: 1 }),
+		],
 		folders: [{ mailboxId: "trash", fullPath: "Trash", specialUse: ["Trash"] }],
 		reach: "folder",
 		trashByAccount: new Map([["acc-1", trash]]),
@@ -64,6 +66,18 @@ describe("swiping to Trash", () => {
 		};
 		for (const [outcome, { trashes }] of Object.entries(off))
 			assert.equal(trashes, false, outcome);
+	});
+
+	it("works before the settings know the folders of a new account", () => {
+		const unread: Parameters<typeof verdict>[1] = {
+			accounts: [makeAccount({ accountId: "acc-1" })],
+			trash: { mailboxId: undefined, source: "None" },
+		};
+		assert.equal(verdict("inbox", unread).trashes, true);
+		assert.equal(
+			verdict("inbox", { ...unread, reach: "search" }).trashes,
+			false,
+		);
 	});
 
 	it("is off for a draft, whichever list shows it", () => {

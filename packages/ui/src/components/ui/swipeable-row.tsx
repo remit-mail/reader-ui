@@ -78,10 +78,12 @@ export function SwipeableRow({
     }
   }, [])
 
-  // So does an action that comes or goes under the finger.
+  // So does an action that comes or goes under the finger. The one on the other side of a row
+  // that is being moved ends nothing.
   const canLead = leading !== undefined
   const canTrail = trailing !== undefined
   useEffect(() => {
+    if (drag === null || offset !== 0) return
     mover.current = null
     setDrag(null)
   }, [canLead, canTrail])
